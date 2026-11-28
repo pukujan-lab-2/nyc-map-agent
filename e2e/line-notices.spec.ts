@@ -117,7 +117,8 @@ for (const size of SIZES) {
     await expect(steps.nth(2)).toHaveText("If you need an elevator, here is the MTA's step-free way around it.");
     // The tap started it, in full words, and the map went in close on the broken elevator.
     await expect(walk).toHaveAttribute("data-step", "0");
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __said: string[] }).__said.join(" "))).toContain("northeast corner of 161st Street and River Avenue");
+    // The voice gets a sentence at a time; this one never ends, so only the first is asked for.
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __said: string[] }).__said.join(" "))).toContain("2 elevators are out at 161st Street, Yankee Stadium.");
     const zoom = () => page.evaluate(() => (window as unknown as { __map: { getZoom(): number } }).__map.getZoom());
     await expect.poll(zoom, { timeout: slow(5_000) }).toBeGreaterThan(14);
     await expectLayout(page);
