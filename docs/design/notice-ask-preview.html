@@ -856,7 +856,8 @@ function renderSteps() {
     const list = ask.A.choices(ask.mode);
     chips.className = 'chips ask' + (list.length > 5 ? ' scroll' : ''); // many stops: one row that swipes, so the map keeps its room
     chips.innerHTML = list.map((c) => `<button type="button" data-k="${c.key}" aria-pressed="${c.key === ask.picked}" class="${ask.heard.has(c.key) && c.key !== ask.picked ? 'done' : ''}">${c.label}</button>`).join('')
-      + `<a href="hybrid-walk-preview.html#trip">Somewhere else</a>`;
+      // Somewhere else plans a trip; this prototype has one recorded trip, the 4 shuttle's, so only that notice offers it.
+      + (ask.n.id === 'sh4' ? `<a href="hybrid-walk-preview.html#trip">Somewhere else</a>` : '');
     chips.querySelectorAll('button').forEach((b) => b.onclick = () => pickChoice(list.find((c) => c.key === b.dataset.k)));
   } else chips.innerHTML = '';
   document.getElementById('prev').disabled = player.i <= 0;
