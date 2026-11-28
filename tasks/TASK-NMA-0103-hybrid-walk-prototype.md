@@ -120,6 +120,29 @@ Blocked/uncertain:
 Next:
 - Owner reviews the prototype; then brief the notice-walk-views session on the approved steps
 
+### 2026-11-28 19:10:16 UTC — agent:claude-code/bf69a9d6-00a8-40c8-a53f-fa55af80f5e6
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/bf69a9d6-00a8-40c8-a53f-fa55af80f5e6","blocked":[],"changed":["docs/design/hybrid-walk-preview.html"],"completed":["The prototype asks where the rider is going after a notice's overview, for the 1 train skip and the 161 St elevators"],"decisions":["no new decisions"],"evidence":["Stepped through both notices at 390 by 844 with speech stubbed; picking 110 St played only its three steps"],"evidence_class":"observed","next_action":"Owner reviews the ask-where-you're-going flow; then brief the walk-builder and notice-walk-views sessions","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0103","timestamp":"2026-11-28T19:10:16Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"4dd6b2376b07c35eed552802e221b9469da0edf104d546bec0ac3e6f191616c4","request_id":"85376cadc8284e33875306d2c066bbd1","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0103"} -->
+
+Completed:
+- The prototype asks where the rider is going after a notice's overview, for the 1 train skip and the 161 St elevators
+
+Evidence:
+- Stepped through both notices at 390 by 844 with speech stubbed; picking 110 St played only its three steps
+
+Decisions:
+- no new decisions
+
+Changed:
+- docs/design/hybrid-walk-preview.html
+
+Blocked/uncertain:
+- none
+
+Next:
+- Owner reviews the ask-where-you're-going flow; then brief the walk-builder and notice-walk-views sessions
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
