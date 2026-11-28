@@ -1,24 +1,26 @@
 /**
- * Builds src/features/transit/elevatorCorners.json: the street corner of every elevator entrance in
- * public/transit/subway.json ("Jerome Av" and "East 170 St", NE corner), so an elevator walk can say which
- * entrance to use by corner and street, on the phone and on the server alike (owner, 2026-11-28). The corners come
+ * Builds src/features/transit/entranceCorners.json: the street corner of every elevator entrance in
+ * public/transit/subway.json ("Jerome Av" and "East 170 St", NE corner), and of every entrance at a station with an
+ * escalator, so an outage walk can say which entrance to use by corner and street, on the phone and on the server
+ * alike (owner, 2026-11-28). Escalator stations are those with an escalator entrance in our data or an MTA
+ * escalator in public/transit/equipment.json. The corners come
  * from the city's street centerline table (server/features/agent/data/corners.json, scripts/build-corners.ts): the
  * nearest place within 60 m where two named streets meet, the station's own street first. The corner is named by
  * the two streets' own directions there; where that leaves it between two compass corners, only the streets are
  * kept. An entrance with no crossing that close is left out, and the walk then names no corner rather than guess.
  *
- *   npx tsx scripts/build-elevator-corners.ts
+ *   npx tsx scripts/build-entrance-corners.ts
  *
  * Output: { "<lon>,<lat>": { streets: [a, b], corner: "NE" | null } }, keyed by the entrance's own coordinates.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { metres, type Pt } from "../src/lib/map/mapRead";
 
-const OUT = "src/features/transit/elevatorCorners.json";
+const OUT = "src/features/transit/entranceCorners.json";
 const NEAR_M = 60;
 
 type Table = Record<string, { names: string[]; nodes: number[][] }>;
-type Entrances = { entrances: { features: Array<{ properties: { kind: string; name?: string }; geometry: { coordinates: Pt } }> } };
+type Entrances = { entrances: { features: Array<{ properties: { id: string; kind: string; name?: string }; geometry: { coordinates: Pt } }> } };
 
 const ABBR: Record<string, string> = { CONC: "Concourse", AVE: "Av", ST: "St", BLVD: "Blvd", PL: "Pl", PKWY: "Pkwy", RD: "Rd", SQ: "Sq", DR: "Dr", E: "East", W: "West", N: "North", S: "South", EXPY: "Expy", HWY: "Hwy", TPKE: "Tpke", CT: "Ct", LN: "Ln", TER: "Ter" };
 /** "E 170 ST" → "East 170 St", "JEROME AVE" → "Jerome Av", as the MTA writes streets. */
@@ -56,8 +58,13 @@ function main() {
   const sys = JSON.parse(readFileSync("public/transit/subway.json", "utf8")) as Entrances;
   const out: Record<string, { streets: [string, string]; corner: string | null }> = {};
   let none = 0, noCorner = 0;
+  const ids = (f: { properties: { id: string } }) => String(f.properties.id).split(/;\s*/);
+  // Stations with an escalator: ours, and the MTA's (its escalators are often listed under the street entrance's stair).
+  const units = (JSON.parse(readFileSync("public/transit/equipment.json", "utf8")) as { units: Array<{ type: string; stops: string[] }> }).units;
+  const escalatorStops = new Set([...sys.entrances.features.filter((f) => /escalator/i.test(f.properties.kind)).flatMap(ids), ...units.filter((u) => u.type === "ES").flatMap((u) => u.stops)]);
   for (const f of sys.entrances.features) {
-    if (!/elevator/i.test(f.properties.kind)) continue;
+    const way = /elevator/i.test(f.properties.kind) || (/stair|escalator|ramp/i.test(f.properties.kind) && ids(f).some((id) => escalatorStops.has(id)));
+    if (!way) continue;
     const at = f.geometry.coordinates;
     const station = words(f.properties.name ?? "");
     let best: { node: Pt; idx: number[]; t: Table[string]; d: number; score: number } | null = null;
@@ -103,7 +110,7 @@ function main() {
     out[`${at[0]},${at[1]}`] = { streets, corner };
   }
   writeFileSync(OUT, `${JSON.stringify(out, null, 0).replace(/},"/g, '},\n"')}\n`);
-  console.log(`${OUT}: ${Object.keys(out).length} elevator entrances by a street corner (${noCorner} without a clear corner), ${none} with no corner within ${NEAR_M} m`);
+  console.log(`${OUT}: ${Object.keys(out).length} entrances by a street corner (${noCorner} without a clear corner), ${none} with no corner within ${NEAR_M} m`);
 }
 
-if (process.argv[1]?.endsWith("build-elevator-corners.ts")) main();
+if (process.argv[1]?.endsWith("build-entrance-corners.ts")) main();

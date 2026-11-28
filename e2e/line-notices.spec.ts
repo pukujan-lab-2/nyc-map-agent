@@ -77,7 +77,8 @@ test("escalators out at one station are one card, and the Lines list counts what
   const card = sheet.locator("[data-notice]", { hasText: "2 escalators out at 34 St-Penn Station" });
   await card.scrollIntoViewIfNeeded();
   await card.click();
-  await expect(card).toContainText("mezzanine to 7 Av & 34 St (NE corner), both ways");
+  // Opened, the card is a walk: what is out, then where the rider is going.
+  await expect(sheet.getByTestId("outage-step").first()).toContainText("Two escalators are out at 34 St-Penn Station.");
 });
 
 // Plan step 6: an elevator outage opens as a walk. 161 St-Yankee Stadium on 2026-11-27, both elevators out.
@@ -111,10 +112,9 @@ for (const size of SIZES) {
     const walk = panel.getByTestId("outage-walk");
     await expect(walk).toBeVisible();
     const steps = walk.getByTestId("outage-step");
-    // What is broken and where, then the stairs, then the step-free way: the first journey the MTA gives.
+    // What is broken and where, then the first question.
     await expect(steps.nth(0)).toContainText("Two elevators are out at 161 St-Yankee Stadium. The street elevator, at the northeast corner of 161 St and River Av,");
-    await expect(steps.nth(1)).toHaveText("If you can use the stairs, nothing changes for you.");
-    await expect(steps.nth(2)).toHaveText("If you need an elevator, here is the MTA's step-free way around it.");
+    await expect(steps.nth(1)).toHaveText("Do you need an elevator?");
     // The tap started it, in full words, and the map went in close on the broken elevator.
     await expect(walk).toHaveAttribute("data-step", "0");
     // The voice gets a sentence at a time; this one never ends, so only the first is asked for.
@@ -123,16 +123,75 @@ for (const size of SIZES) {
     await expect.poll(zoom, { timeout: slow(5_000) }).toBeGreaterThan(14);
     await expectLayout(page);
 
-    // Heading for the B or D: that journey plays from the top, and names the elevator to use at Tremont Av.
-    await walk.getByTestId("outage-journey").getByRole("button", { name: "To the B or D" }).click();
-    await expect(steps.nth(3)).toHaveText("Step-free from the street to the B or D: the street elevator is out, so you can't get down to the trains here. Walk east along 161 St to Grand Concourse.");
-    await expect(steps.last()).toHaveText("Take a Riverdale-bound Bx1 or a Kingsbridge Heights-bound Bx2 to Tremont Av, where the B and D stop. There, use the elevator at East Tremont Av and Grand Concourse.");
+    // The answers show once it has asked (here the voice holds, so Stop first).
+    await walk.getByRole("button", { name: "Stop", exact: true }).click();
+    const ways = walk.getByTestId("outage-journey");
+    await expect(ways.getByRole("button")).toHaveText(["I need step-free", "Stairs are fine"]);
+    await ways.getByRole("button", { name: "I need step-free" }).click();
+    await expect(steps).toHaveText(["Where are you going, step-free?"]);
+    await expect(ways.getByRole("button")).toHaveText(["To the street", "To the B or D", "To the 4", "To Manhattan", "Stairs are fine"]);
+    // Heading for the B or D: only that way plays, and names the elevator to use at Tremont Av.
+    await ways.getByRole("button", { name: "To the B or D" }).click();
+    await expect(steps.nth(0)).toHaveText("If you need an elevator, here is the MTA's step-free way around it.");
+    await expect(steps.nth(1)).toHaveText("Step-free from the street to the B or D: the street elevator is out, so you can't get down to the trains here. Walk east along 161 St to Grand Concourse.");
+    await expect(steps.nth(2)).toHaveText("Take a Riverdale-bound Bx1 or a Kingsbridge Heights-bound Bx2 to Tremont Av, where the B and D stop. There, use the elevator at East Tremont Av and Grand Concourse.");
+    await expect(steps.last()).toHaveText("Anywhere else?");
     await expect(walk).toHaveAttribute("data-step", "0");
     await walk.getByRole("button", { name: "Stop", exact: true }).click();
     await expect(walk).not.toHaveAttribute("data-step");
     // The MTA's own words sit behind (i).
     await walk.getByRole("button", { name: "The MTA's words" }).click();
     await expect(walk.getByTestId("outage-mta")).toContainText("Take a Woodlawn-bound 4 to 170 St.");
+    await expectLayout(page);
+  });
+}
+
+// An escalator out at 125 St on the 1 (2026-11-28): what is out, then "Where are you going?", then the other ways.
+const ESC = JSON.parse(readFileSync(new URL("../src/features/transit/escalatorWalk.fixtures.json", import.meta.url), "utf8")) as { current: Array<Record<string, string>>; equipment: Array<Record<string, string>> };
+for (const size of SIZES) {
+  test(`an escalator outage names the other ways in and out by corner at ${size.width}×${size.height}`, async ({ page }) => {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    // A voice that records what it is asked to say and never finishes, so the walk holds on the step it is on.
+    await page.addInitScript(() => {
+      const said: string[] = [];
+      Object.assign(window, { __said: said });
+      Object.defineProperty(window, "speechSynthesis", { configurable: true, value: {
+        speaking: false, paused: false, pending: false, getVoices: () => [], addEventListener: () => undefined, removeEventListener: () => undefined,
+        speak: (u: SpeechSynthesisUtterance) => said.push(u.text), cancel: () => undefined, pause: () => undefined, resume: () => undefined,
+      } });
+    });
+    await mockNetwork(page);
+    const body = JSON.parse(liveNow()) as { alerts: { outages: unknown[] } };
+    body.alerts.outages = slimOutages(ESC.current, ESC.equipment).filter((o) => o.id === "ES102");
+    await page.route("**/api/transit-live*", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(body) }));
+    await page.route("**/api/transit", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ bus: false }) }));
+    await page.goto("/");
+    await page.getByRole("button", { name: "My train" }).click({ timeout: slow(15_000) });
+    await page.locator('[data-line="1"] button').first().click({ timeout: slow(15_000) });
+    const panel = page.getByTestId("line-panel");
+    await expect(panel).toBeVisible();
+    const notice = panel.locator("[data-notice]", { hasText: "Escalator out at 125 St" });
+    await notice.scrollIntoViewIfNeeded();
+    await notice.click();
+
+    const walk = panel.getByTestId("outage-walk");
+    const steps = walk.getByTestId("outage-step");
+    await expect(steps.nth(0)).toContainText("The escalator from the southwest corner of 125 St and Broadway to the mezzanine at 125 St is out.");
+    await expect(steps.nth(1)).toHaveText("Where are you going?");
+    await expect(walk).toHaveAttribute("data-step", "0");
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __said: string[] }).__said.join(" "))).toContain("The escalator from the southwest corner of 125th Street and Broadway");
+    const zoom = () => page.evaluate(() => (window as unknown as { __map: { getZoom(): number } }).__map.getZoom());
+    await expect.poll(zoom, { timeout: slow(5_000) }).toBeGreaterThan(14);
+    await expectLayout(page);
+
+    await walk.getByRole("button", { name: "Stop", exact: true }).click();
+    await walk.getByTestId("outage-journey").getByRole("button", { name: "Into the station" }).click();
+    await expect(steps).toHaveText([
+      "Use the escalator at the northwest corner of West 125 St and Old Broadway.",
+      "Or the stairs at West 125 St and Broadway.",
+      "Anywhere else?",
+    ]);
+    await expect(walk).toHaveAttribute("data-step", "0");
     await expectLayout(page);
   });
 }

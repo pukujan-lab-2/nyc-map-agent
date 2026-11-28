@@ -53,12 +53,10 @@ export function walkLines(a: Notice, sys: StaticSystem, lang: string): string[] 
   return [...out];
 }
 
-/** Elevator outages as notices, one per group the line panel shows (escalators have no walk). Pure. */
+/** Elevator and escalator outages as notices, one per group the line panel shows. Pure. */
 export function outageNotices(outages: Outage[], nowMs = Date.now()): Notice[] {
   const day = new Date(nowMs).toLocaleDateString("en-US", { timeZone: "America/New_York" });
-  return outageGroups(outages)
-    .filter((list) => list.some((o) => o.equipment === "Elevator"))
-    .map((list) => ({ id: `outage:${list.map((o) => o.id).join(",")}`, routes: [], outages: list, day }));
+  return outageGroups(outages).map((list) => ({ id: `outage:${list.map((o) => o.id).join(",")}`, routes: [], outages: list, day }));
 }
 
 /** Two copies of a notice with the same fingerprint make the same walks. Pure. */
