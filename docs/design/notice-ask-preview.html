@@ -807,14 +807,18 @@ function askFor(n) {
   if (n.kind === 'elev') {
     const e = elevator(period); const keys = Object.keys(e.J);
     const all = stepsFor(n, keys[0]);
-    return { overview: all.slice(0, 2), choices: (mode) => keys.map((k) => ({ key: k, label: e.J[k].label, steps: () => stepsFor(n, k).slice(2) })) };
+    // First: does the rider need an elevator? Stairs riders hear that nothing changes; step-free riders pick where they go.
+    return { overview: all.slice(0, 1), choices: (mode) => mode === 'sf'
+      ? [...keys.map((k) => ({ key: k, label: e.J[k].label, steps: () => stepsFor(n, k).slice(2) })), { key: 'stairs', label: 'Stairs are fine', steps: () => [all[1]] }]
+      : [{ key: 'sf', label: 'I need step-free', flip: 'sf' }, { key: 'stairs', label: 'Stairs are fine', steps: () => [all[1]] }],
+      question: (mode) => mode === 'sf' ? 'Where are you going, step-free?' : 'Do you need an elevator?', start: 'need' };
   }
   if (n.walk && n.stops?.length) {
     const overview = n.walk(null, 'off');
     return { overview, choices: (mode) => [
       ...n.stops.map((id) => ({ key: `${id}|${mode}`, label: nm(id), steps: () => n.walk(id, mode).slice(1, 4) })),
-      { key: 'flip', label: mode === 'off' ? 'Leaving from one of these' : 'Going to one of these', flip: true },
-    ] };
+      { key: 'flip', label: mode === 'off' ? 'Leaving from one of these' : 'Going to one of these', flip: mode === 'off' ? 'on' : 'off' },
+    ], question: (mode) => mode === 'on' ? 'Which stop are you leaving from?' : 'Where are you going?', start: 'off' };
   }
   return { overview: n.steps ? n.steps() : stepsFor(n), choices: null };
 }
@@ -822,9 +826,9 @@ function openNotice(n) {
   view = { kind: 'notice', n };
   document.getElementById('sheet').classList.add('small');
   const A = askFor(n);
-  ask = { n, A, mode: 'off', heard: new Set(), picked: null };
+  ask = { n, A, mode: A.start ?? 'off', heard: new Set(), picked: null };
   const last = A.overview[A.overview.length - 1] ?? {};
-  ask.step = { ask: true, say: 'Where are you going?', fit: last.fit, skip: last.skip, sides: last.sides, lanes: last.lanes, near: last.near, zoom: last.zoom, entrances: last.entrances };
+  ask.step = { ask: true, say: A.question ? A.question(ask.mode) : 'Where are you going?', fit: last.fit, skip: last.skip, sides: last.sides, lanes: last.lanes, near: last.near, zoom: last.zoom, entrances: last.entrances };
   player.steps = A.choices ? [...A.overview, ask.step] : [...A.overview];
   ask.at = A.overview.length;
   body.innerHTML = `
@@ -841,7 +845,7 @@ function openNotice(n) {
   player.playing = true; show(0, true);
 }
 function pickChoice(c) {
-  if (c.flip) { ask.mode = ask.mode === 'off' ? 'on' : 'off'; ask.step.say = ask.mode === 'on' ? 'Which stop are you leaving from?' : 'Where are you going?'; show(ask.at, true); return; }
+  if (c.flip) { ask.mode = c.flip; ask.picked = null; ask.step.say = ask.A.question(ask.mode); player.steps = [...ask.A.overview, ask.step]; show(ask.at, true); return; }
   ask.picked = c.key;
   player.steps = [...ask.A.overview, ask.step, ...c.steps()];
   player.playing = true; show(ask.at + 1, true);
