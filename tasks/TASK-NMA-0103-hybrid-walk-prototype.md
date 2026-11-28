@@ -212,6 +212,29 @@ Blocked/uncertain:
 Next:
 - Owner reviews notice-ask-preview
 
+### 2026-11-28 20:29:55 UTC — agent:claude-code/bf69a9d6-00a8-40c8-a53f-fa55af80f5e6
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/bf69a9d6-00a8-40c8-a53f-fa55af80f5e6","blocked":[],"changed":["docs/design/notice-ask-preview.html"],"completed":["The elevator notice asks Do you need an elevator first, then Where are you going step-free"],"decisions":["no new decisions"],"evidence":["Checked at 390 by 844 with speech stubbed on the 161 St elevator notice"],"evidence_class":"observed","next_action":"Sessions build the approved notice flow, escalator walks and the hybrid trip walk","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0103","timestamp":"2026-11-28T20:29:55Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"512e474f43b1861b0a9e5e73406cfcfd8bb0da0346c82ec45fdc50011c6eb74b","request_id":"781b92fa12fe4699855b6f9c0814a345","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0103"} -->
+
+Completed:
+- The elevator notice asks Do you need an elevator first, then Where are you going step-free
+
+Evidence:
+- Checked at 390 by 844 with speech stubbed on the 161 St elevator notice
+
+Decisions:
+- no new decisions
+
+Changed:
+- docs/design/notice-ask-preview.html
+
+Blocked/uncertain:
+- none
+
+Next:
+- Sessions build the approved notice flow, escalator walks and the hybrid trip walk
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
