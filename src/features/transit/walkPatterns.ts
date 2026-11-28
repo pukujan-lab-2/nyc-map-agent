@@ -78,6 +78,8 @@ export const PATTERNS = {
   "reroute.on": "Getting on at {you}: {line} trains don't run there. The nearest stop with trains is {near}.",
   "sections.change": "To ride past {at}, change trains there.",
   "shortTurn.wait": "If your train ends at {station}, wait there for the next {line}.",
+  "skip.at": "{trains} don't stop at {station}.",
+  "skip.atSome": "Some {trains} don't stop at {station}.",
   "entrance.gap": "Our map can't show which entrance is closed, so follow the signs at the station.",
 
   // The MTA's own advice, one action a step.
@@ -98,14 +100,17 @@ export const PATTERNS = {
   "advice.bus": "Take the {bus} bus.",
   "advice.busAt": "Take the {bus} bus from {corner}.",
   "advice.busUnknown": "Take the {bus} bus. The notice does not say where it stops.",
+  "advice.busTo": "Take the {bus} bus to {to}. The notice does not say where it stops.",
+  "advice.busToAt": "Take the {bus} bus from {corner} to {to}.",
   "advice.shuttle": "Take the free shuttle bus.",
   "advice.shuttleAt": "Take the free shuttle bus from {corner}.",
   "transfer.at": "You can change between {trains} at {stations}.",
   "transfer.any": "You can change trains at {stations}.",
   "transfer.bus": "You can change between the trains and the shuttle bus at {stations}.",
 
-  // When it applies.
+  // When it applies. A note's own dates go before its change.
   when: "When: {period}.",
+  "note.period": "{period}:",
   // A notice our rules could not read: its own headline.
   "mta.headline": "{text}",
 } as const;

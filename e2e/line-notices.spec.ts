@@ -238,6 +238,9 @@ for (const size of SIZES) {
     // Step one says what changes and who it does not touch; then only the rider's own case, one action a step.
     await expect(panel.getByTestId("notice-step")).toHaveText([
       "Downtown 2 trains skip Christopher Street-Stonewall and Houston Street. Uptown 2 trains still stop there. If you aren't getting on or off at Christopher Street-Stonewall or Houston Street, nothing changes for you.",
+      // One step per skipped station, the map close on each (owner, 2026-11-28).
+      "Downtown 2 trains don't stop at Christopher Street-Stonewall.",
+      "Downtown 2 trains don't stop at Houston Street.",
       "Getting off at Christopher Street-Stonewall: your train won't stop there. Stay on to Canal Street.",
       "There, change to an uptown 1.",
       "Ride it to Christopher Street-Stonewall.",
@@ -256,9 +259,9 @@ for (const size of SIZES) {
     await trip.getByRole("button", { name: "Houston Street", exact: true }).click();
     await trip.getByRole("button", { name: "Getting on at Houston Street" }).click();
     await expect(trip.getByRole("button", { name: "Getting on at Houston Street" })).toHaveAttribute("aria-pressed", "true");
-    await expect(panel.getByTestId("notice-step").nth(1)).toHaveText("Getting on at Houston Street: board an uptown 2 and ride to 14 Street.");
-    await expect(panel.getByTestId("notice-step").nth(2)).toHaveText("There, change to a downtown 1.");
-    await expect(panel.getByTestId("notice-step")).toHaveCount(3);
+    await expect(panel.getByTestId("notice-step").nth(3)).toHaveText("Getting on at Houston Street: board an uptown 2 and ride to 14 Street.");
+    await expect(panel.getByTestId("notice-step").nth(4)).toHaveText("There, change to a downtown 1.");
+    await expect(panel.getByTestId("notice-step")).toHaveCount(5);
     // The MTA's own words sit behind (i); there is no Full notice button.
     await expect(walk.getByRole("button", { name: "Full notice" })).toHaveCount(0);
     await walk.getByRole("button", { name: "The MTA's words" }).click();
@@ -266,6 +269,108 @@ for (const size of SIZES) {
     await expectLayout(page);
   });
 }
+
+// Owner, 2026-11-28, on "Downtown 1 skips 125 St": the map showed the whole stretch at once. As the walk plays, the
+// map flies to each skipped station while its step is said, close enough to read, then back out to the stretch.
+for (const size of SIZES) {
+  test(`a skip walk flies to each skipped station, then back out, at ${size.width}×${size.height}`, async ({ page }) => {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    // A voice that holds each line until the test lets it end, so each step can be checked while it is said.
+    await page.addInitScript(() => {
+      const said: string[] = [];
+      let current: SpeechSynthesisUtterance | null = null;
+      Object.assign(window, { __said: said, __endLine: () => { const u = current; current = null; u?.onend?.(new Event("end") as SpeechSynthesisEvent); u?.dispatchEvent(new Event("end")); } });
+      Object.defineProperty(window, "speechSynthesis", { configurable: true, value: {
+        speaking: false, paused: false, pending: false, getVoices: () => [], addEventListener: () => undefined, removeEventListener: () => undefined,
+        speak: (u: SpeechSynthesisUtterance) => { said.push(u.text); current = u; }, cancel: () => { current = null; }, pause: () => undefined, resume: () => undefined,
+      } });
+    });
+    await mockNetwork(page);
+    const body = JSON.parse(liveNow()) as { alerts: { alerts: unknown[] } };
+    const names = ["Christopher St-Stonewall", "Houston St"];
+    body.alerts.alerts.push({
+      id: "lmm:planned_work:e2e-fly", kind: "planned", type: "Planned - Stops Skipped", reroute: true, agency: "MTASBWY", routes: ["2"], stops: ["133S", "134S"],
+      text: "In Manhattan, downtown [2] skips Christopher St-Stonewall and Houston St", description: "",
+      changes: [{ alertId: "lmm:planned_work:e2e-fly", route: "2", kind: "skip", names, toward: "Downtown", notice: "Skipped Downtown-bound" }], skipNames: names,
+    });
+    await page.route("**/api/transit-live*", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(body) }));
+    await page.route("**/api/transit", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ bus: false }) }));
+    await page.goto("/");
+    await page.getByRole("button", { name: "My train" }).click({ timeout: slow(15_000) });
+    await page.getByRole("button", { name: /^7 Avenue Express/ }).first().click({ timeout: slow(15_000) });
+    const panel = page.getByTestId("line-panel");
+    const notice = panel.locator("[data-notice]", { hasText: "skips" });
+    await notice.scrollIntoViewIfNeeded();
+    await notice.click();
+    const walk = panel.getByTestId("notice-walk");
+    await expect(walk).toHaveAttribute("data-step", "0");
+    const cam = () => page.evaluate(() => {
+      const m = (window as unknown as { __map: { getCenter(): { lng: number; lat: number }; getZoom(): number; isMoving(): boolean } }).__map;
+      return { lon: m.getCenter().lng, lat: m.getCenter().lat, zoom: m.getZoom(), moving: m.isMoving() };
+    });
+    const stationAt = (id: string) => page.evaluate(async (sid) => {
+      const sys = (await (await fetch("/transit/subway.json")).json()) as { stations: { features: Array<{ properties: { id: string }; geometry: { coordinates: [number, number] } }> } };
+      return sys.stations.features.find((f) => f.properties.id === sid)!.geometry.coordinates;
+    }, id);
+    // The voice says a step a sentence at a time: end lines until the walk moves on.
+    const next = async () => {
+      const from = await walk.getAttribute("data-step");
+      await expect.poll(async () => { await page.evaluate(() => (window as unknown as { __endLine: () => void }).__endLine()); return walk.getAttribute("data-step"); }, { timeout: slow(10_000) }).not.toBe(from);
+    };
+    // Step one, the whole stretch: wide enough to hold both skipped stations.
+    await expect.poll(async () => (await cam()).moving, { timeout: slow(10_000) }).toBe(false);
+    const wide = (await cam()).zoom;
+    for (const [i, id] of [[1, "133"], [2, "134"]] as const) {
+      await next();
+      await expect(walk).toHaveAttribute("data-step", String(i));
+      await expect(walk.getByTestId("notice-step").nth(i)).toHaveClass(/font-semibold/);
+      const at = await stationAt(id);
+      // Close on that station while its step is said: zoomed in past the stretch's frame, and on screen clear of the panel.
+      await expect.poll(async () => { const c = await cam(); return !c.moving && c.zoom >= 15; }, { timeout: slow(10_000) }).toBe(true);
+      expect((await cam()).zoom).toBeGreaterThan(wide);
+      await expectLayout(page, { focus: at });
+    }
+    // The rider's own steps, then the end: the camera comes back out to the stretch.
+    for (let i = 3; i <= 6; i++) await next();
+    await expect(walk).not.toHaveAttribute("data-step");
+    await expect.poll(async () => { const c = await cam(); return !c.moving && c.zoom < 15; }, { timeout: slow(10_000) }).toBe(true);
+    await expectLayout(page);
+  });
+}
+
+test("with reduced motion, a skip walk's camera jumps to each station instead of flying", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.addInitScript(() => {
+    let current: SpeechSynthesisUtterance | null = null;
+    Object.assign(window, { __said: [], __endLine: () => { const u = current; current = null; u?.onend?.(new Event("end") as SpeechSynthesisEvent); u?.dispatchEvent(new Event("end")); } });
+    Object.defineProperty(window, "speechSynthesis", { configurable: true, value: {
+      speaking: false, paused: false, pending: false, getVoices: () => [], addEventListener: () => undefined, removeEventListener: () => undefined,
+      speak: (u: SpeechSynthesisUtterance) => { current = u; }, cancel: () => { current = null; }, pause: () => undefined, resume: () => undefined,
+    } });
+  });
+  await mockNetwork(page);
+  const body = JSON.parse(liveNow()) as { alerts: { alerts: unknown[] } };
+  const names = ["Christopher St-Stonewall", "Houston St"];
+  body.alerts.alerts.push({
+    id: "lmm:planned_work:e2e-jump", kind: "planned", type: "Planned - Stops Skipped", reroute: true, agency: "MTASBWY", routes: ["2"], stops: ["133S", "134S"],
+    text: "In Manhattan, downtown [2] skips Christopher St-Stonewall and Houston St", description: "",
+    changes: [{ alertId: "lmm:planned_work:e2e-jump", route: "2", kind: "skip", names, toward: "Downtown", notice: "Skipped Downtown-bound" }], skipNames: names,
+  });
+  await page.route("**/api/transit-live*", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(body) }));
+  await page.route("**/api/transit", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ bus: false }) }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "My train" }).click({ timeout: slow(15_000) });
+  await page.getByRole("button", { name: /^7 Avenue Express/ }).first().click({ timeout: slow(15_000) });
+  const panel = page.getByTestId("line-panel");
+  await panel.locator("[data-notice]", { hasText: "skips" }).click();
+  const walk = panel.getByTestId("notice-walk");
+  await expect(walk).toHaveAttribute("data-step", "0");
+  await expect.poll(async () => { await page.evaluate(() => (window as unknown as { __endLine: () => void }).__endLine()); return walk.getAttribute("data-step"); }, { timeout: slow(10_000) }).toBe("1");
+  // No flight: the map is already there and still the moment the step's frame lands.
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __map: { getZoom(): number } }).__map.getZoom()), { timeout: slow(3_000) }).toBeGreaterThanOrEqual(15);
+  expect(await page.evaluate(() => (window as unknown as { __map: { isMoving(): boolean } }).__map.isMoving())).toBe(false);
+});
 
 // Owner, 2026-11-14: a notice about arrival times said only "What's happening? Technical issue" and the dates,
 // "it doesn't say the other part, what train is it, what's affected". The card and the voice say all of it (#198),

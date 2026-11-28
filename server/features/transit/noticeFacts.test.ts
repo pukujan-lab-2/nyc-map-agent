@@ -56,6 +56,25 @@ describe("notice facts over the 2026-11-27 snapshot", () => {
 });
 
 describe("notice facts from real notices", () => {
+  it("keeps a note's extra weekend skips apart, with the note's own dates (alert 35124)", () => {
+    const f = facts(35124);
+    const [today, note] = f.changes;
+    expect(today).toMatchObject({ kind: "skip", line: "1", toward: "downtown", stations: [{ id: "116" }] });
+    expect(today.note).toBeUndefined();
+    expect(note).toMatchObject({ kind: "skip", note: true, period: "Dec 4 - 7, Dec 11 - 14, and Dec 18 - 21, Fri 11:45 PM to Mon 5:00 AM" });
+    expect(note.kind === "skip" && ids(note.stations)).toEqual(["116", "117", "118", "119"]);
+  });
+
+  it("reads \"take the [1] 116 St-Columbia University and transfer\" with no \"to\" (alert 35124)", () => {
+    const f = facts(35124);
+    const to = f.advice.find((a) => a.case === "to")!;
+    expect(to.take).toEqual({ lines: [{ line: "1", toward: null }], to: [{ name: "116 St-Columbia University", id: "117" }] });
+    expect(to.transfer?.lines).toEqual([{ line: null, toward: "uptown" }]);
+    const from = f.advice.find((a) => a.case === "from")!;
+    expect(from.take).toEqual({ lines: [{ line: "1", toward: "uptown" }], to: [{ name: "168 St-Washington Hts", id: "112" }] });
+    expect(from.transfer?.lines).toEqual([{ line: null, toward: "downtown" }]);
+  });
+
   it("keeps the 7's weekend skip of 74 St-Broadway with both weekends", () => {
     const f = facts(36304);
     const skip = first(f, "skip");
