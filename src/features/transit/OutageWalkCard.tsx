@@ -39,10 +39,11 @@ export default function OutageWalkCard({ outages, sys, auto }: { outages: Outage
   const replay = useRef(false);
   useEffect(() => { if (replay.current && said.ready && clips.ready) { replay.current = false; walk.play(); } }, [plan, said.ready, clips.ready]); // eslint-disable-line react-hooks/exhaustive-deps
   // The map follows the walk: the step being said, and the whole detour before and after.
-  const map: StepMap | null = walk.step === null ? plan?.overview ?? null : english[walk.step]?.map ?? null;
+  const now = walk.step === null ? null : english[walk.step] ?? null;
+  const map: StepMap | null = now?.map ?? plan?.overview ?? null;
   useEffect(() => {
-    setWalkFocus(map ? { ids: map.stations, corners: [], bus: (map.bus ?? []).map((b) => b.route), map } : null);
-  }, [map]);
+    setWalkFocus(map ? { ids: map.stations, corners: [], bus: (map.bus ?? []).map((b) => b.route), map, ...(now?.entrance ? { entrance: now.entrance } : {}) } : null);
+  }, [map, now]);
   useEffect(() => () => setWalkFocus(null), []);
   const [info, setInfo] = useState(false);
   if (!plan) return null;

@@ -20,7 +20,7 @@ import type { StaticSystem } from "./model";
 type WalkSystem = Pick<StaticSystem, "stations" | "entrances">;
 
 /** An elevator entrance in public/transit/subway.json. */
-interface ElevatorEntrance { stationId: string; name: string; at: Pt }
+interface ElevatorEntrance { stationId: string; name: string; at: Pt; /** Its place in `entrances.features`. */ index: number }
 
 /** The MTA's street corner: streets as written, corner "NE" / "NW" / "SE" / "SW". */
 interface MtaCorner { streets: string[]; corner: string }
@@ -46,7 +46,8 @@ export interface StationRef { name: string; lines: string[]; match: StationMatch
 /** Each leg keeps the MTA clause it came from, for the (i) and for checking. */
 export type Leg =
   | { kind: "ride"; lines: string[]; toward: string | null; from: StationRef | null; to: StationRef | null; text: string }
-  | { kind: "bus"; routes: string[]; toward: string | null; from: string | null; to: string | null; stations: StationRef[]; text: string }
+  /** `towards`: each route's own direction, as the MTA wrote it ("Riverdale-bound Bx1 or Kingsbridge Heights-bound Bx2"). */
+  | { kind: "bus"; routes: string[]; toward: string | null; towards: Array<string | null>; from: string | null; to: string | null; stations: StationRef[]; text: string }
   | { kind: "walk"; to: string | null; station: StationRef | null; text: string }
   | { kind: "transfer"; at: StationRef[]; text: string }
   | { kind: "elevator"; text: string }
@@ -146,11 +147,11 @@ function metres(a: Pt, b: Pt): number {
 function elevatorsOf(sys: WalkSystem, stopIds: string[]): ElevatorEntrance[] {
   const want = new Set(stopIds);
   const out: ElevatorEntrance[] = [];
-  for (const f of sys.entrances?.features ?? []) {
-    if (!/elevator/i.test(f.properties.kind)) continue;
+  (sys.entrances?.features ?? []).forEach((f, index) => {
+    if (!/elevator/i.test(f.properties.kind)) return;
     const hit = parts(String(f.properties.id)).find((id) => want.has(id));
-    if (hit) out.push({ stationId: hit, name: String(f.properties.name ?? ""), at: f.geometry.coordinates as Pt });
-  }
+    if (hit) out.push({ stationId: hit, name: String(f.properties.name ?? ""), at: f.geometry.coordinates as Pt, index });
+  });
   return out;
 }
 
@@ -375,6 +376,13 @@ function busLeg(sys: WalkSystem, c: string): Leg | null {
   const first = c.search(BUS);
   const lastRoute = [...c.matchAll(BUS)].pop()!;
   const before = c.slice(0, first).replace(/^.*?\b(?:take|board|transfer to|ride)\s+(?:a|an|the)?\s*/i, "").trim();
+  // Each route with the words just before it: "Riverdale-bound Bx1 or a Kingsbridge Heights-bound Bx2".
+  const found = [...c.matchAll(BUS)];
+  const towards = found.map((r, i) => {
+    const start = i ? (found[i - 1].index ?? 0) + found[i - 1][0].length : c.lastIndexOf(before, first);
+    const words = c.slice(start, r.index).replace(/^\s*(?:,|or|and)?\s*(?:an?\s+|the\s+)?/i, "").replace(/^.*?\b(?:take|board|transfer to|ride)\s+(?:an?|the)?\s*/i, "").trim();
+    return /-bound$|^(?:uptown|downtown|northbound|southbound|eastbound|westbound)$/i.test(words) ? words : null;
+  });
   let rest = c.slice((lastRoute.index ?? 0) + lastRoute[0].length).replace(/^\s*(?:bus(?:es)?|SBS)\b/i, "").trim();
   let from: string | null = null;
   const paren = /^\(([^)]+)\)\s*/.exec(rest);
@@ -392,7 +400,7 @@ function busLeg(sys: WalkSystem, c: string): Leg | null {
     if (s) stations.push(s);
   }
   return {
-    kind: "bus", routes, toward: before ? before.replace(/\s+or$/i, "") : null, from,
+    kind: "bus", routes, toward: before ? before.replace(/\s+or$/i, "") : null, towards, from,
     to: to && /\bstation$/i.test(to) ? to.replace(/\s+station$/i, "") : to, stations, text: c,
   };
 }

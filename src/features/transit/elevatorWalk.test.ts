@@ -65,7 +65,7 @@ describe("161 St-Yankee Stadium", () => {
   it("EL131 is the street elevator at the NE corner of 161 St and River Av", () => {
     const w = walk("EL131");
     expect(w.where).toBe("street");
-    expect(w.entrance).toEqual({ status: "matched", by: "corner", entrance: { stationId: "D11", name: "161 St-Yankee Stadium", at: [-73.92564, 40.828] } });
+    expect(w.entrance).toMatchObject({ status: "matched", by: "corner", entrance: { stationId: "D11", name: "161 St-Yankee Stadium", at: [-73.92564, 40.828] } });
   });
 
   it("EL131's detour: to the B/D by bus to Tremont Av, to the Woodlawn-bound 4 by bus to 170 St, Fordham Rd or Mosholu Pkwy", () => {

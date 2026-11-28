@@ -112,21 +112,21 @@ for (const size of SIZES) {
     await expect(walk).toBeVisible();
     const steps = walk.getByTestId("outage-step");
     // What is broken and where, then the stairs, then the step-free way: the first journey the MTA gives.
-    await expect(steps.nth(0)).toContainText("The street elevator at the northeast corner of 161 St and River Ave is out.");
+    await expect(steps.nth(0)).toContainText("Two elevators are out at 161 St-Yankee Stadium. The street elevator, at the northeast corner of 161 St and River Av,");
     await expect(steps.nth(1)).toHaveText("If you can use the stairs, nothing changes for you.");
     await expect(steps.nth(2)).toHaveText("If you need an elevator, here is the MTA's step-free way around it.");
     // The tap started it, in full words, and the map went in close on the broken elevator.
     await expect(walk).toHaveAttribute("data-step", "0");
     // The voice gets a sentence at a time; this one never ends, so only the first is asked for.
-    await expect.poll(() => page.evaluate(() => (window as unknown as { __said: string[] }).__said.join(" "))).toContain("2 elevators are out at 161st Street, Yankee Stadium.");
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __said: string[] }).__said.join(" "))).toContain("Two elevators are out at 161st Street, Yankee Stadium.");
     const zoom = () => page.evaluate(() => (window as unknown as { __map: { getZoom(): number } }).__map.getZoom());
     await expect.poll(zoom, { timeout: slow(5_000) }).toBeGreaterThan(14);
     await expectLayout(page);
 
-    // Coming in on a 4 and heading for the B or D: that journey plays from the top.
-    await walk.getByTestId("outage-journey").selectOption({ label: "To the B/D, on the train" });
-    await expect(steps.nth(3)).toHaveText("On the train, take a Woodlawn-bound 4 to 170 Street.");
-    await expect(steps.last()).toHaveText("Tremont Avenue has an elevator.");
+    // Heading for the B or D: that journey plays from the top, and names the elevator to use at Tremont Av.
+    await walk.getByTestId("outage-journey").getByRole("button", { name: "To the B or D" }).click();
+    await expect(steps.nth(3)).toHaveText("Step-free from the street to the B or D: the street elevator is out, so you can't get down to the trains here. Walk east along 161 St to Grand Concourse.");
+    await expect(steps.last()).toHaveText("Take a Riverdale-bound Bx1 or a Kingsbridge Heights-bound Bx2 to Tremont Av, where the B and D stop. There, use the elevator at East Tremont Av and Grand Concourse.");
     await expect(walk).toHaveAttribute("data-step", "0");
     await walk.getByRole("button", { name: "Stop", exact: true }).click();
     await expect(walk).not.toHaveAttribute("data-step");
