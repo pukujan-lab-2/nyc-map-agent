@@ -57,6 +57,7 @@ Starting revision, material inputs/configuration, runtime, exact command or prom
 
 ## Checkpoint log
 
+- 2026-11-28: notice detours that leave the station play as trips too (`noticeTrip.ts`, `src/lib/store/tripWalk.ts`, `tripFromWalk.ts`), on branch feat/208-notice-trip-walk; the crossing sentence moved to `src/lib/transit/crossing.ts` so the phone uses it too.
 - 2026-11-28: built and checked locally (typecheck, lint, unit tests, the trip e2e specs at four sizes). Pull request next.
 
 ## Handoff

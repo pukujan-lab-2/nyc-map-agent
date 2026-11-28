@@ -7,7 +7,7 @@ import { distM } from "./transit";
  * here, so this feature does not import another. Without one (tests, no Bus Time key) the planner's own
  * stop position is used.
  */
-export interface BusStopSpot { name: string; lat: number; lon: number; routes: string[] }
+interface BusStopSpot { name: string; lat: number; lon: number; routes: string[] }
 type Finder = (lat: number, lon: number) => Promise<{ stops: BusStopSpot[] }>;
 let finder: Finder | null = null;
 

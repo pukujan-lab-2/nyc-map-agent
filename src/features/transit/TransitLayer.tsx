@@ -50,6 +50,7 @@ import { entranceLabels } from "./entranceLabels";
 import { readMap } from "@/lib/map/mapRead";
 import { showView } from "@/lib/map/viewChange";
 import { FollowCard, SkipDetails, StationDetails, stopName } from "./TransitCard";
+import { playNoticeTrip, type NoticeTripOpts, type NoticeTripStep } from "./noticeTrip";
 import { FollowMiniMap } from "./FollowMiniMap";
 import { busNextName } from "./followInfo";
 import { TransitStatusDetails } from "./TransitStatus";
@@ -523,6 +524,9 @@ export default function TransitLayer() {
   }, [map]);
 
   const statics = rail.map((s) => data[s]?.stat).filter((s): s is StaticSystem => Boolean(s));
+  // Handle for the browser tests (play a notice's alternative as a trip, src/features/transit/noticeTrip.ts) in dev and the e2e build only.
+  const subwaySys = statics.find((x) => x.system === "subway");
+  useEffect(() => { if ((import.meta.env.DEV || import.meta.env.VITE_E2E) && subwaySys) Object.assign(window, { __playNoticeTrip: (steps: NoticeTripStep[], opts?: Omit<NoticeTripOpts, "stops">) => playNoticeTrip(steps, subwaySys, opts) }); }, [subwaySys]);
   const staticKey = statics.map((s) => s.system).join(",");
   publishSubway(statics.find((s) => s.system === "subway") ?? null);
   // Raised subway track (viaducts, portal ramps, bridge decks) from the height profiles.

@@ -1,10 +1,13 @@
-import type { LngLatTuple } from "../../../src/features/agent/schema";
+type LngLatTuple = [number, number];
 
 /**
  * Where to cross for the bus (owner, 2026-11-28, from the hybrid walk prototype): from a station exit
  * to a bus stop, say which side of the street the stop is on and whether to cross for it. The street is
  * the one the bus runs on, taken from its route line beside the stop; the stop's name ("Jerome Av/Bedford
  * Park Blvd") names that street and the corner to cross at. Pure, so it is tested without the network.
+ *
+ * Shared by the trip planner (server/features/agent/otp.ts) and a notice detour played as a trip
+ * (src/features/transit/noticeTrip.ts).
  *
  * Buses in New York stop at the kerb on their right, so a stop drawn on the route line is taken to be on
  * the right of the way the bus goes.
@@ -48,13 +51,19 @@ function compass(v: Xy): string {
   return ["north", "east", "south", "west"][Math.round(deg / 90) % 4];
 }
 
+/** "BROADWAY/WHITNEY AV" → "Broadway/Whitney Av" (MTA bus stop names are upper case). */
+export function stopName(s: string): string {
+  if (s !== s.toUpperCase()) return s;
+  return s.toLowerCase().replace(/(^|[\s/(-])([a-z])/g, (_, p: string, c: string) => p + c.toUpperCase()).replace(/\b(\d+)(St|Nd|Rd|Th)\b/g, (_, n: string, x: string) => n + x.toLowerCase());
+}
+
 /** "Jerome Av/Bedford Park Blvd" → the street the stop is on, and the street it is at. */
 export function stopStreets(name: string): { on: string | null; at: string | null } {
   const [on, at] = name.split("/").map((s) => s.trim()).filter(Boolean);
   return { on: on ?? null, at: at ?? null };
 }
 
-export interface Crossing {
+interface Crossing {
   /** The stop is across the street from where you come up. Null: the exit's side is not known. */
   cross: boolean | null;
   /** The side of the street the stop is on. */
