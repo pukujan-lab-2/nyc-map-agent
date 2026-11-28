@@ -74,6 +74,29 @@ Blocked/uncertain:
 Next:
 - Wait for the owner to approve or change the prototype, then brief the notice-walk-views session to build the approved version
 
+### 2026-11-28 17:48:34 UTC — agent:claude-code/bf69a9d6-00a8-40c8-a53f-fa55af80f5e6
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/bf69a9d6-00a8-40c8-a53f-fa55af80f5e6","blocked":[],"changed":["docs/design/hybrid-walk-preview.html"],"completed":["Play now walks every step even when the voice never starts or fails"],"decisions":["no new decisions"],"evidence":["With the sound muted, Play moved from step 1 to step 2 on its own within 10 seconds"],"evidence_class":"observed","next_action":"Wait for the owner to approve or change the prototype, then brief the notice-walk-views session to build the approved version","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0103","timestamp":"2026-11-28T17:48:34Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"5c128ea936780e3b28b3aa8789fb19d258795713b85ac29a7fa441aa04656c88","request_id":"d3270a73db494573909c10a841cc0dfb","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0103"} -->
+
+Completed:
+- Play now walks every step even when the voice never starts or fails
+
+Evidence:
+- With the sound muted, Play moved from step 1 to step 2 on its own within 10 seconds
+
+Decisions:
+- no new decisions
+
+Changed:
+- docs/design/hybrid-walk-preview.html
+
+Blocked/uncertain:
+- none
+
+Next:
+- Wait for the owner to approve or change the prototype, then brief the notice-walk-views session to build the approved version
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
