@@ -18,7 +18,7 @@ async function ask(page: Page, text: string) {
 }
 
 for (const width of [390, 1280]) {
-  test(`trip preview keeps chat clear at ${width}px and starts only on Play`, async ({ page }) => {
+  test(`trip preview keeps chat clear at ${width}px and plays by itself`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await mockNetwork(page);
     await page.route("**/api/agent", (r) => r.fulfill({ contentType: "application/x-ndjson", body: stream([
@@ -29,19 +29,19 @@ for (const width of [390, 1280]) {
     await page.goto("/");
     await ask(page, "Plan a trip from Union Square to Grand Central");
     const preview = page.getByRole("region", { name: "Trip preview" });
-    await expect(preview).toBeVisible();
-    await expect(preview.getByLabel("Play preview", { exact: true })).toBeVisible();
+    await expect(preview).toBeVisible({ timeout: slow(10_000) });
+    // No Play, Pause or voice button: the walk plays by itself, with back and next arrows (owner, 2026-11-28).
+    await expect(preview.getByLabel("Play preview", { exact: true })).toHaveCount(0);
+    await expect(preview.getByLabel("Pause preview")).toHaveCount(0);
+    await expect(preview.getByLabel("Next step")).toBeVisible();
     // The card's first view is three things: where to, where you are now, and the bar (owner, 2026-11-12).
     await expect(preview.getByRole("button", { name: "Use this route", exact: true })).toHaveCount(0);
     await expect(preview.getByLabel("Preview progress")).toBeVisible();
     await expect(page.getByTestId("trip-caption")).not.toBeEmpty();
-    await preview.getByLabel("Play preview", { exact: true }).click();
-    await expect(preview.getByLabel("Pause preview")).toBeVisible();
     if (width < 640) await expect(preview).toHaveAttribute("data-level", "0");
-    // Paused, so the preview does not move on by itself between the taps (a slow machine was at step 4 by then).
-    await preview.getByLabel("Pause preview").click();
+    // At 2× each step lasts 20 s or more, so the walk does not move on by itself between the taps.
     await tripDetails(page);
-    const speed = preview.getByRole("button", { name: "5×", exact: true });
+    const speed = preview.getByRole("button", { name: "2×", exact: true });
     await speed.click();
     await expect(speed).toHaveAttribute("aria-pressed", "true");
     const step = async () => Number((await page.getByTestId("trip-step").textContent())?.split("/")[0]);

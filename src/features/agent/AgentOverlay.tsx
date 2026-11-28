@@ -1021,7 +1021,7 @@ export default function AgentOverlay() {
         {lost ? <Suspense fallback={null}><LostHelper ctx={lost} /></Suspense> : null}
         {trip && player.state.active && !answerOpen && !stationHelpVisible && !lost && !(panelUp && !panelContent.id.startsWith("agent:trip:")) ? <Suspense fallback={null}><TripPreview
           trip={trip} state={player.state} speed={player.state.speed}
-          onToggle={player.toggle} onSpeed={(s) => { setPrefSpeed(s); player.setSpeed(s); }}
+          onPlay={player.play} onSpeed={(s) => { setPrefSpeed(s); player.setSpeed(s); }}
           onBack={player.back} onNext={player.skip}
           onSeek={player.seek}
           onAlert={(route) => setSelectedLine(route)}

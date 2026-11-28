@@ -135,3 +135,66 @@ describe("OTP glue", () => {
     expect(trip.skips.map((s) => s.name)).toEqual(["52 St"]);
   });
 });
+
+// The hybrid walk prototype (owner, 2026-11-28): uptown 4 to Bedford Park Blvd, then the Bx95 shuttle up Jerome Av.
+describe("train, walk, bus", () => {
+  const bp: Station = { id: "405", complexId: "405", gtfsId: "405", name: "Bedford Park Blvd-Lehman College", routes: ["4"], structure: "Elevated", at: [-73.8901, 40.8734] };
+  const wl: Station = { id: "401", complexId: "401", gtfsId: "401", name: "Woodlawn", routes: ["4"], structure: "Elevated", at: [-73.8783, 40.8862] };
+  // The west stair is nearer the stop; the east one is the station's elevator.
+  const westStair = { complexId: "405", at: [-73.8903, 40.8735] as [number, number], type: "Stair", entry: true, exit: true };
+  const eastLift = { complexId: "405", at: [-73.8898, 40.8731] as [number, number], type: "Elevator", entry: true, exit: true };
+  const wlStair = { complexId: "401", at: [-73.8786, 40.8859] as [number, number], type: "Stair", entry: true, exit: true };
+  const src: StationEntrances = { stations: () => Promise.resolve([bp, wl]), entrances: (c) => Promise.resolve(c === "405" ? [westStair, eastLift] : [wlStair]) };
+  const st = pt("Bedford Park Blvd-Lehman College", -73.8901, 40.8734, true);
+  const stop = pt("JEROME AV/BEDFORD PARK BLVD", -73.89, 40.8737, true);
+  const end = pt("JEROME AV/BAINBRIDGE AV", -73.8785, 40.8866, true);
+  const bx95 = (a: ReturnType<typeof pt>, b: ReturnType<typeof pt>, s: string, e: string) => ({ ...ride("BX95", "BUS", a, b, s, e), headsign: "Woodlawn" });
+  const up: OtpItinerary = { start: t("10:00"), end: t("10:40"), duration: 2400, numberOfTransfers: 1, walkDistance: 300, legs: [
+    ride("4", "SUBWAY", pt("Burnside Av", -73.9076, 40.8534, true), st, "10:00", "10:10"),
+    walk(st, stop, "10:10", "10:13"),
+    bx95(stop, end, "10:15", "10:30"),
+    walk(end, pt("Destination", -73.879, 40.887), "10:30", "10:33"),
+  ] };
+  const o = { label: "Burnside Av", at: [-73.9076, 40.8534] as [number, number] }, d = { label: "Woodlawn", at: [-73.879, 40.887] as [number, number] };
+
+  it("comes up the stair nearest the bus stop, walks there on the street and says to cross Jerome Av", async () => {
+    const trip = await itineraryToTrip(up, o, d, src);
+    expect(trip.legs.map((l) => l.kind)).toEqual(["ride", "exit", "walk", "ride", "walk"]);
+    const exit = trip.legs[1];
+    expect(exit.kind === "exit" && [exit.portal.lon, exit.portal.lat]).toEqual(westStair.at);
+    const w = trip.legs[2];
+    expect(w.kind === "walk" && w.coords[0]).toEqual(westStair.at);
+    expect(w.label).toBe("Walk to the BX95 stop at Jerome Av/Bedford Park Blvd. Cross Jerome Av at Bedford Park Blvd. The BX95 stop is on the east side.");
+    // The way out to the bus is not the trip's exit advice; that is for the last ride.
+    expect(trip.exitAdvice).toBeNull();
+  });
+
+  it("with Elevators only, comes up the working elevator instead, on the stop's own side", async () => {
+    const access = { stations: [bp, wl], units: [], outages: [], notices: [], at: 1 };
+    const trip = await itineraryToTrip(up, o, d, src, { data: access, stepFree: true });
+    const exit = trip.legs.find((l) => l.kind === "exit");
+    expect(exit && exit.kind === "exit" && [exit.portal.lon, exit.portal.lat]).toEqual(eastLift.at);
+    expect(trip.legs.find((l) => l.kind === "walk")?.label).toMatch(/stop is on this side of Jerome Av, the east side\.$/);
+  });
+
+  it("off the bus, walks on the street to the station's nearest way in, then goes in", async () => {
+    const down: OtpItinerary = { ...up, legs: [
+      walk(pt("Origin", -73.879, 40.887), end, "10:00", "10:03"),
+      bx95(end, stop, "10:05", "10:20"),
+      walk(stop, st, "10:20", "10:23"),
+      ride("4", "SUBWAY", st, pt("Kingsbridge Rd", -73.8977, 40.8677, true), "10:25", "10:28"),
+    ] };
+    const trip = await itineraryToTrip(down, d, { label: "Kingsbridge Rd", at: [-73.8977, 40.8677] }, src);
+    expect(trip.legs.map((l) => l.kind)).toEqual(["walk", "ride", "walk", "enter", "ride"]);
+    const enter = trip.legs[3];
+    expect(enter.kind === "enter" && [enter.portal.lon, enter.portal.lat]).toEqual(westStair.at);
+    const w = trip.legs[2];
+    expect(w).toMatchObject({ kind: "walk", label: "Walk to Bedford Park Blvd-Lehman College" });
+    expect(w.kind === "walk" && w.coords.at(-1)).toEqual(westStair.at);
+  });
+
+  it("keeps a walk between two subway lines a transfer, with no way out", async () => {
+    const trip = await itineraryToTrip(subIt, { label: "A", at: [-73.882, 40.742] }, { label: "B", at: [-73.8197, 40.5833] }, noStations);
+    expect(trip.legs.filter((l) => l.kind === "exit")).toHaveLength(0);
+  });
+});

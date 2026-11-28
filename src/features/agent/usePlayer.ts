@@ -11,7 +11,7 @@ import { approachBearing } from "@/lib/map/walk";
 import { getStreetXray, setStreetXray } from "@/lib/transit/streetXray";
 import { setXray as setStationXray } from "@/lib/transit/stationXray";
 import { along, buildTimeline, calloutInfoAt, cumulative, depthAt, moveAt, poseAt, waitAt, wallSeconds, type InsideWalk, type Segment } from "./flythrough";
-import { blendCam, EYE_BLEND_S, eyeRig, usesEye, type Cam } from "./tripCamera";
+import { blendCam, EYE_BLEND_S, eyeRig, hybridView, type Cam } from "./tripCamera";
 import { initialPlayback, isActive, playback, type Playback } from "./playback";
 import type { PlaybackSpeed, Trip } from "./schema";
 import { setMarker, setPreviewDim, setTripBus, setXray } from "./tripLayer";
@@ -60,12 +60,18 @@ const UNDERGROUND_M = -12;
 /**
  * Ride the marker with a follow camera (Chase, Side, Overhead, Street), the same
  * rig a followed train uses (src/lib/transit/follow.ts). Your own zoom stays on top.
+ * `blend`: the pose the Auto view is easing from as it leaves the rider's eyes, and how far through (0..1).
  */
-function rideAlong(map: MapLibreMap, mode: FollowMode, at: [number, number], bearing: number, z: number, zoom: ZoomKeeper) {
-  const { eye, look } = followRig(mode, bearing, z);
+function rideAlong(map: MapLibreMap, mode: FollowMode, at: [number, number], bearing: number, z: number, zoom: ZoomKeeper, blend?: { from: Cam; t: number }) {
+  const { eye, look } = followRig(mode, bearing, z, map.getContainer().clientWidth < 640);
   const k = 111_320 * Math.cos((at[1] * Math.PI) / 180);
   const pt = (dx: number, dy: number) => new LngLat(at[0] + dx / k, at[1] + dy / 111_320);
   const cam = map.calculateCameraOptionsFromTo(pt(eye[0], eye[1]), eye[2], pt(look[0], look[1]), look[2]);
+  if (blend && cam.center && cam.zoom !== undefined) {
+    const c = LngLat.convert(cam.center);
+    map.jumpTo(blendCam(blend.from, { center: [c.lng, c.lat], zoom: cam.zoom, pitch: cam.pitch ?? 0, bearing: cam.bearing ?? bearing, elevation: cam.elevation ?? 0 }, blend.t));
+    return;
+  }
   map.jumpTo(cam.zoom === undefined ? cam : { ...cam, zoom: zoom.next(cam.zoom, map.getZoom()) });
 }
 
@@ -203,6 +209,8 @@ export function usePlayer(onCallout?: (text: string) => void) {
    * eases in from and for how long so far, and the map settings it changed.
    */
   const eye = useRef<{ bearing: number; from: Cam | null; t: number; maxZoom: number } | null>(null);
+  /** The Auto view easing from the rider's eyes up to the 3D camera: the pose it left, and seconds so far. */
+  const rise = useRef<{ from: Cam; t: number } | null>(null);
   /** The station shown in x-ray on the stairs, and whether the ground was see-through before. */
   const stairs = useRef<{ station: string; streetXray: boolean } | null>(null);
   /** A station walked at eye level: the leg, the eye and train it draws each frame, its canvas below the street, and how to take it down. */
@@ -349,8 +357,8 @@ export function usePlayer(onCallout?: (text: string) => void) {
     setWhere(null);
     setProgress(0);
     home.current = null;
-    // A new preview starts on the calm map; a view picked during it then stays until it ends.
-    setFollowMode("map");
+    // A new preview starts in the Auto view (owner, 2026-11-28); a view picked during it then stays until it ends.
+    setFollowMode("hybrid");
     dispatch({ type: "load", tripId: trip.id, segCount: t.length, speed });
     pbRef.current = { ...pbRef.current, tripId: trip.id };
     segsRef.current = t;
@@ -414,6 +422,7 @@ export function usePlayer(onCallout?: (text: string) => void) {
     getMapInstance()?.easeTo(h ? { center: h.center, zoom: h.zoom, pitch: h.pitch, bearing: h.bearing, duration: 1100 } : { pitch: 0, zoom: 14, bearing: 0, duration: 600 });
   }, [release]);
   const toggle = useCallback(() => dispatch({ type: "toggle" }), []);
+  const play = useCallback(() => dispatch({ type: "play" }), []);
   const setSpeed = useCallback((speed: Speed) => dispatch({ type: "speed", speed }), []);
   const skip = useCallback(() => dispatch({ type: "skip" }), []);
   const back = useCallback(() => dispatch({ type: "back" }), []);
@@ -468,6 +477,9 @@ export function usePlayer(onCallout?: (text: string) => void) {
     const tick = (now: number) => {
       if (!alive) return;
       const s = pbRef.current;
+      // A tap on the arrows moves the player on before this loop is torn down: a frame of the old leg must
+      // not count its seconds against the new one and skip it (seen at 1280 px, where frames come slowly).
+      if (s.seg !== s0.seg || s.run !== s0.run || s.restart !== s0.restart) return;
       const seg = segsRef.current[s.seg];
       const map = getMapInstance();
       if (!seg || !map) return;
@@ -511,8 +523,18 @@ export function usePlayer(onCallout?: (text: string) => void) {
       const dh = doll.current && (doll.current.seg === seg || doll.current.next === seg) ? doll.current : null;
       if (doll.current && !dh) hideDoll();
       if (dh) dh.state = dh.seg === seg ? { walk: wait !== null ? 0 : fm, wait, street: null } : { walk: 1, wait: null, street: { lon: mark[0], lat: mark[1], heading: pose.bearing } };
-      const eyeLeg = mode === "map" && usesEye(seg);
-      if (!eyeLeg && eye.current) leaveEye(map);
+      // Auto: Street on the walks and through a station we have the inside of, 3D everywhere else.
+      // Map stays flat the whole way; the follow cameras ride the marker the whole way.
+      const hybrid = mode === "hybrid";
+      const eyeLeg = hybrid && hybridView(seg) === "street";
+      if (!eyeLeg && eye.current) {
+        // Out of the rider's eyes into 3D: ease up, as the eye eases in.
+        if (hybrid && !reduced) rise.current = { from: camNow(map), t: 0 };
+        leaveEye(map);
+      }
+      // Off the stop with the bus: ease from the held view at the stop to riding behind the bus.
+      else if (hybrid && !reduced && !board && camKind.current === "board") rise.current = { from: camNow(map), t: 0 };
+      if (eyeLeg || !hybrid) rise.current = null;
       if (eyeLeg) {
         // On foot the preview sees through the rider's eyes, from the start until the train and from
         // getting off to the door (owner, 2026-11-07); it eases in from wherever the camera was.
@@ -533,14 +555,24 @@ export function usePlayer(onCallout?: (text: string) => void) {
         const at = e.from && e.t < EYE_BLEND_S ? blendCam(e.from, to, e.t / EYE_BLEND_S) : to;
         if (e.t >= EYE_BLEND_S) e.from = null;
         map.jumpTo(at);
-      } else if (mode !== "map") {
-        // A view picked from Change view: the camera rides the marker, leg after leg, until you pick Map.
-        if (camMode.current !== mode) { heading.current = null; zoomKeep.current.reset(); }
-        heading.current = stableHeading(heading.current?.bearing ?? null, pose.bearing, heading.current?.streak ?? 0);
-        rideAlong(map, mode, board ? seg.coords[0] : mark, board ? board.heading : heading.current.bearing, seg.underground && seg.kind !== "walk" ? UNDERGROUND_M : 0, zoomKeep.current);
-      } else if (board) {
+      } else if (board && hybrid) {
         // Hold on the stop, looking up the road the bus comes along, until it has left with the rider.
         if (camKind.current !== "board") map.easeTo({ center: seg.coords[0], zoom: 18.2, pitch: 58, bearing: board.heading, duration: reduced ? 0 : 900 });
+        rise.current = null;
+      } else if (mode !== "map") {
+        // A view picked from Change view: the camera rides the marker, leg after leg, until you pick Map.
+        // Auto rides it with Chase, the 3D view, between its walks.
+        const rig: FollowMode = hybrid ? "chase" : mode;
+        if (camMode.current !== mode) { heading.current = null; zoomKeep.current.reset(); }
+        heading.current = stableHeading(heading.current?.bearing ?? null, pose.bearing, heading.current?.streak ?? 0);
+        const r = rise.current;
+        if (r) {
+          r.t += dt;
+          // Your own zoom counts again once the camera has settled.
+          if (r.t >= EYE_BLEND_S) { rise.current = null; zoomKeep.current.reset(); }
+        }
+        const blend = rise.current ? { from: rise.current.from, t: rise.current.t / EYE_BLEND_S } : undefined;
+        rideAlong(map, rig, board ? seg.coords[0] : mark, board ? board.heading : heading.current.bearing, seg.underground && seg.kind !== "walk" ? UNDERGROUND_M : 0, zoomKeep.current, blend);
       } else if (newLeg || camMode.current !== "map" || camKind.current !== "other") {
         // Each leg is framed once, top-down and north up, clear of the open panels.
         frameLeg(map, seg.coords, reduced);
@@ -557,7 +589,7 @@ export function usePlayer(onCallout?: (text: string) => void) {
         if (view.canvas) view.canvas.style.display = eyeLeg && depth < INSIDE_M ? "" : "none";
       }
       camMode.current = mode;
-      camKind.current = eyeLeg ? "eye" : board && mode === "map" ? "board" : "other";
+      camKind.current = eyeLeg ? "eye" : board && hybrid ? "board" : "other";
       // The bus: coming up to the stop, then carrying the rider along the route.
       if (bus) setTripBus(map, { at: board ? board.bus : mark, heading: board ? board.heading : pose.bearing, color: seg.color ?? BUS_BLUE });
       else if (busShown.current) setTripBus(map, null);
@@ -617,9 +649,15 @@ export function usePlayer(onCallout?: (text: string) => void) {
     const map = getMapInstance();
     place.current = { read: null, readAt: 0, at: 0 };
     if (end && map) setWhere(walkLine(walkPlace(readMap(map, { pois: true }).placeAt(end), end, dest.current)));
-    // Arrived on foot: rise from the rider's eyes to the map around the last stretch.
+    // Arrived: in the Auto view, out to the whole trip, flat (owner, 2026-11-28); on foot in another view,
+    // up from the rider's eyes to the map around the last stretch.
     const last = segsRef.current.at(-1);
-    if (map && eye.current && last) {
+    rise.current = null;
+    if (map && followMode() === "hybrid") {
+      leaveEye(map);
+      camKind.current = "other";
+      frameLeg(map, segsRef.current.flatMap((x) => x.coords), reduced);
+    } else if (map && eye.current && last) {
       leaveEye(map);
       camKind.current = "other";
       frameLeg(map, last.coords, reduced);
@@ -627,5 +665,5 @@ export function usePlayer(onCallout?: (text: string) => void) {
   }, [pb.status, leaveEye, reduced, hideDoll]);
 
   const state: PlayerState = { ...pb, active: isActive(pb), playing: pb.status === "playing", segs, callout, where, progress: pb.status === "ended" ? 1 : progress };
-  return { state, load, warm, start, select, stop, release, toggle, setSpeed, skip, back, seek };
+  return { state, load, warm, start, select, stop, release, toggle, play, setSpeed, skip, back, seek };
 }

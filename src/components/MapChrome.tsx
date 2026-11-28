@@ -85,17 +85,30 @@ const FOLLOW_VIEWS: Array<{ id: FollowMode; label: string }> = [
   { id: "cab", label: "Street" },
 ];
 
+/**
+ * A trip preview's views (owner, 2026-11-28): Auto mixes them, 3D in and around stations and on the ride,
+ * Street on the walks; Map, 3D and Street each keep one view the whole way.
+ */
+const PREVIEW_VIEWS: Array<{ id: FollowMode; label: string }> = [
+  { id: "hybrid", label: "Auto" },
+  { id: "map", label: "Map" },
+  { id: "chase", label: "3D" },
+  { id: "cab", label: "Street" },
+  { id: "side", label: "Side" },
+  { id: "overhead", label: "Overhead" },
+];
+
 function FollowTiles({ preview, onPick }: { preview?: boolean; onPick: () => void }) {
   const mode = useFollowMode();
   return (
     <div role="radiogroup" aria-label="Camera" data-testid="follow-view-menu" className="flex flex-wrap gap-2">
-      {FOLLOW_VIEWS.map((v) => {
+      {(preview ? PREVIEW_VIEWS : FOLLOW_VIEWS).map((v) => {
         const on = mode === v.id;
         return (
           <button key={v.id} type="button" role="radio" aria-checked={on} onClick={() => { setFollowMode(v.id); onPick(); }}
             className={`h-11 rounded-full border px-4 text-[14px] font-semibold ${RING}`}
             style={{ background: on ? "#f8fafc" : "transparent", color: on ? "#0f172a" : undefined, borderColor: on ? "transparent" : "rgba(148,163,184,0.3)" }}>
-            {preview && v.id === "map" ? "Walkthrough" : v.label}
+            {v.label}
           </button>
         );
       })}

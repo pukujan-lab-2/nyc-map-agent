@@ -32,6 +32,7 @@ import { getClip, getVoice, startNoticeClips } from "./features/agent/noticeClip
 import { translate, translateLines } from "./features/agent/translate";
 import { pickProfile } from "./features/agent/providers";
 import { seeSign } from "./features/agent/seeSign";
+import { setBusStopFinder } from "./features/agent/busStops";
 import * as transit from "./features/transit/routes";
 import * as transitSegments from "./features/transit/segments";
 import * as transitLive from "./features/transit/live";
@@ -200,6 +201,8 @@ app.openapi(legacyAlias(LIVE_WATCH_ROUTE), liveWatchHandler as never);
 startVoiceKeeper();
 // Make each notice's walk speech when the notice arrives, and clean it up when the notice ends (noticeClips.ts).
 if (process.env.NODE_ENV !== "test") startNoticeClips(transit.loadAlertsBetween);
+// The trip planner says which side of the street a bus stop is on, from where Bus Time puts it.
+setBusStopFinder(transit.busStopsNear);
 
 /**
  * Station-walk uploads (#223): start, part, finish. The part body is raw bytes, so Hono's JSON body

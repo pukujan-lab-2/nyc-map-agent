@@ -75,8 +75,12 @@ export function useFollowed(): string | null {
 /** Non-hook read, for one-off snapshots such as the Ask context. */
 export const followedTrain = (): string | null => followed;
 
-/** Follow camera: a flat map view, behind, beside, above, or in the train's cab. */
-export type FollowMode = "map" | "chase" | "side" | "overhead" | "cab";
+/**
+ * Follow camera: a flat map view, behind, beside, above, or in the train's cab. "hybrid" is the trip
+ * preview's own (owner, 2026-11-28): 3D in and around stations and on the ride, Street on the walks.
+ * A followed vehicle never takes it; to a follow camera it is Chase.
+ */
+export type FollowMode = "map" | "chase" | "side" | "overhead" | "cab" | "hybrid";
 let mode: FollowMode = "chase";
 const modeSubs = new Set<() => void>();
 export function setFollowMode(m: FollowMode) {

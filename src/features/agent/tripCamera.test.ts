@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blendCam, eyeRig, LOOK_AHEAD_M, usesEye, type Cam } from "./tripCamera";
+import { blendCam, eyeRig, hybridView, LOOK_AHEAD_M, type Cam } from "./tripCamera";
 import { buildTimeline, depthAt, moveAt, waitAt, wallSeconds, type Segment } from "./flythrough";
 import { withStairs, type StationInside } from "./stationStairs";
 import type { LngLatTuple, Trip } from "./schema";
@@ -12,15 +12,36 @@ const metresNorth = (p: LngLatTuple) => (p[1] - O[1]) * 111_320;
 
 const seg = (over: Partial<Segment>): Segment => ({ kind: "walk", label: "", coords: [P(0, 0), P(10, 0)], realS: 60, underground: false, callouts: [], ...over });
 
-describe("usesEye", () => {
-  it("looks through the rider's eyes on street walks and real stairs only", () => {
-    expect(usesEye(seg({}))).toBe(true);
-    expect(usesEye(seg({ underground: true }))).toBe(false); // a transfer inside the station
-    expect(usesEye(seg({ kind: "ride" }))).toBe(false);
-    expect(usesEye(seg({ kind: "drive" }))).toBe(false);
-    expect(usesEye(seg({ kind: "descend" }))).toBe(false); // no stairs found: plain switch
-    expect(usesEye(seg({ kind: "descend", depths: [0, -5] }))).toBe(true);
-    expect(usesEye(seg({ kind: "ascend", depths: [-5, 0] }))).toBe(true);
+describe("hybridView", () => {
+  it("is Street on the street and through a station we have the inside of, 3D everywhere else", () => {
+    expect(hybridView(seg({}))).toBe("street");
+    expect(hybridView(seg({ underground: true }))).toBe("3d"); // a transfer inside the station
+    expect(hybridView(seg({ kind: "ride" }))).toBe("3d");
+    expect(hybridView(seg({ kind: "ride", mode: "bus" }))).toBe("3d");
+    expect(hybridView(seg({ kind: "drive" }))).toBe("3d");
+    expect(hybridView(seg({ kind: "descend", depths: [0, -5] }))).toBe("3d"); // stairs, but no inside: 3D
+    expect(hybridView(seg({ kind: "ascend", inside: {} as Segment["inside"] }))).toBe("street"); // Fulton St's walk
+  });
+
+  // The hybrid walk prototype (owner, 2026-11-28): uptown 4 to Bedford Park Blvd, the Bx95 to Woodlawn, then the 4 again.
+  it("plays train, walk, bus, walk, train as 3D, Street, 3D, Street, 3D", () => {
+    const st = { id: "405", name: "Bedford Park Blvd", lon: -73.8901, lat: 40.8734 };
+    const wl = { id: "401", name: "Woodlawn", lon: -73.8783, lat: 40.8862 };
+    const portal = (lon: number, lat: number) => ({ lon, lat, label: "SW exit", type: "Stair", elevatorOnly: false, outage: null, note: null });
+    const trip = {
+      legs: [
+        { kind: "ride", route: "4", label: "4 train", coords: [[-73.9076, 40.8534], [st.lon, st.lat]], durationS: 600, stops: [], underground: false, geometrySource: "gtfs-shape", mode: "subway" },
+        { kind: "exit", station: st, portal: portal(-73.8903, 40.8735), label: "Use the SW exit at Bedford Park Blvd" },
+        { kind: "walk", label: "Walk to the Bx95 stop. Cross Jerome Av", coords: [[-73.8903, 40.8735], [-73.89, 40.8737]], durationS: 120, distanceM: 40, turns: [] },
+        { kind: "ride", route: "Bx95", label: "Bx95 bus", coords: [[-73.89, 40.8737], [-73.8785, 40.8866]], durationS: 900, stops: [], underground: false, geometrySource: "gtfs-shape", mode: "bus" },
+        { kind: "walk", label: "Walk to Woodlawn", coords: [[-73.8785, 40.8866], [-73.8786, 40.8859]], durationS: 60, distanceM: 70, turns: [] },
+        { kind: "enter", station: wl, portal: portal(-73.8786, 40.8859), label: "Enter Woodlawn" },
+        { kind: "ride", route: "4", label: "4 train", coords: [[wl.lon, wl.lat], [-73.8977, 40.8677]], durationS: 300, stops: [], underground: false, geometrySource: "gtfs-shape", mode: "subway" },
+      ],
+    } as unknown as Trip;
+    expect(buildTimeline(trip).map((x) => `${x.kind}:${hybridView(x)}`)).toEqual([
+      "ride:3d", "ascend:3d", "walk:street", "ride:3d", "walk:street", "descend:3d", "ride:3d",
+    ]);
   });
 });
 
@@ -145,7 +166,7 @@ describe("withStairs", () => {
     const up = segs[3];
     expect(up.kind).toBe("ascend");
     expect(up.depths).toBeUndefined();
-    expect(usesEye(up)).toBe(false);
+    expect(hybridView(up)).toBe("3d");
   });
 
   it("climbs from the platform to the exit when the station has data", () => {

@@ -28,10 +28,16 @@ const CHASE_UP_M = 14;
 /** Seconds the camera takes to ease between the map and the eye. */
 export const EYE_BLEND_S = 0.9;
 
-/** Walks on the street and stairs with a path through the station take the eye; rides and transfers do not. */
-export function usesEye(seg: Segment): boolean {
-  if (seg.kind === "walk") return !seg.underground;
-  return (seg.kind === "descend" || seg.kind === "ascend") && Boolean(seg.depths);
+/**
+ * What the Auto view (hybrid, owner 2026-11-28) shows for a leg: Street, through the rider's eyes, on a
+ * walk along the street and through a station whose inside we have (Fulton St); 3D, the chase camera,
+ * everywhere else: the stairs and platforms of a station we have no inside for, a walk below the street,
+ * and the ride, train or bus.
+ */
+export function hybridView(seg: Segment): "street" | "3d" {
+  if (seg.kind === "walk") return seg.underground ? "3d" : "street";
+  if (seg.kind === "descend" || seg.kind === "ascend") return seg.inside ? "street" : "3d";
+  return "3d";
 }
 
 type EyeRig = { eye: LngLatTuple; eyeAlt: number; look: LngLatTuple; lookAlt: number };
