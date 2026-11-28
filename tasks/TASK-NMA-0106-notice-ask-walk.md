@@ -120,6 +120,29 @@ Blocked/uncertain:
 Next:
 - Finish the e2e run at four sizes, then open the pull request with auto-merge once pull request 310 merges
 
+### 2026-11-28 22:00:37 UTC — agent:claude-code/49eafa85-0865-4394-a41e-dc905b4c6d7f
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/49eafa85-0865-4394-a41e-dc905b4c6d7f","blocked":[],"changed":["none"],"completed":["Pull request 316 is open with auto-merge; it lands after pull request 310"],"decisions":["no new decisions"],"evidence":["Locally, muted with a silent voice: line-notices, notice-map and responsive pass at four sizes (197 passed, 3 skipped, none retried); type check, lint, size and unit tests (917) pass"],"next_action":"Let pull request 316 merge after 310, then play detours that leave the station through playNoticeTrip once pull request 315 is on main","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0106","timestamp":"2026-11-28T22:00:37Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"4dcdeaaf529a66c51a616b723a415b1880ef28b21275c0b8f04e56703029583c","request_id":"8f30fb06da7645e9a4c9b5837cebadc7","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0106"} -->
+
+Completed:
+- Pull request 316 is open with auto-merge; it lands after pull request 310
+
+Evidence:
+- Locally, muted with a silent voice: line-notices, notice-map and responsive pass at four sizes (197 passed, 3 skipped, none retried); type check, lint, size and unit tests (917) pass
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let pull request 316 merge after 310, then play detours that leave the station through playNoticeTrip once pull request 315 is on main
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
