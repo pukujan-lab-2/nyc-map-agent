@@ -143,6 +143,29 @@ Blocked/uncertain:
 Next:
 - Let pull request 316 merge after 310, then play detours that leave the station through playNoticeTrip once pull request 315 is on main
 
+### 2026-11-28 22:43:18 UTC — agent:claude-code/49eafa85-0865-4394-a41e-dc905b4c6d7f
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/49eafa85-0865-4394-a41e-dc905b4c6d7f","blocked":[],"changed":["none"],"completed":["Pull request 316 rebased onto pull request 310 and main with the live call (#302)"],"decisions":["no new decisions"],"evidence":["Type check and size pass; unit tests 928 passed; the branch merges cleanly with main"],"next_action":"Let pull request 316 merge after 310, then play detours that leave the station through playNoticeTrip once pull request 315 is on main","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0106","timestamp":"2026-11-28T22:43:18Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"002a34f8631530c83116b0216c969d1486e40b9a88cf0a1b6efdb336bfc2d4eb","request_id":"af4505c042c14468ac937a9f0558fecc","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0106"} -->
+
+Completed:
+- Pull request 316 rebased onto pull request 310 and main with the live call (#302)
+
+Evidence:
+- Type check and size pass; unit tests 928 passed; the branch merges cleanly with main
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let pull request 316 merge after 310, then play detours that leave the station through playNoticeTrip once pull request 315 is on main
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
