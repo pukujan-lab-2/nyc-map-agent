@@ -117,10 +117,11 @@ for (const size of SIZES) {
     // Back to Auto, and at the end the camera zooms out to the whole trip, flat.
     await page.getByTestId("map-style-button").click();
     await page.getByRole("radio", { name: "Auto", exact: true }).click();
-    // On a slow machine the last walk may have ended, in Map, while the menu was open; Next is then off, and Back
-    // plays that walk again in Auto to its end.
-    if (await next.isEnabled()) await next.click();
-    else await back.click();
+    // The last walk may have ended, in Map, while the menu was open. Step back to the bus and tap through to the end,
+    // so the trip ends in Auto however long the menu took.
+    await goTo(4);
+    await goTo(5);
+    await next.click();
     await expect(page.getByTestId("trip-arrived")).toBeVisible({ timeout: slow(10_000) });
     await expect.poll(() => pitch(page), { timeout: slow(10_000) }).toBeLessThan(5);
     await expect.poll(() => allInView(page), { timeout: slow(10_000) }).toBe(true);
