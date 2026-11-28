@@ -10,11 +10,8 @@ const sys = JSON.parse(readFileSync("public/transit/subway.json", "utf8")) as St
 const saved = JSON.parse(readFileSync(new URL("./elevatorWalk.fixtures.json", import.meta.url), "utf8")) as { current: Array<Record<string, string>>; equipment: Array<Record<string, string>> };
 const yankee = slimOutages(saved.current, saved.equipment).filter((o) => o.station === "161 St-Yankee Stadium");
 const NOON = Date.UTC(2026, 10, 27, 17) / 1000;
-const journey = (label: string) => {
-  const key = outageWalk(yankee, sys, null, NOON)!.journeys.find((j) => j.label === label)!.key;
-  // The journey's own steps, after what is broken, the stairs, and "here is the step-free way".
-  return outageWalk(yankee, sys, key, NOON)!.steps.slice(3);
-};
+/** "I need step-free", then the way with this label: its own steps, as the notice sheet's ask step plays them. */
+const journey = (label: string) => outageWalk(yankee, sys, NOON)!.ask!.choices[0].ask!.choices.find((c) => c.label === label)!.steps!;
 // The street elevator that is out: the northeast corner of 161 St and River Av.
 const STREET: [number, number] = [-73.9254, 40.8282];
 const TREMONT_LIFT: [number, number] = [-73.90547, 40.84974];
