@@ -6906,6 +6906,19 @@ export interface components {
             fee: boolean | null;
             /** @description When we last fetched it from OpenStreetMap (ISO) */
             fetchedAt: string | null;
+            /** @description Google Places hours, kept apart from OpenStreetMap's; null when Google was not asked or matched nothing */
+            google: {
+                /** @description When we asked Google (ISO); open now is hidden once this is over 7 days old */
+                fetchedAt: string;
+                /** @description Google's own weekday lines ("Monday: 10:00 AM – 9:30 PM"), one per line */
+                hours: string | null;
+                placeId: string | null;
+            } | null;
+            /**
+             * @description Whose hours `open` was worked out from; null when neither has any
+             * @enum {string|null}
+             */
+            hoursSource: "openstreetmap" | "google" | null;
             /** @example osm:node/123 */
             id: string;
             /** @description OSM amenity (restaurant, cafe, fast_food, bar, pub) or 'shop' */

@@ -50,12 +50,35 @@ async function mapSettled(page: Page) {
   await page.waitForFunction(() => !(window as unknown as { __map?: { isMoving(): boolean } }).__map?.isMoving(), null, { timeout: 15_000 });
 }
 
-/** Home with your location shared near Fulton St, then the Restroom button. */
-async function openRestroomPick(page: Page) {
+/**
+ * Queens Center, as the owner found it on 2026-11-28: three stores and a
+ * playground, none with hours we know (#249).
+ */
+const QUEENS = { latitude: 40.7343, longitude: -73.8702 };
+const NO_HOURS = { status: "unknown", until: null, opensAt: null, reason: "missing" };
+async function mockQueensCenter(page: Page) {
+  const store = (id: string, name: string, lon: number, lat: number) => ({
+    type: "Feature", id, geometry: { type: "Point", coordinates: [lon, lat] },
+    properties: { id, name, kind: "shop", access: "customers", accessTagged: false, wheelchair: null, changingTable: null, fee: null, source: "openstreetmap", url: "https://www.openstreetmap.org/", openingHours: null, phone: null, website: null, address: null, brandWikidata: null, checkDate: null, fetchedAt: null, hoursSource: null, google: null, open: NO_HOURS },
+  });
+  await page.route("**/api/restrooms", (r) => r.fulfill({ json: { type: "FeatureCollection", sources: [], features: [
+    restroomFeature("nyc:Newtown Playground", "Newtown Playground", -73.8745, 40.7362, { ...NO_HOURS, reason: "unclear" }, { hours: "8am-4pm, Open later seasonally" }),
+  ] } }));
+  await page.route("**/api/v1/place-toilets", (r) => r.fulfill({ json: { type: "FeatureCollection", features: [
+    store("osm:way/280494567", "Queens Center", -73.8695786, 40.7346304),
+    store("osm:way/664473521", "JCPenney", -73.8677833, 40.7349517),
+    store("osm:way/664473522", "Macy's", -73.8713563, 40.7345818),
+  ] } }));
+  await page.route("**/api/v1/restroom-answers**", (r) => r.fulfill({ json: { answers: {} } }));
+}
+
+/** Home with your location shared near Fulton St (or at Queens Center), then the Restroom button. */
+async function openRestroomPick(page: Page, at: "fulton" | "queens" = "fulton") {
   await page.context().grantPermissions(["geolocation"]);
-  await page.context().setGeolocation({ ...HERE, accuracy: 8 });
+  await page.context().setGeolocation({ ...(at === "queens" ? QUEENS : HERE), accuracy: 8 });
   await mockNetwork(page);
-  await mockRestrooms(page);
+  if (at === "queens") await mockQueensCenter(page);
+  else await mockRestrooms(page);
   await page.goto("/");
   await expect(page.locator("canvas.maplibregl-canvas").first()).toBeVisible();
   await page.getByRole("button", { name: "Restroom", exact: true }).click();
@@ -219,11 +242,24 @@ for (const size of SIZES) {
       await expect(pick.getByText("Dey St Café")).toBeVisible();
       await expect(pick.getByText("May be customers only")).toBeVisible();
       await expect(pick.getByText(/^Free, \d+ min further$/)).toBeVisible();
+      await expect(pick.getByText(/^Open now · until \d/).first()).toBeVisible();
       await expect(pick.getByText("Free, confirmed 2 days ago")).toBeVisible();
       await expect(pick.getByRole("button", { name: "Walk me there" })).toBeEnabled();
       await expect(pick.getByRole("button", { name: "Preview in Street view" })).toBeEnabled();
       await mapSettled(page);
       await expectLayout(page, { focus: [CAFE.lon, CAFE.lat] });
+    });
+
+    // Owner at Queens Center, 2026-11-28: unknown hours were headed "Nothing nearby is open now" (#249).
+    test("a restroom pick where no hours are known", async ({ page }) => {
+      await openRestroomPick(page, "queens");
+      const pick = page.getByTestId("restroom-pick");
+      await expect(pick.getByTestId("restroom-heading")).toHaveText("No hours for the nearest ones");
+      await expect(pick.getByText("Nothing nearby is open now")).toHaveCount(0);
+      await expect(pick.getByTestId("restroom-row")).toHaveCount(4);
+      await expect(pick.getByText("No hours listed")).toHaveCount(3);
+      await expect(pick.getByText("Hours may have changed")).toHaveCount(1);
+      await expectLayout(page);
     });
 
     test("the full restroom list", async ({ page }) => {

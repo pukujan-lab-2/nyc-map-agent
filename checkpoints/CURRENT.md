@@ -10,6 +10,8 @@ Older state: [`history/2026-11.md`](history/2026-11.md) and earlier months in `h
 
 ## In flight
 
+**At Queens Center the restroom pick said "Nothing nearby is open now" over four places whose hours were simply unknown (owner, 2026-11-28; #249, branch `feat/249-restroom-hours-google`).** The heading now says "No hours for the nearest ones" unless every nearby restroom is known closed, rows say "Open now · until 9 PM", "Closed · opens 10 AM" or "No hours listed", and business hours OpenStreetMap lacks come from Google Places, kept in `core.place_toilet_google` and hidden once over 7 days old. The ingest workflow now runs the restroom sources nightly. Next: the owner adds a `GOOGLE_PLACES_KEY` repository secret (there is no Google key in the vault yet, and the local vault grant has expired); until then the Google step skips. Floor and landmark, then indoor floor maps, follow as two more pull requests.
+
 **Main stopped deploying after the restroom pick merged: on CI's two CPUs, My train was tapped before the transit layer had registered the lines list, so it asked the agent and the notice-walk layout test waited 30 s for a line that never came (#249, branch `fix/restroom-notice-walk-320`).** My train now waits for the lines list when the transit feature is on, as Restroom already waits for its pick; `e2e/slow-chunks.spec.ts` holds each chunk back six seconds and checks both taps still open what they should. Next: let it merge and confirm main deploys.
 
 ## Next

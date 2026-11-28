@@ -1,6 +1,7 @@
 import { Accessibility, Globe, Phone } from "lucide-react";
 import { DirectionsFromHere } from "@/components/DirectionsFromHere";
 import { Button } from "@/components/ui/button";
+import { formatDate } from "@/lib/format";
 import { hoursLabel, stateAt } from "@/lib/openHours";
 import { CUSTOMERS_LINE, KIND_LABEL, type PlaceToiletProps } from "./data";
 
@@ -19,12 +20,14 @@ const safeUrl = (u: string | null | undefined): string | null => {
 /**
  * A tapped business restroom (#249): open now and until when, the plain
  * warning that it may be for customers only, the address, Website and Call,
- * Directions, and the OpenStreetMap source.
+ * Directions, and the OpenStreetMap source; when the hours came from Google,
+ * Google's own lines and the day we checked them.
  */
 export function PlaceToiletSheet({ place, lon, lat }: { place: PlaceToiletProps; lon: number; lat: number }) {
   const open = stateAt(place.open, new Date());
   const site = safeUrl(place.website);
   const tel = place.phone ? place.phone.split(/[;,]/)[0].replace(/[^\d+]/g, "") : null;
+  const google = place.hoursSource === "google" ? (place.google ?? null) : null;
   const extras = [place.changingTable ? "Changing table" : null, place.fee === true ? "Fee" : null].filter(Boolean);
   return (
     <div className="space-y-2 text-xs">
@@ -38,7 +41,12 @@ export function PlaceToiletSheet({ place, lon, lat }: { place: PlaceToiletProps;
         ) : null}
       </div>
       {place.address ? <div className="text-foreground">{place.address}</div> : null}
-      {place.openingHours ? <div className="text-muted-foreground">Hours: {place.openingHours}</div> : null}
+      {google?.hours ? (
+        <div className="whitespace-pre-line text-muted-foreground">{google.hours}</div>
+      ) : place.openingHours ? (
+        <div className="text-muted-foreground">Hours: {place.openingHours}</div>
+      ) : null}
+      {google ? <div className="text-[10px] text-muted-foreground">Hours from Google, checked {formatDate(google.fetchedAt)}</div> : null}
       {extras.length ? <div className="text-muted-foreground">{extras.join(" · ")}</div> : null}
       <DirectionsFromHere lon={lon} lat={lat} />
       <div className="flex flex-wrap gap-2 pt-1">
