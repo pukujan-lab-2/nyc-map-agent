@@ -4,63 +4,65 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Hybrid walk preview</title>
-<!-- Prototype for the owner (2026-11-28): one notice walk that moves between the 3D map and street level.
-     Case: uptown 4 trains end at Bedford Park Blvd-Lehman College; shuttle buses run up Jerome Av to Mosholu Pkwy
-     and Woodlawn (the same case as notice-walks-preview.html). Street level here is the 3D map at ground height;
-     the app would show Mapillary photos there. Bus stop spots are placed by the corners the MTA names. -->
-<link href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" rel="stylesheet">
-<script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+<!-- Prototype for the owner (2026-11-28), hybrid mode: 3D in and around stations (we have no station insides for
+     most stations), Street from the exit to the bus, 3D on the bus, Street from the bus to the next entrance, 3D
+     again down to the train. Every picture is a real frame of the app (trip preview, 390x844), recorded silently
+     from a local build against the live data. Case: uptown 4 trains end at Bedford Park Blvd-Lehman College and
+     the BX95 shuttle runs on Jerome Av to Woodlawn. Stops are the BX95's real stops from MTA Bus Time.
+     "In the app" means the app already shows that picture in a trip; "New" means the picture is today's and the
+     step needs work (named in the step's `todo`). -->
 <style>
   :root { --bg:#0f1115; --slab:#1a1d24; --slab2:#232733; --ink:#f3f4f6; --dim:#9ca3af; --line:#2f3442;
-          --four:#00933c; --bus:#2563eb; --walk:#f59e0b; --off:#ef4444; }
+          --four:#00933c; --street:#f59e0b; --three:#60a5fa; --new:#f472b6; }
   * { box-sizing:border-box; }
   html,body { margin:0; height:100%; background:#000; font:16px/1.4 Inter,system-ui,-apple-system,sans-serif; color:var(--ink); }
   .phone { position:relative; width:100%; max-width:390px; height:100%; max-height:844px; margin:0 auto; overflow:hidden; background:var(--bg); }
   @media (min-width:500px) { body { display:grid; place-items:center; } .phone { border:1px solid var(--line); border-radius:10px; height:844px; } }
-  #map { position:absolute; inset:0; }
-  .top { position:absolute; top:12px; left:12px; right:68px; display:flex; gap:8px; align-items:center;
-         background:var(--slab); border:1px solid var(--line); border-radius:8px; padding:8px 10px; box-shadow:3px 3px 0 #000; }
-  .bullet { width:26px; height:26px; border-radius:50%; background:var(--four); display:grid; place-items:center; font-weight:700; font-size:15px; flex:none; }
-  .top b { font-size:15px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .views { position:absolute; top:12px; right:12px; display:flex; flex-direction:column; background:var(--slab);
-           border:1px solid var(--line); border-radius:8px; box-shadow:3px 3px 0 #000; overflow:hidden; }
-  .views button { all:unset; cursor:pointer; width:48px; height:44px; display:grid; place-items:center; color:var(--dim); font-size:12px; font-weight:600; }
-  .views button[aria-pressed="true"] { background:var(--ink); color:var(--bg); }
+  .frame { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:top; transition:opacity .35s; }
+  .frame.out { opacity:0; }
+  .top { position:absolute; top:12px; left:12px; right:12px; display:flex; gap:8px; }
+  .trip { flex:1; display:flex; background:var(--slab); border:1px solid var(--line); border-radius:8px; box-shadow:3px 3px 0 #000; overflow:hidden; }
+  .trip button { all:unset; cursor:pointer; flex:1; text-align:center; padding:9px 6px; font-size:14px; font-weight:600; color:var(--dim); }
+  .trip button[aria-pressed="true"] { background:var(--ink); color:var(--bg); }
+  .view { display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:6px; font-size:13px; font-weight:700; color:#000; }
+  .view.three { background:var(--three); } .view.street { background:var(--street); }
   .sheet { position:absolute; left:0; right:0; bottom:0; background:var(--slab); border-top:1px solid var(--line);
            border-radius:10px 10px 0 0; padding:10px 16px calc(14px + env(safe-area-inset-bottom)); }
   .grip { width:36px; height:4px; border-radius:2px; background:var(--line); margin:0 auto 10px; }
-  .bars { display:flex; gap:4px; margin-bottom:12px; }
+  .bars { display:flex; gap:4px; margin-bottom:10px; }
   .bars i { flex:1; height:4px; border-radius:2px; background:var(--line); }
   .bars i.done { background:var(--dim); } .bars i.on { background:var(--ink); }
-  .step { display:flex; gap:12px; align-items:flex-start; min-height:76px; }
-  .ico { width:40px; height:40px; border-radius:8px; display:grid; place-items:center; flex:none; background:var(--slab2); }
-  .say { font-size:19px; line-height:1.35; font-weight:500; }
+  .row { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+  .tag { font-size:12px; font-weight:700; padding:3px 7px; border-radius:6px; border:1px solid var(--line); color:var(--dim); }
+  .tag.new { color:#000; background:var(--new); border-color:var(--new); }
+  .say { font-size:19px; line-height:1.35; font-weight:500; min-height:78px; }
+  .todo { display:none; margin-top:6px; font-size:14px; color:var(--new); }
+  .todo.on { display:block; }
   .ctl { display:flex; gap:10px; margin-top:12px; }
   .ctl button { all:unset; cursor:pointer; height:48px; min-width:48px; border-radius:8px; display:grid; place-items:center;
                 background:var(--slab2); border:1px solid var(--line); }
   .ctl .play { flex:1; background:var(--ink); color:var(--bg); font-weight:700; gap:8px; grid-auto-flow:column; }
   .ctl button:disabled { opacity:.35; cursor:default; }
-  .pin { width:30px; height:30px; border-radius:8px; display:grid; place-items:center; border:2px solid #000; box-shadow:2px 2px 0 #000; }
-  .pin.exit { background:var(--walk); } .pin.stop { background:var(--bus); } .pin.end { background:var(--ink); }
-  .busdot { width:34px; height:34px; border-radius:8px; background:var(--bus); border:2px solid #fff; display:grid; place-items:center; box-shadow:0 0 0 3px rgba(37,99,235,.35); }
-  .me { width:18px; height:18px; border-radius:50%; background:#fff; border:4px solid var(--walk); box-shadow:0 0 0 6px rgba(245,158,11,.3); }
-  .maplibregl-ctrl-attrib { font-size:10px; }
+  .info { all:unset; cursor:pointer; width:28px; height:28px; display:grid; place-items:center; color:var(--dim); }
 </style>
 </head>
 <body>
 <div class="phone">
-  <div id="map" aria-label="Map"></div>
-  <div class="top"><span class="bullet">4</span><b>Shuttle bus to Woodlawn</b></div>
-  <div class="views" role="group" aria-label="View">
-    <button data-v="hybrid" aria-pressed="true">Auto</button>
-    <button data-v="map" aria-pressed="false">Map</button>
-    <button data-v="3d" aria-pressed="false">3D</button>
-    <button data-v="street" aria-pressed="false">Street</button>
+  <img class="frame" id="a" alt="">
+  <img class="frame out" id="b" alt="">
+  <div class="top">
+    <div class="trip" role="group" aria-label="Trip">
+      <button data-t="up" aria-pressed="true">To Woodlawn</button>
+      <button data-t="down" aria-pressed="false">To the 4 train</button>
+    </div>
   </div>
   <div class="sheet">
     <div class="grip"></div>
     <div class="bars" id="bars"></div>
-    <div class="step"><div class="ico" id="ico"></div><div class="say" id="say"></div></div>
+    <div class="row"><span class="view" id="view"></span><span><span class="tag" id="tag"></span><button class="info" id="info" aria-label="What changes">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg></button></span></div>
+    <div class="say" id="say"></div>
+    <div class="todo" id="todo"></div>
     <div class="ctl">
       <button id="prev" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
       <button id="play" class="play" aria-label="Play"></button>
@@ -70,162 +72,85 @@
   </div>
 </div>
 <script>
-// Real places (public/transit/subway.json): 405 Bedford Park Blvd-Lehman College, 402 Mosholu Pkwy, 401 Woodlawn.
-const ST = { bpb: [-73.89006, 40.87341], mos: [-73.88465, 40.87975], wdl: [-73.87875, 40.88604] };
-const EXIT = [-73.88988, 40.87357];          // 405's street stair, Bedford Park Blvd at Jerome Av
-const STOP = [-73.88968, 40.87376];          // shuttle stop, uptown side of Jerome Av (placed by the corner the MTA names)
-const STOP2 = [-73.88488, 40.87934];         // Jerome Av at Mosholu Pkwy
-const STOP3 = [-73.87838, 40.88682];         // Jerome Av at Bainbridge Av, by Woodlawn station
-const BUS = [STOP, STOP2, STOP3];
-const NE = 38;                               // Jerome Av runs to the north-east here
-
+// view: what hybrid (Auto) shows for the step. todo: what the app must change for this step, when it isn't there yet.
+const TRIPS = {
+  up: [
+    { img: 'up-1-train', view: '3d', say: 'Uptown 4 trains end at Bedford Park Boulevard. Ride near the front: the stairs to the shuttle are there.',
+      todo: 'Show the station in 3D, and pick the exit nearest the shuttle stop. Today the train leg is a flat map and the exit is only picked when the train is the last ride.' },
+    { img: 'up-2-stair', view: '3d', say: 'Step off. Take the stairs down to Bedford Park Boulevard and Jerome Avenue.' },
+    { img: 'up-3-cross', view: 'street', say: 'Cross Jerome Avenue at the corner. The uptown shuttle stop is on the far side.',
+      todo: 'Say where to cross and which side the stop is on, from the stop’s real position (MTA Bus Time). Today the walk only says "turn left onto".' },
+    { img: 'up-4-stop', view: 'street', say: 'Wait at the shuttle stop, Jerome Avenue and Bedford Park Boulevard. The bus is the BX95.' },
+    { img: 'up-5-ride', view: '3d', say: 'Ride the shuttle up Jerome Avenue, under the 4 line.',
+      todo: 'Follow the bus in 3D by itself in Auto. Today it does this only when you pick Chase.' },
+    { img: 'up-6-ride', view: '3d', say: 'Next stop, Mosholu Parkway. Then Woodlawn.', todo: 'Same as the step before.' },
+    { img: 'up-7-off', view: 'street', say: 'Get off at Bainbridge Avenue. Woodlawn station stairs are at the southwest corner.' },
+  ],
+  down: [
+    { img: 'down-1-walk', view: 'street', say: '4 trains don’t run from Woodlawn. Walk to the shuttle stop on Jerome Avenue at Bainbridge Avenue.' },
+    { img: 'down-2-stop', view: 'street', say: 'Wait for the BX95 shuttle bus, going downtown.',
+      todo: 'Hold at street level looking up the road as the bus pulls in. Today this step is seen from above.' },
+    { img: 'down-3-ride', view: '3d', say: 'Ride the shuttle down Jerome Avenue to Bedford Park Boulevard.',
+      todo: 'Follow the bus in 3D by itself in Auto. Today the ride is a flat map unless you pick Chase.' },
+    { img: 'down-4-off', view: 'street', say: 'Get off. The station stairs are at the northwest corner of Jerome Avenue and Bedford Park Boulevard West.' },
+    { img: 'down-5-enter', view: '3d', say: 'Go up the stairs into Bedford Park Boulevard station.',
+      todo: 'Switch to 3D at the entrance, since we don’t have this station’s inside. Today it stays at eye level.' },
+    { img: 'down-6-platform', view: '3d', say: 'Wait for the downtown 4 train.', todo: 'Same as the step before.' },
+    { img: 'down-7-train', view: '3d', say: 'Ride the 4 to Kingsbridge Road.', todo: 'Show the ride in 3D. Today it is a flat map.' },
+  ],
+};
 const I = {
-  train: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="16" rx="2"/><path d="M4 11h16M12 3v8M8 19l-2 3M18 22l-2-3M8 15h0M16 15h0"/></svg>',
-  stairs: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4v-4h4v-4h4V8h4"/></svg>',
-  walk: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13" cy="4" r="2"/><path d="m9 20 3-6 3 3v4M6 12l3-3 4 1 3 3 2-1"/></svg>',
-  bus: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6v6M15 6v6M2 12h19.6M18 18h3s.5-1.7.8-2.8c.1-.4.2-.8.2-1.2 0-.4-.1-.8-.2-1.2l-1.4-5C20.1 6.8 19.1 6 18 6H4a2 2 0 0 0-2 2v10h3"/><circle cx="7" cy="18" r="2"/><path d="M9 18h5"/><circle cx="16" cy="18" r="2"/></svg>',
-  flag: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg>',
   play: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>',
   pause: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>',
   sound: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>',
   muted: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></svg>',
+  three: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="m12 2 9 5v10l-9 5-9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>',
+  street: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="13" cy="4" r="2"/><path d="m9 20 3-6 3 3v4M6 12l3-3 4 1 3 3 2-1"/></svg>',
 };
-
-// One action a step. `view` is what Auto shows; `at` is where the camera goes; `kind` sets how close.
-const STEPS = [
-  { icon: 'train', view: '3d', kind: 'overview', at: [ST.bpb, ST.wdl],
-    say: 'Uptown 4 trains end at Bedford Park Boulevard. Shuttle buses run on to Mosholu Parkway and Woodlawn.' },
-  { icon: 'train', view: '3d', kind: 'station', at: [ST.bpb],
-    say: 'Get off at Bedford Park Boulevard, Lehman College. It is the last stop.' },
-  { icon: 'stairs', view: '3d', kind: 'exit', at: [EXIT],
-    say: 'Take the stairs down to the corner of Bedford Park Boulevard and Jerome Avenue.' },
-  { icon: 'walk', view: 'street', kind: 'walk', at: [EXIT, STOP],
-    say: 'The shuttle stop is right there, on the uptown side of Jerome Avenue.' },
-  { icon: 'bus', view: 'street', kind: 'board', at: [STOP],
-    say: 'Board the shuttle bus to Woodlawn.' },
-  { icon: 'bus', view: '3d', kind: 'ride', at: BUS,
-    say: 'The bus follows the 4 line up Jerome Avenue. It stops at Mosholu Parkway, then Woodlawn.' },
-  { icon: 'flag', view: '3d', kind: 'end', at: [STOP3, ST.wdl],
-    say: 'Get off at Jerome Avenue and Bainbridge Avenue, next to Woodlawn station.' },
-];
-
-const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-let mode = 'hybrid', i = 0, playing = false, muted = false, timer = null, rideAnim = null;
 const $ = (id) => document.getElementById(id);
-
-const map = new maplibregl.Map({
-  container: 'map', style: 'https://tiles.openfreemap.org/styles/liberty',
-  center: ST.bpb, zoom: 14.5, pitch: 50, bearing: NE, maxPitch: 85, attributionControl: { compact: true },
-});
-
-function line(id, coords, paint, layout) {
-  map.addSource(id, { type: 'geojson', data: { type: 'Feature', geometry: { type: 'LineString', coordinates: coords } } });
-  map.addLayer({ id, type: 'line', source: id, layout: { 'line-cap': 'round', 'line-join': 'round', ...(layout || {}) }, paint });
-}
-function pin(cls, html, at) {
-  const el = document.createElement('div'); el.className = cls; el.innerHTML = html || '';
-  return new maplibregl.Marker({ element: el }).setLngLat(at).addTo(map);
-}
-let busMarker, me;
-map.on('load', () => {
-  try { map.setSky({ 'sky-color': '#a9c9e8', 'horizon-color': '#dfe9f2', 'fog-color': '#eef2f6', 'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.5, 'fog-ground-blend': 0.8 }); } catch {}
-  // The 4 still runs up to Bedford Park Blvd; past it no trains (dashed red).
-  line('four-run', [[-73.89717, 40.86776], ST.bpb], { 'line-color': '#00933c', 'line-width': 6 });
-  line('four-off', [ST.bpb, ST.mos, ST.wdl], { 'line-color': '#ef4444', 'line-width': 5, 'line-dasharray': [1.2, 1.2] });
-  line('bus', BUS, { 'line-color': '#2563eb', 'line-width': 5, 'line-offset': 7 });
-  line('walk', [EXIT, STOP], { 'line-color': '#f59e0b', 'line-width': 5, 'line-dasharray': [0.6, 1.4] });
-  pin('pin exit', I.stairs.replace('#f59e0b', '#000'), EXIT);
-  BUS.forEach((p, k) => pin(k === 2 ? 'pin end' : 'pin stop', k === 2 ? I.flag.replace('#fff', '#000') : I.bus, p));
-  me = pin('me', '', EXIT); me.getElement().style.display = 'none';
-  busMarker = pin('busdot', I.bus, STOP); busMarker.getElement().style.display = 'none';
-  show(0, false);
-});
-
-function bounds(pts) { const b = new maplibregl.LngLatBounds(pts[0], pts[0]); pts.forEach((p) => b.extend(p)); return b; }
-function center(pts) { return bounds(pts).getCenter(); }
-function camera(step) {
-  const v = mode === 'hybrid' ? step.view : mode;
-  const zoom = { overview: 14.4, station: 16.6, exit: 18, walk: 19.2, board: 19.4, ride: 15.2, end: 16.8 }[step.kind];
-  const wide = step.kind === 'overview' || step.kind === 'ride';
-  if (v === 'map') return wide ? { fit: step.at, pitch: 0, bearing: 0 } : { center: center(step.at), zoom: zoom - 0.6, pitch: 0, bearing: 0 };
-  if (v !== 'street' && wide) return { fit: step.at, pitch: 52, bearing: NE - 12 };
-  if (v === 'street') {
-    const near = step.kind === 'overview' || step.kind === 'ride' ? 17.2 : 19.6;
-    return { center: step.at[0], zoom: Math.max(zoom, near), pitch: 80, bearing: NE };
-  }
-  return { center: center(step.at), zoom, pitch: step.kind === 'overview' ? 52 : 62, bearing: NE - 12 };
-}
-const PAD = { top: 80, bottom: 30, left: 30, right: 76 };
-function fly(cam, ms) {
-  if (cam.fit) {
-    const c = map.cameraForBounds(bounds(cam.fit), { padding: PAD, pitch: cam.pitch, bearing: cam.bearing });
-    cam = { center: c.center, zoom: c.zoom, pitch: cam.pitch, bearing: cam.bearing };
-  }
-  reduce ? map.jumpTo(cam) : map.flyTo({ ...cam, duration: ms ?? 2200, essential: true });
-}
-// The map ends where the sheet starts, so its credits and every pin stay above the controls.
-new ResizeObserver(() => { $('map').style.bottom = document.querySelector('.sheet').offsetHeight - 10 + 'px'; map.resize(); })
-  .observe(document.querySelector('.sheet'));
-
-function walkAlong(a, b, ms) {
-  me.getElement().style.display = ''; const t0 = performance.now();
-  const tick = (t) => { const k = Math.min(1, (t - t0) / ms); const p = [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
-    me.setLngLat(p); if (k < 1) rideAnim = requestAnimationFrame(tick); };
-  rideAnim = requestAnimationFrame(tick);
-}
-function ride(ms) {
-  busMarker.getElement().style.display = ''; const t0 = performance.now(); const segs = BUS.length - 1;
-  const tick = (t) => {
-    const k = Math.min(1, (t - t0) / ms); const s = Math.min(segs - 1, Math.floor(k * segs)); const f = k * segs - s;
-    const a = BUS[s], b = BUS[s + 1]; const p = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
-    busMarker.setLngLat(p);
-    const v = mode === 'hybrid' ? STEPS[i].view : mode;
-    map.jumpTo({ center: p, zoom: v === 'map' ? 15 : v === 'street' ? 18.4 : 16, pitch: v === 'map' ? 0 : v === 'street' ? 78 : 60, bearing: v === 'map' ? 0 : NE });
-    if (k < 1) rideAnim = requestAnimationFrame(tick);
-  };
-  rideAnim = requestAnimationFrame(tick);
-}
+let trip = 'up', i = 0, playing = false, muted = false, timer = null, front = $('a'), back = $('b');
+// Preload every frame so steps change without a blank.
+Object.values(TRIPS).flat().forEach((s) => { const im = new Image(); im.src = `hybrid-walk/${s.img}.png`; });
 
 function speak(text, done) {
-  if (muted || !('speechSynthesis' in window)) { timer = setTimeout(done, Math.max(2600, text.length * 55)); return; }
-  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = 1;
-  // Keep going without the voice if it never starts or fails, so Play always walks every step.
+  const wait = Math.max(2800, text.length * 60);
+  if (muted || !('speechSynthesis' in window)) { timer = setTimeout(done, wait); return; }
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US';
   let started = false, finished = false;
-  const finish = (pause) => { if (finished) return; finished = true; clearTimeout(timer); timer = setTimeout(done, pause); };
-  u.onstart = () => { started = true; };
-  u.onend = () => finish(700);
-  u.onerror = () => finish(Math.max(2600, text.length * 55));
+  const finish = (ms) => { if (finished) return; finished = true; clearTimeout(timer); timer = setTimeout(done, ms); };
+  u.onstart = () => { started = true; }; u.onend = () => finish(700); u.onerror = () => finish(wait);
   speechSynthesis.speak(u);
-  timer = setTimeout(() => { if (!started) finish(Math.max(2600, text.length * 55) - 1500); }, 1500);
+  timer = setTimeout(() => { if (!started) finish(wait - 1500); }, 1500);
 }
-
 function show(n, talk) {
-  cancelAnimationFrame(rideAnim); clearTimeout(timer); if ('speechSynthesis' in window) speechSynthesis.cancel();
-  i = Math.max(0, Math.min(STEPS.length - 1, n)); const s = STEPS[i];
-  $('say').textContent = s.say; $('ico').innerHTML = I[s.icon];
-  $('ico').style.background = s.icon === 'bus' ? 'var(--bus)' : s.icon === 'train' ? 'var(--four)' : 'var(--slab2)';
-  $('bars').innerHTML = STEPS.map((_, k) => `<i class="${k < i ? 'done' : k === i ? 'on' : ''}"></i>`).join('');
-  $('prev').disabled = i === 0; $('next').disabled = i === STEPS.length - 1;
-  if (me) { me.getElement().style.display = 'none'; busMarker.getElement().style.display = s.kind === 'board' ? '' : 'none'; busMarker.setLngLat(STOP); }
-  if (s.kind === 'ride') { fly(camera({ ...s, at: [STOP] }), 1600); setTimeout(() => ride(reduce ? 1 : 7000), reduce ? 0 : 1600); }
-  else { fly(camera(s)); if (s.kind === 'walk' && me) setTimeout(() => walkAlong(EXIT, STOP, 2600), 1800); }
-  if (s.kind === 'end') setTimeout(() => { if (i === STEPS.length - 1) fly({ fit: [ST.bpb, ST.wdl], pitch: mode === 'map' ? 0 : 50, bearing: mode === 'map' ? 0 : NE - 12 }, 2600); }, 3200);
-  if (talk) speak(s.say, () => { if (!playing) return; if (i < STEPS.length - 1) show(i + 1, true); else stop(); });
+  clearTimeout(timer); if ('speechSynthesis' in window) speechSynthesis.cancel();
+  const steps = TRIPS[trip]; i = Math.max(0, Math.min(steps.length - 1, n)); const s = steps[i];
+  back.src = `hybrid-walk/${s.img}.png`; back.classList.remove('out'); front.classList.add('out'); [front, back] = [back, front];
+  $('say').textContent = s.say;
+  $('view').className = 'view ' + (s.view === '3d' ? 'three' : 'street');
+  $('view').innerHTML = (s.view === '3d' ? I.three + '3D' : I.street + 'Street');
+  $('tag').className = 'tag' + (s.todo ? ' new' : ''); $('tag').textContent = s.todo ? 'New' : 'In the app';
+  $('todo').textContent = s.todo || ''; $('todo').classList.remove('on'); $('info').style.visibility = s.todo ? 'visible' : 'hidden';
+  $('bars').innerHTML = steps.map((_, k) => `<i class="${k < i ? 'done' : k === i ? 'on' : ''}"></i>`).join('');
+  $('prev').disabled = i === 0; $('next').disabled = i === steps.length - 1;
+  if (talk) speak(s.say, () => { if (!playing) return; if (i < steps.length - 1) show(i + 1, true); else stop(); });
 }
-function start() { playing = true; paintPlay(); show(i === STEPS.length - 1 ? 0 : i, true); }
-function stop() { playing = false; paintPlay(); clearTimeout(timer); if ('speechSynthesis' in window) speechSynthesis.cancel(); }
-function paintPlay() { $('play').innerHTML = (playing ? I.pause : I.play) + `<span>${playing ? 'Pause' : 'Play'}</span>`; }
-function paintMute() { $('mute').innerHTML = muted ? I.muted : I.sound; $('mute').setAttribute('aria-pressed', String(muted)); }
-
+function start() { playing = true; paint(); show(i === TRIPS[trip].length - 1 ? 0 : i, true); }
+function stop() { playing = false; paint(); clearTimeout(timer); if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+function paint() {
+  $('play').innerHTML = (playing ? I.pause : I.play) + `<span>${playing ? 'Pause' : 'Play'}</span>`;
+  $('mute').innerHTML = muted ? I.muted : I.sound; $('mute').setAttribute('aria-pressed', String(muted));
+}
 $('play').onclick = () => (playing ? stop() : start());
 $('prev').onclick = () => show(i - 1, playing);
 $('next').onclick = () => show(i + 1, playing);
-$('mute').onclick = () => { muted = !muted; paintMute(); if (muted && 'speechSynthesis' in window) speechSynthesis.cancel(); };
-document.querySelectorAll('.views button').forEach((b) => b.onclick = () => {
-  mode = b.dataset.v; document.querySelectorAll('.views button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-  show(i, false);
+$('mute').onclick = () => { muted = !muted; paint(); if (muted && 'speechSynthesis' in window) speechSynthesis.cancel(); };
+$('info').onclick = () => $('todo').classList.toggle('on');
+document.querySelectorAll('.trip button').forEach((b) => b.onclick = () => {
+  trip = b.dataset.t; document.querySelectorAll('.trip button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+  stop(); show(0, false);
 });
-paintPlay(); paintMute();
+paint(); show(0, false);
 </script>
 </body>
 </html>
