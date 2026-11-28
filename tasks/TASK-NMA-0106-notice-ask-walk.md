@@ -97,6 +97,29 @@ Blocked/uncertain:
 Next:
 - Finish the local e2e rerun, then open the pull request with auto-merge once pull request 310 merges
 
+### 2026-11-28 21:40:36 UTC — agent:claude-code/49eafa85-0865-4394-a41e-dc905b4c6d7f
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/49eafa85-0865-4394-a41e-dc905b4c6d7f","blocked":[],"changed":["OutageWalkCard.tsx, outageWalk.ts (two types exported), e2e/line-notices.spec.ts, .size-limit.json"],"completed":["Rebased onto pull request 310 and main with the escalator walk (#313); outage walks now play main's ask tree (elevator and escalator) through the shared AskWalk player"],"decisions":["Main's outageWalk.ts is the source for outage questions and trip legs; the shared player only adapts it"],"evidence":["Type check, lint and size pass; unit tests 917 passed"],"next_action":"Finish the e2e run at four sizes, then open the pull request with auto-merge once pull request 310 merges","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0106","timestamp":"2026-11-28T21:40:36Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"f7c83371f8d2bd01bec9a43fccb8afa1d38c952399f20fe16f6946446a97fc36","request_id":"09d463fb39bb45a585fec509fb91cbde","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0106"} -->
+
+Completed:
+- Rebased onto pull request 310 and main with the escalator walk (#313); outage walks now play main's ask tree (elevator and escalator) through the shared AskWalk player
+
+Evidence:
+- Type check, lint and size pass; unit tests 917 passed
+
+Decisions:
+- Main's outageWalk.ts is the source for outage questions and trip legs; the shared player only adapts it
+
+Changed:
+- OutageWalkCard.tsx, outageWalk.ts (two types exported), e2e/line-notices.spec.ts, .size-limit.json
+
+Blocked/uncertain:
+- none
+
+Next:
+- Finish the e2e run at four sizes, then open the pull request with auto-merge once pull request 310 merges
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
