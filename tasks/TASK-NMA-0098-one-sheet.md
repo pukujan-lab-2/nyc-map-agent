@@ -172,6 +172,29 @@ Blocked/uncertain:
 Next:
 - Let CI run on #295 with auto-merge armed
 
+### 2026-11-28 17:52:55 UTC — agent:claude-code/ab72443d-36a4-416d-83f5-519c594e9127
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/ab72443d-36a4-416d-83f5-519c594e9127","blocked":[],"changed":["none"],"completed":["Rebased onto main after #304, #305 and #307 (#307 keeps a My train tap that comes before the lines list has loaded, the race behind the flaky Lines list test at 1280). The notice diagram chunk now measures 24,747 bytes against its 24.75 kB budget; on the old base it was 26 bytes over, which failed CI's size job."],"decisions":["no new decisions"],"evidence":["Typecheck clean; agent, store and linesControl unit tests pass; local e2e not meaningful at load 22-25 (the preview server dropped connections)."],"evidence_class":"observed","next_action":"Let CI run on #295 with auto-merge armed","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0098","timestamp":"2026-11-28T17:52:55Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"590c246337f74b75ac52c574123c3829869e1380168c8df305aef55756aedc90","request_id":"3600e9c4642e47188df9d7dbfbfc7d2e","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0098"} -->
+
+Completed:
+- Rebased onto main after #304, #305 and #307 (#307 keeps a My train tap that comes before the lines list has loaded, the race behind the flaky Lines list test at 1280). The notice diagram chunk now measures 24,747 bytes against its 24.75 kB budget; on the old base it was 26 bytes over, which failed CI's size job.
+
+Evidence:
+- Typecheck clean; agent, store and linesControl unit tests pass; local e2e not meaningful at load 22-25 (the preview server dropped connections).
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let CI run on #295 with auto-merge armed
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
