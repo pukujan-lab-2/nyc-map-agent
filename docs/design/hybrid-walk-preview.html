@@ -57,6 +57,8 @@
   .trips { flex:1; display:flex; background:var(--slab); border:1px solid var(--line); border-radius:8px; box-shadow:3px 3px 0 #000; overflow:hidden; }
   .trips button { all:unset; cursor:pointer; flex:1; text-align:center; padding:9px 6px; font-size:14px; font-weight:600; color:var(--dim); }
   .trips button[aria-pressed="true"] { background:var(--ink); color:var(--bg); }
+  .trips .ttl { padding:9px 12px; font-size:15px; font-weight:600; }
+  #trip .ctl button { flex:1; }
   .row { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
   .view { display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:6px; font-size:13px; font-weight:700; color:#000; }
   .view.three { background:var(--three); } .view.street { background:var(--street); }
@@ -100,22 +102,16 @@
     <img class="frame" id="fa" alt=""><img class="frame out" id="fb" alt="">
     <div class="tripbar">
       <button class="back" id="tback" aria-label="Back to the notice"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
-      <div class="trips" role="group" aria-label="Example trip">
-        <button data-t="up" aria-pressed="true">To Woodlawn</button>
-        <button data-t="down" aria-pressed="false">To the 4</button>
-      </div>
+      <div class="trips"><span class="ttl" id="ttl">To Woodlawn by shuttle bus</span></div>
     </div>
     <div class="sheet">
       <div class="grip"></div>
       <div class="bars" id="tbars"></div>
-      <div class="row"><span class="view" id="tview"></span><span><span class="tag" id="ttag"></span><button class="info" id="tinfo" aria-label="What changes"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg></button></span></div>
+      <div class="row"><span class="view" id="tview"></span></div>
       <div class="say" id="tsay" style="min-height:76px"></div>
-      <div class="todo" id="ttodo"></div>
       <div class="ctl">
         <button id="tprev" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
-        <button id="tplay" class="play" aria-label="Play"></button>
         <button id="tnext" aria-label="Next"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
-        <button id="tmute" class="mute" aria-label="Mute"></button>
       </div>
     </div>
   </section>
@@ -252,21 +248,18 @@ function showStep(k, talk) {
   back.src = `hybrid-walk/${s.img}.png`; back.classList.remove('out'); front.classList.add('out'); [front, back] = [back, front];
   $('tsay').textContent = s.say;
   $('tview').className = 'view ' + (s.view === '3d' ? 'three' : 'street'); $('tview').innerHTML = s.view === '3d' ? I.three + '3D' : I.street + 'Street';
-  $('ttag').className = 'tag' + (s.todo ? ' new' : ''); $('ttag').textContent = s.todo ? 'New' : 'In the app';
-  $('ttodo').textContent = s.todo || ''; $('ttodo').classList.remove('on'); $('tinfo').style.visibility = s.todo ? 'visible' : 'hidden';
   $('tbars').innerHTML = steps.map((_, k2) => `<i class="${k2 < i ? 'done' : k2 === i ? 'on' : ''}"></i>`).join('');
   $('tprev').disabled = i === 0; $('tnext').disabled = i === steps.length - 1;
   if (talk) speak(s.say, () => { if (!playing) return; if (i < steps.length - 1) showStep(i + 1, true); else stop(); });
 }
-function openTrip(t) { trip = t; document.querySelectorAll('.trips button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.t === t))); go('trip'); showStep(0, false); }
-document.querySelectorAll('.trips button').forEach((b) => b.onclick = () => openTrip(b.dataset.t));
+function openTrip(t) { trip = t; $('ttl').textContent = t === 'up' ? 'To Woodlawn by shuttle bus' : 'To the 4 train by shuttle bus'; go('trip'); playing = true; showStep(0, true); }
 $('tback').onclick = () => { go('notice'); renderNotice(false); };
-$('tplay').onclick = () => { if (playing) return stop(); playing = true; paint(); showStep(i === TRIPS[trip].length - 1 ? 0 : i, true); };
-$('tprev').onclick = () => showStep(i - 1, playing);
-$('tnext').onclick = () => showStep(i + 1, playing);
-$('tinfo').onclick = () => $('ttodo').classList.toggle('on');
+$('tprev').onclick = () => { stop(); showStep(i - 1, false); };
+$('tnext').onclick = () => { stop(); showStep(i + 1, false); };
 
-paint(); go('list');
+paint();
+// Opened from a notice's "Somewhere else" (notice-ask-preview.html): go straight to the trip, and back returns there.
+if (location.hash === '#trip') { openTrip('up'); $('tback').onclick = () => history.back(); } else go('list');
 </script>
 </body>
 </html>
