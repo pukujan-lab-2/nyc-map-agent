@@ -143,6 +143,29 @@ Blocked/uncertain:
 Next:
 - finish the local core browser run at four sizes, then re-arm auto-merge on pull request 294
 
+### 2026-11-28 17:38:41 UTC — agent:claude-code/94ef3e28-8d0f-4048-93f6-0adc43bf4845
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/94ef3e28-8d0f-4048-93f6-0adc43bf4845","blocked":[],"changed":["src/lib/transit/linesControl.ts, src/features/agent/AgentOverlay.tsx, e2e/slow-chunks.spec.ts"],"completed":["Found why main's notice-walk layout test failed after the restroom pick merged: My train tapped before the transit layer registered asked the agent; it now waits for the lines list"],"decisions":["no new decisions"],"evidence":["e2e/slow-chunks.spec.ts fails on main's build and passes with the fix; linesControl unit tests pass"],"evidence_class":"observed","next_action":"let pull request 307 merge and confirm main's e2e passes and deploys","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0080","timestamp":"2026-11-28T17:38:41Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"196ddaea36556f4933ea07eb333a2e3c9bdb858822c4dc42e68cebb4c79c832d","request_id":"ca825860047c40478e5dea5fed067d74","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0080"} -->
+
+Completed:
+- Found why main's notice-walk layout test failed after the restroom pick merged: My train tapped before the transit layer registered asked the agent; it now waits for the lines list
+
+Evidence:
+- e2e/slow-chunks.spec.ts fails on main's build and passes with the fix; linesControl unit tests pass
+
+Decisions:
+- no new decisions
+
+Changed:
+- src/lib/transit/linesControl.ts, src/features/agent/AgentOverlay.tsx, e2e/slow-chunks.spec.ts
+
+Blocked/uncertain:
+- none
+
+Next:
+- let pull request 307 merge and confirm main's e2e passes and deploys
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.

@@ -76,7 +76,7 @@ import { rememberChat, rememberLookup } from "@/lib/memory/memory";
 import { parseLang, useLangPref, type AppLang } from "@/lib/voice/langPref";
 import { useVoicePrefs } from "@/lib/voice/voicePrefs";
 import { useFollowed } from "@/lib/transit/follow";
-import { useLinesControl } from "@/lib/transit/linesControl";
+import { openLinesWhenReady, useLinesControl } from "@/lib/transit/linesControl";
 import { useStationHelpVisible } from "@/lib/underground/stationHelp";
 import { noteTrip, openLostHelper, sendToLost, useLostHelper } from "@/lib/underground/lostHelper";
 import { applyStep, statusLine, type AgentStep } from "./agentSteps";
@@ -176,6 +176,7 @@ export default function AgentOverlay() {
   // The station replay fills the left column or the top of a phone: the task row has no room beside it.
   const replayOn = useFlag("stationReplay");
   const restroomsOn = useFlag("restrooms");
+  const transitOn = useFlag("transit");
   const [messages, setMessages] = useState<Msg[]>([]);
   // Who gets the screen is decided in one place (src/lib/screen/screenSpace.ts); this reports what is open.
   const openMenu = useOpenMenu();
@@ -958,7 +959,8 @@ export default function AgentOverlay() {
       restroom: () => { if (!requestRestroomPick(restroomsOn)) void send(tr(appLang, "askRestroom")); },
       train: () => {
         if (trainRoute) void send(tr(appLang, "askLine").replace("{r}", trainRoute));
-        else if (openLines) openLines();
+        // The transit layer's chunk may not have registered yet on a slow phone: wait for it rather than ask the agent.
+        else if (openLines || transitOn) openLinesWhenReady();
         else void send(tr(appLang, "askLines"));
       },
       plan: () => {
