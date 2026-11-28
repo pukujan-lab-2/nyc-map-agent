@@ -23,6 +23,7 @@ import type { SheetLevel } from "@/components/sheetSwipe";
 
 // Loaded with the first notice opened, so the line panel itself stays small.
 const NoticeDiagram = lazy(() => import("./NoticeDiagram"));
+const OutageWalkCard = lazy(() => import("./OutageWalkCard"));
 
 const GLASS = "border border-[rgba(148,163,184,0.18)] bg-[rgba(15,23,42,0.6)] backdrop-blur-[10px]";
 
@@ -218,6 +219,8 @@ export function LinePanel({ map, route, onFollow, trains = () => [] }: { map: Ma
             {notices.map((n) => {
               const open = n.id === picked;
               const tone = TONE[n.tone];
+              // An elevator outage opens as a walk too (plan step 6); escalators keep their few lines of text.
+              const walks = Boolean(n.alert) || Boolean(n.outages?.some((o) => o.equipment === "Elevator"));
               return (
                 <li key={n.id} className="flex flex-col gap-1.5">
                   <button type="button" aria-expanded={open} data-notice={n.id} onClick={(e) => {
@@ -225,7 +228,7 @@ export function LinePanel({ map, route, onFollow, trains = () => [] }: { map: Ma
                       setTapped(open ? null : n.id);
                       // An alert opens as its diagram under the title: bring both into the sheet's view.
                       const row = e.currentTarget.parentElement;
-                      if (!open && n.alert) requestAnimationFrame(() => row?.scrollIntoView({ block: "start", behavior: "smooth" }));
+                      if (!open && walks) requestAnimationFrame(() => row?.scrollIntoView({ block: "start", behavior: "smooth" }));
                     }}
                     className="flex w-full items-start gap-2.5 rounded-[14px] border px-3 py-2.5 text-left text-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60a5fa]"
                     style={{ borderColor: open ? "rgba(96,165,250,0.6)" : "rgba(148,163,184,0.16)", background: open ? "rgba(37,99,235,0.22)" : "rgba(15,23,42,0.35)" }}>
@@ -234,12 +237,13 @@ export function LinePanel({ map, route, onFollow, trains = () => [] }: { map: Ma
                       {/* Closed: one line each; the full text opens on tap. An open alert keeps its one-line label: its card says it all, the dates too (#198). */}
                       <span className={`font-semibold ${open && !n.alert ? "" : "truncate"}`}>{n.title}</span>
                       {n.meta && !(open && n.alert?.period) ? <span className={`text-[13px] text-[#cbd5e1] ${open ? "" : "truncate"}`}>{n.meta}</span> : null}
-                      {open && !n.alert && n.body !== n.title ? <span className="mt-1 whitespace-pre-line text-[13px] leading-[1.45] text-[#e2e8f0]">{n.body}</span> : null}
+                      {open && !walks && n.body !== n.title ? <span className="mt-1 whitespace-pre-line text-[13px] leading-[1.45] text-[#e2e8f0]">{n.body}</span> : null}
                     </span>
                     <span aria-hidden className="mt-0.5 text-[#a5b4cb] transition-transform" style={{ transform: `rotate(${open ? 180 : 0}deg)` }}>⌄</span>
                   </button>
                   {/* A service alert opens as its stretch of line, read aloud when tapped (owner, 2026-11-07). */}
                   {open && n.alert ? <Suspense fallback={null}><NoticeDiagram alert={n.alert} sys={sys} route={route} color={color} auto={tapped === n.id} /></Suspense> : null}
+                  {open && !n.alert && walks && n.outages ? <Suspense fallback={null}><OutageWalkCard outages={n.outages} sys={sys} auto={tapped === n.id} /></Suspense> : null}
                 </li>
               );
             })}

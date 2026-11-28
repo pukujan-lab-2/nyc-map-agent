@@ -21,7 +21,7 @@ const readMuted = () => { try { return localStorage.getItem(MUTE_KEY) === "off";
  * voice and does graph walk for me"): each step is said aloud while its stations light up, then the
  * next. Muted, the steps still walk, paced for reading. Each step stays up at least a moment.
  */
-function useNoticeWalk(steps: Array<WalkStep & { clip?: string | null }>, auto: boolean, lang: string) {
+export function useNoticeWalk(steps: Array<Pick<WalkStep, "text" | "say"> & { clip?: string | null }>, auto: boolean, lang: string) {
   const [step, setStep] = useState<number | null>(null);
   const [muted, setMutedState] = useState(readMuted);
   const cancel = useRef<(() => void) | null>(null);

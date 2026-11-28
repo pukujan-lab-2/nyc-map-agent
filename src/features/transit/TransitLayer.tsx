@@ -708,11 +708,14 @@ export default function TransitLayer() {
       savedCam.current = null;
     }
   }, [map, alertGeo, alertFocus]);
+  // An elevator outage's walk has no alert: its own steps frame the map (read here, so a notice's walk is unchanged).
+  const walkMapRef = useRef(walkFocus?.map);
+  walkMapRef.current = walkFocus?.map;
   // Each step of the walk moves the camera to its stations; the alert's own framing above comes back with Back.
   useEffect(() => {
     // Between steps and after the last, a shuttle notice shows the whole stretch its buses cover.
     const bounds = noticeView?.bounds ?? shuttleFc.bounds;
-    if (!map || !bounds || !alertFocus || followedRef.current) return;
+    if (!map || !bounds || (!alertFocus && !walkMapRef.current) || followedRef.current) return;
     const wide = window.innerWidth >= 768;
     const pad = framePadding(map, lineSelRef.current ? (wide ? { top: 90, bottom: 120, left: 80, right: 460 } : { top: 90, bottom: 24, left: 30, right: 72 }) : wide ? { top: 90, bottom: 60, left: 440, right: 80 } : { top: 90, bottom: Math.round(window.innerHeight * 0.45), left: 30, right: 30 });
     map.fitBounds(bounds, { padding: pad, maxZoom: 15.5, duration: 900, bearing: 0, pitch: 0 });
@@ -1558,6 +1561,8 @@ export default function TransitLayer() {
           </Source>
         </>
       ) : null}
+      {/* An elevator outage's walk (outageWalk.ts) has no alert behind it: its steps draw on their own. */}
+      {!alertFocus && walkFocus?.map ? <Suspense fallback={null}><NoticeMapLayers sys={statics.find((s) => s.system === "subway")} walk={walkFocus} alert={null} route={lineSel ?? ""} theme={theme} /></Suspense> : null}
       <Source id="transit-access" type="geojson" data={work.access}>
         <Layer id="transit-access" type="symbol" minzoom={14} filter={["all", ["boolean", true], ...nearEye] as never}
           layout={{ "icon-image": "transit-access", "icon-size": ["interpolate", ["linear"], ["zoom"], 14, 0.45, 16, 0.6], "icon-offset": [-18, -18], "icon-allow-overlap": true }} />

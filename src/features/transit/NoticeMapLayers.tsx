@@ -30,7 +30,8 @@ const IDLE: Walk = { ids: [], corners: [], bus: [] };
  * route, drawn by TransitLayer).
  */
 function useNoticeMapFeatures(sys: StaticSystem | undefined, walk: Walk | null, alert: TransitAlert | null, route: string): NoticeMapFeatures | null {
-  const step = useMemo(() => (sys && alert ? walk?.map ?? stepMapFrom(walk ?? IDLE, alert, sys, route || alert.routes[0] || "") : null), [sys, walk, alert, route]);
+  // An elevator outage's walk has no alert: its steps carry their own map (outageWalk.ts).
+  const step = useMemo(() => (sys && alert ? walk?.map ?? stepMapFrom(walk ?? IDLE, alert, sys, route || alert.routes[0] || "") : sys ? walk?.map ?? null : null), [sys, walk, alert, route]);
   const catalog = useCatalog(Boolean(step?.bus?.some((b) => !b.shuttle)));
   const ours = useMemo(() => [...new Set((step?.bus ?? []).filter((b) => !b.shuttle).flatMap((b) => busRoutesFor(b.route, catalog)))], [step, catalog]);
   const shapes = useBusShapes(ours) as unknown as BusShape[];
@@ -98,7 +99,7 @@ const TEXT: { "text-font": string[]; "text-size": number } = { "text-font": ["No
  * The open walk step on the map (plan step 4): tracks, signposts, the train, changes, buses, shuttle stops,
  * walking lines, entrances and station labels. Data comes from `useNoticeMapFeatures`.
  */
-export default function NoticeMapLayers({ sys, walk, alert, route, theme }: { sys: StaticSystem | undefined; walk: Walk | null; alert: TransitAlert; route: string; theme: Palette }) {
+export default function NoticeMapLayers({ sys, walk, alert, route, theme }: { sys: StaticSystem | undefined; walk: Walk | null; alert: TransitAlert | null; route: string; theme: Palette }) {
   const fx = useNoticeMapFeatures(sys, walk, alert, route);
   // TransitLayer frames the camera on the step and stands its own marks down; it hears only when they change.
   const key = fx ? `${fx.bounds?.flat().map((x) => x.toFixed(4)).join(",") ?? ""}|${fx.tracks.features.length > 0}|${fx.busStops.features.map((f) => String(f.properties?.station)).join(",")}` : "";
