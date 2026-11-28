@@ -8,7 +8,7 @@ import { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { compress } from "hono/compress";
 import { apiRateLimit } from "./lib/apiRateLimit";
-import { AGENT_ROUTE, FINISH_ROUTE, LIVE_STATE_ROUTE, LIVE_WATCH_ROUTE, PART_ROUTE, SEE_SIGN_ROUTE, START_ROUTE, STT_ROUTE, TRANSLATE_ROUTE, TTS_ROUTE, API_INFO, ROUTES, legacyAlias, toV1, toV1Route } from "./openapi";
+import { AGENT_ROUTE, FINISH_ROUTE, LIVE_STATE_ROUTE, LIVE_WATCH_ROUTE, PART_ROUTE, SEE_SIGN_ROUTE, START_ROUTE, STT_ROUTE, TRANSLATE_ROUTE, TTS_CLIP_ROUTE, TTS_ROUTE, TTS_VOICE_ROUTE, API_INFO, ROUTES, legacyAlias, toV1, toV1Route } from "./openapi";
 import * as aggregate from "../api/aggregate";
 import * as area from "../api/area/[block]";
 import * as areas from "../api/areas";
@@ -28,7 +28,9 @@ import * as parking from "./features/parking/routes";
 import * as agent from "./features/agent/routes";
 import { transcribe } from "./features/agent/stt";
 import { speak, startVoiceKeeper } from "./features/agent/tts";
-import { translate } from "./features/agent/translate";
+import { getClip, getVoice, startNoticeClips } from "./features/agent/noticeClips";
+import { translate, translateLines } from "./features/agent/translate";
+import { pickProfile } from "./features/agent/providers";
 import { seeSign } from "./features/agent/seeSign";
 import * as transit from "./features/transit/routes";
 import * as transitSegments from "./features/transit/segments";
@@ -36,6 +38,8 @@ import * as transitLive from "./features/transit/live";
 import * as transitBusSegments from "./features/transit/busSegments";
 import * as transitHealth from "./features/transit/health";
 import * as transitBusSpeeds from "./features/transit/busSpeeds";
+import * as transitNotices from "./features/transit/noticeRoutes";
+import type { NoticeDeps } from "./features/transit/noticeHelper";
 import * as events from "./features/events/routes";
 import * as placeToilets from "./features/place-toilets/routes";
 import * as storefronts from "./features/storefronts/routes";
@@ -43,6 +47,15 @@ import * as recording from "./features/recordings/upload";
 import * as live from "./features/live/routes";
 
 type Handler = { GET: (request: Request) => Promise<Response> };
+
+/**
+ * The notice helper (step 8 of docs/PLAN-notice-walks.md) borrows the agent's model and translate path. One server
+ * feature may not import another, so they meet here.
+ */
+export const noticeDeps: NoticeDeps = {
+  model: () => agent.defaultModel(undefined, undefined, pickProfile(undefined)),
+  translate: (lang, lines, opts) => translateLines(lang, lines, opts),
+};
 
 const routes: Array<[string, Handler]> = [
   ["/api/aggregate", aggregate],
@@ -72,6 +85,8 @@ const routes: Array<[string, Handler]> = [
   ["/api/transit-health/accuracy", { GET: transitHealth.GET_ACCURACY }],
   ["/api/transit-health/hours", { GET: transitHealth.GET_HOURS }],
   ["/api/transit-health/bus-speeds", transitBusSpeeds],
+  ["/api/transit-health/notices", { GET: transitNotices.GET_REPORT }],
+  ["/api/transit-notices", { GET: (r) => transitNotices.GET_FACTS(r, noticeDeps) }],
   ["/api/agent/health", agent.health],
   ["/api/agent/warm", agent.warm],
   ["/api/transit", transit],
@@ -100,7 +115,7 @@ app.use("/api/*", apiRateLimit());
 app.use("/api/*", async (c, next) => {
   // Tile ranges are already-compressed binary; gzip would break Content-Range.
   const p = c.req.path.replace(/^\/api\/v1\//, "/api/");
-  if (p === "/api/city-tiles" || p === "/api/block-tiles" || p.startsWith("/api/vehicle-models/") || p === "/api/agent" || p === "/api/tts" || p.startsWith("/api/live/")) return next(); // streams
+  if (p === "/api/city-tiles" || p === "/api/block-tiles" || p.startsWith("/api/vehicle-models/") || p === "/api/agent" || p === "/api/tts" || p.startsWith("/api/tts/clip/") || p.startsWith("/api/live/")) return next(); // streams
   return compress()(c, next);
 });
 // Canonical paths are /api/v1/*; /api/* stays as an alias (marked deprecated in the spec).
@@ -137,6 +152,13 @@ app.openapi(legacyAlias(STT_ROUTE), sttHandler as never);
 const ttsHandler = (c: Context) => speak(c.req.raw);
 app.openapi(toV1Route(TTS_ROUTE), ttsHandler as never);
 app.openapi(legacyAlias(TTS_ROUTE), ttsHandler as never);
+// A notice walk's steps, made ahead when the notice arrives (noticeClips.ts).
+const clipHandler = (c: Context) => getClip(c.req.param("key") ?? "");
+app.openapi(toV1Route(TTS_CLIP_ROUTE), clipHandler as never);
+app.openapi(legacyAlias(TTS_CLIP_ROUTE), clipHandler as never);
+const voiceHandler = () => getVoice();
+app.openapi(toV1Route(TTS_VOICE_ROUTE), voiceHandler as never);
+app.openapi(legacyAlias(TTS_VOICE_ROUTE), voiceHandler as never);
 // A notice's steps in the rider's language (#55). As for the agent, the validator has read the body already.
 const translateHandler = async (c: Context) => {
   const body: unknown = await c.req.json().catch(() => null);
@@ -167,6 +189,8 @@ app.openapi(toV1Route(LIVE_WATCH_ROUTE), liveWatchHandler as never);
 app.openapi(legacyAlias(LIVE_WATCH_ROUTE), liveWatchHandler as never);
 // Keep the speech server on our stack so the first spoken answer is not the one that waits for a model swap.
 startVoiceKeeper();
+// Make each notice's walk speech when the notice arrives, and clean it up when the notice ends (noticeClips.ts).
+if (process.env.NODE_ENV !== "test") startNoticeClips(transit.loadAlertsBetween);
 
 /**
  * Station-walk uploads (#223): start, part, finish. The part body is raw bytes, so Hono's JSON body

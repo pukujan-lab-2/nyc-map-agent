@@ -22,7 +22,7 @@
   {
     "name": "feature: agent (lazy overlay)",
     "path": ".size-build/assets/AgentOverlay-*.js",
-    "limit": "32.9 kB"
+    "limit": "35.9 kB"
   },
   {
     "name": "lib: screen space (xstate, lazy)",
@@ -77,12 +77,17 @@
   {
     "name": "feature: line panel (lazy)",
     "path": ".size-build/assets/LinePanel-*.js",
-    "limit": "7.1 kB"
+    "limit": "7.2 kB"
   },
   {
-    "name": "feature: notice diagram (lazy, opens with the first notice)",
+    "name": "feature: notice diagram (lazy, opens with the first notice; reads the notice's facts on the phone; names each step's pre-made clip)",
     "path": ".size-build/assets/NoticeDiagram-*.js",
-    "limit": "10.5 kB"
+    "limit": "24.75 kB"
+  },
+  {
+    "name": "feature: notice map layers (lazy, loads with the first notice: tracks, signposts, train, buses, walks, entrances)",
+    "path": ".size-build/assets/NoticeMapLayers-*.js",
+    "limit": "6.4 kB"
   },
   {
     "name": "shared 3D layer: threeLayer + three (vehicles, hydrants, street signs, storefronts, street furniture, overpasses; lazy)",
@@ -130,6 +135,6 @@
       ".size-build/assets/*.js",
       "!.size-build/assets/StationWalkScene-*.js"
     ],
-    "limit": "1292 kB"
+    "limit": "1313.81 kB"
   }
 ]

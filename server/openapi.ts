@@ -5,6 +5,7 @@
  */
 import { createRoute, z } from "@hono/zod-openapi";
 import pkg from "../package.json";
+import { APP_LANGS } from "../src/lib/voice/langPref";
 import { Query as AggregateQuery } from "../api/aggregate";
 import { Query as AreasQuery } from "../api/areas";
 import { Query as BlocksQuery } from "../api/blocks";
@@ -87,6 +88,29 @@ export const TTS_ROUTE = createRoute({
     429: { description: "Too many requests", content: { "application/json": { schema: ApiError } } },
     502: { description: "The voice server failed", content: { "application/json": { schema: ApiError } } },
     503: { description: "No voice server is set up", content: { "application/json": { schema: ApiError } } },
+  },
+});
+
+/** GET /api/tts/clip/{key}: a notice walk's step made ahead (server/features/agent/noticeClips.ts). */
+export const TTS_CLIP_ROUTE = createRoute({
+  method: "get",
+  path: "/api/tts/clip/{key}",
+  summary: "A notice walk's spoken step, made ahead and kept (16-bit mono PCM); the key names the words, language and voice, so it never changes",
+  request: { params: z.object({ key: z.string().regex(/^[0-9a-f]{64}$/).openapi({ param: { name: "key", in: "path" }, example: "0".repeat(64) }) }) },
+  responses: {
+    200: { description: "The clip; the sample rate is in X-Sample-Rate. Cached for a year", content: { "audio/L16": { schema: z.string().openapi({ format: "binary" }) } } },
+    400: { description: "Not a clip key", content: { "application/json": { schema: ApiError } } },
+    404: { description: "Not made yet: speak the line with POST /api/tts", content: { "application/json": { schema: ApiError } } },
+  },
+});
+
+/** GET /api/tts/voice: what the phone needs to compute a clip's key. */
+export const TTS_VOICE_ROUTE = createRoute({
+  method: "get",
+  path: "/api/tts/voice",
+  summary: "The voice notice-walk clips are made with, and the languages they are made in (empty when clips are off)",
+  responses: {
+    200: { description: "The voice and languages", content: { "application/json": { schema: z.object({ voice: z.string(), langs: z.array(z.string()) }) } } },
   },
 });
 
@@ -351,6 +375,16 @@ export const ROUTES = {
     request: { query: HealthBusSpeedsQuery },
     responses: { 200: { description: "OK (ready: false until the route has been imported)", content: { "application/json": { schema: HealthBusSpeedsResponse } } }, ...errors },
   }),
+  "/api/transit-health/notices": jsonRoute(
+    "/api/transit-health/notices",
+    "The nightly notice coverage report: how many live subway notices became walk facts (by our rules, or by the model with every station, line and direction checked), which fell back to the MTA text and why; format=text gives it as plain text",
+    z.object({ format: z.enum(["text"]).optional() }),
+  ),
+  "/api/transit-notices": jsonRoute(
+    "/api/transit-notices",
+    "One live subway notice as walk facts ({ id, source: rules | model | text, facts, flags }); a notice no rule or checked model answer reads also carries mta, the MTA text in lang",
+    z.object({ id: z.string().max(80), lang: z.enum(APP_LANGS).optional() }),
+  ),
   "/api/transit-live": createRoute({
     method: "get",
     path: "/api/transit-live",
