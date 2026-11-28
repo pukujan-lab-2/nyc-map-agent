@@ -130,11 +130,11 @@
       ".size-build/assets/*.js",
       "!.size-build/assets/StationWalkScene-*.js"
     ],
-    "limit": "1334 kB"
+    "limit": "1336.56 kB"
   },
   {
-    "name": "feature: elevator outage walk (lazy, opens with an elevator outage; reads the MTA's detour and names each elevator's corner)",
+    "name": "feature: outage walk (lazy, opens with an elevator or escalator outage; reads the MTA's detour and names each entrance's corner)",
     "path": ".size-build/assets/OutageWalkCard-*.js",
-    "limit": "13.2 kB"
+    "limit": "16.5 kB"
   }
 ]
