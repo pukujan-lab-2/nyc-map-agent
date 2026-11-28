@@ -64,29 +64,6 @@ Blocked/uncertain:
 Next:
 - The owner sets the keys and runs the worker (voice-agent/README.md); then step 3, the noise test
 
-### 2026-11-28 22:40:10 UTC — agent:claude-code/49eafa85-0865-4394-a41e-dc905b4c6d7f
-
-<!-- continuity:checkpoint {"agent":"agent:claude-code/49eafa85-0865-4394-a41e-dc905b4c6d7f","blocked":[],"changed":["none"],"completed":["Rebased onto main with the live call (#302); all-JS budget measured again to 1340 kB"],"decisions":["no new decisions"],"evidence":["Type check and size pass; transit unit tests 393 passed"],"next_action":"Let pull request 310 merge","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0101","timestamp":"2026-11-28T22:40:10Z"} -->
-<!-- continuity:checkpoint-operation {"payload_sha256":"ace7055f4983c50fbf256ac1bb659caa428bbcfc9b313694905489b83ed32dd0","request_id":"57354a262eaf4938b28bb413048da2b2","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0101"} -->
-
-Completed:
-- Rebased onto main with the live call (#302); all-JS budget measured again to 1340 kB
-
-Evidence:
-- Type check and size pass; transit unit tests 393 passed
-
-Decisions:
-- no new decisions
-
-Changed:
-- none
-
-Blocked/uncertain:
-- none
-
-Next:
-- Let pull request 310 merge
-
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
