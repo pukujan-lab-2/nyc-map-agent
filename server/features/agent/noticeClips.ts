@@ -27,7 +27,8 @@ import { MAX_CHARS, TTS_LANGS, liveSpeechBusy, ttsConfig, voiceTag } from "./tts
  * Only the id and lines are read here; the walk builder reads the rest. Kept as its own type so this feature
  * does not import another's (dependency-cruiser's no-cross-server-feature); server/app.ts passes the loader in.
  */
-type Notice = { id: string; routes: string[]; outages?: Outage[] };
+/** `day`: an elevator walk says "back about 2 PM" or "back Monday", so its lines are made again each New York day. */
+type Notice = { id: string; routes: string[]; outages?: Outage[]; day?: string };
 
 /** Languages clips are made in: those with fixed walk sentences that Kokoro also speaks. */
 const clipLangs = (): string[] => CLIP_LANGS.filter((l) => TTS_LANGS.has(l));
@@ -53,10 +54,11 @@ export function walkLines(a: Notice, sys: StaticSystem, lang: string): string[] 
 }
 
 /** Elevator outages as notices, one per group the line panel shows (escalators have no walk). Pure. */
-export function outageNotices(outages: Outage[]): Notice[] {
+export function outageNotices(outages: Outage[], nowMs = Date.now()): Notice[] {
+  const day = new Date(nowMs).toLocaleDateString("en-US", { timeZone: "America/New_York" });
   return outageGroups(outages)
     .filter((list) => list.some((o) => o.equipment === "Elevator"))
-    .map((list) => ({ id: `outage:${list.map((o) => o.id).join(",")}`, routes: [], outages: list }));
+    .map((list) => ({ id: `outage:${list.map((o) => o.id).join(",")}`, routes: [], outages: list, day }));
 }
 
 /** Two copies of a notice with the same fingerprint make the same walks. Pure. */
