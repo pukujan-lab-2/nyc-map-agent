@@ -102,6 +102,29 @@ Blocked/uncertain:
 Next:
 - Run the outage e2e cases and the unit suite, then open the pull request with auto-merge.
 
+### 2026-11-28 20:43:37 UTC — agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686","blocked":[],"changed":["checkpoints/CURRENT.md"],"completed":["CURRENT.md records the elevator question and the trip legs."],"decisions":["no new decisions"],"evidence":["The branch is pushed; the outage e2e cases, unit suite and size check are running."],"evidence_class":"observed","next_action":"Open the pull request with auto-merge once the checks finish.","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0111","timestamp":"2026-11-28T20:43:37Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"863c366aae7df691c2029ee7e2b14a4dd236297d60269ca10e6dd694678b4737","request_id":"33a279c98eff4d50be8715bdb513d39b","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0111"} -->
+
+Completed:
+- CURRENT.md records the elevator question and the trip legs.
+
+Evidence:
+- The branch is pushed; the outage e2e cases, unit suite and size check are running.
+
+Decisions:
+- no new decisions
+
+Changed:
+- checkpoints/CURRENT.md
+
+Blocked/uncertain:
+- none
+
+Next:
+- Open the pull request with auto-merge once the checks finish.
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
