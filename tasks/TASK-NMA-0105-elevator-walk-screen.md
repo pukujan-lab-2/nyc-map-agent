@@ -80,6 +80,29 @@ Blocked/uncertain:
 Next:
 - Check the e2e result, run the full unit suite, then open the pull request with auto-merge.
 
+### 2026-11-28 18:55:42 UTC — agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686","blocked":[],"changed":["src/features/transit/TransitLayer.tsx"],"completed":["Pull request 308 is open with auto-merge; a camera change that could alter a shuttle notice's step timing now reads through a ref, and the branch is rebased onto main's sheet refactor."],"decisions":["no new decisions"],"evidence":["The six elevator e2e cases pass at all four sizes; type checks pass after the rebase; the full unit suite passed except one 3D station-shell test this change does not touch (2501 of 2502)."],"evidence_class":"observed","next_action":"Check the rerun of the shuttle, Lines-list and notice-walk e2e cases one at a time, then let 308 merge.","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0105","timestamp":"2026-11-28T18:55:42Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"b56d23ae188959cac922180c7d64c6e1545eb5e21c78daed9c5bb751b524c26a","request_id":"4056f300fc914435b907d7e117e1ed58","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0105"} -->
+
+Completed:
+- Pull request 308 is open with auto-merge; a camera change that could alter a shuttle notice's step timing now reads through a ref, and the branch is rebased onto main's sheet refactor.
+
+Evidence:
+- The six elevator e2e cases pass at all four sizes; type checks pass after the rebase; the full unit suite passed except one 3D station-shell test this change does not touch (2501 of 2502).
+
+Decisions:
+- no new decisions
+
+Changed:
+- src/features/transit/TransitLayer.tsx
+
+Blocked/uncertain:
+- none
+
+Next:
+- Check the rerun of the shuttle, Lines-list and notice-walk e2e cases one at a time, then let 308 merge.
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
