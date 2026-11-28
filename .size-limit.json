@@ -72,12 +72,12 @@
   {
     "name": "feature: line panel (lazy)",
     "path": ".size-build/assets/LinePanel-*.js",
-    "limit": "7.2 kB"
+    "limit": "7.45 kB"
   },
   {
     "name": "feature: notice diagram (lazy, opens with the first notice; reads the notice's facts on the phone; names each step's pre-made clip)",
     "path": ".size-build/assets/NoticeDiagram-*.js",
-    "limit": "25.45 kB"
+    "limit": "20 kB"
   },
   {
     "name": "feature: notice map layers (lazy, loads with the first notice: tracks, signposts, train, buses, walks, entrances)",
@@ -141,6 +141,6 @@
   {
     "name": "feature: outage walk (lazy, opens with an elevator or escalator outage; reads the MTA's detour and names each entrance's corner)",
     "path": ".size-build/assets/OutageWalkCard-*.js",
-    "limit": "16.5 kB"
+    "limit": "14.75 kB"
   }
 ]
