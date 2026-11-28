@@ -166,6 +166,29 @@ Blocked/uncertain:
 Next:
 - Owner reviews the small-sheet notice flow
 
+### 2026-11-28 20:21:42 UTC — agent:claude-code/bf69a9d6-00a8-40c8-a53f-fa55af80f5e6
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/bf69a9d6-00a8-40c8-a53f-fa55af80f5e6","blocked":[],"changed":["docs/design/notice-ask-preview.html, docs/design/hybrid-walk-preview.html"],"completed":["notice-ask-preview.html adds the ask step to the notice graph walk, with no play or voice buttons and a smaller sheet"],"decisions":["no new decisions"],"evidence":["At 390 by 844 with speech stubbed, the 161 St notice asked after its overview and To the B or D played only its two steps, then came back to the question"],"evidence_class":"observed","next_action":"Owner reviews notice-ask-preview; then brief the walk-builder and notice-walk-views sessions","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0103","timestamp":"2026-11-28T20:21:42Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"98bcc7d763080f0f442812d47576a4d3cace678a6d9ba46d512d9e17791cec93","request_id":"c7493c5c9dbd41dca8b0df80133a1cfe","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0103"} -->
+
+Completed:
+- notice-ask-preview.html adds the ask step to the notice graph walk, with no play or voice buttons and a smaller sheet
+
+Evidence:
+- At 390 by 844 with speech stubbed, the 161 St notice asked after its overview and To the B or D played only its two steps, then came back to the question
+
+Decisions:
+- no new decisions
+
+Changed:
+- docs/design/notice-ask-preview.html, docs/design/hybrid-walk-preview.html
+
+Blocked/uncertain:
+- none
+
+Next:
+- Owner reviews notice-ask-preview; then brief the walk-builder and notice-walk-views sessions
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
