@@ -51,6 +51,29 @@ Starting revision, material inputs/configuration, runtime, exact command or prom
 
 No checkpoints yet.
 
+### 2026-11-28 19:19:12 UTC — agent:claude-code/49eafa85-0865-4394-a41e-dc905b4c6d7f
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/49eafa85-0865-4394-a41e-dc905b4c6d7f","blocked":[],"changed":["none"],"completed":["A skip notice now walks the way the approved preview does (ride past, cross over, ride back, each step's camera on its stations, When back on the skipped stations); alert 35124 walks today's 125 St skip with the MTA's 116 St and 168 St, its note's four stops said under their own dates; pull request 310 is open with auto-merge"],"decisions":["no new decisions"],"evidence":["line-notices and responsive pass locally at four sizes (183 passed, 3 skipped); type check, lint and size budgets pass; the notice walk, facts and map unit tests pass (372)"],"evidence_class":"observed","next_action":"Let pull request 310 merge, then check the walk on the live 1-line notice","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0101","timestamp":"2026-11-28T19:19:12Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"7b33f2906a752ac12a5da7138d744d8330720813ef19b31b360d9549ddb6de1f","request_id":"2ad195089aeb45bda7a2433a9607a4e8","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0101"} -->
+
+Completed:
+- A skip notice now walks the way the approved preview does (ride past, cross over, ride back, each step's camera on its stations, When back on the skipped stations); alert 35124 walks today's 125 St skip with the MTA's 116 St and 168 St, its note's four stops said under their own dates; pull request 310 is open with auto-merge
+
+Evidence:
+- line-notices and responsive pass locally at four sizes (183 passed, 3 skipped); type check, lint and size budgets pass; the notice walk, facts and map unit tests pass (372)
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let pull request 310 merge, then check the walk on the live 1-line notice
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
