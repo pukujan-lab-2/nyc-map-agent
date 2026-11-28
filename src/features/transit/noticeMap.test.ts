@@ -4,6 +4,7 @@ import type { StaticSystem } from "./model";
 import { busRoutesFor, noticeMapFeatures, sideNames, stepMapFrom, type BusShape } from "./noticeMap";
 import type { StepMap } from "./walkMap";
 import type { TransitAlert } from "./hooks";
+import { noticeWalk } from "./noticeWalk";
 
 const sys = JSON.parse(readFileSync("public/transit/subway.json", "utf8")) as StaticSystem;
 const live = JSON.parse(readFileSync(new URL("./alertDiagram.fixtures.json", import.meta.url), "utf8")) as Record<string, TransitAlert>;
@@ -113,6 +114,20 @@ describe("noticeMapFeatures", () => {
       const [x, y] = (f.geometry as GeoJSON.Point).coordinates;
       expect(x >= w && x <= e && y >= s && y <= n).toBe(true);
     }
+  });
+});
+
+describe("the walk builder's steps", () => {
+  it("draw the train on the skipping track when a step shows the tracks but rides nothing", () => {
+    // The uptown A's first step: two tracks, uptown skipping 72 St to 116 St, no ride of its own.
+    const [first] = noticeWalk(live.aSkip as never, sys, "A", null).steps;
+    expect(first.map.ride).toBeUndefined();
+    const fx = noticeMapFeatures(first.map, sys, { color });
+    const [train] = props(fx.train);
+    expect(train.tag).toBe("to Uptown");
+    // It starts at 59 St, below the skipped stretch, and heads north on the uptown track.
+    expect((fx.train.features[0].geometry as GeoJSON.Point).coordinates).toEqual(sys.stations.features.find((f) => f.properties.id === "A24")!.geometry.coordinates);
+    expect(Math.abs(Number(train.bearing))).toBeLessThan(45);
   });
 });
 

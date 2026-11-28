@@ -86,3 +86,26 @@ Blocked/uncertain:
 
 Next:
 - Let pull request 289 merge once CI passes under the 75-minute e2e limit; if a run is cut off, ask the lead session to rerun it.
+
+### 2026-11-28 18:33:33 UTC — agent:claude-code/f59eafb3-fdfd-40b2-bfef-be4f646ba311
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/f59eafb3-fdfd-40b2-bfef-be4f646ba311","blocked":[],"changed":["none"],"completed":["The notice-map browser test failed on main because the walk builder's first step shows the tracks but no ride; the map now draws the train on the skipping track for such a step."],"decisions":["no new decisions"],"evidence":["e2e/notice-map.spec.ts passes at all four sizes on this branch; noticeMap.test.ts checks the walk builder's real first step for the uptown A; the unit suite, typecheck, lint and size pass."],"next_action":"Let the fix's pull request merge.","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0082","timestamp":"2026-11-28T18:33:33Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"5c3d4417e0758f9debe6f4828b10a8d4a69568f5d41fcff7f5e0779a4a94f3e2","request_id":"cd0427816df9424caf37caef80071373","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0082"} -->
+
+Completed:
+- The notice-map browser test failed on main because the walk builder's first step shows the tracks but no ride; the map now draws the train on the skipping track for such a step.
+
+Evidence:
+- e2e/notice-map.spec.ts passes at all four sizes on this branch; noticeMap.test.ts checks the walk builder's real first step for the uptown A; the unit suite, typecheck, lint and size pass.
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let the fix's pull request merge.
