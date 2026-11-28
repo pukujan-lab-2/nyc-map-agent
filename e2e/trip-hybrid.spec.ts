@@ -84,7 +84,10 @@ for (const size of SIZES) {
     await expect.poll(() => pitch(page), { timeout: slow(10_000) }).toBeGreaterThan(STREET);
     await details.click();
     await expect(preview).toContainText("Cross Jerome Av at Bedford Park Blvd");
+    // On a phone the pulled-up sheet covers the corner the mini map shares with the map buttons, so it steps aside.
+    if (size.width < 640) { await expect(page.getByTestId("follow-minimap")).toBeHidden(); await expectLayout(page); }
     await details.click();
+    await expect(page.getByTestId("follow-minimap")).toBeVisible();
     await expectLayout(page);
 
     // 4. The bus, once the rider is on: 3D again, following it up Jerome Av.

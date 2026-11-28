@@ -156,5 +156,8 @@
 @media (min-width: 640px) { .corner-mini { right: 76px; bottom: 44px; } }
 /* One thing open at a time: while the camera choice is open, the mini map steps aside instead of lying under it. */
 body:has([data-testid="follow-view-menu"]) .corner-mini { display: none; }
+/* A phone's trip sheet pulled up for its details covers the corner the mini map and the map buttons share, so the
+   mini map steps aside until the sheet drops back to its bar (the trip plays by itself, so it is up while you read). */
+@media (max-width: 639.98px) { body:has([data-testid="trip-sheet"]:not([data-level="0"])) .corner-mini { display: none; } }
 /* In the left card the four task buttons wrap inside its padding instead of running off its edges. */
 [data-layout="column"] [data-testid="home-tasks"] { margin-inline: 0; padding-inline: 0; flex-wrap: wrap; justify-content: flex-start; overflow: visible; }
