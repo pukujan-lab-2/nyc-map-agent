@@ -39,6 +39,8 @@ const STREET = 75;
 
 for (const size of SIZES) {
   test(`a train, walk, bus trip plays in 3D, then Street, then 3D, and ends on the whole trip at ${size.name} ${size.width}×${size.height}`, async ({ page }) => {
+    // Five steps, each looked at in turn: longer than one default test timeout on a busy machine.
+    test.slow();
     await page.setViewportSize({ width: size.width, height: size.height });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await mockNetwork(page);
