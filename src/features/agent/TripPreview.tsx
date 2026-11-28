@@ -124,12 +124,14 @@ export function TripPreview(p: {
         className="h-9 shrink-0 rounded-full border border-slate-500/40 px-3 text-[13px] font-semibold text-slate-100 hover:bg-slate-800">
         {t(c === "subway" ? "bySubway" : c === "bus" ? "byBus" : c === "walk" ? "byWalk" : "lessWalking")}</button>)}
     </div> : null}
-    {state.status === "ended"
-      ? <button type="button" className="task-action task-secondary" data-testid="trip-done" onClick={p.onClose}>{t("done")}</button>
-      : <div className="grid grid-cols-2 gap-2">
-        <button type="button" className="task-action" onClick={p.onUse}>Use this route</button>
-        <button type="button" className="task-action task-secondary" onClick={p.onOther}>{t("otherOptions")}</button>
-      </div>}
+    {/* The walk plays by itself, so it can end before anyone has read the card: Use this route stays, and Done
+        takes the place of Other options once it has. */}
+    <div className="grid grid-cols-2 gap-2">
+      <button type="button" className="task-action" onClick={p.onUse}>Use this route</button>
+      {state.status === "ended"
+        ? <button type="button" className="task-action task-secondary" data-testid="trip-done" onClick={p.onClose}>{t("done")}</button>
+        : <button type="button" className="task-action task-secondary" onClick={p.onOther}>{t("otherOptions")}</button>}
+    </div>
   </div>;
   const balloons = state.status === "ended" ? <ArrivedBubble key={state.restart} text={t("arrivedAt").replace("{p}", place)} where={state.where} /> : null;
   // A phone: one pull sheet; resting, it is just the three things, and pulled up it shows the rest (owner, 2026-10-25).
