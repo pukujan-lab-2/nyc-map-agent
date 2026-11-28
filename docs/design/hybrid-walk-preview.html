@@ -266,7 +266,9 @@ $('tprev').onclick = () => showStep(i - 1, playing);
 $('tnext').onclick = () => showStep(i + 1, playing);
 $('tinfo').onclick = () => $('ttodo').classList.toggle('on');
 
-paint(); go('list');
+paint();
+// Opened from a notice's "Somewhere else" (notice-ask-preview.html): go straight to the trip, and back returns there.
+if (location.hash === '#trip') { openTrip('up'); $('tback').onclick = () => history.back(); } else go('list');
 </script>
 </body>
 </html>
