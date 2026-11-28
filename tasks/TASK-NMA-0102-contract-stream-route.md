@@ -24,3 +24,26 @@ Every main run on 2026-11-28 showed as cancelled. The deploy passed, then the co
 
 - [x] The contract job leaves out `/api/v1/live/{code}/watch`.
 - [ ] The same Schemathesis command finishes against the live site well inside 15 minutes.
+
+### 2026-11-28 15:12:40 UTC — agent:claude-code/a0ddded4-f8b2-47ac-8c96-8f125bb721f9
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/a0ddded4-f8b2-47ac-8c96-8f125bb721f9","blocked":[],"changed":["none"],"completed":["The post-deploy contract check leaves out the live demo's never-ending event stream"],"decisions":["no new decisions"],"evidence":["Every main contract job on 2026-11-28 hung after loading the spec until its 15-minute limit; curl on /api/v1/live/ABCD/watch returns text/event-stream and never ends"],"evidence_class":"observed","next_action":"Let the pull request merge and confirm the next main run's contract job passes","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0102","timestamp":"2026-11-28T15:12:40Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"8f84b84fe6fe3b0858053aed504cc15ca9a21672cc9384431ca18ee5768eafca","request_id":"36f2fe8756c5459d982d145f2b9d9c6a","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0102"} -->
+
+Completed:
+- The post-deploy contract check leaves out the live demo's never-ending event stream
+
+Evidence:
+- Every main contract job on 2026-11-28 hung after loading the spec until its 15-minute limit; curl on /api/v1/live/ABCD/watch returns text/event-stream and never ends
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let the pull request merge and confirm the next main run's contract job passes
