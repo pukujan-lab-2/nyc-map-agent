@@ -4,6 +4,7 @@ import { expectLayout, SIZES } from "./layout";
 import { mockNetwork } from "./mocks";
 import { slow } from "./slow";
 import { PERIODS, occurrence, periodAt } from "../src/lib/transit/periods";
+import { slimOutages } from "../server/features/transit/outages";
 
 // The 2 line with one elevator outage at Times Sq-42 St (captured from /api/transit-live, trimmed).
 const FIXTURE = JSON.parse(readFileSync(new URL("./fixtures/transit-live-2-line.json", import.meta.url), "utf8")) as {
@@ -78,6 +79,62 @@ test("escalators out at one station are one card, and the Lines list counts what
   await card.click();
   await expect(card).toContainText("mezzanine to 7 Av & 34 St (NE corner), both ways");
 });
+
+// Plan step 6: an elevator outage opens as a walk. 161 St-Yankee Stadium on 2026-11-27, both elevators out.
+const ENE = JSON.parse(readFileSync(new URL("../src/features/transit/elevatorWalk.fixtures.json", import.meta.url), "utf8")) as { current: Array<Record<string, string>>; equipment: Array<Record<string, string>> };
+for (const size of SIZES) {
+  test(`an elevator outage walks from what is broken to the step-free way at ${size.width}×${size.height}`, async ({ page }) => {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    // A voice that records what it is asked to say and never finishes, so the walk holds on the step it is on.
+    await page.addInitScript(() => {
+      const said: string[] = [];
+      Object.assign(window, { __said: said });
+      Object.defineProperty(window, "speechSynthesis", { configurable: true, value: {
+        speaking: false, paused: false, pending: false, getVoices: () => [], addEventListener: () => undefined, removeEventListener: () => undefined,
+        speak: (u: SpeechSynthesisUtterance) => said.push(u.text), cancel: () => undefined, pause: () => undefined, resume: () => undefined,
+      } });
+    });
+    await mockNetwork(page);
+    const body = JSON.parse(liveNow()) as { alerts: { outages: unknown[] } };
+    body.alerts.outages = slimOutages(ENE.current, ENE.equipment).filter((o) => o.station === "161 St-Yankee Stadium");
+    await page.route("**/api/transit-live*", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify(body) }));
+    await page.route("**/api/transit", (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ bus: false }) }));
+    await page.goto("/");
+    await page.getByRole("button", { name: "My train" }).click({ timeout: slow(15_000) });
+    await page.locator('[data-line="4"] button').first().click({ timeout: slow(15_000) });
+    const panel = page.getByTestId("line-panel");
+    await expect(panel).toBeVisible();
+    const notice = panel.locator("[data-notice]", { hasText: "2 elevators out at 161 St-Yankee Stadium" });
+    await notice.scrollIntoViewIfNeeded();
+    await notice.click();
+
+    const walk = panel.getByTestId("outage-walk");
+    await expect(walk).toBeVisible();
+    const steps = walk.getByTestId("outage-step");
+    // What is broken and where, then the stairs, then the step-free way: the first journey the MTA gives.
+    await expect(steps.nth(0)).toContainText("The street elevator at the northeast corner of 161 St and River Ave is out.");
+    await expect(steps.nth(1)).toHaveText("If you can use the stairs, nothing changes for you.");
+    await expect(steps.nth(2)).toHaveText("If you need an elevator, here is the MTA's step-free way around it.");
+    // The tap started it, in full words, and the map went in close on the broken elevator.
+    await expect(walk).toHaveAttribute("data-step", "0");
+    await expect.poll(() => page.evaluate(() => (window as unknown as { __said: string[] }).__said.join(" "))).toContain("northeast corner of 161st Street and River Avenue");
+    const zoom = () => page.evaluate(() => (window as unknown as { __map: { getZoom(): number } }).__map.getZoom());
+    await expect.poll(zoom, { timeout: slow(5_000) }).toBeGreaterThan(14);
+    await expectLayout(page);
+
+    // Coming in on a 4 and heading for the B or D: that journey plays from the top.
+    await walk.getByTestId("outage-journey").selectOption({ label: "To the B/D, on the train" });
+    await expect(steps.nth(3)).toHaveText("On the train, take a Woodlawn-bound 4 to 170 Street.");
+    await expect(steps.last()).toHaveText("Tremont Avenue has an elevator.");
+    await expect(walk).toHaveAttribute("data-step", "0");
+    await walk.getByRole("button", { name: "Stop", exact: true }).click();
+    await expect(walk).not.toHaveAttribute("data-step");
+    // The MTA's own words sit behind (i).
+    await walk.getByRole("button", { name: "The MTA's words" }).click();
+    await expect(walk.getByTestId("outage-mta")).toContainText("Take a Woodlawn-bound 4 to 170 St.");
+    await expectLayout(page);
+  });
+}
 
 // Owner, 2026-11-07: notices read as paragraphs, and "Other ways" was no use. A tapped notice is its stretch
 // of line, read aloud a step at a time, with Stop and the MTA's words one tap away.

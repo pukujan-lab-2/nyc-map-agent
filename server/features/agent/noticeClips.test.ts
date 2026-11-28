@@ -13,7 +13,9 @@ import type { StaticSystem } from "../../../src/features/transit/model";
 import { clipKey } from "../../../src/lib/voice/clipKey";
 import { stepClips } from "../../../src/lib/voice/clips";
 import { ClipStore, ORPHAN_IDLE_MS, type Query, type Want } from "./clipStore";
-import { ClipQueue, NoticeClips, getClip, synth, walkLines } from "./noticeClips";
+import { ClipQueue, NoticeClips, getClip, outageNotices, synth, walkLines } from "./noticeClips";
+import { slimOutages } from "../transit/outages";
+import { outageWalk } from "../../../src/features/transit/outageWalk";
 
 const VOICE = "multilingual:kokoro-1";
 /** Fake speech: the words' bytes as 16-bit samples, so a file can be checked against what it says. */
@@ -262,5 +264,28 @@ describe("the real walks", () => {
     expect(new Set(per.flat()).size).toBeGreaterThan(100);
     // English only until plan step 7 ships the other languages' sentences.
     expect(walkLines(alerts[0], sys, "es")).toEqual([]);
+  });
+});
+
+describe("elevator outage walks", () => {
+  const sys = JSON.parse(readFileSync("public/transit/subway.json", "utf8")) as StaticSystem;
+  const saved = JSON.parse(readFileSync("src/features/transit/elevatorWalk.fixtures.json", "utf8")) as { current: Array<Record<string, string>>; equipment: Array<Record<string, string>> };
+  const outages = slimOutages(saved.current, saved.equipment);
+
+  it("makes every step of every journey the phone can open at 161 St-Yankee Stadium", async () => {
+    const n = outageNotices(outages).find((x) => x.outages?.some((o) => o.id === "EL131"))!;
+    expect(n.outages!.map((o) => o.id).sort()).toEqual(["EL131", "EL132"]);
+    const server = new Set(await Promise.all(walkLines(n, sys, "en").map((t) => clipKey(t, "en", VOICE))));
+    const first = outageWalk(n.outages!, sys, null)!;
+    for (const j of first.journeys) {
+      const steps = outageWalk(n.outages!, sys, j.key)!.steps;
+      const phone = await stepClips(steps.map((s) => s.say), "en", { voice: VOICE, langs: ["en"] });
+      for (const k of phone) expect(server.has(k!)).toBe(true);
+    }
+  });
+
+  it("leaves out stations where only escalators are out", () => {
+    const ids = outageNotices(outages).flatMap((x) => x.outages ?? []);
+    expect(ids.every((o) => o.equipment === "Elevator" || ids.some((x) => x.station === o.station && x.equipment === "Elevator"))).toBe(true);
   });
 });

@@ -15,6 +15,8 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { noticeWalk } from "../../../src/features/transit/noticeWalk";
+import { outageGroups, outageWalkLines } from "../../../src/features/transit/outageWalk";
+import type { Outage } from "../../../src/features/transit/hooks";
 import type { StaticSystem } from "../../../src/features/transit/model";
 import { CLIP_LANGS, CLIP_RE, clipKey, spokenText } from "../../../src/lib/voice/clipKey";
 import { ClipStore, clipDb, clipDir, type ClipStats, type Want } from "./clipStore";
@@ -25,7 +27,7 @@ import { MAX_CHARS, TTS_LANGS, liveSpeechBusy, ttsConfig, voiceTag } from "./tts
  * Only the id and lines are read here; the walk builder reads the rest. Kept as its own type so this feature
  * does not import another's (dependency-cruiser's no-cross-server-feature); server/app.ts passes the loader in.
  */
-type Notice = { id: string; routes: string[] };
+type Notice = { id: string; routes: string[]; outages?: Outage[] };
 
 /** Languages clips are made in: those with fixed walk sentences that Kokoro also speaks. */
 const clipLangs = (): string[] => CLIP_LANGS.filter((l) => TTS_LANGS.has(l));
@@ -39,6 +41,8 @@ export function walkLines(a: Notice, sys: StaticSystem, lang: string): string[] 
   const out = new Set<string>();
   // `say` is the step's spoken form ("74th Street, Broadway"), which is what the phone hands the voice.
   const add = (steps: Array<{ say: string }>) => { for (const s of steps) { const t = spokenText(s.say); if (t && t.length <= MAX_CHARS) out.add(t); } };
+  // Elevators out at one station: every journey of their walk (outageWalk.ts).
+  if (a.outages) { add(outageWalkLines(a.outages, sys).map((say) => ({ say }))); return [...out]; }
   const alert = a as unknown as Parameters<typeof noticeWalk>[0];
   for (const route of a.routes.filter((r) => sys.stopM[r])) {
     const w = noticeWalk(alert, sys, route, null);
@@ -46,6 +50,13 @@ export function walkLines(a: Notice, sys: StaticSystem, lang: string): string[] 
     for (const stop of w.stops) for (const mode of ["off", "on"] as const) add(noticeWalk(alert, sys, route, { stop, mode }).steps);
   }
   return [...out];
+}
+
+/** Elevator outages as notices, one per group the line panel shows (escalators have no walk). Pure. */
+export function outageNotices(outages: Outage[]): Notice[] {
+  return outageGroups(outages)
+    .filter((list) => list.some((o) => o.equipment === "Elevator"))
+    .map((list) => ({ id: `outage:${list.map((o) => o.id).join(",")}`, routes: [], outages: list }));
 }
 
 /** Two copies of a notice with the same fingerprint make the same walks. Pure. */
@@ -198,7 +209,7 @@ function loadSubway(): StaticSystem | null {
  * Start making, serving and cleaning clips. Only when SPEECH_CACHE_DIR and a speech server are both set; otherwise
  * every clip is "not ready" and the phone speaks live, as before.
  */
-export function startNoticeClips(loadAlerts: (from: number, to: number) => Promise<{ alerts: Notice[] }>, env = process.env, log: (m: string) => void = console.warn): void {
+export function startNoticeClips(loadAlerts: (from: number, to: number) => Promise<{ alerts: Notice[]; outages?: Outage[] }>, env = process.env, log: (m: string) => void = console.warn): void {
   const dir = clipDir(env);
   if (active || !dir || !ttsConfig(env).base) return;
   const voice = voiceTag(env);
@@ -216,7 +227,8 @@ export function startNoticeClips(loadAlerts: (from: number, to: number) => Promi
     syncing = true;
     try {
       const now = Math.round(Date.now() / 1000);
-      const alerts = await loadAlerts(now, now + LOOKAHEAD_S).then((r) => r.alerts).catch(() => null);
+      // Elevator outages are notices too: one per station and line, as the line panel shows them.
+      const alerts = await loadAlerts(now, now + LOOKAHEAD_S).then((r) => [...r.alerts, ...outageNotices(r.outages ?? [])]).catch(() => null);
       const r = await notices.sync(alerts);
       if (r.changed || r.ended) log(`[clips] ${r.changed} notices new or changed, ${r.ended} ended, ${r.queued} lines queued; ${describe(store.stats())}`);
     } catch (e) {
