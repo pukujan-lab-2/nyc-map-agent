@@ -219,8 +219,8 @@ export function LinePanel({ map, route, onFollow, trains = () => [] }: { map: Ma
             {notices.map((n) => {
               const open = n.id === picked;
               const tone = TONE[n.tone];
-              // An elevator outage opens as a walk too (plan step 6); escalators keep their few lines of text.
-              const walks = Boolean(n.alert) || Boolean(n.outages?.some((o) => o.equipment === "Elevator"));
+              // An elevator or escalator outage opens as a walk too (plan step 6).
+              const walks = Boolean(n.alert) || Boolean(n.outages?.length);
               return (
                 <li key={n.id} className="flex flex-col gap-1.5">
                   <button type="button" aria-expanded={open} data-notice={n.id} onClick={(e) => {
