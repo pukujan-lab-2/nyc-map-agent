@@ -197,6 +197,29 @@ Blocked/uncertain:
 Next:
 - let pull request 288 merge; then check clips in /api/agent/health on the server
 
+### 2026-11-28 15:27:21 UTC — agent:claude-code/0aaf55d0-e94c-4910-89cf-425a0d4c251f
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/0aaf55d0-e94c-4910-89cf-425a0d4c251f","blocked":[],"changed":["none"],"completed":["Pull request 306 is open with auto-merge armed: failed clips are logged with their reason and shown in the health output, and the store keeps making and serving clips from the folder when the database is missing or down."],"decisions":["no new decisions"],"evidence":["On the server the gateway answered 200 with no audio until a reboot at 15:21 UTC, then the clip folder grew from 0 to 212 files in eight minutes; 21 clip tests pass, including a missing table."],"next_action":"after pull request 306 deploys, read the fields-that-changed list in the clip log and fix the notices that count as changed at every feed refresh","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0084","timestamp":"2026-11-28T15:27:21Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"0e58228a824c31b2b28da1b7af9f947da1b61875f88061c96e23376f7bb49f8d","request_id":"b9421bd354c24787a80ea6fb801392c2","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0084"} -->
+
+Completed:
+- Pull request 306 is open with auto-merge armed: failed clips are logged with their reason and shown in the health output, and the store keeps making and serving clips from the folder when the database is missing or down.
+
+Evidence:
+- On the server the gateway answered 200 with no audio until a reboot at 15:21 UTC, then the clip folder grew from 0 to 212 files in eight minutes; 21 clip tests pass, including a missing table.
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- after pull request 306 deploys, read the fields-that-changed list in the clip log and fix the notices that count as changed at every feed refresh
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
