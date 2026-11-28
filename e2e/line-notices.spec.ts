@@ -112,10 +112,9 @@ for (const size of SIZES) {
     const walk = panel.getByTestId("outage-walk");
     await expect(walk).toBeVisible();
     const steps = walk.getByTestId("outage-step");
-    // What is broken and where, then the stairs, then the step-free way: the first journey the MTA gives.
+    // What is broken and where, then the first question.
     await expect(steps.nth(0)).toContainText("Two elevators are out at 161 St-Yankee Stadium. The street elevator, at the northeast corner of 161 St and River Av,");
-    await expect(steps.nth(1)).toHaveText("If you can use the stairs, nothing changes for you.");
-    await expect(steps.nth(2)).toHaveText("Where are you going?");
+    await expect(steps.nth(1)).toHaveText("Do you need an elevator?");
     // The tap started it, in full words, and the map went in close on the broken elevator.
     await expect(walk).toHaveAttribute("data-step", "0");
     // The voice gets a sentence at a time; this one never ends, so only the first is asked for.
@@ -124,10 +123,13 @@ for (const size of SIZES) {
     await expect.poll(zoom, { timeout: slow(5_000) }).toBeGreaterThan(14);
     await expectLayout(page);
 
-    // The ways to pick show once it has asked (here the voice holds, so Stop first).
+    // The answers show once it has asked (here the voice holds, so Stop first).
     await walk.getByRole("button", { name: "Stop", exact: true }).click();
     const ways = walk.getByTestId("outage-journey");
-    await expect(ways.getByRole("button")).toHaveText(["To the street", "To the B or D", "To the 4", "To Manhattan"]);
+    await expect(ways.getByRole("button")).toHaveText(["I need step-free", "Stairs are fine"]);
+    await ways.getByRole("button", { name: "I need step-free" }).click();
+    await expect(steps).toHaveText(["Where are you going, step-free?"]);
+    await expect(ways.getByRole("button")).toHaveText(["To the street", "To the B or D", "To the 4", "To Manhattan", "Stairs are fine"]);
     // Heading for the B or D: only that way plays, and names the elevator to use at Tremont Av.
     await ways.getByRole("button", { name: "To the B or D" }).click();
     await expect(steps.nth(0)).toHaveText("If you need an elevator, here is the MTA's step-free way around it.");

@@ -21,18 +21,23 @@ const WORDS = ["Where are you going", "The MTA's words", "Read it to me", "Walk 
  */
 export default function OutageWalkCard({ outages, sys, auto }: { outages: Outage[]; sys: StaticSystem | undefined; auto: boolean }) {
   const plan = useMemo(() => (sys ? outageWalk(outages, sys) : null), [outages, sys]);
-  // null: the overview and the ask; a choice's key: that way, then "Anywhere else?".
+  // The question being asked: "Do you need an elevator?" first, then "Where are you going, step-free?".
+  const [asking, setAsking] = useState<NonNullable<NonNullable<typeof plan>["ask"]> | null>(null);
+  const ask = asking ?? plan?.ask ?? null;
+  // null: the overview (or the next question) and the ask; a choice's key: that way, then "Anywhere else?".
   const [part, setPart] = useState<string | null>(null);
   const [heard, setHeard] = useState<Set<string>>(() => new Set());
-  const choice = plan?.ask?.choices.find((c) => c.key === part) ?? null;
+  const choice = ask?.choices.find((c) => c.key === part && c.steps) ?? null;
   const english = useMemo(() => {
     if (!plan) return [];
-    if (!plan.ask) return plan.overview;
-    return choice ? [...choice.steps, plan.ask.again] : [...plan.overview, plan.ask.say];
-  }, [plan, choice]);
-  const askAt = plan?.ask ? english.length - 1 : -1;
+    if (!ask) return plan.overview;
+    if (choice?.steps) return [...choice.steps, plan.again];
+    // The overview plays once; a follow-up question is asked on its own.
+    return asking ? [ask.say] : [...plan.overview, ask.say];
+  }, [plan, ask, asking, choice]);
+  const askAt = ask ? english.length - 1 : -1;
   const lang = useAppLang();
-  const labels0 = useMemo(() => plan?.ask?.choices.map((c) => c.label) ?? [], [plan]);
+  const labels0 = useMemo(() => ask?.choices.map((c) => c.label) ?? [], [ask]);
   const words = useMemo(() => [...english.map((s) => s.text), ...labels0, ...WORDS], [english, labels0]);
   const said = useNoticeLines(words, lang);
   // English is said in its spoken form ("161st Street"); another language is said as translated.
@@ -68,7 +73,13 @@ export default function OutageWalkCard({ outages, sys, auto }: { outages: Outage
   const btn = "flex h-9 items-center gap-1.5 rounded-[18px] border border-[rgba(148,163,184,0.3)] px-3 text-[13px] font-semibold text-[#f1f5f9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60a5fa]";
   const chip = "min-h-8 shrink-0 rounded-lg border px-2.5 text-left text-[12.5px] font-semibold leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60a5fa]";
   const chipOn = (on: boolean, done: boolean) => (on ? "border-[#60a5fa] bg-[rgba(96,165,250,0.2)] text-white" : done ? "border-[rgba(148,163,184,0.3)] bg-transparent text-[#a5b4cb]" : "border-[rgba(148,163,184,0.3)] bg-transparent text-[#e2e8f0]");
-  const pick = (key: string) => { replay.current = true; setPart(key); setHeard((h) => new Set(h).add(key)); };
+  const pick = (key: string) => {
+    replay.current = true;
+    const c = ask?.choices.find((x) => x.key === key);
+    if (c?.ask) { setAsking(c.ask); setPart(null); return; }
+    setPart(key);
+    setHeard((h) => new Set(h).add(key));
+  };
   return (
     <div data-testid="outage-walk" data-step={walk.step ?? undefined} data-part={part ?? undefined} className="relative flex flex-col gap-2.5 rounded-[14px] border border-[rgba(148,163,184,0.16)] bg-[rgba(15,23,42,0.35)] p-3 text-[#f1f5f9]">
       <button type="button" aria-label={mtaLabel} aria-expanded={info} onClick={() => setInfo((v) => !v)}
@@ -82,10 +93,10 @@ export default function OutageWalkCard({ outages, sys, auto }: { outages: Outage
           <li key={`${part ?? ""}:${i}`} data-testid="outage-step" className={walk.step === i ? "font-semibold text-white" : walk.playing ? "text-[#a5b4cb]" : "text-[#e2e8f0]"}>{s.text}</li>
         ))}
       </ol>
-      {plan.ask && asked ? (
+      {ask && asked ? (
         // "Where are you going?": one chip a way; the ones already heard are dimmed.
         <div role="group" aria-label={where} data-testid="outage-journey" className="flex flex-wrap items-center gap-1.5">
-          {plan.ask.choices.map((c, i) => (
+          {ask.choices.map((c, i) => (
             <button key={c.key} type="button" aria-pressed={c.key === part} className={`${chip} ${chipOn(c.key === part, heard.has(c.key))}`} onClick={() => pick(c.key)}>{labels[i] ?? c.label}</button>
           ))}
         </div>

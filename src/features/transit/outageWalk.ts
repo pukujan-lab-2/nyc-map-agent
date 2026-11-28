@@ -20,11 +20,27 @@ import { spoken } from "./walkPatterns";
 type Pos = [number, number];
 /** The entrance a step points to: its index in `entrances.features`, its place, and whether it is out or to use. */
 type Entrance = { id: string; at: Pos; state: "closed" | "use" };
-type Step = { text: string; map: StepMap; entrance?: Entrance };
+/** A place a trip leg starts or ends: a station, a street corner in the MTA's words, or an entrance in our data. */
+type TripPlace = { name: string; station?: string; entrance?: { id: string; at: Pos } };
+/**
+ * One leg of a detour, for the 3D and Street trip player (the notice-walk-views session): enough to rebuild the trip,
+ * not only to say it. `rail` is Metro-North or the LIRR. `elevator` is the entrance to use going in or out.
+ */
+export type TripLeg =
+  | { kind: "walk"; from: TripPlace; to: TripPlace }
+  | { kind: "bus"; routes: Array<{ route: string; toward: string | null }>; board: TripPlace; alight: TripPlace[] }
+  | { kind: "ride"; lines: string[]; toward: string | null; from: TripPlace; to: TripPlace }
+  | { kind: "rail"; toward: string | null; to: TripPlace[] }
+  | { kind: "elevator"; station: string; entrance: { id: string; at: Pos } | null; way: "in" | "out" };
+type Step = { text: string; map: StepMap; entrance?: Entrance; legs?: TripLeg[] };
 /** One step: what the panel shows, what the voice says, the map, and the entrance it points to (3D and Street view use it). */
 type OutageStep = Step & { say: string };
-/** One way the rider can pick at "Where are you going?", and the steps it plays. */
-interface OutageChoice { key: string; label: string; steps: OutageStep[] }
+/**
+ * One answer the rider can pick: either the steps it plays (and, for a detour, its whole trip as legs) or a next
+ * question ("I need step-free" asks "Where are you going, step-free?").
+ */
+interface OutageChoice { key: string; label: string; steps?: OutageStep[]; trip?: TripLeg[]; ask?: OutageAsk }
+interface OutageAsk { say: OutageStep; choices: OutageChoice[] }
 interface OutageWalk {
   /** Played first: what is out and where, and who it does not touch. */
   overview: OutageStep[];
@@ -32,7 +48,9 @@ interface OutageWalk {
    * Then the prototype's ask step (docs/design/notice-ask-preview.html): "Where are you going?", the choices as
    * chips, and only the picked one plays; "Anywhere else?" after it. Null when there is nothing to pick.
    */
-  ask: { say: OutageStep; again: OutageStep; choices: OutageChoice[] } | null;
+  ask: OutageAsk | null;
+  /** Said after a picked answer's steps: "Anywhere else?", with the same choices. */
+  again: OutageStep;
   /** Everything the walk names, for the map to frame once a part ends. */
   whole: StepMap;
 }
@@ -144,9 +162,17 @@ function busWords(bus: Extract<Leg, { kind: "bus" }>): string {
 }
 
 /** The steps of one journey, grouped as the prototype tells them. */
-function journeySteps(j: Journey, own: string | null, streetOut: boolean, dest: string | null): Step[] {
+/** Where a detour station puts the rider: the station, by its first elevator entrance when our data has one. */
+function placeOf(r: StationRef): TripPlace {
+  const m = r.match;
+  const e = m.status === "found" ? m.elevators[0] : undefined;
+  return { name: nameOf(r), ...(m.status === "found" ? { station: m.ids[0] } : {}), ...(e ? { entrance: { id: String(e.index), at: e.at } } : {}) };
+}
+
+function journeySteps(j: Journey, own: string | null, streetOut: boolean, dest: string | null, start: TripPlace): Step[] {
   const out: Step[] = [];
   let cur = own;
+  let here = start;
   const fare = j.legs.some((l) => l.kind === "note" && /reduced.fare/i.test(l.text));
   // "Use elevators to transfer to a Manhattan-bound E": the ride after it says it.
   const legs = j.legs.filter((l, k) => !(l.kind === "note" && /reduced.fare|must present|conductor|also available/i.test(l.text)) && l.kind !== "agent" && !(l.kind === "elevator" && j.legs[k + 1]?.text === l.text));
@@ -157,6 +183,8 @@ function journeySteps(j: Journey, own: string | null, streetOut: boolean, dest: 
     const parts: string[] = [];
     const map: StepMap = { stations: cur ? [cur] : [], lines: [] };
     let entrance: Entrance | undefined;
+    const trip: TripLeg[] = [];
+    const go = (to: TripPlace) => { trip.push({ kind: "walk", from: here, to }); here = to; };
     // Arriving at a station: say which elevator to use there, and put it on the map.
     const reach = (r: StationRef | null | undefined) => {
       if (!r) return "";
@@ -176,6 +204,9 @@ function journeySteps(j: Journey, own: string | null, streetOut: boolean, dest: 
       else if (l.from) parts.push(`take the ${lw} at ${nameOf(l.from)}`);
       else parts.push(`take ${l.toward ? `${a(l.toward)} ${l.toward}` : "the"} ${lw}`);
       map.lines.push(...l.lines.map(lineOf));
+      if (!l.lines.length) trip.push({ kind: "rail", toward: l.toward, to: [] });
+      else if (to) { const there = placeOf(to); trip.push({ kind: "ride", lines: l.lines.map(lineOf), toward: l.toward, from: here, to: { name: there.name, ...(there.station ? { station: there.station } : {}) } }); here = there; }
+      if (to && exit && here.station) trip.push({ kind: "elevator", station: here.station, entrance: here.entrance ?? null, way: "out" });
       if (to) {
         const w = reach(to);
         // Leaving at a station with an elevator: by that elevator ("leave the station by the elevator at …").
@@ -195,6 +226,8 @@ function journeySteps(j: Journey, own: string | null, streetOut: boolean, dest: 
         if (/to the station$/i.test(t) && target) t = t.replace(/the station$/i, `the ${nameOf(target)} station`);
         parts.push(k ? `, then ${t}` : parts.length ? `, then ${lower(t)}` : t);
         const to = idOf(w.station);
+        // "Walk south on River Av to 157 St" goes to 157 St; "…then west to the station" reaches the station.
+        go(w.station && (!w.to || nameOf(w.station).startsWith(w.to)) ? placeOf(w.station) : { name: w.to ? street(w.to) : "the street" });
         if (to && cur && to !== cur) { (map.walk ??= []).push({ from: cur, to }); map.stations.push(to); cur = to; }
       });
       const bus = legs[i]?.kind === "bus" && !(first && walks.length) ? (legs[i] as Extract<Leg, { kind: "bus" }>) : null;
@@ -202,6 +235,10 @@ function journeySteps(j: Journey, own: string | null, streetOut: boolean, dest: 
         i++;
         const start = cur;
         const from = bus.from ? cap(street(bus.from)) : "";
+        // To the bus stop the MTA names, then the bus; where it lets the rider off comes below.
+        if (bus.from && here.name !== street(bus.from)) go({ name: street(bus.from) });
+        const busLeg: Extract<TripLeg, { kind: "bus" }> = { kind: "bus", routes: bus.routes.map((route, k) => ({ route, toward: bus.towards[k] ?? (bus.towards.filter(Boolean).length === 1 ? bus.towards.find(Boolean) ?? null : null) })), board: here, alight: [] };
+        trip.push(busLeg);
         parts.push(parts.length ? `and take ${busWords(bus)}` : from ? `from ${from}, take ${busWords(bus)}` : `take ${busWords(bus)}`);
         const lines = [...new Set(bus.stations.flatMap((s) => s.lines))];
         const stopIds: string[] = [];
@@ -222,12 +259,19 @@ function journeySteps(j: Journey, own: string | null, streetOut: boolean, dest: 
           parts.push(`. There, ${w}`);
         }
         map.bus = bus.routes.map((route) => ({ route, shuttle: false, stops: [...(start ? [{ station: start, corner: bus.from }] : []), ...stopIds.map((station) => ({ station, corner: null }))] }));
+        busLeg.alight = bus.stations.length ? bus.stations.map(placeOf) : [{ name: bus.to ? street(bus.to) : "the stop the MTA names" }];
+        here = busLeg.alight[0];
+        // Into the station at the end, by its elevator.
+        if (bus.stations.length && here.station && !(legs[i]?.kind === "ride")) trip.push({ kind: "elevator", station: here.station, entrance: here.entrance ?? null, way: "in" });
         // A bus to a corner, then a train there, is one step: "…to East 149 St, then the 4 at 149 St–Hostos".
         const next = legs[i];
         if (next?.kind === "ride" && next.from && !next.to) {
           i++;
           parts.push(`, then the ${lineWords(next.lines)} at ${nameOf(next.from)}`);
           map.lines.push(...next.lines.map(lineOf));
+          const station = placeOf(next.from);
+          go(station);
+          if (station.station) trip.push({ kind: "elevator", station: station.station, entrance: station.entrance ?? null, way: "in" });
           parts.push(`. There, ${reach(next.from)}`);
         }
       } else if (!walks.length && l.kind !== "exit") {
@@ -236,6 +280,9 @@ function journeySteps(j: Journey, own: string | null, streetOut: boolean, dest: 
       }
     } else if (l.kind === "transfer") {
       parts.push(`change at ${or(l.at.map(nameOf))}${rail(j) ? " for the subway" : ""}`);
+      // Metro-North's stops for the subway: where the rail leg can end.
+      const railLeg = [...out.flatMap((x) => x.legs ?? []), ...trip].reverse().find((x): x is Extract<TripLeg, { kind: "rail" }> => x.kind === "rail");
+      if (railLeg) railLeg.to = l.at.map(placeOf);
       for (const r of l.at) { const id = idOf(r); if (id) map.stations.push(id); }
       const unknown = l.at.filter((r) => r.match.status !== "found");
       if (unknown.length) parts.push(`. ${cap(and(unknown.map((r) => arrive(r).words)))}`);
@@ -255,12 +302,12 @@ function journeySteps(j: Journey, own: string | null, streetOut: boolean, dest: 
       const head = dest === "Manhattan" ? `Heading to Manhattan from ${from}:` : dest ? `Step-free from ${from} to ${dest}:` : `Step-free from ${from}:`;
       text = `${head}${why}${railWay} ${why || railWay ? cap(text) : lower(text)}`;
     } else text = cap(text);
-    out.push({ text: /[.!?]$/.test(text) ? text : `${text}.`, map: { ...map, stations: [...new Set(map.stations)], lines: [...new Set(map.lines)] }, ...(entrance ? { entrance } : {}) });
+    out.push({ text: /[.!?]$/.test(text) ? text : `${text}.`, map: { ...map, stations: [...new Set(map.stations)], lines: [...new Set(map.lines)] }, ...(entrance ? { entrance } : {}), ...(trip.length ? { legs: trip } : {}) });
   }
   return out;
 }
 
-const toStep = (s: Step): OutageStep => ({ text: s.text, say: spoken(s.text), map: s.map, ...(s.entrance ? { entrance: s.entrance } : {}) });
+const toStep = (s: Step): OutageStep => ({ text: s.text, say: spoken(s.text), map: s.map, ...(s.entrance ? { entrance: s.entrance } : {}), ...(s.legs ? { legs: s.legs } : {}) });
 const merge = (maps: StepMap[]): StepMap => ({
   stations: [...new Set(maps.flatMap((m) => m.stations))],
   lines: [...new Set(maps.flatMap((m) => m.lines))],
@@ -365,18 +412,14 @@ function escalatorWalk(list: Outage[], sys: StaticSystem, nowS: number, liftOut:
 export function outageWalk(list: Outage[], sys: StaticSystem, nowS = Date.now() / 1000): OutageWalk | null {
   const elevators = list.filter((o) => o.equipment === "Elevator");
   const escalators = list.filter((o) => o.equipment === "Escalator");
-  const ask = (choices: OutageChoice[], map: StepMap) => (choices.length ? {
-    say: toStep({ text: "Where are you going?", map }),
-    again: toStep({ text: "Anywhere else?", map }),
-    choices,
-  } : null);
+  const stepsOf = (c: OutageChoice): OutageStep[] => [...(c.steps ?? []), ...(c.ask?.choices.flatMap(stepsOf) ?? [])];
   if (!elevators.length) {
     if (!escalators.length) return null;
     const e = escalatorWalk(escalators, sys, nowS, false);
     const map: StepMap = { stations: e.own ? [e.own] : [], lines: [], entrances: e.broken.map((b) => ({ station: e.own ?? "", ...b })) };
     const overview = [toStep({ text: e.intro, map, entrance: e.broken[0] }), ...(e.inside ? [toStep(e.inside)] : [])];
-    const a = ask(e.choices, map);
-    return { overview, ask: a, whole: merge([...overview.map((s) => s.map), ...e.choices.flatMap((c) => c.steps.map((s) => s.map))]) };
+    const a = e.choices.length ? { say: toStep({ text: "Where are you going?", map }), choices: e.choices } : null;
+    return { overview, ask: a, again: toStep({ text: "Anywhere else?", map }), whole: merge([...overview.map((s) => s.map), ...e.choices.flatMap(stepsOf).map((s) => s.map)]) };
   }
   const own = ownStation(elevators, sys);
   const station = elevators[0].station;
@@ -431,22 +474,38 @@ export function outageWalk(list: Outage[], sys: StaticSystem, nowS = Date.now() 
   const broken: StepMap = { stations: own ? [own] : [], lines: [], entrances: brokenEnt.map((e) => ({ station: own ?? "", ...e })) };
   // The station's stairs, as usual: drawn with the stairs step.
   const stairs = own ? (sys.entrances?.features ?? []).flatMap((f, k) => (/stair/i.test(f.properties.kind) && String(f.properties.id).split(/;\s*/).includes(own) ? [{ station: own, id: String(k), at: f.geometry.coordinates as Pos, state: "use" as const }] : [])) : [];
-  const overview: Step[] = [
-    { text: intro, map: broken, entrance: brokenEnt[0] },
-    { text: "If you can use the stairs, nothing changes for you.", map: { ...broken, entrances: [...(broken.entrances ?? []), ...stairs] }, entrance: brokenEnt[0] },
-  ];
-  if (!journeys.length) overview.push({ text: "The MTA gives no step-free way around it.", map: broken });
+  // The prototype's two questions: "Do you need an elevator?", then, for step-free riders, where they are going.
+  const stairsStep = toStep({ text: "If you can use the stairs, nothing changes for you.", map: { ...broken, entrances: [...(broken.entrances ?? []), ...stairs] }, entrance: brokenEnt[0] });
+  const stairsFine: OutageChoice = { key: "stairs", label: "Stairs are fine", steps: [stairsStep] };
   const lead: Step = { text: "If you need an elevator, here is the MTA's step-free way around it.", map: broken, entrance: brokenEnt[0] };
-  const choices: OutageChoice[] = journeys.map((x) => ({ key: x.key, label: x.label, steps: [lead, ...journeySteps(x.j, own, streetOut, x.dest)].map(toStep) }));
-  const shown = overview.map(toStep);
-  return { overview: shown, ask: ask(choices, broken), whole: merge([...shown.map((s) => s.map), ...choices.flatMap((c) => c.steps.map((s) => s.map))]) };
+  // Where a detour starts: the street elevator's own corner, or the station for one that starts on a train.
+  const startOf = (j: Journey): TripPlace => {
+    const c = walks.find(({ w }) => w.where === "street")?.w.corner;
+    const e = brokenEnt[0];
+    return j.start === "street" && c ? { name: `the ${COMPASS[c.corner]} corner of ${street(c.streets[0])} and ${street(c.streets[1] ?? "")}`, ...(own ? { station: own } : {}), ...(e ? { entrance: { id: e.id, at: e.at } } : {}) } : { name: station, ...(own ? { station: own } : {}) };
+  };
+  const ways: OutageChoice[] = journeys.map((x) => {
+    const steps = [lead, ...journeySteps(x.j, own, streetOut, x.dest, startOf(x.j))].map(toStep);
+    return { key: x.key, label: x.label, steps, trip: steps.flatMap((st) => st.legs ?? []) };
+  });
+  const stepFree: OutageChoice = ways.length
+    ? { key: "step-free", label: "I need step-free", ask: { say: toStep({ text: "Where are you going, step-free?", map: broken }), choices: [...ways, stairsFine] } }
+    : { key: "step-free", label: "I need step-free", steps: [toStep({ text: "The MTA gives no step-free way around it.", map: broken })] };
+  const shown = [toStep({ text: intro, map: broken, entrance: brokenEnt[0] })];
+  return {
+    overview: shown,
+    ask: { say: toStep({ text: "Do you need an elevator?", map: broken }), choices: [stepFree, stairsFine] },
+    again: toStep({ text: "Anywhere else?", map: broken }),
+    whole: merge([...shown.map((s) => s.map), stairsStep.map, ...ways.flatMap(stepsOf).map((s) => s.map)]),
+  };
 }
 
 /** Every line the walk can say, as spoken: the server makes these ahead. Pure. */
 export function outageWalkLines(list: Outage[], sys: StaticSystem, nowS = Date.now() / 1000): string[] {
   const w = outageWalk(list, sys, nowS);
   if (!w) return [];
-  const steps = [...w.overview, ...(w.ask ? [w.ask.say, w.ask.again, ...w.ask.choices.flatMap((c) => c.steps)] : [])];
+  const all = (a: OutageAsk): OutageStep[] => [a.say, ...a.choices.flatMap((c) => [...(c.steps ?? []), ...(c.ask ? all(c.ask) : [])])];
+  const steps = [...w.overview, w.again, ...(w.ask ? all(w.ask) : [])];
   return [...new Set(steps.map((s) => s.say))];
 }
 
