@@ -82,6 +82,7 @@ function rightOf(h: Pos, px: number): Pos {
   // Right of (east, north) is (north, -east); on screen north is up, so y flips.
   return [round(h[1] * px), round(h[0] * px)];
 }
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const round = (x: number) => Math.round(x * 10) / 10;
 const bearingOf = (h: Pos) => (Math.atan2(h[0], h[1]) * 180) / Math.PI;
 const ARROWS = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"];
@@ -102,7 +103,6 @@ export function sideNames(sys: StaticSystem, line: string, toward: string | null
   const north: 0 | 1 = ends[0].at[1] > ends[1].at[1] ? 0 : 1;
   const i = /^uptown$/i.test(toward) ? north : /^downtown$/i.test(toward) ? ((1 - north) as 0 | 1) : towardEnd(toward, ends);
   if (i === null) return names;
-  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
   names[i] = cap(toward);
   if (!/^(?:up|down)town$/i.test(toward)) names[1 - i] = otherDirection(toward, ends);
   else names[1 - i] = /^uptown$/i.test(toward) ? "Downtown" : "Uptown";
@@ -206,12 +206,19 @@ export function noticeMapFeatures(
     }
   }
 
-  if (map.ride) {
+  // A step that shows the tracks but rides nothing (the walk builder's first step, "uptown A trains skip …"): the
+  // train runs the changing side across the stretch, as in the preview, so riders see which way the skip goes.
+  const t = map.tracks?.find((x) => sideOf(sys, x.line, x.toward) !== null), tm = t ? sys.stopM[t.line] ?? {} : {};
+  // Side 1 runs toward the high-measure end, side 0 toward the low one.
+  const ends = t ? [onLine(t.from, t.line), onLine(t.to, t.line)].sort((x, y) => (tm[x] - tm[y]) * (sideOf(sys, t.line, t.toward) ? 1 : -1)) : [];
+  const ride = map.ride ?? (t && ends.every((id) => tm[id] !== undefined) ? { line: t.line, from: ends[0], to: ends[1], toward: t.toward } : undefined);
+
+  if (ride) {
     // A rerouted train (the A over the F from Delancey St) runs on the track of a line that serves both ends.
     const routesAt = (id: string) => String(byId.get(id)?.properties.routes ?? "").split(/[\s,]+/).filter(Boolean);
-    const both = (l: string) => sys.stopM[l]?.[onLine(map.ride!.from, l)] !== undefined && sys.stopM[l]?.[onLine(map.ride!.to, l)] !== undefined;
-    const track = [map.ride.line, ...routesAt(map.ride.from), ...routesAt(map.ride.to)].find(both) ?? map.ride.line;
-    const r = { ...map.ride, track, from: onLine(map.ride.from, track), to: onLine(map.ride.to, track) }, sm = sys.stopM[track] ?? {};
+    const both = (l: string) => sys.stopM[l]?.[onLine(ride.from, l)] !== undefined && sys.stopM[l]?.[onLine(ride.to, l)] !== undefined;
+    const track = [ride.line, ...routesAt(ride.from), ...routesAt(ride.to)].find(both) ?? ride.line;
+    const r = { ...ride, track, from: onLine(ride.from, track), to: onLine(ride.to, track) }, sm = sys.stopM[track] ?? {};
     const p = keep(at(r.from)), q = keep(at(r.to));
     if (p && q) {
       // On one line's track: the train on its own side, heading along the track. Over two lines (a reroute):
@@ -220,7 +227,8 @@ export function noticeMapFeatures(
       const k = Math.cos((p[1] * Math.PI) / 180), e = (q[0] - p[0]) * k, n = q[1] - p[1], L = Math.hypot(e, n) || 1;
       const h: Pos = onTrack ? headingAt(sys, r.track, sm[r.from], up) : [e / L, n / L];
       const o = onTrack ? rightOf(h, LANE) : [0, 0];
-      const toward = r.toward ?? (onTrack ? sideNames(sys, r.track, null)[up ? 1 : 0] : "");
+      // The walk builder writes "uptown"; the tag reads "to Uptown", like the signposts.
+      const toward = r.toward ? cap(r.toward) : onTrack ? sideNames(sys, r.track, null)[up ? 1 : 0] : "";
       const color = opts.color(r.line);
       train.push(pt(p, { line: r.line, color, bullet: bulletId(r.line, color), bulletOffset: [round(o[0] / 0.8), round(o[1] / 0.8)], bearing: round(bearingOf(h)), tag: toward ? `to ${toward}` : "", tagOffset: [round(o[0] / 12), round(o[1] / 12 + 1.1)] }));
     }

@@ -87,7 +87,7 @@
   {
     "name": "feature: notice map layers (lazy, loads with the first notice: tracks, signposts, train, buses, walks, entrances)",
     "path": ".size-build/assets/NoticeMapLayers-*.js",
-    "limit": "6.4 kB"
+    "limit": "6.5 kB"
   },
   {
     "name": "shared 3D layer: threeLayer + three (vehicles, hydrants, street signs, storefronts, street furniture, overpasses; lazy)",
