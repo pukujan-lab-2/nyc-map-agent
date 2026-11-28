@@ -51,6 +51,29 @@ Starting revision, material inputs/configuration, runtime, exact command or prom
 
 No checkpoints yet.
 
+### 2026-11-28 17:46:36 UTC — agent:claude-code/bf69a9d6-00a8-40c8-a53f-fa55af80f5e6
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/bf69a9d6-00a8-40c8-a53f-fa55af80f5e6","blocked":[],"changed":["docs/design/hybrid-walk-preview.html"],"completed":["docs/design/hybrid-walk-preview.html plays the 4 shuttle walk from Bedford Park Blvd to Woodlawn in 3D, street level, map and an automatic mix"],"decisions":["no new decisions"],"evidence":["Each step was screenshotted at 390 by 844 in Auto, Map and Street views, and check-bloat found nothing"],"evidence_class":"observed","next_action":"Wait for the owner to approve or change the prototype, then brief the notice-walk-views session to build the approved version","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0103","timestamp":"2026-11-28T17:46:36Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"eb3d32565052fe57f8e51921eccd4880f655fc8764a8c538e987b053e9455c44","request_id":"64919cc880e4475d856962aa478917ef","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0103"} -->
+
+Completed:
+- docs/design/hybrid-walk-preview.html plays the 4 shuttle walk from Bedford Park Blvd to Woodlawn in 3D, street level, map and an automatic mix
+
+Evidence:
+- Each step was screenshotted at 390 by 844 in Auto, Map and Street views, and check-bloat found nothing
+
+Decisions:
+- no new decisions
+
+Changed:
+- docs/design/hybrid-walk-preview.html
+
+Blocked/uncertain:
+- none
+
+Next:
+- Wait for the owner to approve or change the prototype, then brief the notice-walk-views session to build the approved version
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
