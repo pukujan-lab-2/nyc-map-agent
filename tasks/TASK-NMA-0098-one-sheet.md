@@ -126,6 +126,29 @@ Blocked/uncertain:
 Next:
 - Let CI run on #295 with auto-merge armed
 
+### 2026-11-28 15:50:49 UTC — agent:claude-code/ab72443d-36a4-416d-83f5-519c594e9127
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/ab72443d-36a4-416d-83f5-519c594e9127","blocked":[],"changed":["none"],"completed":["Fixed a race in e2e/one-sheet.spec.ts: the test restroom card is pushed again until it shows, because the test handle can fire before the panel listens."],"decisions":["no new decisions"],"evidence":["one-sheet.spec passes 12 of 12 (3 repeats, 2 workers) on Chromium 1223; the failure was reported by the sheet-machine session on 5037fab2, 2 of 2 with 1 worker."],"evidence_class":"observed","next_action":"Let CI run on #295 with auto-merge armed","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0098","timestamp":"2026-11-28T15:50:49Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"85eb5d190cea2d9cba9e80cfdfe071110cb4ee3d02e8c33aa92419d95eaeedf6","request_id":"903a06f97b6f44289fb3b0afd9cea75e","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0098"} -->
+
+Completed:
+- Fixed a race in e2e/one-sheet.spec.ts: the test restroom card is pushed again until it shows, because the test handle can fire before the panel listens.
+
+Evidence:
+- one-sheet.spec passes 12 of 12 (3 repeats, 2 workers) on Chromium 1223; the failure was reported by the sheet-machine session on 5037fab2, 2 of 2 with 1 worker.
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let CI run on #295 with auto-merge armed
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
