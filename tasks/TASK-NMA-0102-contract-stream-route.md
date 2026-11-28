@@ -47,3 +47,26 @@ Blocked/uncertain:
 
 Next:
 - Let the pull request merge and confirm the next main run's contract job passes
+
+### 2026-11-28 16:59:27 UTC — agent:claude-code/a0ddded4-f8b2-47ac-8c96-8f125bb721f9
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/a0ddded4-f8b2-47ac-8c96-8f125bb721f9","blocked":[],"changed":["none"],"completed":["Rebased onto main after the restrooms merge"],"decisions":["no new decisions"],"evidence":["The api check read main's new restroom routes as removed because the branch predated them"],"evidence_class":"observed","next_action":"Let the pull request merge and confirm the next main run's contract job passes","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0102","timestamp":"2026-11-28T16:59:27Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"8e85decdd20e8525f6f222b06fbd2c31348c83d5bd954e31dc577fd6c5248936","request_id":"9bb7b655ceb243e4a7cf9cc8e8be832a","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0102"} -->
+
+Completed:
+- Rebased onto main after the restrooms merge
+
+Evidence:
+- The api check read main's new restroom routes as removed because the branch predated them
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let the pull request merge and confirm the next main run's contract job passes
