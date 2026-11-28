@@ -219,6 +219,29 @@ Blocked/uncertain:
 Next:
 - Let pull request 287 merge
 
+### 2026-11-28 13:48:14 UTC — agent:claude-code/49eafa85-0865-4394-a41e-dc905b4c6d7f
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/49eafa85-0865-4394-a41e-dc905b4c6d7f","blocked":[],"changed":["none"],"completed":["Rebased onto main after pull requests 285, 293 and 301 merged; looked into the three line-notices failures in CI run 46141268785 and found no fault in the walk: they pass locally with CI's settings, a CPU slowed 6 times, every core loaded and the clock in UTC, while the build server's load average was 75 on 12 cores"],"decisions":["no new decisions"],"evidence":["line-notices and responsive specs pass locally (151 passed, 3 skipped); type check and size budgets pass; a CPU profile of opening the notice spends its time in the map compiling shader programs, about the same as main"],"evidence_class":"observed","next_action":"Read the new CI run on pull request 287; if line-notices fails again, record the e2e job's page snapshot from that run","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0081","timestamp":"2026-11-28T13:48:14Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"1f3dd0d4ce1810b25d6c5c52d62397e86c0146af014cc08b6acc11b5fb389489","request_id":"e0023b8b5d394d5aa00a1c32e7124809","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0081"} -->
+
+Completed:
+- Rebased onto main after pull requests 285, 293 and 301 merged; looked into the three line-notices failures in CI run 46141268785 and found no fault in the walk: they pass locally with CI's settings, a CPU slowed 6 times, every core loaded and the clock in UTC, while the build server's load average was 75 on 12 cores
+
+Evidence:
+- line-notices and responsive specs pass locally (151 passed, 3 skipped); type check and size budgets pass; a CPU profile of opening the notice spends its time in the map compiling shader programs, about the same as main
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Read the new CI run on pull request 287; if line-notices fails again, record the e2e job's page snapshot from that run
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
