@@ -49,6 +49,7 @@ export const PATTERNS = {
 
   // The rider's own trip: getting off or getting on at their stop.
   "skip.off": "Getting off at {you}: your train won't stop there. Stay on to the next stop, {next}.",
+  "skip.offTo": "Getting off at {you}: your train won't stop there. Stay on to {next}.",
   "skip.offEnd": "Getting off at {you}: your train won't stop there. Get off at {next}, the stop before.",
   "skip.otherPlatform": "At {at}, go to the platform for {trains}.",
   "skip.rideBack": "Take {train} back {stops} and get off at {you}.",
@@ -98,14 +99,17 @@ export const PATTERNS = {
   "advice.bus": "Take the {bus} bus.",
   "advice.busAt": "Take the {bus} bus from {corner}.",
   "advice.busUnknown": "Take the {bus} bus. The notice does not say where it stops.",
+  "advice.busTo": "Take the {bus} bus to {to}. The notice does not say where it stops.",
+  "advice.busToAt": "Take the {bus} bus from {corner} to {to}.",
   "advice.shuttle": "Take the free shuttle bus.",
   "advice.shuttleAt": "Take the free shuttle bus from {corner}.",
   "transfer.at": "You can change between {trains} at {stations}.",
   "transfer.any": "You can change trains at {stations}.",
   "transfer.bus": "You can change between the trains and the shuttle bus at {stations}.",
 
-  // When it applies.
+  // When it applies. A note's own dates go before its change.
   when: "When: {period}.",
+  "note.period": "{period}:",
   // A notice our rules could not read: its own headline.
   "mta.headline": "{text}",
 } as const;

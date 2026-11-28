@@ -751,8 +751,9 @@ for (const size of ONE_PLACE_SIZES) {
       }
     });
 
-    // Plan step 3 (docs/PLAN-notice-walks.md): a notice asks for the rider's stop and trip, then walks that case alone.
-    test("a notice walk with the rider's stop and trip", async ({ page }) => {
+    // The approved ask flow (docs/design/notice-ask-preview.html): the notice opens in its own smaller sheet, reads
+    // its overview, then asks where you are going with a chip per skipped stop.
+    test("a notice walk asks where you are going", async ({ page }) => {
       await openWithSkip(page);
       await page.getByRole("button", { name: "My train" }).click({ timeout: slow(15_000) });
       await page.getByRole("button", { name: /^7 Avenue Express/ }).first().click({ timeout: slow(15_000) });
@@ -760,18 +761,21 @@ for (const size of ONE_PLACE_SIZES) {
       const notice = panel.locator("[data-notice]", { hasText: "skips" });
       await notice.scrollIntoViewIfNeeded();
       await notice.click();
-      const walk = panel.getByTestId("notice-walk");
-      await expect(walk.getByTestId("notice-trip")).toBeVisible();
-      await expect(walk.getByTestId("notice-step").nth(1)).toHaveText(/^Getting off at Christopher Street-Stonewall/);
+      const walk = page.getByTestId("notice-sheet").getByTestId("notice-walk");
+      await expect(walk.getByTestId("notice-say")).toHaveText(/^Downtown 2 trains skip/);
       await expectLayout(page);
-      await walk.getByRole("button", { name: "Getting on at Christopher Street-Stonewall" }).click();
+      await expect(walk).toHaveAttribute("data-ask", "true", { timeout: slow(15_000) });
+      await expect(walk.getByTestId("notice-ask").getByRole("button", { name: "Christopher Street-Stonewall" })).toBeVisible();
+      await expectLayout(page);
+      await walk.getByRole("button", { name: "Leaving from one of these" }).click();
+      await expect(walk.getByTestId("notice-say")).toHaveText("Which stop are you leaving from?");
       await walk.getByRole("button", { name: "The MTA's words" }).click();
       await expect(walk.getByTestId("notice-mta")).toBeVisible();
       await walk.getByRole("button", { name: "The MTA's words" }).scrollIntoViewIfNeeded();
       await expectLayout(page);
     });
 
-    // Owner, 2026-11-27: the "Skipped" card was horrible; a skipped station opens its notice walk, that station picked.
+    // Owner, 2026-11-27: the "Skipped" card was horrible; a skipped station opens its notice walk, that station first.
     test("a skipped station opens its notice walk", async ({ page }) => {
       await openWithSkip(page);
       await page.waitForFunction(() => typeof (window as unknown as { __openStation?: unknown }).__openStation === "function", null, { timeout: slow(15_000) });
@@ -781,8 +785,9 @@ for (const size of ONE_PLACE_SIZES) {
       if (size.width < 640) await station.getByTestId("sheet-grip").click();
       await station.getByTestId("station-skip").first().click();
       const walk = station.getByTestId("skip-walk");
-      await expect(walk.getByTestId("notice-step").first()).toHaveText(/^Downtown 2 trains skip Christopher Street-Stonewall and Houston Street\./);
-      await expect(walk.getByRole("button", { name: "Christopher Street-Stonewall", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await expect(walk.getByTestId("notice-say")).toHaveText(/^Downtown 2 trains skip Christopher Street-Stonewall and Houston Street\./);
+      await expect(walk.getByTestId("notice-walk")).toHaveAttribute("data-ask", "true", { timeout: slow(15_000) });
+      await expect(walk.getByTestId("notice-ask").getByRole("button").first()).toHaveText("Christopher Street-Stonewall");
       await expectLayout(page);
     });
 
