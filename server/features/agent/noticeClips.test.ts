@@ -12,7 +12,7 @@ import { noticeWalk } from "../../../src/features/transit/noticeWalk";
 import type { StaticSystem } from "../../../src/features/transit/model";
 import { clipKey } from "../../../src/lib/voice/clipKey";
 import { stepClips } from "../../../src/lib/voice/clips";
-import { ClipStore, ORPHAN_IDLE_MS, type Query, type Want } from "./clipStore";
+import { ClipStore, DB_RETRY_MS, ORPHAN_IDLE_MS, type Query, type Want } from "./clipStore";
 import { ClipQueue, NoticeClips, getClip, outageNotices, synth, walkLines } from "./noticeClips";
 import { slimOutages } from "../transit/outages";
 import { outageGroups, outageWalk } from "../../../src/features/transit/outageWalk";
@@ -74,6 +74,8 @@ describe("making clips when a notice arrives", () => {
     expect(r.spoken).toEqual(["Take the 7.", "Trains skip 46 Street.", "Trains skip 52 Street."]);
     expect(r.store.orphans().map((c) => c.text)).toEqual(["Trains skip 46 Street."]);
     expect(r.store.noticesOf(await key("Take the 7."))).toEqual(["a"]);
+    // The log names what changed, so a field that moves on every feed refresh can be found.
+    expect(r.sync.changedFields).toEqual({ text: 1 });
   });
 
   it("a notice that leaves the feed lets go of its clips, but an unread feed ends nothing", async () => {
@@ -144,6 +146,8 @@ describe("cleaning up", () => {
   });
 });
 
+const GATEWAY = { STT_PROTOCOL: "speech", STT_BASE_URL: "http://gateway.test" } as unknown as NodeJS.ProcessEnv;
+
 describe("the queue", () => {
   const want = (t: string): Want => ({ key: t, lang: "en", text: t });
 
@@ -184,13 +188,97 @@ describe("the queue", () => {
 
   it("asks the speech server for the whole line, with the app's stack and project", async () => {
     const f = vi.fn(() => Promise.resolve(new Response(pcmOf("Take the 7."), { headers: { "x-sample-rate": "22050" } })));
-    const got = await synth(want("Take the 7."), f as unknown as typeof fetch, { STT_PROTOCOL: "speech", STT_BASE_URL: "http://gateway.test" } as unknown as NodeJS.ProcessEnv);
-    expect(got?.rate).toBe(22_050);
-    expect(sayOf(got!.pcm)).toBe("Take the 7.");
+    const got = await synth(want("Take the 7."), f as unknown as typeof fetch, GATEWAY);
+    if ("error" in got) throw new Error(got.error);
+    expect(got.rate).toBe(22_050);
+    expect(sayOf(got.pcm)).toBe("Take the 7.");
     const [url, init] = (f.mock.calls[0] as unknown as [string, RequestInit]);
     expect(url).toBe("http://gateway.test/tts");
     expect(JSON.parse(init.body as string)).toEqual({ text: "Take the 7.", stack: "multilingual", lang: "en" });
-    expect(await synth(want("x"), (() => Promise.resolve(new Response("", { status: 503 }))) as unknown as typeof fetch, { STT_PROTOCOL: "speech", STT_BASE_URL: "http://gateway.test" } as unknown as NodeJS.ProcessEnv)).toBeNull();
+    expect(await synth(want("x"), (() => Promise.resolve(new Response("", { status: 503 }))) as unknown as typeof fetch, GATEWAY)).toEqual({ error: "speech server answered HTTP 503" });
+  });
+
+  it("calls a 200 with no audio a failure, as the gateway answered on 2026-11-28", async () => {
+    const empty = () => Promise.resolve(new Response(new Uint8Array(0), { headers: { "content-type": "audio/L16", "x-sample-rate": "24000" } }));
+    expect(await synth(want("Take the 7."), empty as unknown as typeof fetch, GATEWAY)).toEqual({ error: "speech server answered HTTP 200 with no audio" });
+  });
+
+  it("logs the first failure with its reason and the recovery, and shows the reason while it lasts", async () => {
+    let t = 0;
+    const logs: string[] = [];
+    let answer: boolean | string = "speech server answered HTTP 200 with no audio";
+    const q = new ClipQueue(() => Promise.resolve(answer), () => false, { concurrency: 1, waitMs: 1, now: () => t }, (m) => logs.push(m));
+    q.add([want("one")]);
+    await new Promise((r) => setTimeout(r, 10));
+    expect(q.status()).toEqual({ failing: 1, lastError: "speech server answered HTTP 200 with no audio", retryAt: 30_000 });
+    expect(logs).toEqual(["[clips] could not make a clip (speech server answered HTTP 200 with no audio); trying again in 30 s, then less often while it keeps failing"]);
+    answer = true;
+    t = 30_001;
+    q.add([want("two")]);
+    await q.idle();
+    expect(q.status()).toEqual({ failing: 0, lastError: null, retryAt: 0 });
+    expect(logs.at(-1)).toBe("[clips] making clips again after 1 failed in a row");
+    expect(q.made).toBe(2);
+  });
+});
+
+describe("a database without the clips table", () => {
+  /** Octo before the migration ran: every query fails as it did on the server on 2026-11-28. */
+  const missingTable = () => {
+    let exists = false;
+    const calls: string[] = [];
+    const db: Query = <T,>(sql: string) => {
+      calls.push(sql.trim().split(/\s+/).slice(0, 3).join(" "));
+      if (!exists) return Promise.reject(new Error('Octo query failed (400): relation "core.speech_clips" does not exist'));
+      return Promise.resolve({ rows: [] as T[] });
+    };
+    return { db, calls, create: () => { exists = true; } };
+  };
+
+  it("still queues, makes and serves every clip from the folder, logging the database once", async () => {
+    const t = missingTable();
+    const logs: string[] = [];
+    const store = new ClipStore(dir, t.db, () => now, (m) => logs.push(m), VOICE);
+    await store.load();
+    const queue = new ClipQueue((w) => store.save(w, VOICE, pcmOf(w.text), 24_000), () => false, { concurrency: 1, waitMs: 1, now: () => now });
+    const sync = new NoticeClips(store, queue, () => SYS, VOICE, ["en"], () => ["Take the 7.", "Use the E."]);
+    expect(await sync.sync([alert("a")])).toMatchObject({ queued: 2 });
+    await queue.idle();
+    expect((await readdir(dir)).length).toBe(2);
+    expect((await getClip(await key("Take the 7."), store)).status).toBe(200);
+    expect(store.stats()).toMatchObject({ clips: 2, missing: 0, database: "down", rowless: 2 });
+    expect(logs.filter((m) => m.includes("database unavailable"))).toHaveLength(1);
+    // Within the retry pause nothing more is asked of the database.
+    const asked = t.calls.length;
+    await store.flush();
+    expect(t.calls.length).toBe(asked);
+  });
+
+  it("writes the missed rows once the table exists", async () => {
+    const t = missingTable();
+    const logs: string[] = [];
+    const store = new ClipStore(dir, t.db, () => now, (m) => logs.push(m), VOICE);
+    await store.load();
+    store.setNotice("a", [{ key: await key("Take the 7."), lang: "en", text: "Take the 7." }]);
+    await store.save({ key: await key("Take the 7."), lang: "en", text: "Take the 7." }, VOICE, pcmOf("Take the 7."), 24_000);
+    t.create();
+    now += DB_RETRY_MS + 1;
+    const before = t.calls.length;
+    await store.flush();
+    // The missed row first, then the notice list and play time for it.
+    expect(t.calls.slice(before)).toEqual(["INSERT INTO core.speech_clips", "UPDATE core.speech_clips c"]);
+    expect(store.stats()).toMatchObject({ database: "ok", rowless: 0 });
+    expect(logs.at(-1)).toBe("[clips] database answering again; writing the rows it missed");
+  });
+
+  it("after a restart with the table still missing, keeps the clips already in the folder", async () => {
+    const r = rig({ a: ["Take the 7."] });
+    await r.sync.sync([alert("a")]);
+    await r.queue.idle();
+    const again = new ClipStore(dir, missingTable().db, () => now, () => undefined, VOICE);
+    await again.load();
+    expect(again.has(await key("Take the 7."))).toBe(true);
+    expect(again.stats()).toMatchObject({ database: "down", rowless: 1 });
   });
 });
 
