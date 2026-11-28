@@ -70,3 +70,26 @@ Blocked/uncertain:
 
 Next:
 - Keep the draft pull request rebased on #295; once #295 merges, rebase onto main, mark it ready and arm auto-merge
+
+### 2026-11-28 18:17:58 UTC — agent:claude-code/4f939b4e-2272-4c90-93d5-7bfcf30a4d72
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/4f939b4e-2272-4c90-93d5-7bfcf30a4d72","blocked":[],"changed":["checkpoints/CURRENT.md"],"completed":["#295 merged; the sheet machine is rebased onto main with no conflicts, and its tree is the one checked on #295's last tip."],"decisions":["no new decisions"],"evidence":["On that tree: typecheck, lint, knip, the build and the size budgets pass; 527 sheet, component, agent, transit and store unit tests pass; 220 of 221 panel and layout browser specs pass, and the one failure (line-notices Lines list at 1280) is flaky on #295 too, 3 of 5 runs there."],"next_action":"Let CI run on pull request 303 with auto-merge armed; delete the clone in the ACS scratch folder after it merges","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0097","timestamp":"2026-11-28T18:17:58Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"154ce5dc86a91b457ac47bccbaf1ea90063c91b25a116994b9a26706f91f88fa","request_id":"572bd7ea8171471f910281309a64d938","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0097"} -->
+
+Completed:
+- #295 merged; the sheet machine is rebased onto main with no conflicts, and its tree is the one checked on #295's last tip.
+
+Evidence:
+- On that tree: typecheck, lint, knip, the build and the size budgets pass; 527 sheet, component, agent, transit and store unit tests pass; 220 of 221 panel and layout browser specs pass, and the one failure (line-notices Lines list at 1280) is flaky on #295 too, 3 of 5 runs there.
+
+Decisions:
+- no new decisions
+
+Changed:
+- checkpoints/CURRENT.md
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let CI run on pull request 303 with auto-merge armed; delete the clone in the ACS scratch folder after it merges
