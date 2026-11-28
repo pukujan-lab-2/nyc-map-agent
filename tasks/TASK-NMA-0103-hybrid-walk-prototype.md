@@ -97,6 +97,29 @@ Blocked/uncertain:
 Next:
 - Wait for the owner to approve or change the prototype, then brief the notice-walk-views session to build the approved version
 
+### 2026-11-28 18:49:48 UTC — agent:claude-code/bf69a9d6-00a8-40c8-a53f-fa55af80f5e6
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/bf69a9d6-00a8-40c8-a53f-fa55af80f5e6","blocked":[],"changed":["docs/design/hybrid-walk-preview.html, docs/design/hybrid-walk/"],"completed":["The hybrid walk prototype shows real app frames for an uptown and a downtown 4 shuttle trip, marking which steps the app already does"],"decisions":["no new decisions"],"evidence":["The frames were recorded silently from a local build against the live data; the BX95 stops come from MTA Bus Time"],"evidence_class":"observed","next_action":"Owner reviews the prototype; then brief the notice-walk-views session on the approved steps","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0103","timestamp":"2026-11-28T18:49:48Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"6ac186189df9d5b593ee1822711e0dfe8f09d3befb398f3f5e300e0aa9331036","request_id":"a4b4459bb9d84e03947789c0bc51c144","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0103"} -->
+
+Completed:
+- The hybrid walk prototype shows real app frames for an uptown and a downtown 4 shuttle trip, marking which steps the app already does
+
+Evidence:
+- The frames were recorded silently from a local build against the live data; the BX95 stops come from MTA Bus Time
+
+Decisions:
+- no new decisions
+
+Changed:
+- docs/design/hybrid-walk-preview.html, docs/design/hybrid-walk/
+
+Blocked/uncertain:
+- none
+
+Next:
+- Owner reviews the prototype; then brief the notice-walk-views session on the approved steps
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
