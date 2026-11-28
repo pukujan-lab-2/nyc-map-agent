@@ -103,6 +103,29 @@ Blocked/uncertain:
 Next:
 - Let CI rerun on #295 with auto-merge armed; if a line-notices test fails at 1280 again, compare it with main's run
 
+### 2026-11-28 15:36:18 UTC — agent:claude-code/ab72443d-36a4-416d-83f5-519c594e9127
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/ab72443d-36a4-416d-83f5-519c594e9127","blocked":[],"changed":["none"],"completed":["Rebased onto main after map cleanup (#293) and the notice-walk pull requests (#287, #288): kept #293's person button and its removals of the language chip, QR and Record buttons; dropped the deleted menu-row spec; the screen-space spec opens the map style sheet."],"decisions":["no new decisions"],"evidence":["Typecheck and lint clean; 442 unit tests in transit, store, agent and components pass; responsive, screen-space, task-screens, line-chooser, one-sheet and panel-slot specs pass (174 passed, 3 skipped; three desktop cases failed under 3 workers and passed alone)."],"evidence_class":"observed","next_action":"Let CI run on #295 with auto-merge armed","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0098","timestamp":"2026-11-28T15:36:18Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"f045667dc0f96a9da41a1ae1a37af8eee56ec5631c424e0a8c6150b190fc725e","request_id":"0d1c98f18d1c44219f87866bbf9039a9","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0098"} -->
+
+Completed:
+- Rebased onto main after map cleanup (#293) and the notice-walk pull requests (#287, #288): kept #293's person button and its removals of the language chip, QR and Record buttons; dropped the deleted menu-row spec; the screen-space spec opens the map style sheet.
+
+Evidence:
+- Typecheck and lint clean; 442 unit tests in transit, store, agent and components pass; responsive, screen-space, task-screens, line-chooser, one-sheet and panel-slot specs pass (174 passed, 3 skipped; three desktop cases failed under 3 workers and passed alone).
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let CI run on #295 with auto-merge armed
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
