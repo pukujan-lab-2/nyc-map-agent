@@ -143,6 +143,29 @@ Blocked/uncertain:
 Next:
 - Owner reviews the ask-where-you're-going flow; then brief the walk-builder and notice-walk-views sessions
 
+### 2026-11-28 19:19:37 UTC — agent:claude-code/bf69a9d6-00a8-40c8-a53f-fa55af80f5e6
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/bf69a9d6-00a8-40c8-a53f-fa55af80f5e6","blocked":[],"changed":["docs/design/hybrid-walk-preview.html, docs/design/hybrid-walk/"],"completed":["Notices in the prototype open from the real 1 line panel into a small sheet over the map, then ask where the rider is going"],"decisions":["no new decisions"],"evidence":["Checked at 390 by 844: the map keeps about 60 percent of the screen at the question step"],"evidence_class":"observed","next_action":"Owner reviews the small-sheet notice flow","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0103","timestamp":"2026-11-28T19:19:37Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"c233ed8c295c62042b498afdc1c0b20e2c92e32d89a492d89e7cea76d242439e","request_id":"d93d821095ff4db5a5bca0bdde00e739","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0103"} -->
+
+Completed:
+- Notices in the prototype open from the real 1 line panel into a small sheet over the map, then ask where the rider is going
+
+Evidence:
+- Checked at 390 by 844: the map keeps about 60 percent of the screen at the question step
+
+Decisions:
+- no new decisions
+
+Changed:
+- docs/design/hybrid-walk-preview.html, docs/design/hybrid-walk/
+
+Blocked/uncertain:
+- none
+
+Next:
+- Owner reviews the small-sheet notice flow
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
