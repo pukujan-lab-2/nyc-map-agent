@@ -220,6 +220,29 @@ Blocked/uncertain:
 Next:
 - after pull request 306 deploys, read the fields-that-changed list in the clip log and fix the notices that count as changed at every feed refresh
 
+### 2026-11-28 21:23:02 UTC — agent:claude-code/0aaf55d0-e94c-4910-89cf-425a0d4c251f
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/0aaf55d0-e94c-4910-89cf-425a0d4c251f","blocked":[],"changed":["none"],"completed":["Pull request 306 is rebased onto main after 308, 309, 312 and 313; the notice walk layout test that failed on CI passes at all five sizes locally, muted with speech stubbed."],"decisions":["no new decisions"],"evidence":["Typecheck clean; dependency-cruiser finds no violations; 90 clip and voice tests pass; the notice walk test passes at 5 sizes; the 3 notice e2e tests that timed out in one 32-test parallel run pass when run alone, as on main."],"next_action":"after pull request 306 deploys, read the fields-that-changed list in the clip log and fix the notices that count as changed at every feed refresh","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0084","timestamp":"2026-11-28T21:23:02Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"2206e0c293d55c6ec1d4d406119a0400019de3749642d5c7f852d07ef1cb6543","request_id":"f9501aa734414555aeebbec83b75e59c","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0084"} -->
+
+Completed:
+- Pull request 306 is rebased onto main after 308, 309, 312 and 313; the notice walk layout test that failed on CI passes at all five sizes locally, muted with speech stubbed.
+
+Evidence:
+- Typecheck clean; dependency-cruiser finds no violations; 90 clip and voice tests pass; the notice walk test passes at 5 sizes; the 3 notice e2e tests that timed out in one 32-test parallel run pass when run alone, as on main.
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- after pull request 306 deploys, read the fields-that-changed list in the clip log and fix the notices that count as changed at every feed refresh
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
