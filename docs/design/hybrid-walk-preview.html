@@ -44,6 +44,29 @@
   .ctl .play { flex:1; background:var(--ink); color:var(--bg); font-weight:700; gap:8px; grid-auto-flow:column; }
   .ctl button:disabled { opacity:.35; cursor:default; }
   .info { all:unset; cursor:pointer; width:28px; height:28px; display:grid; place-items:center; color:var(--dim); }
+  .phone.notice { background:#e9e6df; }
+  .phone.notice .frame { display:none; }
+  .head { display:none; align-items:center; gap:10px; margin-bottom:10px; font-weight:600; }
+  .notice .head { display:flex; }
+  .bul { width:28px; height:28px; border-radius:50%; display:grid; place-items:center; font-weight:700; flex:none; }
+  .diag { display:none; margin-bottom:12px; }
+  .notice .diag { display:block; }
+  .diag .st { display:flex; align-items:center; gap:10px; padding:6px 10px; border-radius:6px; background:var(--slab2); margin-bottom:4px; font-size:15px; }
+  .diag .st.pick { outline:2px solid var(--ink); }
+  .diag .dot { width:10px; height:10px; border-radius:50%; background:var(--line-c, #ee352e); flex:none; }
+  .diag .skip { text-decoration:line-through; color:var(--dim); }
+  .diag .out { margin-left:auto; font-size:12px; font-weight:700; padding:2px 6px; border-radius:5px; background:#ef4444; color:#fff; }
+  .notice #viewrow { display:none; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .chips:empty { display:none; }
+  .chips button { all:unset; cursor:pointer; padding:10px 12px; border-radius:8px; border:1px solid var(--line); background:var(--slab2); font-size:15px; font-weight:600; min-height:24px; }
+  .chips button[aria-pressed="true"] { background:var(--ink); color:var(--bg); }
+  .chips button.done { color:var(--dim); }
+  .ask { display:flex; gap:8px; margin-top:10px; }
+  .ask[hidden] { display:none; }
+  .ask input { flex:1; min-width:0; height:44px; border-radius:8px; border:1px solid var(--line); background:var(--slab2); color:var(--ink); padding:0 12px; font:inherit; }
+  .ask button { all:unset; cursor:pointer; height:44px; padding:0 16px; border-radius:8px; background:var(--ink); color:var(--bg); font-weight:700; }
+  .trip button { font-size:13px; }
 </style>
 </head>
 <body>
@@ -52,17 +75,23 @@
   <img class="frame out" id="b" alt="">
   <div class="top">
     <div class="trip" role="group" aria-label="Trip">
-      <button data-t="up" aria-pressed="true">To Woodlawn</button>
-      <button data-t="down" aria-pressed="false">To the 4 train</button>
+      <button data-t="one" aria-pressed="true">1 train</button>
+      <button data-t="elev" aria-pressed="false">Elevator</button>
+      <button data-t="up" aria-pressed="false">Woodlawn</button>
+      <button data-t="down" aria-pressed="false">To the 4</button>
     </div>
   </div>
   <div class="sheet">
     <div class="grip"></div>
+    <div class="head" id="head"></div>
+    <div class="diag" id="diag"></div>
     <div class="bars" id="bars"></div>
-    <div class="row"><span class="view" id="view"></span><span><span class="tag" id="tag"></span><button class="info" id="info" aria-label="What changes">
+    <div class="row" id="viewrow"><span class="view" id="view"></span><span><span class="tag" id="tag"></span><button class="info" id="info" aria-label="What changes">
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg></button></span></div>
     <div class="say" id="say"></div>
     <div class="todo" id="todo"></div>
+    <div class="chips" id="chips"></div>
+    <form class="ask" id="ask" hidden><input id="where" placeholder="Where to?" autocomplete="off"><button type="submit">Plan</button></form>
     <div class="ctl">
       <button id="prev" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
       <button id="play" class="play" aria-label="Play"></button>
@@ -135,22 +164,129 @@ function show(n, talk) {
   $('prev').disabled = i === 0; $('next').disabled = i === steps.length - 1;
   if (talk) speak(s.say, () => { if (!playing) return; if (i < steps.length - 1) show(i + 1, true); else stop(); });
 }
-function start() { playing = true; paint(); show(i === TRIPS[trip].length - 1 ? 0 : i, true); }
+// ---- Notices that ask "Where are you going?" -------------------------------------------------------------
+// The overview plays once. Then the rider picks where they're going, and only that alternative plays. Picking
+// another place afterwards plays just that one; the overview never replays. "Somewhere else" goes to the trip
+// planner, which plays the hybrid walk (see the Woodlawn trip). Wording is the MTA's own, from the saved feed
+// (alert 35318) and the elevator walk in notice-walks-preview.html.
+const NOTICES = {
+  one: {
+    bullet: '1', color: '#ee352e', title: 'Downtown 1 skips 4 stops',
+    stops: [['137 Street-City College'], ['125 Street', 1], ['116 Street-Columbia University', 1], ['Cathedral Parkway (110 Street)', 1], ['103 Street', 1], ['96 Street']],
+    overview: [
+      'In Upper Manhattan, downtown 1 trains skip 125 Street, 116 Street, Cathedral Parkway at 110 Street, and 103 Street.',
+      'Uptown 1 trains still stop at all of them.',
+      'When: Fridays 11:45 PM to Mondays 5 AM, on December 4 to 7, 11 to 14, and 18 to 21.',
+    ],
+    ask: 'Where are you going?',
+    choices: [
+      ...[['125 St', '125 Street', 4], ['116 St', '116 Street', 3], ['110 St', 'Cathedral Parkway, 110 Street', 2], ['103 St', '103 Street', 1]].map(([k, name, n], idx) => ({
+        key: k, mark: idx + 1, steps: [
+          `Stay on the downtown 1 past ${name} to 96 Street.`,
+          'At 96 Street, change to the uptown 1.',
+          `Take the uptown 1 back ${n === 1 ? 'one stop' : n + ' stops'} and get off at ${name}.`,
+        ] })),
+      { key: 'Leaving from one', steps: [
+        'Leaving from one of these stops: take an uptown 1 to 168 Street-Washington Heights.',
+        'At 168 Street, change to a downtown 1.',
+      ] },
+      { key: 'Somewhere else', trip: true },
+    ],
+  },
+  elev: {
+    bullet: '4', color: '#00933c', title: 'Elevators out at 161 St-Yankee Stadium',
+    stops: [['Street elevator, NE corner of 161 St and River Av', 0, 'Out'], ['B and D level to the 4 platforms', 0, 'Out']],
+    overview: [
+      'Two elevators are out at 161 Street-Yankee Stadium. The street elevator, at the northeast corner of 161 Street and River Avenue, should be back about 1 AM.',
+      'The one between the B and D level and the 4 platforms should be back Monday about 3 AM.',
+    ],
+    ask: 'Where are you going?',
+    choices: [
+      { key: 'To the street', steps: [
+        'From the 4 platform: ride a Woodlawn-bound 4 two stops to 170 Street and leave the station.',
+        'Walk east to Grand Concourse and take a Mott Haven-bound Bx1 or Bx2 back to Grand Concourse and East 161 Street.' ] },
+      { key: 'To the B or D', steps: [
+        'The street elevator is out, so you can’t get down to the trains here. Walk 3 blocks east along 161 Street to Grand Concourse.',
+        'Take a Riverdale-bound Bx1 or a Kingsbridge Heights-bound Bx2 to Tremont Avenue. The B and D stop there in both directions.' ] },
+      { key: 'To the 4', steps: [
+        'The street elevator is out, so you can’t get down to the trains here. Walk 3 blocks east along 161 Street to Grand Concourse.',
+        'Take a Riverdale-bound Bx1 or a Kingsbridge Heights-bound Bx2 to East 170 Street. 170 Street has step-free access to the 4 in both directions.' ] },
+      { key: 'To Manhattan', steps: [
+        'With a Reduced-Fare card, Metro-North is a step-free way. Walk south on River Avenue to 157 Street, then west to the Yankees-East 153 Street station.',
+        'Show your Reduced-Fare card to the conductor and ride a Grand Central-bound train at no extra cost. Change at 125 Street or Grand Central for the subway.' ] },
+      { key: 'Somewhere else', trip: true },
+    ],
+  },
+};
+// Notice state: phase 'over' (overview step n), 'ask', 'alt' (step n of the chosen choice).
+let ph = 'over', n = 0, chosen = null; const heard = new Set();
+const isNotice = () => trip in NOTICES;
+function renderNotice(talk) {
+  clearTimeout(timer); if ('speechSynthesis' in window) speechSynthesis.cancel();
+  const N = NOTICES[trip]; const ch = N.choices.find((c) => c.key === chosen);
+  $('head').innerHTML = `<span class="bul" style="background:${N.color};color:#fff">${N.bullet}</span><span>${N.title}</span>`;
+  const pickName = ch && ch.mark ? N.stops[ch.mark][0] : null;
+  $('diag').innerHTML = N.stops.map(([name, skip, out]) =>
+    `<div class="st${name === pickName ? ' pick' : ''}" style="--line-c:${N.color}"><span class="dot"></span><span class="${skip ? 'skip' : ''}">${name}</span>${skip ? '<span class="out">Skipped</span>' : out ? `<span class="out">${out}</span>` : ''}</div>`).join('');
+  const total = N.overview.length + 1 + (ch && ch.steps ? ch.steps.length : 0);
+  const at = ph === 'over' ? n : ph === 'ask' ? N.overview.length : N.overview.length + 1 + n;
+  $('bars').innerHTML = Array.from({ length: total }, (_, k) => `<i class="${k < at ? 'done' : k === at ? 'on' : ''}"></i>`).join('');
+  let text = '';
+  $('ask').hidden = true;
+  if (ph === 'over') { text = N.overview[n]; $('chips').innerHTML = ''; }
+  else {
+    text = ph === 'ask' ? (heard.size ? 'Anywhere else?' : N.ask) : ch.steps[n];
+    $('chips').innerHTML = N.choices.map((c) => `<button type="button" data-k="${c.key}" aria-pressed="${c.key === chosen}" class="${heard.has(c.key) && c.key !== chosen ? 'done' : ''}">${c.key}</button>`).join('');
+    $('chips').querySelectorAll('button').forEach((b) => b.onclick = () => pick(b.dataset.k));
+    if (ph === 'ask' && chosen === 'Somewhere else') $('ask').hidden = false;
+  }
+  $('say').textContent = text;
+  $('prev').disabled = ph === 'over' && n === 0;
+  $('next').disabled = ph === 'ask' || (ph === 'alt' && n === ch.steps.length - 1);
+  if (talk) speak(text, () => {
+    if (!playing) return;
+    if (ph === 'over') { if (n < N.overview.length - 1) n++; else ph = 'ask'; renderNotice(ph !== 'ask' || true); return; }
+    if (ph === 'alt') { if (n < ch.steps.length - 1) { n++; renderNotice(true); } else { heard.add(chosen); ph = 'ask'; renderNotice(false); stop(); } return; }
+    stop(); // at the question: wait for a tap
+  });
+}
+function pick(k) {
+  const N = NOTICES[trip]; const c = N.choices.find((x) => x.key === k); chosen = k;
+  if (c.trip) { ph = 'ask'; renderNotice(false); $('where').focus(); return; }
+  ph = 'alt'; n = 0; playing = true; paint(); renderNotice(true);
+}
+$('ask').addEventListener('submit', (e) => { e.preventDefault(); switchTo('up'); });
+
+function start() {
+  playing = true; paint();
+  if (isNotice()) { if (ph === 'ask' && !chosen) { renderNotice(true); return; } if (ph === 'ask') { stop(); return; } renderNotice(true); return; }
+  show(i === TRIPS[trip].length - 1 ? 0 : i, true);
+}
 function stop() { playing = false; paint(); clearTimeout(timer); if ('speechSynthesis' in window) speechSynthesis.cancel(); }
 function paint() {
   $('play').innerHTML = (playing ? I.pause : I.play) + `<span>${playing ? 'Pause' : 'Play'}</span>`;
   $('mute').innerHTML = muted ? I.muted : I.sound; $('mute').setAttribute('aria-pressed', String(muted));
 }
+function step(d) {
+  if (!isNotice()) return show(i + d, playing);
+  const N = NOTICES[trip]; const ch = N.choices.find((c) => c.key === chosen);
+  if (d > 0) { if (ph === 'over') { if (n < N.overview.length - 1) n++; else ph = 'ask'; } else if (ph === 'alt' && n < ch.steps.length - 1) n++; }
+  else { if (ph === 'alt') { if (n > 0) n--; else ph = 'ask'; } else if (ph === 'ask') { ph = 'over'; n = N.overview.length - 1; } else if (n > 0) n--; }
+  renderNotice(playing);
+}
+function switchTo(t) {
+  trip = t; document.querySelectorAll('.trip button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.t === t)));
+  stop(); document.querySelector('.phone').classList.toggle('notice', isNotice());
+  $('chips').innerHTML = ''; $('ask').hidden = true; $('head').innerHTML = ''; $('diag').innerHTML = '';
+  if (isNotice()) { ph = 'over'; n = 0; chosen = null; heard.clear(); renderNotice(false); } else show(0, false);
+}
 $('play').onclick = () => (playing ? stop() : start());
-$('prev').onclick = () => show(i - 1, playing);
-$('next').onclick = () => show(i + 1, playing);
+$('prev').onclick = () => step(-1);
+$('next').onclick = () => step(1);
 $('mute').onclick = () => { muted = !muted; paint(); if (muted && 'speechSynthesis' in window) speechSynthesis.cancel(); };
 $('info').onclick = () => $('todo').classList.toggle('on');
-document.querySelectorAll('.trip button').forEach((b) => b.onclick = () => {
-  trip = b.dataset.t; document.querySelectorAll('.trip button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-  stop(); show(0, false);
-});
-paint(); show(0, false);
+document.querySelectorAll('.trip button').forEach((b) => b.onclick = () => switchTo(b.dataset.t));
+paint(); switchTo('one');
 </script>
 </body>
 </html>
