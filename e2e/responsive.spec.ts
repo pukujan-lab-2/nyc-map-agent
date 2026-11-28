@@ -762,7 +762,7 @@ for (const size of ONE_PLACE_SIZES) {
       await notice.click();
       const walk = panel.getByTestId("notice-walk");
       await expect(walk.getByTestId("notice-trip")).toBeVisible();
-      await expect(walk.getByTestId("notice-step").nth(3)).toHaveText(/^Getting off at Christopher Street-Stonewall/);
+      await expect(walk.getByTestId("notice-step").nth(1)).toHaveText(/^Getting off at Christopher Street-Stonewall/);
       await expectLayout(page);
       await walk.getByRole("button", { name: "Getting on at Christopher Street-Stonewall" }).click();
       await walk.getByRole("button", { name: "The MTA's words" }).click();

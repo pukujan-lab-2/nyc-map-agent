@@ -49,6 +49,7 @@ export const PATTERNS = {
 
   // The rider's own trip: getting off or getting on at their stop.
   "skip.off": "Getting off at {you}: your train won't stop there. Stay on to the next stop, {next}.",
+  "skip.offTo": "Getting off at {you}: your train won't stop there. Stay on to {next}.",
   "skip.offEnd": "Getting off at {you}: your train won't stop there. Get off at {next}, the stop before.",
   "skip.otherPlatform": "At {at}, go to the platform for {trains}.",
   "skip.rideBack": "Take {train} back {stops} and get off at {you}.",
@@ -78,8 +79,6 @@ export const PATTERNS = {
   "reroute.on": "Getting on at {you}: {line} trains don't run there. The nearest stop with trains is {near}.",
   "sections.change": "To ride past {at}, change trains there.",
   "shortTurn.wait": "If your train ends at {station}, wait there for the next {line}.",
-  "skip.at": "{trains} don't stop at {station}.",
-  "skip.atSome": "Some {trains} don't stop at {station}.",
   "entrance.gap": "Our map can't show which entrance is closed, so follow the signs at the station.",
 
   // The MTA's own advice, one action a step.

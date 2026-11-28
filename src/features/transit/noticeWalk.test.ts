@@ -81,22 +81,25 @@ describe("notice walks over every saved notice (plan step 3)", () => {
       expect(again.steps.map((s) => [s.text, s.say]), where(x)).toEqual(x.walk.steps.map((s) => [s.text, s.say]));
     }
     const seven = noticeWalk(byText("Flushing-bound [7] skips 52 St, 69 St, 74 St-Broadway"), sys, "7", { stop: "710", mode: "off" });
-    expect(seven.steps.find((s) => s.say.startsWith("Getting off"))?.say).toBe("Getting off at 74th Street, Broadway: your train won't stop there. Stay on to Junction Boulevard.");
+    expect(seven.steps.find((s) => s.say.startsWith("Getting off"))?.say).toBe("Getting off at 74th Street, Broadway: your train won't stop there. Stay on to the next stop, Junction Boulevard.");
   });
 
   it("plays only the rider's case, one action a step", () => {
     const seven = byText("Flushing-bound [7] skips 52 St, 69 St, 74 St-Broadway");
     const off = noticeWalk(seven, sys, "7", { stop: "710", mode: "off" });
     expect(texts(off)[0]).toMatch(/^Flushing-bound 7 trains skip 7 stops.*Manhattan-bound 7 trains still stop there\. If you aren't getting on or off at one of these stops, nothing changes for you\.$/);
-    expect(texts(off)).toContain("Getting off at 74 Street-Broadway: your train won't stop there. Stay on to Junction Boulevard.");
+    // The approved preview's skip walk (docs/design/notice-walks-preview.html), at the station the MTA names.
+    expect(texts(off).slice(-4, -1)).toEqual([
+      "Getting off at 74 Street-Broadway: your train won't stop there. Stay on to the next stop, Junction Boulevard.",
+      "At Junction Boulevard, go to the platform for Manhattan-bound 7 trains.",
+      "Take a Manhattan-bound 7 back 3 stops and get off at 74 Street-Broadway.",
+    ]);
     // Platform notes for other stops are said once in the lead, not as the rider's steps.
     expect(texts(off).filter((t) => t.startsWith("Getting"))).toHaveLength(1);
-    expect(texts(off)).toContain("There, change to a Manhattan-bound 7.");
-    expect(texts(off)).toContain("Ride it to 74 Street-Broadway.");
     expect(texts(off).join(" ")).not.toMatch(/Getting on/);
     const on = noticeWalk(seven, sys, "7", { stop: "710", mode: "on" });
-    expect(texts(on)).toContain("Getting on at 74 Street-Broadway: board a Manhattan-bound 7 and ride to 61 Street-Woodside.");
-    expect(texts(on)).toContain("There, change to a Flushing-bound 7.");
+    expect(texts(on)).toContain("Getting on at 74 Street-Broadway toward Flushing: trains that way won't stop for you. Board a Manhattan-bound 7 and ride 2 stops to 61 Street-Woodside.");
+    expect(texts(on)).toContain("At 61 Street-Woodside, go to the platform for Flushing-bound 7 trains.");
     expect(texts(on).join(" ")).not.toMatch(/Getting off/);
   });
 
@@ -105,24 +108,17 @@ describe("notice walks over every saved notice (plan step 3)", () => {
     const w = noticeWalk({ ...one, description: "" }, sys, "1", { stop: "117", mode: "off" });
     expect(texts(w)).toEqual([
       "Downtown 1 trains skip 125 Street, 116 Street-Columbia University, Cathedral Parkway (110 Street) and 103 Street. Uptown 1 trains still stop there. If you aren't getting on or off at one of these stops, nothing changes for you.",
-      // One step per skipped station, the map close on each (owner, 2026-11-28).
-      "Downtown 1 trains don't stop at 125 Street.",
-      "Downtown 1 trains don't stop at 116 Street-Columbia University.",
-      "Downtown 1 trains don't stop at Cathedral Parkway (110 Street).",
-      "Downtown 1 trains don't stop at 103 Street.",
       "Getting off at 116 Street-Columbia University: your train won't stop there. Stay on to the next stop, 96 Street.",
       "At 96 Street, go to the platform for uptown 1 trains.",
       "Take an uptown 1 back 3 stops and get off at 116 Street-Columbia University.",
       "When: December 4 to 7, December 11 to 14, and December 18 to 21, Friday 11:45 PM to Monday 5:00 AM.",
     ]);
-    expect(w.steps.slice(1, 5).map((x) => x.map.focus)).toEqual([["116"], ["117"], ["118"], ["119"]]);
-    const s = w.steps[5].map;
+    const s = w.steps[1].map;
     expect(s.ride).toMatchObject({ line: "1", to: "120", toward: "downtown" });
     expect(s.tracks?.[0].skip).toContain("117");
-    expect(w.steps[7].map.ride).toEqual({ line: "1", from: "120", to: "117", toward: "uptown" });
-    // The end: no close look, the whole stretch again.
-    expect(w.steps.at(-1)!.map.focus).toBeUndefined();
-    expect(w.steps.at(-1)!.map.stations).toEqual(expect.arrayContaining(["115", "116", "119", "120"]));
+    expect(w.steps[3].map.ride).toEqual({ line: "1", from: "120", to: "117", toward: "uptown" });
+    // As in the approved preview, the last step goes back to the skipped stations.
+    expect(w.steps.at(-1)!.map.focus).toEqual(["116", "117", "118", "119"]);
   });
 
   // Owner, 2026-11-28, on the live "Downtown 1 skips 125 St" (alert 35124): the walk listed the note's four weekend
@@ -133,26 +129,30 @@ describe("notice walks over every saved notice (plan step 3)", () => {
       const w = noticeWalk(a(), sys, "1", null);
       expect(w.stops).toEqual(["116"]);
       expect(w.steps[0].text).toBe("Downtown 1 trains skip 125 Street. Uptown 1 trains still stop there. If you aren't getting on or off at 125 Street, nothing changes for you.");
-      expect(w.steps[0].map.focus).toEqual(["116"]);
+      expect(w.steps[0].map.tracks?.[0]).toMatchObject({ line: "1", from: "115", to: "117", skip: ["116"] });
       const note = w.steps.find((x) => x.parts[0].key === "note.period")!;
       expect(note.text).toBe("December 4 to 7, December 11 to 14 and December 18 to 21, Friday 11:45 PM to Monday 5:00 AM: Downtown 1 trains skip 125 Street, 116 Street-Columbia University, Cathedral Parkway (110 Street) and 103 Street.");
       expect(w.steps.at(-1)!.text).toBe("When: All times, until 1st Quarter 2027.");
     });
+    // The preview's skip walk (docs/design/notice-walks-preview.html), with the stations the MTA names.
     it("getting off at 125 St rides past to 116 St and comes back uptown", () => {
-      const t = texts(noticeWalk(a(), sys, "1", { stop: "116", mode: "off" }));
+      const w = noticeWalk(a(), sys, "1", { stop: "116", mode: "off" });
+      const t = texts(w);
       expect(t.slice(1, 4)).toEqual([
-        "Getting off at 125 Street: your train won't stop there. Stay on to 116 Street-Columbia University.",
-        "There, change to uptown trains.",
-        "Ride it to 125 Street.",
+        "Getting off at 125 Street: your train won't stop there. Stay on to the next stop, 116 Street-Columbia University.",
+        "At 116 Street-Columbia University, go to the platform for uptown 1 trains.",
+        "Take an uptown 1 back 1 stop and get off at 125 Street.",
       ]);
+      expect(w.steps[3].map.ride).toEqual({ line: "1", from: "117", to: "116", toward: "uptown" });
       expect(t).toContain("Take the M125 bus to 125 Street on the A, B, C and D. The notice does not say where it stops.");
       expect(t.some((x) => /^Take to\b/.test(x))).toBe(false);
     });
     it("getting on at 125 St rides uptown to 168 St and comes back downtown", () => {
       const w = noticeWalk(a(), sys, "1", { stop: "116", mode: "on" });
-      expect(texts(w).slice(1, 3)).toEqual([
-        "Getting on at 125 Street: board an uptown 1 and ride to 168 Street-Washington Heights.",
-        "There, change to downtown trains.",
+      expect(texts(w).slice(1, 4)).toEqual([
+        "Getting on at 125 Street toward downtown: trains that way won't stop for you. Board an uptown 1 and ride 4 stops to 168 Street-Washington Heights.",
+        "At 168 Street-Washington Heights, go to the platform for downtown 1 trains.",
+        "Take a downtown 1. It goes past 125 Street without stopping, on toward downtown.",
       ]);
       expect(w.steps[1].map.ride).toMatchObject({ line: "1", from: "116", to: "112", toward: "uptown" });
     });

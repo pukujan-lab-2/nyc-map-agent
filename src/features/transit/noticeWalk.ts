@@ -295,7 +295,6 @@ function leadStep(sys: StaticSystem, e: Effect | null, c: Change, group: string[
       const other = c.toward && e ? otherWay(sys, e.line, c.toward) : null;
       if (other) s.say("lead.otherWay", { trains: tw(other) });
       track({ skip: out });
-      if (c.kind === "skip" && out.length === 1) s.map.focus = [...out];
       notYou(out);
       break;
     }
@@ -404,13 +403,19 @@ function tripSteps(sys: StaticSystem, e: Effect, facts: NoticeFacts, trip: NonNu
     return [s.show(x).done()];
   }
   if (c.kind === "entrance") return [];
-  // The MTA's own way for this stop comes first: it picked the station to change at.
-  // The advice for the rider's own case ("For service to this station, …") before the one for everyone.
-  if (advised.length) return [...advised].sort((p, q) => Number(p.case === "any") - Number(q.case === "any")).flatMap((a) => adviceSteps(sys, a, facts, e, trip));
   const out = e.blocked ?? new Set(e.out);
+  const end = c.kind === "skip" || c.kind === "express" ? endOf(sys, e.line, c.toward) : null;
+  // The MTA's own way for this stop comes first: it picked the station to change at. When that way is the same line
+  // back the other way ("take the [1] 116 St-Columbia University and transfer to an uptown train"), it is walked as the
+  // approved preview walks a skip (`docs/design/notice-walks-preview.html`): ride past, cross over, ride back, with the MTA's station.
+  const turn = end === null ? undefined : advised.find((a) => turnsBack(a, L));
+  const via = turn ? turnStation(e, end!, turn, trip) : null;
+  // The advice for the rider's own case ("For service to this station, …") before the one for everyone.
+  const rest = [...advised].filter((a) => !via || a !== turn).sort((p, q) => Number(p.case === "any") - Number(q.case === "any"));
+  const more = () => rest.flatMap((a) => adviceSteps(sys, a, facts, e, trip));
+  if (advised.length && !via) return more();
   const shuttle = e.stretch && facts.buses.some((b) => b.shuttle);
   if (shuttle) return shuttleSteps(sys, e, facts, trip);
-  const end = c.kind === "skip" || c.kind === "express" ? endOf(sys, e.line, c.toward) : null;
   if (end === null) {
     const near = nearestOpen(e.seq, x, out);
     const s = step();
@@ -428,7 +433,8 @@ function tripSteps(sys: StaticSystem, e: Effect, facts: NoticeFacts, trip: NonNu
   const other = otherWay(sys, e.line, c.toward!) ;
   const served = (id: string) => !out.has(id);
   if (trip.mode === "off") {
-    const next = seq.slice(i + 1).find(served);
+    const first = seq.slice(i + 1).find(served);
+    const next = via ?? first;
     if (!next) {
       const prev = seq.slice(0, i).reverse().find(served) ?? null;
       const s = step();
@@ -438,7 +444,7 @@ function tripSteps(sys: StaticSystem, e: Effect, facts: NoticeFacts, trip: NonNu
     }
     const before = seq.slice(0, i).reverse().find(served) ?? x;
     const a = step();
-    a.say("skip.off", { you: a.st(x), next: a.st(next) });
+    a.say(next === first ? "skip.off" : "skip.offTo", { you: a.st(x), next: a.st(next) });
     a.map.you = x;
     a.map.ride = { line: L, from: before, to: next, toward: c.toward };
     a.map.tracks = [{ line: L, from: before, to: next, toward: c.toward, skip: [...out] }];
@@ -451,10 +457,10 @@ function tripSteps(sys: StaticSystem, e: Effect, facts: NoticeFacts, trip: NonNu
     r.say("skip.rideBack", { train: r.train(L, other), stops: plural(back), you: r.st(x) });
     r.map.you = x;
     r.map.ride = { line: L, from: next, to: x, toward: other };
-    return [a.show(before, x, next).done(), b.show(next, x).done(), r.show(next, x).done()];
+    return [a.show(before, x, next).done(), b.show(next, x).done(), r.show(next, x).done(), ...more()];
   }
   // Getting on toward the skipping end: ride the other way to a stop the skipping trains still make.
-  const z = seq.slice(0, i).reverse().find(served);
+  const z = via ?? seq.slice(0, i).reverse().find(served);
   if (!z) {
     const near = nearestOpen(e.seq, x, out);
     const s = step();
@@ -475,7 +481,21 @@ function tripSteps(sys: StaticSystem, e: Effect, facts: NoticeFacts, trip: NonNu
   r.map.ride = { line: L, from: z, to: after, toward: c.toward };
   r.map.tracks = [{ line: L, from: z, to: after, toward: c.toward, skip: [...out] }];
   r.map.you = x;
-  return [a.show(x, z).done(), b.show(z, x).done(), r.show(z, x, after).done()];
+  return [a.show(x, z).done(), b.show(z, x).done(), r.show(z, x, after).done(), ...more()];
+}
+
+/** The MTA's advice is the same line back the other way: take it to a station, then change to the other direction. */
+function turnsBack(a: Advice, line: string): boolean {
+  const own = (ls: LineDir[]) => ls.length > 0 && ls.every((l) => !l.line || lineMatches(l.line, line));
+  return Boolean(a.take?.to.some((r) => r.id) && a.take.lines.some((l) => l.line) && own(a.take.lines) && a.transfer && !a.transfer.at.length && own(a.transfer.lines));
+}
+/** Which of the MTA's stations the rider turns at: getting off, the nearest past their stop; getting on, the nearest behind it. */
+function turnStation(e: Effect, end: 0 | 1, a: Advice, trip: NonNullable<Trip>): string | null {
+  const seq = end === 1 ? e.seq : [...e.seq].reverse();
+  const i = seq.indexOf(trip.stop);
+  const at = ids(a.take?.to ?? []).map((id) => seq.indexOf(id)).filter((j) => j >= 0 && (trip.mode === "off" ? j > i : j < i));
+  if (!at.length) return null;
+  return seq[trip.mode === "off" ? Math.min(...at) : Math.max(...at)];
 }
 
 /** The free shuttle bus over a closed stretch: to the bus, where it stops, where to get off. */
@@ -703,8 +723,10 @@ function whenStep(sys: StaticSystem, facts: NoticeFacts, lead: StepMap | undefin
   if (!w) return null;
   const s = new Step(sys);
   s.say("when", { period: /^(?:beginning|starting|until|from)\b/i.test(w) ? lowerFirst(w) : w });
-  // The lead's stretch and tracks, framed whole: the camera comes back out from the last close look.
+  // As in the approved preview (`docs/design/notice-walks-preview.html`): the last step goes back to the skipped stations.
   if (lead?.tracks) s.map.tracks = lead.tracks;
+  const skipped = (lead?.tracks ?? []).flatMap((t) => t.skip ?? []);
+  if (skipped.length) s.map.focus = [...new Set(skipped)];
   s.lines(...(lead?.lines ?? []));
   return s.show(...(lead?.stations ?? [])).done();
 }
@@ -721,22 +743,6 @@ function datedStep(sys: StaticSystem, lead: WalkStep, period: string): WalkStep 
   return s.done();
 }
 
-/**
- * One step per skipped station, the map close on it while it is said (owner, 2026-11-28: "125 St skipped" is said
- * while the map sits on 125 St). A single skipped station is the lead's own close look; an express run is one stretch.
- */
-function stationSteps(sys: StaticSystem, e: Effect | null, c: Change, group: string[]): WalkStep[] {
-  if (!e || c.kind !== "skip" || e.out.length < 2 || e.out.length > 6) return [];
-  return orderFor(sys, e, e.out, c.toward).map((id) => {
-    const s = new Step(sys);
-    s.lines(...group);
-    const trains = `${bound(c.toward) ? `${bound(c.toward)} ` : ""}${listWords(group.map((l) => s.ln(l)))} trains`;
-    s.say(c.some ? "skip.atSome" : "skip.at", { trains, station: s.st(id) });
-    s.map.tracks = [{ line: c.line, from: id, to: id, toward: c.toward, skip: [id] }];
-    s.map.focus = [id];
-    return s.show(id).done();
-  });
-}
 
 /** MTA icons and bullets as words, for a headline read as it is. */
 function cleanAlertText(s: string): string {
@@ -783,7 +789,7 @@ export function noticeWalk(a: TransitAlert & { facts?: NoticeFacts }, sys: Stati
   const stops = walkStops(facts, sys, route, informed, served);
   const pick = trip && stops.includes(trip.stop) ? trip : null;
   const bus = facts.buses.some((b) => b.shuttle);
-  const steps: WalkStep[] = effects.flatMap(({ c, e, group }) => [leadStep(sys, e, c, group, bus), ...stationSteps(sys, e, c, group)]);
+  const steps: WalkStep[] = effects.map(({ c, e, group }) => leadStep(sys, e, c, group, bus));
   if (pick) {
     let any = false;
     for (const { e } of effects) {
