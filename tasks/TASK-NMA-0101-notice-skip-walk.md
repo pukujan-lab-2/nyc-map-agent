@@ -74,6 +74,75 @@ Blocked/uncertain:
 Next:
 - Let pull request 310 merge, then check the walk on the live 1-line notice
 
+### 2026-11-28 21:34:57 UTC — agent:claude-code/49eafa85-0865-4394-a41e-dc905b4c6d7f
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/49eafa85-0865-4394-a41e-dc905b4c6d7f","blocked":[],"changed":["none"],"completed":["Rebased onto main with the escalator walk (#313); budgets measured again"],"decisions":["no new decisions"],"evidence":["Type check and size pass; transit unit tests 392 of 393 (one timed out under load average 20 and passed alone); the desktop time-buttons e2e case that failed in CI passes locally 7 of 7 with CI settings"],"next_action":"Let pull request 310 merge","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0101","timestamp":"2026-11-28T21:34:57Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"64a7556db09a212696d1ebfde084143b6ae497b43ed49cc3aa8ccdf84b1e55c0","request_id":"a611876a9e3b4579a6470fd97161def8","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0101"} -->
+
+Completed:
+- Rebased onto main with the escalator walk (#313); budgets measured again
+
+Evidence:
+- Type check and size pass; transit unit tests 392 of 393 (one timed out under load average 20 and passed alone); the desktop time-buttons e2e case that failed in CI passes locally 7 of 7 with CI settings
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let pull request 310 merge
+
+### 2026-11-28 21:35:07 UTC — agent:claude-code/49eafa85-0865-4394-a41e-dc905b4c6d7f
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/49eafa85-0865-4394-a41e-dc905b4c6d7f","blocked":[],"changed":["none"],"completed":["Rebased onto main with the escalator walk (#313); budgets measured again"],"decisions":["no new decisions"],"evidence":["Type check and size pass; transit unit tests pass (one timed out under load and passed alone); the desktop time-buttons e2e case that failed in CI passes locally 7 of 7 with CI settings"],"next_action":"Let pull request 310 merge","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0101","timestamp":"2026-11-28T21:35:07Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"e591a2214c2563af039176e7f658be4176276ad2b4138438f444ba683d8f0924","request_id":"5c441d2c997b461a94a9aea9d9ada94f","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0101"} -->
+
+Completed:
+- Rebased onto main with the escalator walk (#313); budgets measured again
+
+Evidence:
+- Type check and size pass; transit unit tests pass (one timed out under load and passed alone); the desktop time-buttons e2e case that failed in CI passes locally 7 of 7 with CI settings
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let pull request 310 merge
+
+### 2026-11-28 21:35:17 UTC — agent:claude-code/49eafa85-0865-4394-a41e-dc905b4c6d7f
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/49eafa85-0865-4394-a41e-dc905b4c6d7f","blocked":[],"changed":["none"],"completed":["Rebased onto main with the escalator walk (#313); budgets measured again"],"decisions":["no new decisions"],"evidence":["Type check and size pass; transit unit tests pass (one timed out under load and passed alone); the desktop time-buttons e2e case that failed in CI passes locally 7 of 7 with CI settings"],"next_action":"Let pull request 310 merge","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0101","timestamp":"2026-11-28T21:35:17Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"e591a2214c2563af039176e7f658be4176276ad2b4138438f444ba683d8f0924","request_id":"edef14cfa3e7485c9f37b615050a574f","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0101"} -->
+
+Completed:
+- Rebased onto main with the escalator walk (#313); budgets measured again
+
+Evidence:
+- Type check and size pass; transit unit tests pass (one timed out under load and passed alone); the desktop time-buttons e2e case that failed in CI passes locally 7 of 7 with CI settings
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let pull request 310 merge
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
