@@ -120,6 +120,29 @@ Blocked/uncertain:
 Next:
 - let CI's api and e2e jobs pass on pull request 294 and auto-merge land it
 
+### 2026-11-28 15:16:06 UTC — agent:claude-code/94ef3e28-8d0f-4048-93f6-0adc43bf4845
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/94ef3e28-8d0f-4048-93f6-0adc43bf4845","blocked":[],"changed":["server/app.ts, src/features/agent/AgentOverlay.tsx, .size-limit.json"],"completed":["Rebased onto main after the map cleanup (#293) and notice walks (#287, #288) merged; kept the restroom hook in AgentOverlay, the new answers route in server/app.ts, and refit the all-JS size budget"],"decisions":["no new decisions"],"evidence":["openapi regenerates unchanged and every path and field on main is still there; 1,451 unit tests pass; size budgets fit"],"evidence_class":"observed","next_action":"finish the local core browser run at four sizes, then re-arm auto-merge on pull request 294","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0080","timestamp":"2026-11-28T15:16:06Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"8ced2244b504450cb842e0602f73066c2796160b5d3aabdce4801c81c774d9ee","request_id":"ca768e3dde754358913497c026348293","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0080"} -->
+
+Completed:
+- Rebased onto main after the map cleanup (#293) and notice walks (#287, #288) merged; kept the restroom hook in AgentOverlay, the new answers route in server/app.ts, and refit the all-JS size budget
+
+Evidence:
+- openapi regenerates unchanged and every path and field on main is still there; 1,451 unit tests pass; size budgets fit
+
+Decisions:
+- no new decisions
+
+Changed:
+- server/app.ts, src/features/agent/AgentOverlay.tsx, .size-limit.json
+
+Blocked/uncertain:
+- none
+
+Next:
+- finish the local core browser run at four sizes, then re-arm auto-merge on pull request 294
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
