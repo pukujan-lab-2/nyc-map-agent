@@ -174,6 +174,29 @@ Blocked/uncertain:
 Next:
 - let pull request 288 merge after 287; then check clips in /api/agent/health on the server
 
+### 2026-11-28 14:09:27 UTC — agent:claude-code/0aaf55d0-e94c-4910-89cf-425a0d4c251f
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/0aaf55d0-e94c-4910-89cf-425a0d4c251f","blocked":[],"changed":["none"],"completed":["Pull request 288 is rebased onto main after 287 merged, as one commit, with the size budgets raised only by this change's measured cost."],"decisions":["no new decisions"],"evidence":["Typecheck, the API spec, dependency-cruiser, size-limit, eslint on the changed files and 131 clip, voice and walk tests pass."],"next_action":"let pull request 288 merge; then check clips in /api/agent/health on the server","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0084","timestamp":"2026-11-28T14:09:27Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"9bde81c2ec867561634b997dca2ae5e91e680cb778cc65f305b59f178fbd2072","request_id":"78728010ca5346f7a09878f9afa28a27","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0084"} -->
+
+Completed:
+- Pull request 288 is rebased onto main after 287 merged, as one commit, with the size budgets raised only by this change's measured cost.
+
+Evidence:
+- Typecheck, the API spec, dependency-cruiser, size-limit, eslint on the changed files and 131 clip, voice and walk tests pass.
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- let pull request 288 merge; then check clips in /api/agent/health on the server
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
