@@ -189,7 +189,14 @@ function ride(ms) {
 function speak(text, done) {
   if (muted || !('speechSynthesis' in window)) { timer = setTimeout(done, Math.max(2600, text.length * 55)); return; }
   speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US'; u.rate = 1;
-  u.onend = () => { timer = setTimeout(done, 700); }; speechSynthesis.speak(u);
+  // Keep going without the voice if it never starts or fails, so Play always walks every step.
+  let started = false, finished = false;
+  const finish = (pause) => { if (finished) return; finished = true; clearTimeout(timer); timer = setTimeout(done, pause); };
+  u.onstart = () => { started = true; };
+  u.onend = () => finish(700);
+  u.onerror = () => finish(Math.max(2600, text.length * 55));
+  speechSynthesis.speak(u);
+  timer = setTimeout(() => { if (!started) finish(Math.max(2600, text.length * 55) - 1500); }, 1500);
 }
 
 function show(n, talk) {
