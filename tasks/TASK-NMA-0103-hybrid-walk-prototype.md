@@ -189,6 +189,29 @@ Blocked/uncertain:
 Next:
 - Owner reviews notice-ask-preview; then brief the walk-builder and notice-walk-views sessions
 
+### 2026-11-28 20:25:36 UTC — agent:claude-code/bf69a9d6-00a8-40c8-a53f-fa55af80f5e6
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/bf69a9d6-00a8-40c8-a53f-fa55af80f5e6","blocked":[],"changed":["docs/design/notice-ask-preview.html, docs/design/hybrid-walk-preview.html"],"completed":["Somewhere else appears only on the 4 shuttle notice, and the trip page plays by itself with only back and next"],"decisions":["no new decisions"],"evidence":["Checked at 390 by 844 with speech stubbed: the shuttle notice offered Somewhere else, and the trip opened with no play, voice or tabs"],"evidence_class":"observed","next_action":"Owner reviews notice-ask-preview","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0103","timestamp":"2026-11-28T20:25:36Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"a71ef0d0ab5b02b7f5e60db36a18e27e1fb80f900918270e96d6bf6034bb7a94","request_id":"04e31990524c4fd8b62828fe209664b8","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0103"} -->
+
+Completed:
+- Somewhere else appears only on the 4 shuttle notice, and the trip page plays by itself with only back and next
+
+Evidence:
+- Checked at 390 by 844 with speech stubbed: the shuttle notice offered Somewhere else, and the trip opened with no play, voice or tabs
+
+Decisions:
+- no new decisions
+
+Changed:
+- docs/design/notice-ask-preview.html, docs/design/hybrid-walk-preview.html
+
+Blocked/uncertain:
+- none
+
+Next:
+- Owner reviews notice-ask-preview
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
