@@ -79,6 +79,29 @@ Blocked/uncertain:
 Next:
 - Check the e2e result and the unit suite, then open the pull request with auto-merge.
 
+### 2026-11-28 20:42:32 UTC — agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686","blocked":[],"changed":["outageWalk.ts, OutageWalkCard.tsx, their tests, e2e line-notices spec"],"completed":["Elevator walks now ask Do you need an elevator? first, as the owner's prototype update asks, and each detour carries its trip as legs for the trip player."],"decisions":["no new decisions"],"evidence":["21 tests in outageWalk.test.ts pass, including the B or D detour's legs; lint and type checks pass."],"evidence_class":"observed","next_action":"Run the outage e2e cases and the unit suite, then open the pull request with auto-merge.","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0111","timestamp":"2026-11-28T20:42:32Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"2459d76dc37800b6bb55a230b316a3a0f3c69901a6ce14b6f01fc96ec429aa66","request_id":"0db5578ba2bf47df8d50ab570ad5e1a7","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0111"} -->
+
+Completed:
+- Elevator walks now ask Do you need an elevator? first, as the owner's prototype update asks, and each detour carries its trip as legs for the trip player.
+
+Evidence:
+- 21 tests in outageWalk.test.ts pass, including the B or D detour's legs; lint and type checks pass.
+
+Decisions:
+- no new decisions
+
+Changed:
+- outageWalk.ts, OutageWalkCard.tsx, their tests, e2e line-notices spec
+
+Blocked/uncertain:
+- none
+
+Next:
+- Run the outage e2e cases and the unit suite, then open the pull request with auto-merge.
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
