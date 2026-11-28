@@ -149,6 +149,29 @@ Blocked/uncertain:
 Next:
 - Let CI run on #295 with auto-merge armed
 
+### 2026-11-28 17:18:38 UTC — agent:claude-code/ab72443d-36a4-416d-83f5-519c594e9127
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/ab72443d-36a4-416d-83f5-519c594e9127","blocked":[],"changed":["none"],"completed":["Rebased onto main after restrooms (#294): kept its restroom-pick import in AgentOverlay; restroom cards open through the map panel, so they land in the one sheet."],"decisions":["no new decisions"],"evidence":["Typecheck and lint clean; 731 unit tests pass; responsive, one-sheet, task-screens and screen-space specs pass (178 passed, 3 skipped, 2 workers, muted)."],"evidence_class":"observed","next_action":"Let CI run on #295 with auto-merge armed","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0098","timestamp":"2026-11-28T17:18:38Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"0e9d2b33151015b64b55845fb6626288d09d1c87609c2951f58ce13d4bf9644b","request_id":"137afce207684bf4aef4b2f0e2a5a189","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0098"} -->
+
+Completed:
+- Rebased onto main after restrooms (#294): kept its restroom-pick import in AgentOverlay; restroom cards open through the map panel, so they land in the one sheet.
+
+Evidence:
+- Typecheck and lint clean; 731 unit tests pass; responsive, one-sheet, task-screens and screen-space specs pass (178 passed, 3 skipped, 2 workers, muted).
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let CI run on #295 with auto-merge armed
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
