@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Hybrid walk preview</title>
+<!-- Prototype for the owner (2026-11-28).
+     1. Notices start where the app starts them: My train, the 1 line's panel, its notice list (a real frame).
+     2. A tapped notice opens as a small sheet, so the map stays in view: one step at a time, then
+        "Where are you going?", then only that rider's alternative. Picking another never replays the overview.
+     3. "Somewhere else" plans a trip, played in hybrid mode: 3D in and around stations (we have no station
+        insides for most), Street from the exit to the bus and from the bus to the next entrance.
+     Every picture is a real frame of the app at 390x844, recorded silently from a local build against live data.
+     Notice wording is the MTA's own (alert 35124, and the elevator feed for 125 St). -->
+<style>
+  :root { color-scheme:dark; --bg:#0f1115; --slab:#1a1d24; --slab2:#232733; --ink:#f3f4f6; --dim:#9ca3af; --line:#2f3442;
+          --street:#f59e0b; --three:#60a5fa; --new:#f472b6; --one:#ee352e; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:#000; font:16px/1.4 Inter,system-ui,-apple-system,sans-serif; color:var(--ink); }
+  .phone { position:relative; width:100%; max-width:390px; height:100%; max-height:844px; margin:0 auto; overflow:hidden; background:#e9e6df; }
+  @media (min-width:500px) { body { display:grid; place-items:center; } .phone { border:1px solid var(--line); border-radius:10px; height:844px; } }
+  .screen { position:absolute; inset:0; }
+  .screen[hidden] { display:none; }
+  .full { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:top; }
+  .hot { all:unset; position:absolute; left:17px; right:23px; height:62px; cursor:pointer; border-radius:10px; }
+  .hot:focus-visible, .hot:hover { outline:2px solid #fff; }
+  /* Notice: the map above, zoomed from the real frame; the sheet below stays small. */
+  .map { position:absolute; left:0; right:0; top:0; background:url(hybrid-walk/notice-map.png) 50% 0 / 150% auto no-repeat; }
+  .sheet { position:absolute; left:0; right:0; bottom:0; background:var(--slab); border-top:1px solid var(--line);
+           border-radius:10px 10px 0 0; padding:8px 16px calc(14px + env(safe-area-inset-bottom)); }
+  .grip { width:36px; height:4px; border-radius:2px; background:var(--line); margin:0 auto 10px; }
+  .nhead { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+  .nhead b { font-size:16px; } .nhead small { display:block; color:var(--dim); font-size:13px; }
+  .x { all:unset; cursor:pointer; margin-left:auto; width:36px; height:36px; border-radius:50%; background:#000; display:grid; place-items:center; flex:none; }
+  .bars { display:flex; gap:4px; margin-bottom:10px; }
+  .bars i { flex:1; height:4px; border-radius:2px; background:var(--line); }
+  .bars i.done { background:var(--dim); } .bars i.on { background:var(--ink); }
+  .say { font-size:18px; line-height:1.35; font-weight:500; min-height:50px; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+  .chips:empty { display:none; }
+  .chips button { all:unset; cursor:pointer; padding:9px 12px; border-radius:8px; border:1px solid var(--line); background:var(--slab2); font-size:15px; font-weight:600; }
+  .chips button[aria-pressed="true"] { background:var(--ink); color:var(--bg); }
+  .chips button.done { color:var(--dim); }
+  .ask { display:flex; gap:8px; margin-top:10px; }
+  .ask[hidden] { display:none; }
+  .ask input { flex:1; min-width:0; height:44px; border-radius:8px; border:1px solid var(--line); background:var(--slab2); color:var(--ink); padding:0 12px; font:inherit; }
+  .ask button { all:unset; cursor:pointer; height:44px; padding:0 16px; border-radius:8px; background:var(--ink); color:var(--bg); font-weight:700; }
+  .ctl { display:flex; gap:10px; margin-top:12px; }
+  .ctl button { all:unset; cursor:pointer; height:46px; min-width:46px; border-radius:8px; display:grid; place-items:center; background:var(--slab2); border:1px solid var(--line); }
+  .ctl .play { flex:1; background:var(--ink); color:var(--bg); font-weight:700; gap:8px; grid-auto-flow:column; }
+  .ctl button:disabled { opacity:.35; cursor:default; }
+  /* Trip: a real frame per step. */
+  .frame { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:top; transition:opacity .35s; }
+  .frame.out { opacity:0; }
+  .tripbar { position:absolute; top:12px; left:12px; right:12px; display:flex; gap:8px; }
+  .back { all:unset; cursor:pointer; width:44px; height:40px; border-radius:8px; background:var(--slab); border:1px solid var(--line); display:grid; place-items:center; box-shadow:3px 3px 0 #000; }
+  .trips { flex:1; display:flex; background:var(--slab); border:1px solid var(--line); border-radius:8px; box-shadow:3px 3px 0 #000; overflow:hidden; }
+  .trips button { all:unset; cursor:pointer; flex:1; text-align:center; padding:9px 6px; font-size:14px; font-weight:600; color:var(--dim); }
+  .trips button[aria-pressed="true"] { background:var(--ink); color:var(--bg); }
+  .row { display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; }
+  .view { display:inline-flex; align-items:center; gap:6px; padding:4px 8px; border-radius:6px; font-size:13px; font-weight:700; color:#000; }
+  .view.three { background:var(--three); } .view.street { background:var(--street); }
+  .tag { font-size:12px; font-weight:700; padding:3px 7px; border-radius:6px; border:1px solid var(--line); color:var(--dim); }
+  .tag.new { color:#000; background:var(--new); border-color:var(--new); }
+  .info { all:unset; cursor:pointer; width:28px; height:28px; display:inline-grid; place-items:center; color:var(--dim); vertical-align:middle; }
+  .todo { display:none; margin-top:6px; font-size:14px; color:var(--new); } .todo.on { display:block; }
+</style>
+</head>
+<body>
+<div class="phone">
+  <!-- 1. The 1 line's real panel. Tap a notice. -->
+  <section class="screen" id="list">
+    <img class="full" src="hybrid-walk/line-panel.png" alt="The 1 line's panel with its notices">
+    <button class="hot" style="top:550px" data-n="skip" aria-label="Downtown 1 skips 125 St"></button>
+    <button class="hot" style="top:624px" data-n="esc" aria-label="Escalator out at 125 St"></button>
+  </section>
+
+  <!-- 2. A notice, opened small. -->
+  <section class="screen" id="notice" hidden>
+    <div class="map" id="map"></div>
+    <div class="sheet" id="nsheet">
+      <div class="grip"></div>
+      <div class="nhead"><div><b id="ntitle"></b><small id="nsub"></small></div>
+        <button class="x" id="nclose" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+      <div class="bars" id="nbars"></div>
+      <div class="say" id="nsay"></div>
+      <div class="chips" id="chips"></div>
+      <form class="ask" id="ask" hidden><input id="where" placeholder="Where to?" autocomplete="off"><button type="submit">Plan</button></form>
+      <div class="ctl">
+        <button id="nprev" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+        <button id="nplay" class="play" aria-label="Play"></button>
+        <button id="nnext" aria-label="Next"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+        <button id="nmute" class="mute" aria-label="Mute"></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. A trip in hybrid mode. -->
+  <section class="screen" id="trip" hidden>
+    <img class="frame" id="fa" alt=""><img class="frame out" id="fb" alt="">
+    <div class="tripbar">
+      <button class="back" id="tback" aria-label="Back to the notice"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+      <div class="trips" role="group" aria-label="Example trip">
+        <button data-t="up" aria-pressed="true">To Woodlawn</button>
+        <button data-t="down" aria-pressed="false">To the 4</button>
+      </div>
+    </div>
+    <div class="sheet">
+      <div class="grip"></div>
+      <div class="bars" id="tbars"></div>
+      <div class="row"><span class="view" id="tview"></span><span><span class="tag" id="ttag"></span><button class="info" id="tinfo" aria-label="What changes"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg></button></span></div>
+      <div class="say" id="tsay" style="min-height:76px"></div>
+      <div class="todo" id="ttodo"></div>
+      <div class="ctl">
+        <button id="tprev" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg></button>
+        <button id="tplay" class="play" aria-label="Play"></button>
+        <button id="tnext" aria-label="Next"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>
+        <button id="tmute" class="mute" aria-label="Mute"></button>
+      </div>
+    </div>
+  </section>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const I = {
+  play: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>',
+  pause: '<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg>',
+  sound: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>',
+  muted: '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H2v6h4l5 4z"/><path d="m22 9-6 6M16 9l6 6"/></svg>',
+  three: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round"><path d="m12 2 9 5v10l-9 5-9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>',
+  street: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="13" cy="4" r="2"/><path d="m9 20 3-6 3 3v4M6 12l3-3 4 1 3 3 2-1"/></svg>',
+};
+let playing = false, muted = false, timer = null;
+function speak(text, done) {
+  const wait = Math.max(2800, text.length * 60);
+  if (muted || !('speechSynthesis' in window)) { timer = setTimeout(done, wait); return; }
+  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'en-US';
+  let started = false, finished = false;
+  const finish = (ms) => { if (finished) return; finished = true; clearTimeout(timer); timer = setTimeout(done, ms); };
+  u.onstart = () => { started = true; }; u.onend = () => finish(700); u.onerror = () => finish(wait);
+  speechSynthesis.speak(u);
+  timer = setTimeout(() => { if (!started) finish(wait - 1500); }, 1500);
+}
+function hush() { clearTimeout(timer); if ('speechSynthesis' in window) speechSynthesis.cancel(); }
+function paint() {
+  document.querySelectorAll('.play').forEach((b) => b.innerHTML = (playing ? I.pause : I.play) + `<span>${playing ? 'Pause' : 'Play'}</span>`);
+  document.querySelectorAll('.mute').forEach((b) => { b.innerHTML = muted ? I.muted : I.sound; b.setAttribute('aria-pressed', String(muted)); });
+}
+function stop() { playing = false; paint(); hush(); }
+document.querySelectorAll('.mute').forEach((b) => b.onclick = () => { muted = !muted; paint(); if (muted) hush(); });
+function go(screen) { ['list', 'notice', 'trip'].forEach((s) => $(s).hidden = s !== screen); stop(); }
+
+// ---- Notices ----------------------------------------------------------------------------------------------
+// The overview plays once; then "Where are you going?"; then only the picked alternative. Picking another plays
+// just that one. Somewhere else plans a trip.
+const NOTICES = {
+  skip: {
+    title: 'Downtown 1 skips 125 St', sub: 'All times, until early 2027',
+    overview: ['Downtown 1 trains skip 125 Street, all times, until early 2027.', 'Uptown 1 trains still stop there.'],
+    ask: 'Where are you going?',
+    choices: [
+      { key: '125 St', steps: [
+        'Stay on the downtown 1 to 116 Street, Columbia University.',
+        'Change to an uptown 1 and ride one stop back to 125 Street.' ] },
+      { key: 'Leaving 125 St', steps: [
+        'Take an uptown 1 to 168 Street, Washington Heights.',
+        'Change there to a downtown 1.' ] },
+      { key: 'Somewhere else', trip: true },
+    ],
+  },
+  esc: {
+    title: 'Escalator out at 125 St', sub: 'Until December 21',
+    overview: ['The escalator from the southwest corner of 125 Street and Broadway up to the mezzanine is out until December 21.'],
+    ask: 'Where are you going?',
+    choices: [
+      { key: 'Into the station', steps: [ 'Use the escalator at another corner of 125 Street and Broadway, or the stairs.' ] },
+      { key: 'Somewhere else', trip: true },
+    ],
+  },
+};
+let nk = 'skip', ph = 'over', n = 0, chosen = null; const heard = new Set();
+function sizeMap() { $('map').style.bottom = $('nsheet').offsetHeight - 10 + 'px'; }
+function renderNotice(talk) {
+  hush(); const N = NOTICES[nk]; const ch = N.choices.find((c) => c.key === chosen);
+  $('ntitle').textContent = N.title; $('nsub').textContent = N.sub;
+  const total = N.overview.length + 1 + (ch && ch.steps ? ch.steps.length : 0);
+  const at = ph === 'over' ? n : ph === 'ask' ? N.overview.length : N.overview.length + 1 + n;
+  $('nbars').innerHTML = Array.from({ length: total }, (_, k) => `<i class="${k < at ? 'done' : k === at ? 'on' : ''}"></i>`).join('');
+  let text; $('ask').hidden = true;
+  if (ph === 'over') { text = N.overview[n]; $('chips').innerHTML = ''; }
+  else {
+    text = ph === 'ask' ? (heard.size ? 'Anywhere else?' : N.ask) : ch.steps[n];
+    $('chips').innerHTML = N.choices.map((c) => `<button type="button" data-k="${c.key}" aria-pressed="${c.key === chosen}" class="${heard.has(c.key) && c.key !== chosen ? 'done' : ''}">${c.key}</button>`).join('');
+    $('chips').querySelectorAll('button').forEach((b) => b.onclick = () => pick(b.dataset.k));
+    if (ph === 'ask' && chosen === 'Somewhere else') $('ask').hidden = false;
+  }
+  $('nsay').textContent = text;
+  $('nprev').disabled = ph === 'over' && n === 0;
+  $('nnext').disabled = ph === 'ask' || (ph === 'alt' && n === ch.steps.length - 1);
+  sizeMap();
+  if (talk) speak(text, () => {
+    if (!playing) return;
+    if (ph === 'over') { if (n < N.overview.length - 1) n++; else ph = 'ask'; renderNotice(true); return; }
+    if (ph === 'alt') { if (n < ch.steps.length - 1) { n++; renderNotice(true); } else { heard.add(chosen); ph = 'ask'; renderNotice(false); stop(); } return; }
+    stop();
+  });
+}
+function pick(k) {
+  const c = NOTICES[nk].choices.find((x) => x.key === k); chosen = k;
+  if (c.trip) { ph = 'ask'; stop(); renderNotice(false); $('where').focus(); return; }
+  ph = 'alt'; n = 0; playing = true; paint(); renderNotice(true);
+}
+function openNotice(k) { nk = k; ph = 'over'; n = 0; chosen = null; heard.clear(); go('notice'); playing = true; paint(); renderNotice(true); }
+document.querySelectorAll('.hot').forEach((b) => b.onclick = () => openNotice(b.dataset.n));
+$('nclose').onclick = () => go('list');
+$('nplay').onclick = () => { if (playing) return stop(); playing = true; paint(); if (ph === 'ask') return stop(); renderNotice(true); };
+$('nnext').onclick = () => { const N = NOTICES[nk]; const ch = N.choices.find((c) => c.key === chosen);
+  if (ph === 'over') { if (n < N.overview.length - 1) n++; else ph = 'ask'; } else if (ph === 'alt' && n < ch.steps.length - 1) n++; renderNotice(playing); };
+$('nprev').onclick = () => { const N = NOTICES[nk];
+  if (ph === 'alt') { if (n > 0) n--; else ph = 'ask'; } else if (ph === 'ask') { ph = 'over'; n = N.overview.length - 1; } else if (n > 0) n--; renderNotice(playing); };
+$('ask').addEventListener('submit', (e) => { e.preventDefault(); openTrip('up'); });
+new ResizeObserver(sizeMap).observe($('nsheet'));
+
+// ---- Trips, hybrid mode ------------------------------------------------------------------------------------
+// view: what hybrid shows for the step. todo: what the app must change for this step, when it isn't there yet.
+const TRIPS = {
+  up: [
+    { img: 'up-1-train', view: '3d', say: 'Uptown 4 trains end at Bedford Park Boulevard. Ride near the front: the stairs to the shuttle are there.',
+      todo: 'Show the station in 3D, and pick the exit nearest the shuttle stop. Today the train leg is a flat map and the exit is only picked when the train is the last ride.' },
+    { img: 'up-2-stair', view: '3d', say: 'Step off. Take the stairs down to Bedford Park Boulevard and Jerome Avenue.' },
+    { img: 'up-3-cross', view: 'street', say: 'Cross Jerome Avenue at the corner. The uptown shuttle stop is on the far side.',
+      todo: 'Say where to cross and which side the stop is on, from the stop’s real position (MTA Bus Time). Today the walk only says "turn left onto".' },
+    { img: 'up-4-stop', view: 'street', say: 'Wait at the shuttle stop, Jerome Avenue and Bedford Park Boulevard. The bus is the BX95.' },
+    { img: 'up-5-ride', view: '3d', say: 'Ride the shuttle up Jerome Avenue, under the 4 line.', todo: 'Follow the bus in 3D by itself. Today it does this only when you pick Chase.' },
+    { img: 'up-6-ride', view: '3d', say: 'Next stop, Mosholu Parkway. Then Woodlawn.', todo: 'Same as the step before.' },
+    { img: 'up-7-off', view: 'street', say: 'Get off at Bainbridge Avenue. Woodlawn station stairs are at the southwest corner.' },
+  ],
+  down: [
+    { img: 'down-1-walk', view: 'street', say: '4 trains don’t run from Woodlawn. Walk to the shuttle stop on Jerome Avenue at Bainbridge Avenue.' },
+    { img: 'down-2-stop', view: 'street', say: 'Wait for the BX95 shuttle bus, going downtown.', todo: 'Hold at street level looking up the road as the bus pulls in. Today this step is seen from above.' },
+    { img: 'down-3-ride', view: '3d', say: 'Ride the shuttle down Jerome Avenue to Bedford Park Boulevard.', todo: 'Follow the bus in 3D by itself. Today the ride is a flat map unless you pick Chase.' },
+    { img: 'down-4-off', view: 'street', say: 'Get off. The station stairs are at the northwest corner of Jerome Avenue and Bedford Park Boulevard West.' },
+    { img: 'down-5-enter', view: '3d', say: 'Go up the stairs into Bedford Park Boulevard station.', todo: 'Switch to 3D at the entrance, since we don’t have this station’s inside. Today it stays at eye level.' },
+    { img: 'down-6-platform', view: '3d', say: 'Wait for the downtown 4 train.', todo: 'Same as the step before.' },
+    { img: 'down-7-train', view: '3d', say: 'Ride the 4 to Kingsbridge Road.', todo: 'Show the ride in 3D. Today it is a flat map.' },
+  ],
+};
+Object.values(TRIPS).flat().forEach((s) => { const im = new Image(); im.src = `hybrid-walk/${s.img}.png`; });
+let trip = 'up', i = 0, front = $('fa'), back = $('fb');
+function showStep(k, talk) {
+  hush(); const steps = TRIPS[trip]; i = Math.max(0, Math.min(steps.length - 1, k)); const s = steps[i];
+  back.src = `hybrid-walk/${s.img}.png`; back.classList.remove('out'); front.classList.add('out'); [front, back] = [back, front];
+  $('tsay').textContent = s.say;
+  $('tview').className = 'view ' + (s.view === '3d' ? 'three' : 'street'); $('tview').innerHTML = s.view === '3d' ? I.three + '3D' : I.street + 'Street';
+  $('ttag').className = 'tag' + (s.todo ? ' new' : ''); $('ttag').textContent = s.todo ? 'New' : 'In the app';
+  $('ttodo').textContent = s.todo || ''; $('ttodo').classList.remove('on'); $('tinfo').style.visibility = s.todo ? 'visible' : 'hidden';
+  $('tbars').innerHTML = steps.map((_, k2) => `<i class="${k2 < i ? 'done' : k2 === i ? 'on' : ''}"></i>`).join('');
+  $('tprev').disabled = i === 0; $('tnext').disabled = i === steps.length - 1;
+  if (talk) speak(s.say, () => { if (!playing) return; if (i < steps.length - 1) showStep(i + 1, true); else stop(); });
+}
+function openTrip(t) { trip = t; document.querySelectorAll('.trips button').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.t === t))); go('trip'); showStep(0, false); }
+document.querySelectorAll('.trips button').forEach((b) => b.onclick = () => openTrip(b.dataset.t));
+$('tback').onclick = () => { go('notice'); renderNotice(false); };
+$('tplay').onclick = () => { if (playing) return stop(); playing = true; paint(); showStep(i === TRIPS[trip].length - 1 ? 0 : i, true); };
+$('tprev').onclick = () => showStep(i - 1, playing);
+$('tnext').onclick = () => showStep(i + 1, playing);
+$('tinfo').onclick = () => $('ttodo').classList.toggle('on');
+
+paint(); go('list');
+</script>
+</body>
+</html>
