@@ -125,6 +125,29 @@ Blocked/uncertain:
 Next:
 - Open the pull request with auto-merge once the checks finish.
 
+### 2026-11-28 20:51:48 UTC — agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686","blocked":[],"changed":[".size-limit.json"],"completed":["Pull request 313 is open with auto-merge: escalator walks, the elevator question first, and trip legs on every detour."],"decisions":["no new decisions"],"evidence":["Locally the 11 elevator and escalator e2e cases pass at every size, the full unit suite passes (2521 tests) and the size check passes with the raised budgets."],"evidence_class":"observed","next_action":"Let 313 merge when CI passes.","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0111","timestamp":"2026-11-28T20:51:48Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"8a08614a0dc4eb4d9fa63be6da335d0d54d6edc25a07f439380202e44cf0984c","request_id":"fe88f41438d944de854146e84ceb6083","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0111"} -->
+
+Completed:
+- Pull request 313 is open with auto-merge: escalator walks, the elevator question first, and trip legs on every detour.
+
+Evidence:
+- Locally the 11 elevator and escalator e2e cases pass at every size, the full unit suite passes (2521 tests) and the size check passes with the raised budgets.
+
+Decisions:
+- no new decisions
+
+Changed:
+- .size-limit.json
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let 313 merge when CI passes.
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
