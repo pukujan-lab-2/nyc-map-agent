@@ -62,7 +62,6 @@ import { usePlayer, type Speed } from "./usePlayer";
 import { useWakePhrase } from "./useWakePhrase";
 import { useHandsFree } from "./useHandsFree";
 import { useLiveCall } from "./useLiveCall";
-import { LiveCallPanel } from "./LiveCallPanel";
 import { closeAsk, streetContextHere, useAskRequest } from "@/lib/agent/streetContext";
 import { AgentHome, AnswerCard, WorkingPanel } from "./AgentHome";
 import { TaskButtons } from "./HomeTasks";
@@ -71,6 +70,8 @@ const SettingsSheet = lazy(() => import("@/components/SettingsSheet"));
 // Only once a trip is previewed: keeps the overlay inside its size budget.
 const LostHelper = lazy(() => import("./lost/LostHelper"));
 const TripPreview = lazy(() => import("./TripPreview").then((m) => ({ default: m.TripPreview })));
+// Only while a live call is up (liveCall pilot), so the agent chunk does not carry it.
+const LiveCallPanel = lazy(() => import("./LiveCallPanel").then((m) => ({ default: m.LiveCallPanel })));
 import { rememberCommute } from "./commute";
 import { memorySummary } from "./memorySummary";
 import { recentTurns } from "./chatWindow";
@@ -1025,7 +1026,7 @@ export default function AgentOverlay() {
           dictation={{ supported: speech.sttSupported, on: dictating && speech.listening, toggle: toggleDictation }}
           handsFree={{ on: handsFree, toggle: toggleVoice }}
           orb={{ show: orbShown, listening: speech.listening, transcript: speech.interim, stop: stopOrb,
-            call: call.active ? <LiveCallPanel status={call.status} muted={call.muted} onMute={(on) => void call.mute(on)} onEnd={call.end} /> : undefined }}
+            call: call.active ? <Suspense fallback={null}><LiveCallPanel status={call.status} muted={call.muted} onMute={(on) => void call.mute(on)} onEnd={call.end} /></Suspense> : undefined }}
           notice={notice ?? speech.error}
           answerOpen={answerOpen}
           onCloseAnswer={() => { stopAnswer(); setChatOpen(false); clearAnswerMarks(); }}
