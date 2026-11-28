@@ -16,6 +16,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { noticeWalk } from "../../../src/features/transit/noticeWalk";
 import { outageGroups, outageWalkLines } from "../../../src/features/transit/outageWalk";
+import { ASK_QUESTIONS } from "../../../src/features/transit/ask/askSequence";
 import type { Outage } from "../../../src/features/transit/hooks";
 import type { StaticSystem } from "../../../src/features/transit/model";
 import { CLIP_LANGS, CLIP_RE, clipKey, spokenText } from "../../../src/lib/voice/clipKey";
@@ -43,12 +44,18 @@ export function walkLines(a: Notice, sys: StaticSystem, lang: string): string[] 
   // `say` is the step's spoken form ("74th Street, Broadway"), which is what the phone hands the voice.
   const add = (steps: Array<{ say: string }>) => { for (const s of steps) { const t = spokenText(s.say); if (t && t.length <= MAX_CHARS) out.add(t); } };
   // Elevators out at one station: every journey of their walk (outageWalk.ts).
-  if (a.outages) { add(outageWalkLines(a.outages, sys).map((say) => ({ say }))); return [...out]; }
+  if (a.outages) {
+    add(outageWalkLines(a.outages, sys).map((say) => ({ say })));
+    // The walk asks where the rider is going (src/features/transit/ask/askSequence.ts).
+    add([ASK_QUESTIONS.need, ASK_QUESTIONS.stepFree, ASK_QUESTIONS.again].map((say) => ({ say })));
+    return [...out];
+  }
   const alert = a as unknown as Parameters<typeof noticeWalk>[0];
   for (const route of a.routes.filter((r) => sys.stopM[r])) {
     const w = noticeWalk(alert, sys, route, null);
     add(w.steps);
     for (const stop of w.stops) for (const mode of ["off", "on"] as const) add(noticeWalk(alert, sys, route, { stop, mode }).steps);
+    if (w.stops.length) add([ASK_QUESTIONS.where, ASK_QUESTIONS.from, ASK_QUESTIONS.again].map((say) => ({ say })));
   }
   return [...out];
 }

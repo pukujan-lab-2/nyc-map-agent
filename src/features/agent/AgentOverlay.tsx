@@ -63,6 +63,7 @@ import { useWakePhrase } from "./useWakePhrase";
 import { useHandsFree } from "./useHandsFree";
 import { useLiveCall } from "./useLiveCall";
 import { closeAsk, streetContextHere, useAskRequest } from "@/lib/agent/streetContext";
+import { takeAskDraft, useAskDraft } from "@/lib/agent/askDraft";
 import { AgentHome, AnswerCard, WorkingPanel } from "./AgentHome";
 import { TaskButtons } from "./HomeTasks";
 
@@ -189,6 +190,18 @@ export default function AgentOverlay() {
   useEffect(() => sendScreen({ type: "TASK", on: onTask }), [onTask]);
   const answerView = useScreen((v) => v.answer);
   const [input, setInput] = useState("");
+  // A notice's "Somewhere else": its words go in the box for the rider to finish and send (src/lib/agent/askDraft.ts).
+  const askDraft = useAskDraft();
+  useEffect(() => {
+    if (!askDraft) return;
+    setInput(askDraft.text);
+    takeAskDraft();
+    window.requestAnimationFrame(() => {
+      const el = homeInput.current;
+      el?.focus();
+      el?.setSelectionRange(el.value.length, el.value.length);
+    });
+  }, [askDraft]);
   const [busy, setBusy] = useState(false);
   // The question is held until the server's gap between questions ends (askSpacing).
   const [waiting, setWaiting] = useState(false);

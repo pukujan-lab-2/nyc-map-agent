@@ -214,18 +214,45 @@ export function LinePanel({ map, route, onFollow, trains = () => [] }: { map: Ma
             ) : null}
           </div>
         ) : null;
+  // An alert, or an elevator or escalator outage (plan step 6), opens as a walk that reads itself out (owner, 2026-11-07).
+  const walksOf = (n: LineNotice) => Boolean(n.alert) || Boolean(n.outages?.length);
+  const walkEl = (n: LineNotice) => (
+    <Suspense fallback={null}>
+      {n.alert ? <NoticeDiagram alert={n.alert} sys={sys} route={route} auto={tapped === n.id} /> : n.outages ? <OutageWalkCard outages={n.outages} sys={sys} auto={tapped === n.id} /> : null}
+    </Suspense>
+  );
+  // On a phone the open notice is a smaller view at the sheet's first height, so the map keeps its room
+  // (docs/design/notice-ask-preview.html); Back returns to the line and its notices.
+  const [noticeLevel, setNoticeLevel] = useState<SheetLevel>(1);
+  useEffect(() => setNoticeLevel(1), [picked]);
+  // Only a tap opens it: a notice picked for an answer ("how is the 2?") stays open in the list, under its line.
+  const openWalk = pickedNotice && walksOf(pickedNotice) && tapped === pickedNotice.id ? pickedNotice : null;
+  const noticeSheet = openWalk ? (
+    <PullSheet key={`notice:${openWalk.id}`} tag={`notice:${openWalk.id}`} testId="notice-sheet" label={openWalk.title} level={noticeLevel} onLevel={setNoticeLevel}
+      onClose={() => { setPicked(null); setTapped(null); }}
+      header={<div className="flex min-h-11 min-w-0 items-center gap-2.5">
+        <NoticeIcon kind={noticeKind(`${openWalk.title} ${openWalk.body}`, { kind: openWalk.alert?.kind ?? (openWalk.tone === "delay" ? "delay" : undefined), reroute: openWalk.alert?.reroute })} color={TONE[openWalk.tone].dot} className="h-4 w-4 shrink-0" />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="truncate text-[15px] font-semibold">{openWalk.title}</span>
+          {openWalk.meta ? <span className="truncate text-[12.5px] text-[#cbd5e1]">{openWalk.meta}</span> : null}
+        </span>
+      </div>}>
+      <div data-testid="notice-body" className="pull-sheet-body mt-2 text-[#f1f5f9]">{walkEl(openWalk)}</div>
+    </PullSheet>
+  ) : null;
   const noticesEl = (inSheet: boolean) => count ? (
           <ul className={`line-notices flex ${inSheet ? "" : picked ? "max-h-[min(380px,45dvh)]" : "max-h-[150px]"} min-h-0 flex-col gap-2 ${inSheet ? "" : "overflow-y-auto overscroll-contain"} pr-1.5`} aria-label={`${route} line notices`}>
             {notices.map((n) => {
               const open = n.id === picked;
               const tone = TONE[n.tone];
-              // An elevator or escalator outage opens as a walk too (plan step 6).
-              const walks = Boolean(n.alert) || Boolean(n.outages?.length);
+              const walks = walksOf(n);
               return (
                 <li key={n.id} className="flex flex-col gap-1.5">
                   <button type="button" aria-expanded={open} data-notice={n.id} onClick={(e) => {
-                      setPicked(open ? null : n.id);
-                      setTapped(open ? null : n.id);
+                      // In the sheet, a notice picked for an answer opens its walk on the first tap.
+                      const shut = open && !(inSheet && walks && tapped !== n.id);
+                      setPicked(shut ? null : n.id);
+                      setTapped(shut ? null : n.id);
                       // An alert opens as its diagram under the title: bring both into the sheet's view.
                       const row = e.currentTarget.parentElement;
                       if (!open && walks) requestAnimationFrame(() => row?.scrollIntoView({ block: "start", behavior: "smooth" }));
@@ -241,9 +268,8 @@ export function LinePanel({ map, route, onFollow, trains = () => [] }: { map: Ma
                     </span>
                     <span aria-hidden className="mt-0.5 text-[#a5b4cb] transition-transform" style={{ transform: `rotate(${open ? 180 : 0}deg)` }}>⌄</span>
                   </button>
-                  {/* A service alert opens as its stretch of line, read aloud when tapped (owner, 2026-11-07). */}
-                  {open && n.alert ? <Suspense fallback={null}><NoticeDiagram alert={n.alert} sys={sys} route={route} color={color} auto={tapped === n.id} /></Suspense> : null}
-                  {open && !n.alert && walks && n.outages ? <Suspense fallback={null}><OutageWalkCard outages={n.outages} sys={sys} auto={tapped === n.id} /></Suspense> : null}
+                  {/* In the sheet a walk opens as its own smaller view over the line (noticeSheet); the old card opens it here. */}
+                  {open && walks && !inSheet ? <div className="rounded-[14px] border border-[rgba(148,163,184,0.16)] bg-[rgba(15,23,42,0.35)] p-3">{walkEl(n)}</div> : null}
                 </li>
               );
             })}
@@ -279,7 +305,8 @@ export function LinePanel({ map, route, onFollow, trains = () => [] }: { map: Ma
 
   if (sheet) {
     return (
-      // A new line is a new view: it comes to the top of the sheet even when another line was under a station.
+      <>
+      {/* A new line is a new view: it comes to the top of the sheet even when another line was under a station. */}
       <PullSheet key={route} tag={`line:${route}`} testId="line-panel" label={`${route} line`} level={level} onLevel={setLevel} onClose={() => setSelectedLine(null)}
         header={<div className="flex items-center gap-2">
           <button type="button" data-testid="line-pill" aria-expanded={level > 0} aria-label={`Show the ${route} line`} onClick={() => setLevel((l) => (l === 0 ? 1 : l))}
@@ -295,6 +322,8 @@ export function LinePanel({ map, route, onFollow, trains = () => [] }: { map: Ma
           {noneEl}
         </div>
       </PullSheet>
+      {noticeSheet}
+      </>
     );
   }
   const card = (

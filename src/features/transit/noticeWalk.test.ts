@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { slimAlert, type MercuryAlert, type SlimAlert } from "../../../server/features/transit/alerts";
 import { hasFacts } from "../../../server/features/transit/noticeFacts";
 import type { StaticSystem } from "./model";
-import { factsOf, noticeWalk, periodWords, type NoticeWalk, type Trip, type WalkStep } from "./noticeWalk";
+import { factsOf, noticeAsk, noticeWalk, periodWords, type NoticeWalk, type Trip, type WalkStep } from "./noticeWalk";
 import type { TransitAlert } from "./hooks";
 import { PATTERNS, fill } from "./walkPatterns";
 
@@ -125,6 +125,24 @@ describe("notice walks over every saved notice (plan step 3)", () => {
   // stops, never said how to reach 125 St, and showed the whole stretch at once.
   describe("Downtown 1 skips 125 St, with a note for some weekends (alert 35124)", () => {
     const a = () => alerts.find((x) => x.id === "lmm:planned_work:35124")!;
+    // The approved ask flow (docs/design/notice-ask-preview.html): the overview once, then only the picked stop.
+    it("as a walk that asks: the overview says what changed, the note and when, and no stop's steps", () => {
+      const ask = noticeAsk(a(), sys, "1");
+      expect(ask.stops).toEqual(["116"]);
+      expect(ask.overview.map((x) => x.parts[0].key)).toEqual(["lead.skip", "note.period", "when"]);
+      expect(ask.overview[0].text).toMatch(/^Downtown 1 trains skip 125 Street\./);
+      expect(ask.overview.at(-1)!.text).toBe("When: All times, until 1st Quarter 2027.");
+      expect(ask.overview.some((x) => /Stay on|Board an/.test(x.text))).toBe(false);
+    });
+    it("as a walk that asks: each way at 125 St is that way's steps alone, the same as the walk for that trip", () => {
+      const ask = noticeAsk(a(), sys, "1");
+      const off = ask.alternative("116", "off").map((x) => x.text);
+      expect(off.slice(0, 3)).toEqual(texts(noticeWalk(a(), sys, "1", { stop: "116", mode: "off" })).slice(1, 4));
+      expect(off.some((x) => /^Downtown 1 trains skip|^When:/.test(x))).toBe(false);
+      const on = ask.alternative("116", "on").map((x) => x.text);
+      expect(on[0]).toMatch(/^Getting on at 125 Street toward downtown: .*Board an uptown 1 and ride 4 stops to 168 Street-Washington Heights\.$/);
+      expect(ask.alternative("999", "off")).toEqual([]);
+    });
     it("walks today's skip, and says the note's four stops under the note's own dates", () => {
       const w = noticeWalk(a(), sys, "1", null);
       expect(w.stops).toEqual(["116"]);

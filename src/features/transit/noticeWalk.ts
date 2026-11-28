@@ -772,16 +772,41 @@ function walkStops(facts: NoticeFacts, sys: StaticSystem, route: string, informe
  * trip (or a notice that names no stops) the walk says what changes and the MTA's advice for every stop.
  */
 export function noticeWalk(a: TransitAlert & { facts?: NoticeFacts }, sys: StaticSystem | undefined, route: string, trip: Trip): NoticeWalk {
-  if (!sys) return { stops: [], steps: [headlineStep(a)], read: false };
+  const p = walkParts(a, sys, route, trip);
+  return { stops: p.stops, steps: [...p.lead, ...p.rider, ...p.others, ...(p.when ? [p.when] : [])], read: p.read };
+}
+
+/**
+ * A notice as a walk that asks (`docs/design/notice-ask-preview.html`): the overview says what changed, who it
+ * leaves alone, the notes and when; each stop the rider can pick then has its own steps for getting off there
+ * and for getting on there, and nothing else. A notice with no stop to pick is its whole walk as the overview.
+ */
+export interface NoticeAsk {
+  stops: string[];
+  overview: WalkStep[];
+  /** Only the rider's steps for this stop and way: no lead, notes or when. Empty when the notice has none for it. */
+  alternative: (stop: string, mode: TripMode) => WalkStep[];
+  read: boolean;
+}
+export function noticeAsk(a: TransitAlert & { facts?: NoticeFacts }, sys: StaticSystem | undefined, route: string): NoticeAsk {
+  const p = walkParts(a, sys, route, null);
+  const alternative = (stop: string, mode: TripMode) => (p.stops.includes(stop) ? walkParts(a, sys, route, { stop, mode }).rider : []);
+  if (!p.stops.length) return { stops: [], overview: [...p.lead, ...p.rider, ...p.others, ...(p.when ? [p.when] : [])], alternative, read: p.read };
+  return { stops: p.stops, overview: [...p.lead, ...p.others, ...(p.when ? [p.when] : [])], alternative, read: p.read };
+}
+
+/** The walk in its parts: the notice's own change, the rider's steps (the advice when no stop is picked), notes, when. */
+function walkParts(a: TransitAlert & { facts?: NoticeFacts }, sys: StaticSystem | undefined, route: string, trip: Trip): { stops: string[]; lead: WalkStep[]; rider: WalkStep[]; others: WalkStep[]; when: WalkStep | null; read: boolean } {
+  if (!sys) return { stops: [], lead: [headlineStep(a)], rider: [], others: [], when: null, read: false };
   const facts = factsOf(a, sys);
-  if (!hasFacts(facts)) return { stops: [], steps: [headlineStep(a), ...mtaSteps(a), whenStep(sys, facts, undefined)].filter((x): x is WalkStep => Boolean(x)), read: false };
+  if (!hasFacts(facts)) return { stops: [], lead: [headlineStep(a), ...mtaSteps(a)], rider: [], others: [], when: whenStep(sys, facts, undefined), read: false };
   const informed = new Set(a.stops.map((s) => stationOf(sys.system, s)));
   const changes = dedupe(facts.changes);
   const groups = merged(changes.filter((c) => !c.note));
   const mine = groups.filter((g) => g.group.some((l) => lineMatches(l, route)));
   // A notice about another line's change that this line's panel lists: walk its own lines' changes.
   const own = (mine.length ? mine : groups).map((g) => ({ ...g, c: { ...g.c, line: g.group.find((l) => lineMatches(l, route)) ?? g.c.line } as Change }));
-  const others = [...groups.filter((g) => !own.some((o) => o.key === g.key)), ...merged(changes.filter((c) => c.note))];
+  const notes = [...groups.filter((g) => !own.some((o) => o.key === g.key)), ...merged(changes.filter((c) => c.note))];
   // Stations the notice says trains still reach: the ends of what still runs, and where it says to change.
   const served = new Set(changes.flatMap((c) => (c.kind === "runs" ? [c.from.id, c.to.id] : c.kind === "sections" ? c.sections.flat().map((r) => r.id) : [])).filter((x): x is string => Boolean(x)));
   const runs = changes.flatMap((c) => (c.kind === "runs" && c.from.id && c.to.id ? [[c.from.id, c.to.id] as [string, string]] : []));
@@ -789,30 +814,30 @@ export function noticeWalk(a: TransitAlert & { facts?: NoticeFacts }, sys: Stati
   const stops = walkStops(facts, sys, route, informed, served);
   const pick = trip && stops.includes(trip.stop) ? trip : null;
   const bus = facts.buses.some((b) => b.shuttle);
-  const steps: WalkStep[] = effects.map(({ c, e, group }) => leadStep(sys, e, c, group, bus));
+  const lead: WalkStep[] = effects.map(({ c, e, group }) => leadStep(sys, e, c, group, bus));
+  const rider: WalkStep[] = [];
   if (pick) {
     let any = false;
     for (const { e } of effects) {
       if (!e) continue;
       const t = tripSteps(sys, e, facts, pick);
-      if (t) { steps.push(...t); any = any || t.length > 0; }
+      if (t) { rider.push(...t); any = any || t.length > 0; }
     }
     // Advice for this stop that no change led to (a station the MTA names on its own).
     if (!any) {
       const e = effects.find((x) => x.e)?.e ?? null;
-      if (e) for (const adv of adviceFor(facts, { ...e, picks: [pick.stop] }, pick)) steps.push(...adviceSteps(sys, adv, facts, e, pick));
+      if (e) for (const adv of adviceFor(facts, { ...e, picks: [pick.stop] }, pick)) rider.push(...adviceSteps(sys, adv, facts, e, pick));
     }
   } else {
     const e = effects.find((x) => x.e)?.e ?? null;
-    for (const adv of facts.advice) if (adv.take || adv.transfer || adv.nearby || adv.buses) steps.push(...adviceSteps(sys, adv, facts, e, null));
-    steps.push(...transferSteps(sys, facts));
+    for (const adv of facts.advice) if (adv.take || adv.transfer || adv.nearby || adv.buses) rider.push(...adviceSteps(sys, adv, facts, e, null));
+    rider.push(...transferSteps(sys, facts));
   }
   // Notes about the same work on other lines, said after the rider's own steps; a note with its own dates is said with them.
-  for (const { c, group } of others) steps.push(c.period ? datedStep(sys, leadStep(sys, effectOf(sys, c, c.line, informed), c, group), c.period) : leadStep(sys, effectOf(sys, c, c.line, informed), c, group));
+  const others = notes.map(({ c, group }) => (c.period ? datedStep(sys, leadStep(sys, effectOf(sys, c, c.line, informed), c, group), c.period) : leadStep(sys, effectOf(sys, c, c.line, informed), c, group)));
   // The end: the whole stretch again, after each step's close look.
-  const w = whenStep(sys, facts, steps[0]?.map);
-  if (w) steps.push(w);
-  return { stops, steps, read: true };
+  const when = whenStep(sys, facts, lead[0]?.map);
+  return { stops, lead, rider, others, when, read: true };
 }
 
 /**
