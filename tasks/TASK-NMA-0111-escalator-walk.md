@@ -56,6 +56,29 @@ Starting revision, material inputs/configuration, runtime, exact command or prom
 
 No checkpoints yet.
 
+### 2026-11-28 20:37:24 UTC — agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686","blocked":[],"changed":["outageWalk.ts, OutageWalkCard.tsx, entranceCorners.json and its build script, noticeClips.ts, LinePanel.tsx, e2e line-notices spec"],"completed":["Escalator outages opened to one line with no walk; they now play in the outage walk's player: what is out, then Where are you going?, then the other ways in or out by corner. Elevator detours play through the same ask step."],"decisions":["Escalators our corner table cannot tell from the broken one are left out; no escalator step says step-free."],"evidence":["37 tests in outageWalk.test.ts and noticeClips.test.ts pass; type checks and lint pass; the e2e cases are running locally."],"evidence_class":"observed","next_action":"Check the e2e result and the unit suite, then open the pull request with auto-merge.","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0111","timestamp":"2026-11-28T20:37:24Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"e6d19a963b08cff71147b8bb968422410fadad26d2546d8a541fda8bd61aaa87","request_id":"bbba1980cdb84e6991148c1607d89f4b","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0111"} -->
+
+Completed:
+- Escalator outages opened to one line with no walk; they now play in the outage walk's player: what is out, then Where are you going?, then the other ways in or out by corner. Elevator detours play through the same ask step.
+
+Evidence:
+- 37 tests in outageWalk.test.ts and noticeClips.test.ts pass; type checks and lint pass; the e2e cases are running locally.
+
+Decisions:
+- Escalators our corner table cannot tell from the broken one are left out; no escalator step says step-free.
+
+Changed:
+- outageWalk.ts, OutageWalkCard.tsx, entranceCorners.json and its build script, noticeClips.ts, LinePanel.tsx, e2e line-notices spec
+
+Blocked/uncertain:
+- none
+
+Next:
+- Check the e2e result and the unit suite, then open the pull request with auto-merge.
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
