@@ -283,7 +283,9 @@ jobs:
     # every read-only /api/v1 route, a couple of generated requests each,
     # checked for server errors, response shape and content type (#205).
     # POST routes (agent, speech) are left out because each call costs money;
-    # vehicle models because the spec cannot name {mode} without an API major bump.
+    # vehicle models because the spec cannot name {mode} without an API major bump;
+    # the live phone demo's watch route because it is a server-sent-events stream that never ends,
+    # so Schemathesis waited on it until the 15-minute limit on every main run of 2026-11-28.
     needs: [deploy]
     # Skipped until the VPS app has a public route (deploy/README.md, "CI").
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.NYC_PUBLIC_URL != ''
@@ -305,7 +307,7 @@ jobs:
           for attempt in 1 2; do
             "$RUNNER_TEMP/uv/uvx" --with 'hypothesis<6.170.10' schemathesis@4.0.0 run openapi.json \
               --url "$PUBLIC_URL" \
-              --exclude-method POST --exclude-path-regex '^/api/(?!v1/)|/vehicle-models/' \
+              --exclude-method POST --exclude-path-regex '^/api/(?!v1/)|/vehicle-models/|/live/[^/]+/watch$' \
               --max-examples 2 --phases examples,fuzzing \
               --checks not_a_server_error,response_schema_conformance,content_type_conformance \
               --rate-limit 3/s --request-timeout 20 && exit 0
