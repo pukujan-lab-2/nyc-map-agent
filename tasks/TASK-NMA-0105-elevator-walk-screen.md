@@ -103,6 +103,29 @@ Blocked/uncertain:
 Next:
 - Check the rerun of the shuttle, Lines-list and notice-walk e2e cases one at a time, then let 308 merge.
 
+### 2026-11-28 19:07:46 UTC — agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686","blocked":[],"changed":[".size-limit.json"],"completed":["CI's size check failed on 308 because the elevator walk is new code; it now has its own lazy budget, and the all-JS and notice-diagram budgets rise by what it adds."],"decisions":["no new decisions"],"evidence":["pnpm size passes locally after rebasing onto main: the elevator walk chunk is 12.61 kB brotlied against 13.2 kB."],"evidence_class":"observed","next_action":"Let 308 merge when CI passes.","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0105","timestamp":"2026-11-28T19:07:46Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"1831ca757e044552c49fc68fbcafbe7d659f48e39102f969ad035153981e8a01","request_id":"74a9d0da9ca34e2aba9202c2951edca6","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0105"} -->
+
+Completed:
+- CI's size check failed on 308 because the elevator walk is new code; it now has its own lazy budget, and the all-JS and notice-diagram budgets rise by what it adds.
+
+Evidence:
+- pnpm size passes locally after rebasing onto main: the elevator walk chunk is 12.61 kB brotlied against 13.2 kB.
+
+Decisions:
+- no new decisions
+
+Changed:
+- .size-limit.json
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let 308 merge when CI passes.
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
