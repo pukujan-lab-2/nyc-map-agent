@@ -100,6 +100,7 @@ export const PATTERNS = {
   "advice.nearby": "Use {stations} instead, on the {lines}.",
   "advice.nearbyAny": "Use {stations} instead.",
   "advice.nearbyBetween": "Between {from} and {to}, use the nearby {lines} stations instead.",
+  "advice.nearbyLines": "Use the nearby {lines} stations instead.",
   "advice.forNearby": "For {you}, use {stations} instead, on the {lines}.",
   "advice.forNearbyAny": "For {you}, use {stations} instead.",
   "advice.between": "Between {from} and {to}, take {trains}.",
