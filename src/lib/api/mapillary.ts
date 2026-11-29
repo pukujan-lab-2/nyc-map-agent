@@ -175,3 +175,78 @@ export async function findNearestImageWidening(
   }
   return { image: null, radius };
 }
+
+const facingSchema = z.object({
+  data: z.array(
+    z.object({
+      id: z.string().min(1),
+      captured_at: z.number().nullish(),
+      geometry: pointSchema.nullish(),
+      computed_geometry: pointSchema.nullish(),
+      compass_angle: z.number().nullish(),
+      computed_compass_angle: z.number().nullish(),
+      is_pano: z.boolean().nullish(),
+      thumb_1024_url: z.string().nullish(),
+    }),
+  ),
+});
+type FacingRow = z.infer<typeof facingSchema>["data"][number];
+
+const bearing = (from: LngLatPoint, to: LngLatPoint): number => {
+  const k = Math.cos(((from.lat + to.lat) / 2) * (Math.PI / 180));
+  return ((Math.atan2((to.lon - from.lon) * k, to.lat - from.lat) * 180) / Math.PI + 360) % 360;
+};
+const turn = (a: number, b: number) => Math.abs(((a - b + 540) % 360) - 180);
+
+/**
+ * The photo that shows a storefront best (#249): taken within `radius` metres
+ * of it, by a camera pointed at it (within `maxOff` degrees), nearest and most
+ * squarely aimed first. A panorama, or a photo pointed elsewhere, shows the
+ * street rather than the store, so it is never picked: no photo beats a wrong one.
+ */
+export function pickFacingImage(rows: FacingRow[], target: LngLatPoint, radius = 45, maxOff = 35): MapillaryImage | null {
+  let best: { score: number; image: MapillaryImage } | null = null;
+  for (const row of rows) {
+    const point = row.computed_geometry ?? row.geometry;
+    const angle = row.computed_compass_angle ?? row.compass_angle;
+    if (!point || typeof angle !== "number" || row.is_pano || !row.thumb_1024_url) continue;
+    const [lon, lat] = point.coordinates;
+    const distance = metresBetween({ lon, lat }, target);
+    if (distance > radius || distance < 3) continue;
+    const off = turn(angle, bearing({ lon, lat }, target));
+    if (off > maxOff) continue;
+    const score = off / maxOff + distance / radius;
+    if (best && score >= best.score) continue;
+    best = {
+      score,
+      image: {
+        id: row.id,
+        capturedAt: typeof row.captured_at === "number" ? new Date(row.captured_at).toISOString().slice(0, 10) : null,
+        lon,
+        lat,
+        isPano: false,
+        thumbnailUrl: row.thumb_1024_url,
+        distance,
+      },
+    };
+  }
+  return best?.image ?? null;
+}
+
+/** The Mapillary photo facing a storefront, or null (see {@link pickFacingImage}). */
+export async function findFacingImage(target: LngLatPoint, radius = 45): Promise<MapillaryImage | null> {
+  if (!hasMapillaryToken) return null;
+  const latDelta = radius / METERS_PER_DEGREE;
+  const lonDelta = radius / (METERS_PER_DEGREE * Math.max(Math.cos(target.lat * (Math.PI / 180)), 0.01));
+  const bbox = [target.lon - lonDelta, target.lat - latDelta, target.lon + lonDelta, target.lat + latDelta].map((v) => v.toFixed(6)).join(",");
+  const params = new URLSearchParams({
+    access_token: MAPILLARY_TOKEN,
+    fields: "id,captured_at,geometry,computed_geometry,compass_angle,computed_compass_angle,is_pano,thumb_1024_url",
+    bbox,
+    limit: "100",
+  });
+  const response = await fetch(`${GRAPH_URL}?${params.toString()}`);
+  if (!response.ok) return null;
+  const parsed = facingSchema.safeParse(await response.json());
+  return parsed.success ? pickFacingImage(parsed.data.data, target, radius) : null;
+}

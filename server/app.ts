@@ -44,6 +44,7 @@ import * as transitNotices from "./features/transit/noticeRoutes";
 import type { NoticeDeps } from "./features/transit/noticeHelper";
 import * as events from "./features/events/routes";
 import * as placeToilets from "./features/place-toilets/routes";
+import * as placePhoto from "./features/place-toilets/photo";
 import * as indoorPlan from "./features/restrooms/indoorPlan";
 import * as restroomAnswers from "./features/restrooms/answers";
 import * as storefronts from "./features/storefronts/routes";
@@ -97,6 +98,7 @@ const routes: Array<[string, Handler]> = [
   ["/api/transit", transit],
   ["/api/transit/:system", transit],
   ["/api/events", events],
+  ["/api/place-toilets/photo", placePhoto],
   ["/api/place-toilets", placeToilets],
   ["/api/indoor-plan", indoorPlan],
   ["/api/storefronts/logo", { GET: storefronts.GET_LOGO }],

@@ -11,6 +11,7 @@ import { applyInsetFilters, bearingTo, coneRotation, distanceLabel, facingLabel,
 import { metresBetween } from "@/lib/map/walk";
 import { pushPanel } from "@/lib/store/PanelContext";
 import { dotsNear, useLiveDots } from "@/lib/transit/liveVehicles";
+import { useRestroomWalk } from "@/lib/store/restroomWalk";
 
 const DOTS = "mini-live-vehicles";
 /** Live vehicles drawn on the inset: about what it shows at z15.5. */
@@ -127,6 +128,22 @@ export function StreetMiniMap({ main, getEye, onExit, onMap, filters }: {
   const filtersRef = useRef(filters);
   filtersRef.current = filters;
   const dots = useLiveDots();
+  // On a walk to a restroom the chip points to that one, not the nearest public one (Joju, 2026-11-29:
+  // the walk was there while the chip said "310 m" to a park restroom).
+  const walkTo = useRestroomWalk();
+  const [toWalk, setToWalk] = useState<{ metres: number; bearing: number } | null>(null);
+  useEffect(() => {
+    if (!walkTo) return setToWalk(null);
+    const read = () => {
+      const e = getEye();
+      if (!e) return;
+      const here: [number, number] = [e.lon, e.lat];
+      setToWalk({ metres: metresBetween(here, [walkTo.lon, walkTo.lat]), bearing: bearingTo(here, [walkTo.lon, walkTo.lat]) });
+    };
+    read();
+    const id = window.setInterval(read, 500);
+    return () => window.clearInterval(id);
+  }, [walkTo, getEye]);
   const facing = facingLabel(bearing);
   const filtersKey = `${filters.placeClasses.join(",")}|${[...filters.on].join(",")}`;
 
@@ -382,7 +399,19 @@ export function StreetMiniMap({ main, getEye, onExit, onMap, filters }: {
           <MoveDiagonal2 aria-hidden className="h-4 w-4" />
         </button>
       </div>
-      {nearest ? (
+      {walkTo && toWalk ? (
+        <div
+          role="status"
+          data-testid="minimap-walk-restroom"
+          aria-label={`Walking to ${walkTo.name}, ${whereLabel(toWalk.metres, toWalk.bearing)}`}
+          className="flex h-7 max-w-[14rem] items-center gap-1 rounded-full border border-border bg-card px-[var(--sp-3)] text-[12px] font-semibold text-foreground shadow-md"
+        >
+          <span aria-hidden className="inline-block" style={{ transform: `rotate(${Math.round(toWalk.bearing - bearing)}deg)` }}>↑</span>
+          <RestroomIcon size={16} />
+          <span className="truncate">{walkTo.name}</span>
+          <span className="shrink-0">{distanceLabel(toWalk.metres)}</span>
+        </div>
+      ) : nearest ? (
         <button
           type="button"
           data-testid="minimap-nearest-restroom"
