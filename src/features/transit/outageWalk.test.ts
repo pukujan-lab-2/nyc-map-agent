@@ -52,12 +52,12 @@ describe("161 St-Yankee Stadium, as the owner approved it (2026-11-29)", () => {
     ]);
     expect(choice("From the street to the 4").steps!.map((s) => s.text)).toEqual([
       "Step-free from the street to the 4: the street elevator is out, so you can't get down to the trains here. Walk east along 161 Street to Grand Concourse.",
-      "Take a Riverdale-bound Bx1 or a Kingsbridge Heights-bound Bx2 to 170 Street. Get off for 170 Street, Fordham Road or Mosholu Parkway, where the 4 stops. At 170 Street, use the elevator at the southeast corner of Jerome Avenue and East 170 Street. At Fordham Road, use the elevator at the southeast corner of Jerome Avenue and East Fordham Road. Our data has no elevator entrance at Mosholu Parkway.",
+      "Take a Riverdale-bound Bx1 or a Kingsbridge Heights-bound Bx2 to 170 Street. Get off for 170 Street, Fordham Road or Mosholu Parkway, where the 4 stops. At 170 Street, use the elevator at the southeast corner of Jerome Avenue and East 170 Street. At Fordham Road, use the elevator at the southeast corner of Jerome Avenue and East Fordham Road. No elevator entrance is listed at Mosholu Parkway.",
     ]);
     expect(choice("From the street to Manhattan").steps!.map((s) => s.text)).toEqual([
       "Heading to Manhattan from the street: the street elevator is out, so you can't get down to the trains here. With a Reduced-Fare card, Metro-North is a step-free way instead. Walk south on River Avenue to 157 Street, then west to the Yankees-East 153 Street station.",
       "Show your Reduced-Fare card to the conductor and ride a Grand Central-bound train at no extra cost.",
-      "Change at 125 Street or Grand Central-42 Street for the subway. Our data has more than one 125 Street, so the map can't show which.",
+      "Change at 125 Street or Grand Central-42 Street for the subway. There is more than one 125 Street, so the map can't show which.",
     ]);
   });
 
@@ -97,8 +97,8 @@ describe("other live outages", () => {
     expect(walk(at("57 St-7 Av")).overview[0].entrance).toMatchObject({ at: [-73.98075, 40.76418], state: "closed" });
   });
 
-  it("says when the elevator's entrance is not in our data (49 St)", () => {
-    expect(walk(at("49 St")).overview[0].text).toContain("Its entrance is not in our data.");
+  it("says when the elevator's entrance is not on the map (49 St)", () => {
+    expect(walk(at("49 St")).overview[0].text).toContain("Its entrance is not on the map.");
   });
 
   it("says so when the MTA gives no detour (61 St-Woodside)", () => {
@@ -227,7 +227,9 @@ describe("every outage in the live feed of 2026-11-29", () => {
   it("finds stations the MTA spells another way, and the outage's own station among two of one name", () => {
     const said = liveGroups.flatMap((g) => allSteps(outageWalk(g, sys, SUN)!).map((s) => s.text)).join("\n");
     // "Forest Hills 71 Av", "Eastchester Dyre Av", "Bedford Pk Blvd", and Gun Hill Rd back at the outage.
-    expect(said).not.toMatch(/not a subway station in our data/);
+    expect(said).not.toMatch(/not on the subway map/);
+    // The owner's rule (2026-11-29): no sentence to riders speaks of our data.
+    expect(said).not.toMatch(/our data/i);
     expect(said).not.toMatch(/more than one Gun Hill/);
     expect(said).not.toMatch(/\ba n\b|42St/);
   });

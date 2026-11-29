@@ -132,9 +132,9 @@ function arrive(r: StationRef): { words: string; ents: Entrance[]; station: stri
   if (m.status === "found" && m.elevators.length) {
     return { words: `use ${elevatorAt(m.elevators[0].at)}`, ents: m.elevators.map((e) => ({ id: String(e.index), at: e.at, state: "use" as const })), station: m.ids[0] };
   }
-  if (m.status === "found") return { words: `our data has no elevator entrance at ${m.name}`, ents: [], station: m.ids[0] };
-  if (m.status === "not-in-data") return { words: `${r.name} is not a subway station in our data`, ents: [], station: null };
-  return { words: `our data has more than one ${r.name}, so the map can't show which`, ents: [], station: null };
+  if (m.status === "found") return { words: `no elevator entrance is listed at ${m.name}`, ents: [], station: m.ids[0] };
+  if (m.status === "not-in-data") return { words: `${r.name} is not on the subway map`, ents: [], station: null };
+  return { words: `there is more than one ${r.name}, so the map can't show which`, ents: [], station: null };
 }
 
 /** Our station for the outage: the stop with an elevator entrance first (161 St's lies under the B/D stop). */
@@ -525,7 +525,7 @@ export function outageWalk(list: Outage[], sys: StaticSystem, nowS = Date.now() 
     if (p.when) intro += ` It should be back ${p.when}.`;
   }
   const unplaced = walks.filter(({ w }) => w.where === "street" && w.entrance.status !== "matched");
-  if (unplaced.length) intro += unplaced.some(({ w }) => w.entrance.status === "unsure") ? " Our data has more than one elevator entrance here, so the map can't show which one is out." : " Its entrance is not in our data.";
+  if (unplaced.length) intro += unplaced.some(({ w }) => w.entrance.status === "unsure") ? " The map can't show which of this station's elevator entrances is out." : " Its entrance is not on the map.";
   // An escalator out at the same station is said too; its ways round are the stairs, so nothing more is asked.
   if (escalators.length) intro += ` ${escalators.length > 1 ? `${NUMBER[escalators.length] ?? escalators.length} escalators are` : "An escalator is"} out too: ${escalators.map((o) => `the one ${escalatorWords(o)}`).join("; ")}.`;
 
