@@ -10,6 +10,8 @@ Older state: [`history/2026-11.md`](history/2026-11.md) and earlier months in `h
 
 ## In flight
 
+**A walk that asks started over from its overview about half a minute after a chip, and the owner wanted no questions on a notice's stops (owner, 2026-11-29; #208, task NMA-0118, branch `fix/ask-overview-once`).** The line panel rebuilds its notices on every 30-second live refresh, and the shared ask player took the rebuilt walk for a new one; it now keeps the walk already open when its words have not changed. A notice's "To 125 St" chips ask nothing: left alone they play in turn on the notice's map and the walk ends after the last, and a tap plays only that stop. Elevators keep "Do you need an elevator?", and the step-free detours after it play the same way. Next: let it merge, then walk the 125 St escalator and a skip notice on a phone past a refresh.
+
 **In the restroom list a rider had to pick a row and then reach for shared buttons under it, and "Preview in Street view" wrapped to two lines (owner, Queens, 2026-11-29; #249, branch `feat/restroom-row-go`).** Each row now has Google Maps' round walk button that starts walking guidance at once, and tapping the row opens that restroom's card (hours, the warning, the photo, Walk me there, Preview in Street view) with Back to the list. Rows no longer repeat "No hours listed" under the heading that says it. Next: let it merge and check it on a phone in Queens.
 
 ## Next

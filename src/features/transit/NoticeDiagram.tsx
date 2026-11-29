@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { alertDiagram, isGap } from "./alertDiagram";
 import { AskWalk, type AskChip, type AskPlan } from "./ask/AskWalk";
-import { ASK_QUESTIONS } from "./ask/askSequence";
 import { chipName, mtaWords, noticeAsk, noticeWalk, type WalkStep } from "./noticeWalk";
 import { setShuttleFocus, setWalkFocus } from "./alertFocus";
 import type { TransitAlert } from "./hooks";
@@ -11,9 +10,10 @@ import { noticeTrip, playNoticeTrip } from "./noticeTrip";
 /**
  * An open service notice, as a walk that asks (owner approved `docs/design/notice-ask-preview.html`, 2026-11-29):
  * it reads itself out, today's change, who it leaves alone, the MTA's general tips and when, once, while the map
- * flies to what each step names. Then "Where are you going?" with a "To 125 St" chip per stop the notice affects,
- * and nothing else. A chip plays only that stop's own way there. The MTA's own words sit behind (i). `stop` puts
- * that station's chip first when the walk opens from it.
+ * flies to what each step names. Then, with no question, a "To 125 St" chip per stop the notice affects: untouched,
+ * the walk plays each stop's own way there in turn, on this map, and ends after the last; a tap plays only that stop
+ * and stops (owner, 2026-11-29). The MTA's own words sit behind (i). `stop` puts that station's chip first when the
+ * walk opens from it.
  */
 export default function NoticeDiagram({ alert, sys, route, auto, stop }: { alert: TransitAlert; sys: StaticSystem | undefined; route: string; auto: boolean; stop?: string }) {
   const diagram = useMemo(() => alertDiagram(alert, sys, route), [alert, sys, route]);
@@ -26,7 +26,8 @@ export default function NoticeDiagram({ alert, sys, route, auto, stop }: { alert
     const to: AskChip<WalkStep>[] = order.map((id) => ({ key: `${id}|off`, label: `To ${name(id)}`, translate: false, steps: ask.alternative(id, "off") })).filter((c) => c.steps.length);
     // Nothing to ask (no stop has steps of its own): the whole walk, the MTA's advice too.
     if (!to.length) return { overview: ask.stops.length ? noticeWalk(alert, sys, route, null).steps : ask.overview, sides: [] };
-    return { overview: ask.overview, sides: [{ key: "to", question: ASK_QUESTIONS.where, chips: to }] };
+    // No question (owner, 2026-11-29): the chips stay up and play in turn by themselves; a tap plays only that one.
+    return { overview: ask.overview, sides: [{ key: "to", chips: to }] };
   }, [alert, sys, route, stop]);
   // A chip whose own steps leave the station (a shuttle bus) plays as a trip, in 3D and Street; one that stays on
   // the line keeps this walk (owner, 2026-11-28). A chip's steps are its own way only, so advice never sends it there.
