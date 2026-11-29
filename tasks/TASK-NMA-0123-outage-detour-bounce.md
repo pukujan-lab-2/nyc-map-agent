@@ -55,6 +55,29 @@ Starting revision, material inputs/configuration, runtime, exact command or prom
 
 No checkpoints yet.
 
+### 2026-11-29 17:00:10 UTC — agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686","blocked":[],"changed":["OutageWalkCard.tsx, outageWalk.test.ts, e2e line-notices spec, CURRENT.md"],"completed":["The outage walk no longer starts over when a live train update rebuilds the line panel's notices; 231 St's detour plays its steps."],"decisions":["no new decisions"],"evidence":["A new e2e case fails without the fix (the walk is back at its first line after a live update) and passes with it at 390x844; 27 tests in outageWalk.test.ts pass, including every live chip having steps."],"evidence_class":"observed","next_action":"Finish the e2e run at four sizes, the unit suite and size, then open the pull request with auto-merge.","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0123","timestamp":"2026-11-29T17:00:10Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"3851cf137c3efd3b2abf33e73fcd7e569e4225a1c7dd3875ed58fb5cad03b53a","request_id":"ad92291e40994ebcbe5d28dfb9af6465","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0123"} -->
+
+Completed:
+- The outage walk no longer starts over when a live train update rebuilds the line panel's notices; 231 St's detour plays its steps.
+
+Evidence:
+- A new e2e case fails without the fix (the walk is back at its first line after a live update) and passes with it at 390x844; 27 tests in outageWalk.test.ts pass, including every live chip having steps.
+
+Decisions:
+- no new decisions
+
+Changed:
+- OutageWalkCard.tsx, outageWalk.test.ts, e2e line-notices spec, CURRENT.md
+
+Blocked/uncertain:
+- none
+
+Next:
+- Finish the e2e run at four sizes, the unit suite and size, then open the pull request with auto-merge.
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
