@@ -217,6 +217,29 @@ Blocked/uncertain:
 Next:
 - Let 321 merge when CI passes.
 
+### 2026-11-29 07:54:03 UTC — agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686","blocked":[],"changed":["merge of origin/main, .size-limit.json"],"completed":["PR 321 conflicted with main after #322; main is merged in, the shared ask player keeps the agreed opt-in again: null with Somewhere else removed, and the all-JS budget is set to the merged tree's measured 1346.28 kB."],"decisions":["no new decisions"],"evidence":["On the merged tree, type checks pass, 87 tests in the touched files pass, the size check passes, and the 11 outage e2e cases pass at every size with Chromium muted."],"evidence_class":"observed","next_action":"Let 321 merge when CI passes.","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0117","timestamp":"2026-11-29T07:54:03Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"b125c167a7f5c17d3c37fb216ce8a3ec24c793b9ce3030563cdac901b39ba39e","request_id":"e0d634d4f88b473fae4dab87d76fdc7f","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0117"} -->
+
+Completed:
+- PR 321 conflicted with main after #322; main is merged in, the shared ask player keeps the agreed opt-in again: null with Somewhere else removed, and the all-JS budget is set to the merged tree's measured 1346.28 kB.
+
+Evidence:
+- On the merged tree, type checks pass, 87 tests in the touched files pass, the size check passes, and the 11 outage e2e cases pass at every size with Chromium muted.
+
+Decisions:
+- no new decisions
+
+Changed:
+- merge of origin/main, .size-limit.json
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let 321 merge when CI passes.
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
