@@ -24,6 +24,7 @@ export const AnswerBody = z
     customersOnly: z.boolean().nullable().optional(),
     codeNeeded: z.boolean().nullable().optional().openapi({ description: "Needed a code or key" }),
     problem: Problem.nullable().optional().openapi({ description: "After No: what happened" }),
+    onSite: z.boolean().optional().openapi({ description: "false when the walk arrived only in Street view, so the phone was not at the restroom; such answers are kept but never shown. Default true." }),
   })
   .openapi("RestroomAnswer");
 export type AnswerBody = z.infer<typeof AnswerBody>;
@@ -86,9 +87,9 @@ export async function POST(request: Request): Promise<Response> {
   const a = parsed.data;
   try {
     await octoQuery(
-      `INSERT INTO core.restroom_answers (restroom_id, available, paid, customers_only, code_needed, problem)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [a.restroomId, a.available, a.available ? (a.paid ?? null) : null, a.available ? (a.customersOnly ?? null) : null, a.available ? (a.codeNeeded ?? null) : null, a.available ? null : (a.problem ?? null)],
+      `INSERT INTO core.restroom_answers (restroom_id, available, paid, customers_only, code_needed, problem, on_site)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [a.restroomId, a.available, a.available ? (a.paid ?? null) : null, a.available ? (a.customersOnly ?? null) : null, a.available ? (a.codeNeeded ?? null) : null, a.available ? null : (a.problem ?? null), a.onSite ?? true],
     );
     return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
   } catch (err) {
@@ -117,7 +118,7 @@ export async function GET(request: Request): Promise<Response> {
   try {
     const { rows } = await octoQuery<Row>(
       `SELECT restroom_id, available, paid, problem, answered_at FROM core.restroom_answers
-       WHERE restroom_id IN (SELECT jsonb_array_elements_text($1::jsonb)) AND answered_at > now() - interval '${CONFIRM_DAYS} days'
+       WHERE restroom_id IN (SELECT jsonb_array_elements_text($1::jsonb)) AND on_site AND answered_at > now() - interval '${CONFIRM_DAYS} days'
        ORDER BY answered_at DESC`,
       [JSON.stringify(ids)],
       { rowLimit: 5000 },

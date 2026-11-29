@@ -51,12 +51,16 @@ describe("POST /api/restroom-answers", () => {
     const res = await post({ restroomId: "osm:node/42", available: true, paid: false, customersOnly: true, codeNeeded: null });
     expect(res.status).toBe(204);
     const [sql, params] = octoQuery.mock.calls[0];
-    expect(sql).toContain("INSERT INTO core.restroom_answers (restroom_id, available, paid, customers_only, code_needed, problem)");
-    expect(params).toEqual(["osm:node/42", true, false, true, null, null]);
+    expect(sql).toContain("INSERT INTO core.restroom_answers (restroom_id, available, paid, customers_only, code_needed, problem, on_site)");
+    expect(params).toEqual(["osm:node/42", true, false, true, null, null, true]);
   });
   it("a No keeps only what happened", async () => {
     await post({ restroomId: "nyc:Bryant Park", available: false, paid: true, problem: "closed" });
-    expect(octoQuery.mock.calls[0][1]).toEqual(["nyc:Bryant Park", false, null, null, null, "closed"]);
+    expect(octoQuery.mock.calls[0][1]).toEqual(["nyc:Bryant Park", false, null, null, null, "closed", true]);
+  });
+  it("keeps an answer from a Street view arrival apart, so cards never count it", async () => {
+    await post({ restroomId: "osm:node/7", available: true, onSite: false });
+    expect(octoQuery.mock.calls[0][1]).toEqual(["osm:node/7", true, null, null, null, null, false]);
   });
   it("refuses an id that is not a restroom and extra kinds of answer", async () => {
     expect((await post({ restroomId: "javascript:alert(1)", available: true })).status).toBe(400);
@@ -74,6 +78,7 @@ describe("GET /api/restroom-answers", () => {
     expect(Object.keys(body.answers)).toEqual(["osm:node/1"]);
     expect(body.answers["osm:node/1"].free).toBe(true);
     expect(octoQuery.mock.calls[0][1]).toEqual([JSON.stringify(["osm:node/1", "osm:node/2"])]);
+    expect(octoQuery.mock.calls[0][0]).toContain("AND on_site AND");
   });
   it("400 without ids", async () => {
     expect((await GET(new Request("http://x/api/restroom-answers"))).status).toBe(400);

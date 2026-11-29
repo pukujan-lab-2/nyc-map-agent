@@ -1,41 +1,53 @@
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
-import { findNearestImage, hasMapillaryToken, mapillaryImageLink } from "@/lib/api/mapillary";
+import { findFacingImage, hasMapillaryToken, mapillaryImageLink } from "@/lib/api/mapillary";
+import { googleMapsLink } from "@/lib/geo/mapsLink";
 
-/** A street photo farther than this shows another spot, not the restroom. */
-const PHOTO_NEAR_M = 40;
-
-/** Google Maps at this spot, so someone can check its photos and reviews there. */
-export function googleMapsLink(lon: number, lat: number): string {
-  return `https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lon.toFixed(6)}`;
+interface StorePhoto {
+  url: string;
+  credit: string;
+  creditUrl: string | null;
+  alt: string;
 }
 
 /**
- * A tapped restroom's look from the street: the nearest Mapillary photo within
- * 40 m, when there is one, then a link to the spot on Google Maps.
- * Loads only when the card opens, so the map itself stays photo-free.
+ * What the place looks like (#249): Google's photo of the business when the
+ * ingest matched it and the server has a Places key (/api/v1/place-toilets/photo),
+ * else a Mapillary street photo taken facing it from within 45 m, else nothing,
+ * since no photo beats a photo of the wrong door. Then a link to the place's own
+ * page on Google Maps, found by name and address (never bare coordinates).
+ * Loads only when a card opens, so the map itself stays photo-free.
  */
-export function RestroomPhoto({ lon, lat, name }: { lon: number; lat: number; name: string }) {
+export function RestroomPhoto({ lon, lat, name, address, placeId, photoId }: { lon: number; lat: number; name: string; address?: string | null; placeId?: string | null; photoId?: string | null }) {
   const photo = useQuery({
-    queryKey: ["restroom-photo", lon.toFixed(5), lat.toFixed(5)],
-    queryFn: () => findNearestImage({ lon, lat }, PHOTO_NEAR_M),
-    enabled: hasMapillaryToken,
+    queryKey: ["restroom-photo", photoId ?? "", lon.toFixed(5), lat.toFixed(5)],
+    queryFn: async (): Promise<StorePhoto | null> => {
+      if (photoId) {
+        const res = await fetch(`${window.location.origin}/api/v1/place-toilets/photo?id=${encodeURIComponent(photoId)}`).catch(() => null);
+        const body = res?.ok ? ((await res.json()) as { url?: string; author?: string | null; authorUrl?: string | null }) : null;
+        if (body?.url) return { url: body.url, credit: body.author ? `${body.author} · Google` : "Google", creditUrl: body.authorUrl ?? null, alt: name };
+      }
+      const img = hasMapillaryToken ? await findFacingImage({ lon, lat }).catch(() => null) : null;
+      return img?.thumbnailUrl
+        ? { url: img.thumbnailUrl, credit: `Street photo${img.capturedAt ? ` · ${img.capturedAt}` : ""} · Mapillary`, creditUrl: mapillaryImageLink(img.id), alt: `${name} from the street` }
+        : null;
+    },
     staleTime: Infinity,
     retry: false,
   });
-  const img = photo.data?.thumbnailUrl ? photo.data : null;
+  const img = photo.data ?? null;
   return (
     <div className="mt-2 space-y-1" data-testid="restroom-photo">
       {img ? (
-        <figure className="space-y-1">
-          <img src={img.thumbnailUrl ?? ""} alt={`Street near ${name}`} loading="lazy" className="max-h-40 w-full rounded-lg object-cover" />
+        <figure className="space-y-1" data-testid="restroom-store-photo">
+          <img src={img.url} alt={img.alt} loading="lazy" referrerPolicy="no-referrer" className="max-h-44 w-full rounded-lg object-cover" />
           <figcaption className="text-[11px] text-muted-foreground">
-            <a href={mapillaryImageLink(img.id)} target="_blank" rel="noreferrer" className="underline underline-offset-2">Street photo</a>
-            {` ${Math.round(img.distance)} m away`}{img.capturedAt ? ` · ${img.capturedAt}` : ""} · Mapillary
+            {img.creditUrl ? <a href={img.creditUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">{img.credit}</a> : img.credit}
           </figcaption>
         </figure>
       ) : null}
-      <a href={googleMapsLink(lon, lat)} target="_blank" rel="noreferrer"
+      <a href={googleMapsLink({ name, address, lon, lat, placeId })} target="_blank" rel="noreferrer"
+        data-testid="restroom-google-maps"
         className="inline-flex min-h-11 items-center gap-1 text-xs text-foreground underline underline-offset-2">
         <ExternalLink className="h-3 w-3" aria-hidden="true" /> Open in Google Maps
       </a>

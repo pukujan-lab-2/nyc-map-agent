@@ -262,7 +262,8 @@ export default function RouteGuide() {
     // An open answer no longer hides the walk: the one sheet shows whichever view is on top.
     if (lost) return null;
     const mins = Math.max(1, Math.round(left / 80));
-    const arrived = left <= 20;
+    // Near the place itself, not only the route's end: the router stops on the street, sometimes a block short (#249).
+    const arrived = left <= 20 && (!routeEnd || !here || metres([here.lon, here.lat], [routeEnd.lon, routeEnd.lat]) <= 25);
     const arriveAt = new Date(Date.now() + mins * 60_000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
     const end = () => { stopNav(); stopWalk(); clearRoute(); setTripStep(null); };
     // Near the station the next step of the trip wins over a landmark hint.

@@ -20,6 +20,8 @@ const ROUTED = 12;
 const SHOWN = 20;
 
 type Props = Record<string, unknown>;
+/** The place id of the Google match the server sends as `google: { placeId }`. */
+const googleId = (g: unknown): string | null => (g && typeof g === "object" && typeof (g as { placeId?: unknown }).placeId === "string" ? (g as { placeId: string }).placeId : null);
 const s = (p: Props, k: string) => (typeof p[k] === "string" && p[k] ? p[k] : null);
 const b = (p: Props, k: string) => (typeof p[k] === "boolean" ? p[k] : null);
 
@@ -65,6 +67,7 @@ function toOption(f: GeoJSON.Feature, business: boolean, here: LngLat, now: Date
     address: s(p, "address"),
     phone: s(p, "phone"),
     website: s(p, "website"),
+    googlePlaceId: business ? googleId(p.google) : null,
     minutes: estimateMinutes(metresBetween([here.lon, here.lat], at)),
     floor: floorProp(p.floor),
   };
@@ -141,6 +144,8 @@ export interface Answer {
   customersOnly?: boolean | null;
   codeNeeded?: boolean | null;
   problem?: AnswerSummary["problem"];
+  /** false when the walk arrived only in Street view: kept apart on the server, never shown. */
+  onSite?: boolean;
 }
 
 /** Sends one answer. keepalive, so closing the sheet straight after still delivers it. */
