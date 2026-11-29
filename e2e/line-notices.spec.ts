@@ -204,6 +204,43 @@ for (const size of SIZES) {
   });
 }
 
+// 231 St on 2026-11-29: a step-free detour once jumped back to "Do you need an elevator?" when the next live update
+// came in (owner, 2026-11-29). It must play its steps, and keep playing them through a live update.
+const LIVE_OUT = JSON.parse(readFileSync(new URL("../src/features/transit/outageWalk.live.fixtures.json", import.meta.url), "utf8")) as { current: Array<Record<string, string>>; equipment: Array<Record<string, string>> };
+for (const size of SIZES) {
+  test(`a step-free detour keeps playing through a live update at ${size.width}×${size.height}`, async ({ page }) => {
+    test.slow(); // waits for a live update, which comes every 30 s
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await silentVoice(page, "all");
+    const body = JSON.parse(liveNow()) as { alerts: { outages: unknown[] } };
+    body.alerts.outages = slimOutages(LIVE_OUT.current, LIVE_OUT.equipment).filter((o) => o.station === "231 St");
+    const { sheet } = await openNotice(page, body, "1", "Elevator out at 231 St");
+    const walk = sheet.getByTestId("outage-walk");
+    const line = walk.getByTestId("outage-say");
+    const ask = walk.getByTestId("outage-ask");
+    await endLinesUntil(page, async () => (await walk.getAttribute("data-ask")) === "true");
+    await expect(line).toHaveText("Do you need an elevator?");
+    // Step-free asks nothing more: the first detour plays by itself, its chip lit (owner, 2026-11-29).
+    await ask.getByRole("button", { name: "I need step-free" }).click();
+    await expect(ask.getByRole("button")).toHaveText(["From the street to the Manhattan-bound platform", "From the platform to the street"]);
+    await expect(ask.getByRole("button", { name: "From the street to the Manhattan-bound platform" })).toHaveAttribute("aria-pressed", "true");
+    const first = "Step-free from the street to the Manhattan-bound platform: the street elevator is out, so you can't get down to the trains here. Ride an uptown 1 to Van Cortlandt Park-242 Street. There, no elevator entrance is listed at Van Cortlandt Park-242 Street.";
+    await expect(line).toHaveText(first);
+    // The next live update moves the trains, so the line panel builds its notices again: the walk stays on its step.
+    await page.route("**/api/transit-live*", (r) => {
+      const next = JSON.parse(liveNow()) as typeof body & { at: number };
+      next.alerts.outages = body.alerts.outages;
+      next.at += 1;
+      return r.fulfill({ contentType: "application/json", body: JSON.stringify(next) });
+    });
+    await page.waitForResponse("**/api/transit-live*", { timeout: slow(40_000) });
+    await page.waitForTimeout(500);
+    await expect(line).toHaveText(first);
+    await expectLayout(page);
+    await endLinesUntil(page, async () => (await line.textContent()) === "Take a downtown 1.");
+  });
+}
+
 // An escalator out at 125 St on the 1 (2026-11-28): what is out, then "Going in or coming out?", then that way;
 // after it, only the other way is offered, with nothing more said (owner, 2026-11-29).
 const ESC = JSON.parse(readFileSync(new URL("../src/features/transit/escalatorWalk.fixtures.json", import.meta.url), "utf8")) as { current: Array<Record<string, string>>; equipment: Array<Record<string, string>> };

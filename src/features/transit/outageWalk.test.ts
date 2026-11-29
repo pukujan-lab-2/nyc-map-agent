@@ -243,6 +243,14 @@ describe("every outage in the live feed of 2026-11-29", () => {
     expect(liveWalk("Grand Central-42 St").overview[0].text).toBe("The escalator from the main mezzanine up to 42 Street (between Park Avenue and Lexington Avenue) at Grand Central-42 Street is out. It should be back Monday about 1:33 AM.");
   });
 
+  it("gives every chip under every question steps to play, so no tap bounces back to the question (231 St)", () => {
+    const leaves = (a: NonNullable<ReturnType<typeof outageWalk>>["ask"]): Array<{ label: string; n: number }> =>
+      (a?.choices ?? []).flatMap((c) => (c.ask ? leaves(c.ask) : [{ label: c.label, n: c.steps?.length ?? 0 }]));
+    const chips = liveGroups.flatMap((g) => leaves(outageWalk(g, sys, SUN)!.ask));
+    expect(chips.length).toBeGreaterThan(60);
+    expect(chips.filter((c) => c.n === 0)).toEqual([]);
+  });
+
   it("falls back in words where our data or the MTA has nothing", () => {
     expect(stepFree("Hoyt-Schermerhorn").steps!.map((s) => s.text)).toEqual(["The MTA gives no step-free way around it."]);
     expect(liveWalk("Smith-9 Sts").ask!.choices.map((c) => c.steps!.map((s) => s.text))).toEqual([["No other entrance is listed for this station."], ["No other exit is listed for this station."]]);
