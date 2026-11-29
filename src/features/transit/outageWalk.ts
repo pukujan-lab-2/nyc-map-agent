@@ -449,7 +449,7 @@ function escalatorWalk(list: Outage[], sys: StaticSystem, nowS: number, liftOut:
       const verb = key === "in" ? (k ? "Or" : "Use") : k ? "Or leave by" : "Leave by";
       return { text: `${verb} ${words}.`, map: { ...stationMap, entrances: [...(stationMap.entrances ?? []), { station: own ?? "", id: String(index), at, state: "use" }] }, entrance: { id: String(index), at, state: "use" } };
     });
-    if (!steps.length) steps.push({ text: key === "in" ? "Our data has no other way in at this station." : "Our data has no other way out at this station.", map: stationMap });
+    if (!steps.length) steps.push({ text: key === "in" ? "No other entrance is listed for this station." : "No other exit is listed for this station.", map: stationMap });
     return { key, label: key === "in" ? "Going in" : "Coming out", steps: steps.map(toStep) };
   };
   return { intro, broken, choices: [choice("in"), choice("out")], inside: null, own };

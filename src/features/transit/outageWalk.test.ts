@@ -243,6 +243,6 @@ describe("every outage in the live feed of 2026-11-29", () => {
 
   it("falls back in words where our data or the MTA has nothing", () => {
     expect(stepFree("Hoyt-Schermerhorn").steps!.map((s) => s.text)).toEqual(["The MTA gives no step-free way around it."]);
-    expect(liveWalk("Smith-9 Sts").ask!.choices.map((c) => c.steps!.map((s) => s.text))).toEqual([["Our data has no other way in at this station."], ["Our data has no other way out at this station."]]);
+    expect(liveWalk("Smith-9 Sts").ask!.choices.map((c) => c.steps!.map((s) => s.text))).toEqual([["No other entrance is listed for this station."], ["No other exit is listed for this station."]]);
   });
 });
