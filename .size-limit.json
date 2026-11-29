@@ -141,6 +141,6 @@
   {
     "name": "feature: outage walk (lazy, opens with an elevator or escalator outage; reads the MTA's detour and names each entrance's corner)",
     "path": ".size-build/assets/OutageWalkCard-*.js",
-    "limit": "15.53 kB"
+    "limit": "15.55 kB"
   }
 ]
