@@ -5,6 +5,8 @@ import { onMapInstance } from "@/lib/map/mapInstance";
 import { metresBetween } from "@/lib/map/walk";
 import { backToStreet, setStreetSpot, showView, useStreetSpot, type ViewName } from "@/lib/map/viewChange";
 import { useMapState } from "@/lib/store/MapStateContext";
+import { riderHeading } from "@/lib/geo/riderHeading";
+import { walkFollow } from "@/lib/map/walkFollow";
 import { useLeftChips } from "@/lib/sheet/sheet";
 
 /** Tilted past this, the map counts as 3D. */
@@ -38,8 +40,10 @@ export function pickView(map: MapLibreMap | null, view: ViewName, walking: boole
     backToStreet();
     return;
   }
-  // While walking, MapView stands in for the eye; elsewhere it is the middle of the map.
-  showView(view, walking ? null : { lon: c.lng, lat: c.lat }, walking ? null : map.getBearing());
+  // While walking, MapView stands in for the eye; elsewhere it is the middle of the map. On a walk that
+  // follows you, street view faces the way you do, the same heading as your dot (src/lib/geo/riderHeading.ts).
+  const facing = walkFollow().kind === "follow" ? riderHeading() : null;
+  showView(view, walking ? null : { lon: c.lng, lat: c.lat }, walking ? null : facing ?? map.getBearing());
 }
 
 /** Which of Map, 3D and Street is showing. */

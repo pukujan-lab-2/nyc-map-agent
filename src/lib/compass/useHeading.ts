@@ -15,6 +15,21 @@ function setIosAllowed(v: boolean) {
 }
 const subscribeAllowed = (l: () => void) => { allowListeners.add(l); return () => { allowListeners.delete(l); }; };
 
+/**
+ * Ask iOS for the compass. Safari only asks from a tap, so call this inside one (Walk me there):
+ * the answer is shared by every screen that shows your direction. Elsewhere it does nothing.
+ */
+export function askCompass(): void {
+  if (iosAllowed || typeof DeviceOrientationEvent === "undefined") return;
+  const req = (DeviceOrientationEvent as IosOrientation).requestPermission;
+  if (typeof req !== "function") return;
+  try {
+    void req().then((r) => setIosAllowed(r === "granted")).catch(() => setIosAllowed(false));
+  } catch {
+    // Not from a tap: Safari refuses; the dot's own button can still ask.
+  }
+}
+
 /** Below this speed (m/s) a phone's reported direction of travel is noise. */
 const COURSE_MIN_SPEED = 0.5;
 /** Faster than a brisk walk (m/s) and you are on a train or a bike: the phone may point anywhere. */
@@ -79,10 +94,7 @@ export function useHeading(on: boolean): Heading {
     anchor.current = here;
   }, [on, shared]);
 
-  const ask = useCallback(() => {
-    const req = (DeviceOrientationEvent as IosOrientation).requestPermission;
-    void req?.().then((r) => setIosAllowed(r === "granted")).catch(() => setIosAllowed(false));
-  }, []);
+  const ask = useCallback(() => askCompass(), []);
 
   return { ...s, ask: on && ios && !allowed ? ask : null };
 }
