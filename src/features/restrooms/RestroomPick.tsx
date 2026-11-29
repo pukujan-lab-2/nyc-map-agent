@@ -1,72 +1,80 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronDown, ChevronUp, Footprints, LocateFixed, Map as MapIcon, PersonStanding } from "lucide-react";
+import { ChevronDown, ChevronUp, Footprints, LocateFixed } from "lucide-react";
 import { fetchWalkingRoute, type LngLat } from "@/lib/api/routing";
 import { Button } from "@/components/ui/button";
 import { startSharing, useSharedLocation } from "@/lib/geo/sharedLocation";
 import { frameRestrooms } from "@/lib/map/mapCover";
 import { getMapInstance } from "@/lib/map/mapInstance";
-import { useDataView } from "@/lib/store/DataViewContext";
-import { useMapState } from "@/lib/store/MapStateContext";
-import { usePanel } from "@/lib/store/PanelContext";
-import { setWalkTarget } from "./arrival";
+import { usePanel, type PanelContent } from "@/lib/store/PanelContext";
 import { answerLine, loadAnswers, loadOptions, type AnswerSummary } from "./data";
-import { hoursLabel } from "@/lib/openHours";
-import { floorLine, floorStep, levelName, shouldAskFloor } from "@/lib/restroomFloor";
-import { accessLine, listOrder, pickable, pickHeading, pickRestroom, type RestroomOption } from "./pick";
-import { loadPlan, planBounds, showPlanOnMap, type IndoorPlan } from "./indoorLayer";
+import { useRestroomGo } from "./go";
+import { floorLine } from "@/lib/restroomFloor";
+import { metresBetween } from "./layers";
+import { accessLine, listOrder, pickable, pickHeading, pickRestroom, rowHoursLine, type RestroomOption } from "./pick";
 import { clearPickOnMap, showPickOnMap } from "./pickLayer";
 import { RestroomKindIcon } from "./RestroomKindIcon";
+import { RestroomPlace } from "./RestroomPlace";
 
 type Phase = "locating" | "loading" | "ready" | "noLocation";
 
-function Row({ o, tag, picked, answer, onPick, now }: { o: RestroomOption; tag?: string; picked: boolean; answer?: AnswerSummary; onPick: () => void; now: Date }) {
+/** The sheet the home's Restroom button opens. */
+export function pickPanel(): PanelContent {
+  return { id: "restroom:pick", title: "Restroom", subtitle: "Open now, nearest first", snap: "half", details: <RestroomPick /> };
+}
+
+/**
+ * What the last pick found, so Back from a restroom's card shows the list at
+ * once instead of asking the router again. Kept two minutes, and only while
+ * the rider is within 50 m of where it was asked; never stored.
+ */
+let lastPick: { here: LngLat; options: RestroomOption[]; answers: Record<string, AnswerSummary>; all: boolean; at: number } | null = null;
+const KEEP_MS = 120_000;
+
+function Row({ o, tag, answer, onOpen, onGo, now }: { o: RestroomOption; tag?: string; answer?: AnswerSummary; onOpen: () => void; onGo: () => void; now: Date }) {
   const can = pickable(o);
   const said = answerLine(answer, now);
   const where = floorLine(o.floor, { business: o.business ? o.name : undefined });
+  const hours = rowHoursLine(o, now);
   return (
-    <button
-      type="button"
-      disabled={!can}
-      aria-pressed={picked}
-      onClick={onPick}
-      data-testid="restroom-row"
-      className={`flex min-h-14 w-full items-start gap-3 rounded-xl px-2.5 py-2 text-left ${picked ? "bg-primary/10" : "hover:bg-muted"} ${can ? "" : "opacity-50"}`}
-    >
-      <RestroomKindIcon option={o} />
-      <span className="min-w-0 flex-1 text-sm leading-snug">
-        {tag ? <span className="block text-xs font-bold text-primary">{tag}</span> : null}
-        <span className="block truncate font-semibold text-foreground">{o.name}</span>
-        {where ? <span className="block text-xs text-foreground" data-testid="restroom-floor">{where}</span> : null}
-        <span className="block text-xs text-muted-foreground">{accessLine(o)}</span>
-        <span className="block text-xs text-muted-foreground">{hoursLabel(o.open, now)}</span>
-        {said ? <span className={`block text-xs ${said.warn ? "font-semibold text-amber-600 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"}`}>{said.text}</span> : null}
-      </span>
-      <span className={`shrink-0 tabular-nums text-foreground ${tag ? "text-xl" : "text-base"}`}><b>{o.minutes}</b> min</span>
-      <span className="flex h-6 w-5 shrink-0 items-center text-primary">{picked ? <Check className="h-5 w-5" aria-label="Picked" /> : null}</span>
-    </button>
+    <div className={`flex w-full items-center gap-1 rounded-xl ${can ? "" : "opacity-50"}`} data-testid="restroom-row">
+      <button type="button" onClick={onOpen} className="flex min-h-14 min-w-0 flex-1 items-start gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-muted">
+        <RestroomKindIcon option={o} />
+        <span className="min-w-0 flex-1 text-sm leading-snug">
+          {tag ? <span className="block text-xs font-bold text-primary">{tag}</span> : null}
+          <span className="block truncate font-semibold text-foreground">{o.name}</span>
+          {where ? <span className="block text-xs text-foreground" data-testid="restroom-floor">{where}</span> : null}
+          <span className="block text-xs text-muted-foreground">{accessLine(o)}</span>
+          {hours ? <span className="block text-xs text-muted-foreground">{hours}</span> : null}
+          {said ? <span className={`block text-xs ${said.warn ? "font-semibold text-amber-600 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"}`}>{said.text}</span> : null}
+        </span>
+        <span className={`shrink-0 self-center tabular-nums text-foreground ${tag ? "text-lg" : "text-base"}`}><b>{o.minutes}</b> min</span>
+      </button>
+      {/* Google Maps' round directions button on each result: walking guidance at once. */}
+      {can ? (
+        <Button type="button" size="icon" className="mr-1 h-11 w-11 shrink-0 rounded-full" aria-label={`Walk to ${o.name}`} onClick={onGo}>
+          <Footprints className="h-5 w-5" aria-hidden="true" />
+        </Button>
+      ) : <span className="mr-1 h-11 w-11 shrink-0" aria-hidden="true" />}
+    </div>
   );
 }
 
 /**
  * Tapping Restroom (#249): the closest open restroom, public or business, by
- * walking time, with its route drawn. A business also offers the closest
- * free public one when it is open and at most five minutes further. All
- * restrooms nearby lists the rest (closed ones greyed, not pickable).
+ * walking time, with its walk drawn. A business also offers the closest free
+ * public one when it is open and at most five minutes further. All restrooms
+ * nearby lists the rest (closed ones greyed). Each row's round button walks
+ * there at once; tapping the row opens that restroom's card.
  */
-export function RestroomPick() {
-  const { setRoutePoint, setFollowingRoute, beginRestroomTrip } = useDataView();
-  const { flyTo, setChatOpen } = useMapState();
-  const { closePanel } = usePanel();
-  const [phase, setPhase] = useState<Phase>("locating");
-  const [here, setHere] = useState<LngLat | null>(null);
-  const [options, setOptions] = useState<RestroomOption[]>([]);
-  const [answers, setAnswers] = useState<Record<string, AnswerSummary>>({});
-  const [pickedId, setPickedId] = useState<string | null>(null);
-  const [all, setAll] = useState(false);
-  // The rider's floor, only when they answered "Which floor are you on?"; kept in this sheet, never stored.
-  const [myLevel, setMyLevel] = useState<{ id: string; level: number } | null>(null);
-  // The floor map: only where OpenStreetMap has the building's plan; the restroom's floor first.
-  const [plan, setPlan] = useState<{ id: string; plan: IndoorPlan | null; level: number | null } | null>(null);
+function RestroomPick() {
+  const { walk } = useRestroomGo();
+  const { content, showPanel } = usePanel();
+  const kept = lastPick && Date.now() - lastPick.at < KEEP_MS ? lastPick : null;
+  const [phase, setPhase] = useState<Phase>(kept ? "ready" : "locating");
+  const [here, setHere] = useState<LngLat | null>(kept?.here ?? null);
+  const [options, setOptions] = useState<RestroomOption[]>(kept?.options ?? []);
+  const [answers, setAnswers] = useState<Record<string, AnswerSummary>>(kept?.answers ?? {});
+  const [all, setAll] = useState(kept?.all ?? false);
   const now = useMemo(() => new Date(), [options]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The tap is the gesture that may show the browser's location prompt. Another part of the app may
@@ -80,95 +88,73 @@ export function RestroomPick() {
     if (shared.status === "denied" || shared.status === "unavailable") setPhase((p) => (p === "locating" ? "noLocation" : p));
   }, [shared.status]);
   useEffect(() => {
-    if (!at || here) return;
+    if (!at) return;
+    // A kept list from somewhere else is not this rider's list.
+    if (here && metresBetween([here.lon, here.lat], [at.lon, at.lat]) <= 50) return;
     setHere({ lon: at.lon, lat: at.lat });
-  }, [at, here]);
+    setOptions([]);
+  }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (!here) return;
+    if (!here || options.length) return;
     const ctrl = new AbortController();
     setPhase("loading");
     void (async () => {
       const list = await loadOptions(here, ctrl.signal);
       if (ctrl.signal.aborted) return;
       setOptions(list);
-      const { closest } = pickRestroom(list);
-      setPickedId(closest?.id ?? null);
-      if (!closest) setAll(true);
+      if (!pickRestroom(list).closest) setAll(true);
       setPhase("ready");
       void loadAnswers(list.map((o) => o.id)).then((a) => !ctrl.signal.aborted && setAnswers(a));
     })();
     return () => ctrl.abort();
-  }, [here]);
+  }, [here]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (here && options.length) lastPick = { here, options, answers, all, at: kept?.at ?? Date.now() };
+  }, [here, options, answers, all]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { closest, free } = useMemo(() => pickRestroom(options), [options]);
   const heading = useMemo(() => pickHeading(options), [options]);
-  const picked = options.find((o) => o.id === pickedId) ?? null;
   const shown = all ? listOrder(options) : [closest, free].filter((o): o is RestroomOption => o !== null);
 
-  // The picked restroom's walk (a straight line until the router answers), and the shown restrooms, on the map with you.
+  // The closest one's walk (a straight line until the router answers), and the shown restrooms, on the map with you.
   const [walkLine, setWalkLine] = useState<{ id: string; line: Array<[number, number]> } | null>(null);
   useEffect(() => {
-    if (!here || !picked) return;
+    if (!here || !closest) return;
     const ctrl = new AbortController();
-    fetchWalkingRoute(here, { lon: picked.lon, lat: picked.lat }, ctrl.signal)
-      .then((r) => setWalkLine({ id: picked.id, line: r.coordinates }))
+    fetchWalkingRoute(here, { lon: closest.lon, lat: closest.lat }, ctrl.signal)
+      .then((r) => setWalkLine({ id: closest.id, line: r.coordinates }))
       .catch(() => {});
     return () => ctrl.abort();
-  }, [here, picked?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [here, closest?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const m = getMapInstance();
     if (!here || !m) return;
-    const line = picked ? (walkLine?.id === picked.id ? walkLine.line : [[here.lon, here.lat], [picked.lon, picked.lat]] as Array<[number, number]>) : null;
-    showPickOnMap(m, shown, pickedId, line);
-  }, [here, pickedId, all, options, walkLine]); // eslint-disable-line react-hooks/exhaustive-deps
+    const line = closest ? (walkLine?.id === closest.id ? walkLine.line : [[here.lon, here.lat], [closest.lon, closest.lat]] as Array<[number, number]>) : null;
+    showPickOnMap(m, shown, closest?.id ?? null, line);
+  }, [here, all, options, walkLine]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     const m = getMapInstance();
-    if (here && picked && m) frameRestrooms(m, [[here.lon, here.lat], [picked.lon, picked.lat]]);
-  }, [here, pickedId]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Closing the sheet takes the walk, the icons and any floor plan away.
+    if (here && closest && m) frameRestrooms(m, [[here.lon, here.lat], [closest.lon, closest.lat]]);
+  }, [here, closest?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Closing the sheet takes the walk and the icons away.
   useEffect(() => () => {
     const m = getMapInstance();
-    if (m) {
-      clearPickOnMap(m);
-      showPlanOnMap(m, null, null);
-    }
+    if (m) clearPickOnMap(m);
   }, []);
 
-  const building = picked?.floor?.building?.plan ? picked.floor.building : null;
-  const planShown = plan && plan.id === building?.id ? plan : null;
-  useEffect(() => {
-    const m = getMapInstance();
-    if (m) showPlanOnMap(m, planShown?.plan ?? null, planShown?.level ?? null);
-  }, [planShown?.plan, planShown?.level]);
-  const toggleFloorMap = () => {
-    if (!building || !picked) return;
-    if (planShown) return setPlan(null);
-    const first = picked.floor?.level ?? null;
-    setPlan({ id: building.id, plan: null, level: first });
-    void loadPlan(building.id).then((p) => {
-      setPlan((cur) => (cur?.id === building.id ? { ...cur, plan: p, level: p && cur.level !== null && p.levels.includes(cur.level) ? cur.level : (p?.levels[0] ?? null) } : cur));
-      const m = getMapInstance();
-      const box = p ? planBounds(p) : [];
-      if (m && box.length) frameRestrooms(m, box);
+  /** The restroom's card as the sheet's next view; Back returns to this list. */
+  const openCard = (o: RestroomOption) => {
+    if (!here) return;
+    const prev = content;
+    showPanel({
+      id: `restroom:place:${o.id}`,
+      title: o.name,
+      subtitle: o.business ? "Restroom in this business" : "Public restroom",
+      snap: "half",
+      details: <RestroomPlace option={o} here={here} answer={answers[o.id]} />,
+      onBack: () => window.setTimeout(() => showPanel(prev ?? pickPanel()), 0),
     });
-  };
-
-  const walk = () => {
-    if (!here || !picked) return;
-    setWalkTarget(picked);
-    setRoutePoint("start", here);
-    setRoutePoint("end", { lon: picked.lon, lat: picked.lat });
-    setFollowingRoute(true);
-    setChatOpen(false);
-    closePanel();
-    flyTo({ lon: here.lon, lat: here.lat, zoom: 16 });
-  };
-  const preview = () => {
-    if (!here || !picked) return;
-    closePanel();
-    beginRestroomTrip(here, { lon: picked.lon, lat: picked.lat });
   };
 
   if (phase === "noLocation") {
@@ -192,57 +178,11 @@ export function RestroomPick() {
             o={o}
             now={now}
             tag={all ? undefined : o === closest ? "Closest" : `Free, ${o.minutes - (closest?.minutes ?? 0)} min further`}
-            picked={o.id === pickedId}
             answer={answers[o.id]}
-            onPick={() => setPickedId(o.id)}
+            onOpen={() => openCard(o)}
+            onGo={() => here && walk(o, here)}
           />
         ))}
-      </div>
-      {picked && shouldAskFloor(picked.floor, here) ? (
-        myLevel?.id === picked.id ? (
-          <div className="rounded-xl bg-primary/10 px-3 py-2.5" data-testid="restroom-floor-step">
-            <p className="text-base font-semibold text-foreground">{floorStep(picked.floor, myLevel.level) ?? "It's on your floor"}</p>
-            {picked.floor?.near ? <p className="text-sm text-muted-foreground">Near {picked.floor.near}</p> : null}
-          </div>
-        ) : (
-          <div className="flex flex-col gap-1.5" data-testid="restroom-floor-ask">
-            <p className="px-1 text-sm font-semibold text-foreground">Which floor are you on?</p>
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Which floor are you on?">
-              {picked.floor?.building?.levels.map((l) => (
-                <Button key={l} type="button" variant="secondary" className="h-9 rounded-full px-3.5 text-sm" onClick={() => setMyLevel({ id: picked.id, level: l })}>
-                  {levelName(l)}
-                </Button>
-              ))}
-            </div>
-          </div>
-        )
-      ) : null}
-      {building ? (
-        <div className="flex flex-col gap-1.5" data-testid="restroom-floor-map">
-          <Button type="button" variant="secondary" className="h-10 gap-1.5 rounded-full text-sm" aria-pressed={Boolean(planShown)} onClick={toggleFloorMap}>
-            <MapIcon className="h-4 w-4" aria-hidden="true" />
-            Floor map
-          </Button>
-          {planShown?.plan ? (
-            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Floor">
-              {planShown.plan.levels.map((l) => (
-                <Button key={l} type="button" variant={l === planShown.level ? "default" : "secondary"} aria-pressed={l === planShown.level} className="h-9 rounded-full px-3.5 text-sm" onClick={() => setPlan({ ...planShown, level: l })}>
-                  {levelName(l)}
-                </Button>
-              ))}
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-      <div className="grid grid-cols-2 gap-2">
-        <Button type="button" className="h-11 gap-1.5 rounded-full text-sm" disabled={!picked} onClick={walk}>
-          <Footprints className="h-4 w-4" aria-hidden="true" />
-          Walk me there
-        </Button>
-        <Button type="button" variant="secondary" className="h-auto min-h-11 gap-1.5 whitespace-normal rounded-full py-1.5 text-sm leading-tight" disabled={!picked} onClick={preview}>
-          <PersonStanding className="h-4 w-4" aria-hidden="true" />
-          Preview in Street view
-        </Button>
       </div>
       {closest ? (
         <button type="button" className="flex min-h-10 items-center justify-between rounded-xl px-2.5 text-sm text-muted-foreground hover:bg-muted" aria-expanded={all} onClick={() => setAll(!all)}>

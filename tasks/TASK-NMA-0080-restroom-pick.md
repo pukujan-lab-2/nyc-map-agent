@@ -166,6 +166,29 @@ Blocked/uncertain:
 Next:
 - let pull request 307 merge and confirm main's e2e passes and deploys
 
+### 2026-11-29 06:48:48 UTC — agent:claude-code/94ef3e28-8d0f-4048-93f6-0adc43bf4845
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/94ef3e28-8d0f-4048-93f6-0adc43bf4845","blocked":[],"changed":["src/features/restrooms/RestroomPick.tsx, RestroomPlace.tsx, go.ts, pick.ts, docs/DESIGN_RULES.md, e2e/responsive.spec.ts"],"completed":["Each restroom row has a round walk button and opens the restroom's card on tap; the shared buttons and the per-row No hours listed line are gone"],"decisions":["no new decisions"],"evidence":["42 restroom browser cases pass at four sizes; 2,501 unit tests pass; size and check-bloat pass"],"evidence_class":"observed","next_action":"let pull request 320 merge, then delete the scratch clone","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0080","timestamp":"2026-11-29T06:48:48Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"80f029a575cc2e6611c172074e6580285c31110a5df82105632a2dffd65b6b43","request_id":"ecf73245995a4f3da6ae3b380f14094e","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0080"} -->
+
+Completed:
+- Each restroom row has a round walk button and opens the restroom's card on tap; the shared buttons and the per-row No hours listed line are gone
+
+Evidence:
+- 42 restroom browser cases pass at four sizes; 2,501 unit tests pass; size and check-bloat pass
+
+Decisions:
+- no new decisions
+
+Changed:
+- src/features/restrooms/RestroomPick.tsx, RestroomPlace.tsx, go.ts, pick.ts, docs/DESIGN_RULES.md, e2e/responsive.spec.ts
+
+Blocked/uncertain:
+- none
+
+Next:
+- let pull request 320 merge, then delete the scratch clone
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
