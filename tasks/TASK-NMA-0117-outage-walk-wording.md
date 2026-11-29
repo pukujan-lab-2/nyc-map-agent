@@ -79,6 +79,29 @@ Blocked/uncertain:
 Next:
 - Check the outage e2e cases, unit suite and size, then open the pull request with auto-merge.
 
+### 2026-11-29 06:59:18 UTC — agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686","blocked":[],"changed":[".size-limit.json, noticeTrip.test.ts"],"completed":["Pull request 321 is open with auto-merge, wording the outage walks as the owner reviewed them."],"decisions":["no new decisions"],"evidence":["Locally the 11 outage e2e cases pass at every size, the unit suite passes (2632 tests) and the size check passes with budgets raised by what this change adds."],"evidence_class":"observed","next_action":"Let 321 merge when CI passes.","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0117","timestamp":"2026-11-29T06:59:18Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"31af05a2056870494ba6ba21d1511d59fdeaaff1b5ced284ce43735a64b1f83f","request_id":"85a4eaea30e84afbb72c0105a75e4b5b","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0117"} -->
+
+Completed:
+- Pull request 321 is open with auto-merge, wording the outage walks as the owner reviewed them.
+
+Evidence:
+- Locally the 11 outage e2e cases pass at every size, the unit suite passes (2632 tests) and the size check passes with budgets raised by what this change adds.
+
+Decisions:
+- no new decisions
+
+Changed:
+- .size-limit.json, noticeTrip.test.ts
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let 321 merge when CI passes.
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
