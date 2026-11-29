@@ -30,7 +30,7 @@ export interface AskPlan<S extends AskLine> {
   sides: AskSide<S>[];
 }
 
-const WORDS = [ASK_QUESTIONS.again, "Somewhere else", "Previous step", "Next step", "The MTA's words"] as const;
+const WORDS = [ASK_QUESTIONS.again, "Previous step", "Next step", "The MTA's words"] as const;
 /** More chips than this go on one row that swipes, so the sheet stays short. */
 const ROW = 5;
 
@@ -44,8 +44,6 @@ export interface AskWalkProps<S extends AskLine> {
   mta?: string;
   /** The step on screen, for the map; while a question is up, the overview's last step. Null when closed. */
   onStep: (step: S | null, kind: AskItem["kind"]) => void;
-  /** "Somewhere else" under every question: plan a trip instead. Left out, the chip is not drawn. */
-  onElsewhere?: () => void;
   /**
    * A chip with steps was tapped. True when it played somewhere else (an alternative that leaves the station plays
    * as a trip, in 3D and Street), so the walk stops here instead of reading the steps.
@@ -58,7 +56,7 @@ export interface AskWalkProps<S extends AskLine> {
  * button. The voice follows "Speak answers" in Settings; with it off the steps move on paced for reading.
  * Shared by service notices and elevator outages.
  */
-export function AskWalk<S extends AskLine>({ plan, auto, name, mta, onStep, onElsewhere, onPick }: AskWalkProps<S>) {
+export function AskWalk<S extends AskLine>({ plan, auto, name, mta, onStep, onPick }: AskWalkProps<S>) {
   const lang = useAppLang();
   const muted = !useVoicePrefs().speak;
   const sides = useMemo(() => plan.sides.filter((x) => x.chips.length), [plan]);
@@ -137,7 +135,7 @@ export function AskWalk<S extends AskLine>({ plan, auto, name, mta, onStep, onEl
 
   const [info, setInfo] = useState(false);
   const total = askTotal(s);
-  const chipCount = chips.length + (onElsewhere ? 1 : 0);
+  const chipCount = chips.length;
   const chip = "h-9 shrink-0 rounded-lg border px-2.5 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60a5fa]";
   const plain = "border-[rgba(148,163,184,0.3)] text-[#e2e8f0]";
   const arrow = "flex h-9 w-9 items-center justify-center rounded-lg border border-[rgba(148,163,184,0.3)] text-[#f1f5f9] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60a5fa]";
@@ -176,9 +174,6 @@ export function AskWalk<S extends AskLine>({ plan, auto, name, mta, onStep, onEl
               </button>
             );
           })}
-          {onElsewhere ? (
-            <button type="button" onClick={() => { send({ type: "stop" }); onElsewhere(); }} className={`${chip} ${plain}`}>{t("Somewhere else")}</button>
-          ) : null}
         </div>
       ) : null}
       <div className="flex items-center gap-1.5">

@@ -15,7 +15,6 @@
 /** The questions' words, in English; the player translates them, and the server makes their speech ahead. */
 export const ASK_QUESTIONS = {
   where: "Where are you going?",
-  from: "Which stop are you leaving from?",
   again: "Anywhere else?",
   need: "Do you need an elevator?",
   stepFree: "Where are you going, step-free?",

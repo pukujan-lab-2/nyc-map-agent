@@ -85,7 +85,7 @@ export function formatStreetText(text: string | null | undefined): string {
 
 /** Shorthand the MTA uses in station names beyond street types: "Jackson Hts", "Barclays Ctr", "Ft Hamilton". Capitalised only, so "500 ft" and "pk" in prose stay. */
 const STATION_WORDS: Record<string, string> = {
-  Hts: "Heights", Ctr: "Center", Cntr: "Center", Tpke: "Turnpike", Jct: "Junction", Bch: "Beach",
+  Sts: "Streets", Hts: "Heights", Ctr: "Center", Cntr: "Center", Tpke: "Turnpike", Jct: "Junction", Bch: "Beach",
   Gdns: "Gardens", Gdn: "Garden", Pk: "Park", Coll: "College", Univ: "University", Hosp: "Hospital", Bklyn: "Brooklyn",
 };
 const STATION_WORD_RE = new RegExp(`\\b(${Object.keys(STATION_WORDS).join("|")})\\b\\.?`, "g");
