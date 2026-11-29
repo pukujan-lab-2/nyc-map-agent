@@ -102,6 +102,29 @@ Blocked/uncertain:
 Next:
 - Let 321 merge when CI passes.
 
+### 2026-11-29 07:11:19 UTC — agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686","blocked":[],"changed":["outageWalk.ts, elevatorWalk.ts, outageWalk.test.ts, outageWalk.live.fixtures.json, CURRENT.md, .size-limit.json"],"completed":["Run over all 35 outages in the live feed of 2026-11-29, the outage walk's rules that only fit the fixtures are fixed: detour destinations, one elevator's own detours, station names spelled another way, articles, landings, street escalators with no corner."],"decisions":["no new decisions"],"evidence":["78 tests in the touched files pass, including a live-feed suite over all 28 stations; lint and type checks pass."],"evidence_class":"observed","next_action":"Check e2e, unit suite and size, report the live counts in PR 321, then turn auto-merge back on.","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0117","timestamp":"2026-11-29T07:11:19Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"ebd4fac28d5f1fcbbaa9e280b12108b7bc45c2ddc6e280342d5eaee1eaf1618d","request_id":"8fa326f26d61412fabb9890eb191a8c6","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0117"} -->
+
+Completed:
+- Run over all 35 outages in the live feed of 2026-11-29, the outage walk's rules that only fit the fixtures are fixed: detour destinations, one elevator's own detours, station names spelled another way, articles, landings, street escalators with no corner.
+
+Evidence:
+- 78 tests in the touched files pass, including a live-feed suite over all 28 stations; lint and type checks pass.
+
+Decisions:
+- no new decisions
+
+Changed:
+- outageWalk.ts, elevatorWalk.ts, outageWalk.test.ts, outageWalk.live.fixtures.json, CURRENT.md, .size-limit.json
+
+Blocked/uncertain:
+- none
+
+Next:
+- Check e2e, unit suite and size, report the live counts in PR 321, then turn auto-merge back on.
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
