@@ -10,12 +10,15 @@ import { applyStreetPalette, M_PER_PX_Z0, streetWidth } from "./basemap";
 const FT = 0.3048;
 const REAL = {
   broadwayElmhurst: { cls: "secondary", oneway: 0, road: 50 * FT, row: 80 * FT },
-  lexingtonAvenue: { cls: "secondary", oneway: 1, road: 56 * FT, row: 75 * FT },
+  east60thStreet: { cls: "secondary", oneway: 1, road: 35 * FT, row: 60 * FT },
   eighthAvenue: { cls: "secondary", oneway: 1, road: 68 * FT, row: 100 * FT },
+  east57thStreet: { cls: "primary", oneway: 0, road: 60 * FT, row: 100 * FT },
   donganAvenue: { cls: "minor", oneway: 1, road: 30 * FT, row: 60 * FT },
   queensSideStreet: { cls: "minor", oneway: 1, road: 30 * FT, row: 50 * FT },
   whitneyAvenue: { cls: "minor", oneway: 0, road: 36 * FT, row: 60 * FT },
 };
+/** One tile class, very different streets: their width has to land between them. */
+const MIXED = new Set(["east60thStreet", "eighthAvenue"]);
 
 type Expr = unknown;
 /** Just enough of MapLibre's expression language to read back the widths applyStreetPalette sets. */
@@ -55,6 +58,8 @@ function paintedWidths(): (layer: string, props: Record<string, unknown>, zoom?:
     getLayer: (id: string) => ids.includes(id),
     getPaintProperty: () => null,
     setPaintProperty: (id: string, prop: string, value: unknown) => paint.set(`${id}|${prop}`, value),
+    getLayoutProperty: () => undefined,
+    setLayoutProperty: () => {},
     hasImage: () => false,
   };
   applyStreetPalette(map as never, true);
@@ -72,12 +77,18 @@ describe("street-level road widths", () => {
     expect(M_PER_PX_Z0).toBeLessThan(59_700);
   });
 
-  it("gives each reference street its real roadway within 15%", () => {
-    // The tiles call Lexington (17.1 m) and 8th Avenue (20.7 m) both one-way secondary: one width serves both.
+  it("gives each reference street its real roadway within 10%", () => {
     for (const [name, s] of Object.entries(REAL)) {
+      if (MIXED.has(name)) continue;
       const road = streetWidth(s.cls, s.oneway).road;
-      expect(Math.abs(road - s.road) / s.road, `${name}: ${road} m drawn, ${s.road.toFixed(1)} m real`).toBeLessThan(0.15);
+      expect(Math.abs(road - s.road) / s.road, `${name}: ${road} m drawn, ${s.road.toFixed(1)} m real`).toBeLessThan(0.1);
     }
+  });
+
+  it("puts a class that mixes crosstown streets and avenues between them", () => {
+    const road = streetWidth("secondary", 1).road;
+    expect(road).toBeGreaterThan(REAL.east60thStreet.road);
+    expect(road).toBeLessThan(REAL.eighthAvenue.road);
   });
 
   it("never paves past the building line: roadway plus both sidewalks fits the right-of-way", () => {
@@ -110,12 +121,31 @@ describe("street-level road widths", () => {
     }
     expect(metres("road_secondary_tertiary", { class: "secondary", oneway: 0 })).toBeCloseTo(15, 5);
     expect(metres("road_secondary_tertiary_casing", { class: "secondary", oneway: 0 })).toBeCloseTo(24, 5);
-    expect(metres("road_secondary_tertiary", { class: "secondary", oneway: 1 })).toBeCloseTo(18, 5);
+    expect(metres("road_secondary_tertiary", { class: "secondary", oneway: 1 })).toBeCloseTo(14, 5);
     expect(metres("road_secondary_tertiary", { class: "tertiary", oneway: 0 })).toBeCloseTo(12, 5);
-    expect(metres("road_trunk_primary", { class: "primary", oneway: 1 })).toBeCloseTo(20, 5);
+    expect(metres("road_trunk_primary", { class: "primary", oneway: 1 })).toBeCloseTo(15, 5);
     expect(metres("road_minor_casing", { class: "minor", oneway: 0 })).toBeCloseTo(17, 5);
     expect(metres("road_motorway", { class: "motorway", oneway: 1 })).toBeCloseTo(12, 5);
     expect(metres("road_link", { class: "motorway", ramp: 1, oneway: 1 })).toBeCloseTo(6, 5);
     expect(metres("road_path_pedestrian", { class: "path" })).toBeCloseTo(3, 5);
+  });
+
+  it("shows the sidewalk casings the pale overhead look hides, and hides them again on leaving", () => {
+    const visibility = new Map<string, unknown>([["road_minor_casing", "none"], ["road_minor", "visible"]]);
+    const map = {
+      getStyle: () => ({ layers: [...visibility.keys()].map((id) => ({ id, type: "line" })) }),
+      getLayer: (id: string) => visibility.has(id),
+      getPaintProperty: () => null,
+      setPaintProperty: () => {},
+      getLayoutProperty: (id: string) => visibility.get(id),
+      setLayoutProperty: (id: string, _prop: string, value: unknown) => visibility.set(id, value),
+      hasImage: () => false,
+    };
+    applyStreetPalette(map as never, true);
+    expect(visibility.get("road_minor_casing")).toBe("visible");
+    applyStreetPalette(map as never, true); // the theme effect re-applies it mid-walk
+    applyStreetPalette(map as never, false);
+    expect(visibility.get("road_minor_casing")).toBe("none");
+    expect(visibility.get("road_minor")).toBe("visible");
   });
 });

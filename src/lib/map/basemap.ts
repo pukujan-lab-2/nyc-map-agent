@@ -122,16 +122,16 @@ export function applyAtmosphere(map: MapLibreMap, street = false): void {
  *
  * The tiles carry a road's class and whether it is one-way, but no lane count
  * or width, so each class has a kerb-to-kerb roadway and a sidewalk per side
- * for two-way and one-way streets. The roadways are typical widths from the
- * city's street centreline (CSCL, kerb to kerb) and the sidewalks are its
- * mapped right-of-way minus that roadway (Digital City Map), for example:
- * Broadway in Elmhurst 50 ft (15.2 m) of road in 80 ft, so 4.6 m sidewalks;
- * Lexington Avenue 56 ft (17.1 m) in 75 ft, so 2.9 m; 8th Avenue 68 ft
- * (20.7 m) in 100 ft; a one-way side street 30 ft (9.1 m) in 50 to 60 ft. Where a street has houses set back behind front yards, a wider
- * sidewalk would pave the yards, so each sidewalk is the narrower common case.
- * Street trees (tree census points) stand ~0.6 m inside the kerb and stay on
- * the sidewalk. Highways, ramps, alleys and park paths have no sidewalk, only
- * a kerb strip.
+ * for two-way and one-way streets. Roadways come from the city's street
+ * centreline (CSCL, kerb to kerb) and sidewalks from its mapped right-of-way
+ * minus that roadway (Digital City Map). One class mixes very different
+ * streets: one-way "secondary" is both E 60 St (35 ft of road in 60 ft) and
+ * 8th Avenue (68 ft in 100 ft). Each width is set so the paving never runs
+ * past the building line of the narrowest common street of its kind, because
+ * asphalt laid over a real sidewalk looks worse than a road a little narrow;
+ * plain ground fills any gap up to the buildings. Street trees (tree census
+ * points) stand ~0.6 m inside the kerb and stay on the sidewalk. Highways,
+ * ramps, alleys and park paths have no sidewalk, only a kerb strip.
  */
 type StreetWidth = { road: number; sidewalk: number };
 const STREET_WIDTH_M: Record<string, { two: StreetWidth; one: StreetWidth }> = {
@@ -139,12 +139,14 @@ const STREET_WIDTH_M: Record<string, { two: StreetWidth; one: StreetWidth }> = {
   motorway: { two: { road: 24, sidewalk: 1 }, one: { road: 12, sidewalk: 1 } },
   // A one-way trunk is one side of a divided parkway or boulevard (three lanes).
   trunk: { two: { road: 21, sidewalk: 4.5 }, one: { road: 11, sidewalk: 2 } },
-  // Two-way: 70 ft, four travel lanes and two parking lanes. One-way: a Manhattan avenue, 68 ft.
-  primary: { two: { road: 21, sidewalk: 4.5 }, one: { road: 20, sidewalk: 4.5 } },
-  // Two-way: Broadway in Elmhurst, 50 ft. One-way: the Manhattan avenues the tiles call secondary,
-  // between Lexington (56 ft in 75 ft) and 8th Avenue (68 ft in 100 ft); paving fits Lexington's.
-  secondary: { two: { road: 15, sidewalk: 4.5 }, one: { road: 18, sidewalk: 2.4 } },
-  // Two-way: 40 ft, two travel and two parking lanes. One-way: 35 ft.
+  // Two-way: E 57 St, 60 ft in 100 ft. One-way: 3rd Avenue (70 ft) to one side of Park Avenue or
+  // Queens Boulevard's main road (about 35 ft).
+  primary: { two: { road: 20, sidewalk: 4.5 }, one: { road: 15, sidewalk: 3 } },
+  // Two-way: Broadway in Elmhurst, 50 ft in 80 ft. One-way: from E 50 and E 60 St (35 ft in 60 ft)
+  // to 8th Avenue (68 ft in 100 ft); sized to fit the crosstown streets.
+  secondary: { two: { road: 15, sidewalk: 4.5 }, one: { road: 14, sidewalk: 2 } },
+  // Two-way: 40 ft, two travel and two parking lanes. One-way: one side of Roosevelt Avenue
+  // under the 7 train (45 ft in 80 ft for both) to 7th Avenue.
   tertiary: { two: { road: 12, sidewalk: 3 }, one: { road: 10.5, sidewalk: 3 } },
   // Two-way: 36 ft (Whitney Avenue is 34 to 40). One-way: 30 ft, one travel and two parking lanes.
   // Sidewalks: 10 ft, a 30 ft road in a 50 ft street; wider streets show concrete ground beyond.
@@ -217,13 +219,28 @@ const saved = new WeakMap<MapLibreMap, Map<string, unknown>>();
 function setPaint(map: MapLibreMap, layer: string, prop: string, value: unknown, on: boolean): void {
   if (!map.getLayer(layer)) return;
   let store = saved.get(map);
-  if (!store) saved.set(map, (store = new Map()));
+  if (!store) saved.set(map, (store = new Map<string, unknown>()));
   const key = `${layer}|${prop}`;
   if (on) {
     if (!store.has(key)) store.set(key, map.getPaintProperty(layer, prop as never) ?? null);
     map.setPaintProperty(layer, prop as never, value as never);
   } else if (store.has(key)) {
     map.setPaintProperty(layer, prop as never, (store.get(key) ?? undefined) as never);
+    store.delete(key);
+  }
+}
+
+/** Like setPaint, for a layout property; the style's own value comes back when `on` is false. */
+function setLayout(map: MapLibreMap, layer: string, prop: string, value: unknown, on: boolean): void {
+  if (!map.getLayer(layer)) return;
+  let store = saved.get(map);
+  if (!store) saved.set(map, (store = new Map<string, unknown>()));
+  const key = `${layer}|layout|${prop}`;
+  if (on) {
+    if (!store.has(key)) store.set(key, map.getLayoutProperty(layer, prop as never) ?? null);
+    map.setLayoutProperty(layer, prop as never, value as never);
+  } else if (store.has(key)) {
+    map.setLayoutProperty(layer, prop as never, (store.get(key) ?? undefined) as never);
     store.delete(key);
   }
 }
@@ -266,6 +283,9 @@ export function applyStreetPalette(map: MapLibreMap, street: boolean): void {
     if (!STREET_LAYER.test(id)) continue;
     const casing = id.endsWith("_casing");
     const pedestrian = /path_pedestrian/.test(id);
+    // The pale overhead look hides casings (readable.ts), which left no sidewalk at eye level, only
+    // bare concrete ground from the asphalt to the buildings and across yards and lots (#331).
+    if (casing) setLayout(map, id, "visibility", "visible", street);
     if (casing) setPaint(map, id, "line-pattern", map.hasImage(CONCRETE) ? CONCRETE : undefined, street);
     setPaint(map, id, "line-color", casing ? STREET_COLORS.sidewalk : pedestrian ? STREET_COLORS.path : STREET_COLORS.asphalt, street);
     setPaint(map, id, "line-width", metresWidth(streetWidthExpression(casing)), street);
