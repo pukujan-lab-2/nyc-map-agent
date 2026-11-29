@@ -116,8 +116,8 @@ button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
       <ul>
         <li><b>Four time buttons on one row.</b> The one for the current New York time is already picked. Day and Night are weekdays; weekend nights run Friday to Sunday night.</li>
         <li><b>Only what applies then.</b> The Burnside Av skip disappears this weekend because the MTA lifts it; two overlapping downtown 4 notices become one.</li>
-        <li><b>Tap tells everything.</b> What changed, how to reach a skipped stop, how to leave one, when nothing changes for you, and when it ends. No Full notice button; the MTA's own words sit behind (i).</li>
-        <li><b>Pick your stop or where you're going.</b> The walk names the exact station to stay on to and how many stops to ride back.</li>
+        <li><b>Today first.</b> The overview says today's change, when nothing changes for you, the MTA's tips (nearby stations, a bus) once, and when it ends. A note's other dates are their own notice. No Full notice button; the MTA's own words sit behind (i).</li>
+        <li><b>Pick where you're going.</b> One "To 125 St" chip per stop the notice affects, nothing else. Each names the exact station to stay on to and how many stops to ride back; a shuttle stop follows the MTA's plan.</li>
         <li><b>The map plays it.</b> The train runs the line, stops where it stops and flies past skipped stations; you change trains, walk, and ride the Bx1 to the right corner.</li>
         <li><b>Live problems first,</b> with the MTA's updates merged into one story.</li>
       </ul>
@@ -801,8 +801,11 @@ function stepsFor(n, choice) {
   return n.steps();
 }
 // The overview plays once; then "Where are you going?"; then only the picked alternative. Picking another plays
-// just that one, and the overview never replays. "Somewhere else" plans a trip (the hybrid walk preview).
+// just that one, and the overview never replays. Owner, 2026-11-29: a notice's chips are "To <stop>" alone, each the
+// way there; no getting-on side and no "Somewhere else". Outages keep their detours and "Stairs are fine".
 let ask = null; // { at, choices, heard:Set, picked, mode }
+// A chip's short station name: "125 St", "116 St", "Bedford Park Blvd" (owner, 2026-11-29).
+const short = (name) => { const b = name.replace(/\s*\([^)]*\)/g, '').trim(); return b.length > 12 && b.includes('-') ? b.split(/[-\u2013]/)[0].trim() : b; };
 function askFor(n) {
   if (n.kind === 'elev') {
     const e = elevator(period); const keys = Object.keys(e.J);
@@ -816,9 +819,8 @@ function askFor(n) {
   if (n.walk && n.stops?.length) {
     const overview = n.walk(null, 'off');
     return { overview, choices: (mode) => [
-      ...n.stops.map((id) => ({ key: `${id}|${mode}`, label: nm(id), steps: () => n.walk(id, mode).slice(1, 4) })),
-      { key: 'flip', label: mode === 'off' ? 'Leaving from one of these' : 'Going to one of these', flip: mode === 'off' ? 'on' : 'off' },
-    ], question: (mode) => mode === 'on' ? 'Which stop are you leaving from?' : 'Where are you going?', start: 'off' };
+      ...n.stops.map((id) => ({ key: `${id}|off`, label: `To ${short(nm(id))}`, steps: () => n.walk(id, 'off').slice(1, 4) })),
+    ], question: () => 'Where are you going?', start: 'off' };
   }
   return { overview: n.steps ? n.steps() : stepsFor(n), choices: null };
 }
@@ -860,8 +862,7 @@ function renderSteps() {
     const list = ask.A.choices(ask.mode);
     chips.className = 'chips ask' + (list.length > 5 ? ' scroll' : ''); // many stops: one row that swipes, so the map keeps its room
     chips.innerHTML = list.map((c) => `<button type="button" data-k="${c.key}" aria-pressed="${c.key === ask.picked}" class="${ask.heard.has(c.key) && c.key !== ask.picked ? 'done' : ''}">${c.label}</button>`).join('')
-      // Somewhere else plans a trip; this prototype has one recorded trip, the 4 shuttle's, so only that notice offers it.
-      + (ask.n.id === 'sh4' ? `<a href="hybrid-walk-preview.html#trip">Somewhere else</a>` : '');
+;
     chips.querySelectorAll('button').forEach((b) => b.onclick = () => pickChoice(list.find((c) => c.key === b.dataset.k)));
   } else chips.innerHTML = '';
   document.getElementById('prev').disabled = player.i <= 0;

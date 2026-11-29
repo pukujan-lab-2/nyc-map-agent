@@ -3,8 +3,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { slimAlert, type MercuryAlert, type SlimAlert } from "../../../server/features/transit/alerts";
 import { hasFacts } from "../../../server/features/transit/noticeFacts";
 import type { StaticSystem } from "./model";
-import { factsOf, noticeAsk, noticeWalk, periodWords, type NoticeWalk, type Trip, type WalkStep } from "./noticeWalk";
+import { chipName, factsOf, noticeAsk, noticeWalk, periodWords, type NoticeWalk, type Trip, type WalkStep } from "./noticeWalk";
 import type { TransitAlert } from "./hooks";
+import { noticeTrip } from "./noticeTrip";
 import { PATTERNS, fill } from "./walkPatterns";
 
 const sys = JSON.parse(readFileSync("public/transit/subway.json", "utf8")) as StaticSystem;
@@ -14,6 +15,9 @@ const at = Number(feed.header.timestamp);
 const alerts: SlimAlert[] = feed.entity.flatMap((e) => slimAlert(e, at, at + 366 * 86_400) ?? []);
 const byText = (t: string) => alerts.find((a) => a.text.includes(t))!;
 const texts = (w: NoticeWalk) => w.steps.map((s) => s.text);
+const stationName = (id: string) => String(sys.stations.features.find((f) => f.properties.id === id)?.properties.name ?? id);
+/** The ask flow's chips, as NoticeDiagram labels them. */
+const chips = (ask: ReturnType<typeof noticeAsk>) => ask.stops.filter((id) => ask.alternative(id, "off").length).map((id) => `To ${chipName(stationName(id))}`);
 const stationIds = new Set(sys.stations.features.map((f) => String(f.properties.id)));
 
 /** Every walk the app can show for a notice on a line: no stop picked, then each stop getting off and getting on. */
@@ -122,35 +126,72 @@ describe("notice walks over every saved notice (plan step 3)", () => {
   });
 
   // Owner, 2026-11-28, on the live "Downtown 1 skips 125 St" (alert 35124): the walk listed the note's four weekend
-  // stops, never said how to reach 125 St, and showed the whole stretch at once.
+  // stops, never said how to reach 125 St, and showed the whole stretch at once. Owner, 2026-11-29: the note's
+  // December weekends have nothing to do with today, so the walk leaves them out.
   describe("Downtown 1 skips 125 St, with a note for some weekends (alert 35124)", () => {
     const a = () => alerts.find((x) => x.id === "lmm:planned_work:35124")!;
-    // The approved ask flow (docs/design/notice-ask-preview.html): the overview once, then only the picked stop.
-    it("as a walk that asks: the overview says what changed, the note and when, and no stop's steps", () => {
+    // The ask flow as the owner settled it on 2026-11-29: today's change, the MTA's tips and when, once; then a "To" chip
+    // per stop, each playing only its own way there, never the trip player.
+    it("as a walk that asks: today's skip, the MTA's tips once, and when", () => {
       const ask = noticeAsk(a(), sys, "1");
-      expect(ask.stops).toEqual(["116"]);
-      expect(ask.overview.map((x) => x.parts[0].key)).toEqual(["lead.skip", "note.period", "when"]);
-      expect(ask.overview[0].text).toMatch(/^Downtown 1 trains skip 125 Street\./);
-      expect(ask.overview.at(-1)!.text).toBe("When: All times, until 1st Quarter 2027.");
-      expect(ask.overview.some((x) => /Stay on|Board an/.test(x.text))).toBe(false);
+      expect(ask.overview.map((x) => x.text)).toEqual([
+        "Downtown 1 trains skip 125 Street. Uptown 1 trains still stop there. If you aren't getting on or off at 125 Street, nothing changes for you.",
+        "Use 137 Street-City College or 116 Street-Columbia University instead.",
+        "Take the M125 bus to 125 Street on the A, B, C and D. The notice does not say where it stops.",
+        "When: All times, until 1st Quarter 2027.",
+      ]);
+      expect(chips(ask)).toEqual(["To 125 St"]);
     });
-    it("as a walk that asks: each way at 125 St is that way's steps alone, the same as the walk for that trip", () => {
-      const ask = noticeAsk(a(), sys, "1");
-      const off = ask.alternative("116", "off").map((x) => x.text);
-      expect(off.slice(0, 3)).toEqual(texts(noticeWalk(a(), sys, "1", { stop: "116", mode: "off" })).slice(1, 4));
-      expect(off.some((x) => /^Downtown 1 trains skip|^When:/.test(x))).toBe(false);
-      const on = ask.alternative("116", "on").map((x) => x.text);
-      expect(on[0]).toMatch(/^Getting on at 125 Street toward downtown: .*Board an uptown 1 and ride 4 stops to 168 Street-Washington Heights\.$/);
-      expect(ask.alternative("999", "off")).toEqual([]);
+    it("as a walk that asks: To 125 St is the ride past and back alone, on the notice's map", () => {
+      const steps = noticeAsk(a(), sys, "1").alternative("116", "off");
+      expect(steps.map((x) => x.text)).toEqual([
+        "Getting off at 125 Street: your train won't stop there. Stay on to the next stop, 116 Street-Columbia University.",
+        "At 116 Street-Columbia University, go to the platform for uptown 1 trains.",
+        "Take an uptown 1 back 1 stop and get off at 125 Street.",
+      ]);
+      expect(noticeTrip(steps, sys)).toBeNull();
     });
-    it("walks today's skip, and says the note's four stops under the note's own dates", () => {
+    it("walks today's skip only: nothing from the note's December weekends", () => {
       const w = noticeWalk(a(), sys, "1", null);
       expect(w.stops).toEqual(["116"]);
       expect(w.steps[0].text).toBe("Downtown 1 trains skip 125 Street. Uptown 1 trains still stop there. If you aren't getting on or off at 125 Street, nothing changes for you.");
       expect(w.steps[0].map.tracks?.[0]).toMatchObject({ line: "1", from: "115", to: "117", skip: ["116"] });
-      const note = w.steps.find((x) => x.parts[0].key === "note.period")!;
-      expect(note.text).toBe("December 4 to 7, December 11 to 14 and December 18 to 21, Friday 11:45 PM to Monday 5:00 AM: Downtown 1 trains skip 125 Street, 116 Street-Columbia University, Cathedral Parkway (110 Street) and 103 Street.");
+      expect(w.steps.some((x) => /December|Cathedral Parkway|103 Street/.test(x.text))).toBe(false);
+      for (const mode of ["off", "on"] as const) expect(texts(noticeWalk(a(), sys, "1", { stop: "116", mode })).some((x) => /December/.test(x))).toBe(false);
       expect(w.steps.at(-1)!.text).toBe("When: All times, until 1st Quarter 2027.");
+    });
+    // Every note with its own dates in the saved feed (9 of them) has a notice of its own for those dates on the same
+    // line, so leaving them out of the notice they are written in loses nothing.
+    it("every dated note in the saved feed is also a notice of its own", () => {
+      const ids = (c: object) => ((c as { stations?: Array<{ id: string | null }> }).stations ?? []).flatMap((x) => (x.id ? [x.id] : []));
+      const all = alerts.map((x) => ({ x, f: factsOf(x, sys) }));
+      const dated = all.flatMap(({ x, f }) => f.changes.filter((c) => c.note && c.period).map((c) => ({ x, c })));
+      expect(dated.length).toBe(9);
+      for (const { x, c } of dated) {
+        const own = all.some((o) => o.x.id !== x.id && o.f.changes.some((d) => !d.note && d.kind === c.kind && d.line === c.line && ids(c).every((id) => ids(d).includes(id))));
+        expect(own, `${x.id}: ${c.kind} on the ${c.line}, ${c.period}`).toBe(true);
+      }
+    });
+    it("the December weekends (alert 35318): four To chips, each riding past to 96 St and back", () => {
+      const w = alerts.find((x) => x.id === "lmm:planned_work:35318")!;
+      const ask = noticeAsk(w, sys, "1");
+      expect(ask.overview.map((x) => x.text)).toEqual([
+        "Downtown 1 trains skip 125 Street, 116 Street-Columbia University, Cathedral Parkway (110 Street) and 103 Street. Uptown 1 trains still stop there. If you aren't getting on or off at one of these stops, nothing changes for you.",
+        "When: December 4 to 7, December 11 to 14, and December 18 to 21, Friday 11:45 PM to Monday 5:00 AM.",
+      ]);
+      expect(chips(ask)).toEqual(["To 125 St", "To 116 St", "To Cathedral Pkwy", "To 103 St"]);
+      expect(ask.alternative("118", "off").map((x) => x.text)).toEqual([
+        "Getting off at Cathedral Parkway (110 Street): your train won't stop there. Stay on to the next stop, 96 Street.",
+        "At 96 Street, go to the platform for uptown 1 trains.",
+        "Take an uptown 1 back 2 stops and get off at Cathedral Parkway (110 Street).",
+      ]);
+      for (const id of ask.stops) expect(noticeTrip(ask.alternative(id, "off"), sys)).toBeNull();
+    });
+    it("the December weekends are a notice of their own (alert 35318), so nothing is lost", () => {
+      const weekends = alerts.find((x) => x.id === "lmm:planned_work:35318")!;
+      expect(weekends.routes).toContain("1");
+      const w = noticeWalk(weekends, sys, "1", null);
+      expect(w.steps[0].text).toMatch(/^Downtown 1 trains skip 125 Street, 116 Street-Columbia University, Cathedral Parkway \(110 Street\) and 103 Street\./);
     });
     // The preview's skip walk (docs/design/notice-walks-preview.html), with the stations the MTA names.
     it("getting off at 125 St rides past to 116 St and comes back uptown", () => {
@@ -228,5 +269,44 @@ describe("sentence patterns", () => {
   it("fills slots and keeps every key's words", () => {
     expect(fill("skip.off", { you: "74 Street-Broadway", next: "82 Street" })).toBe("Getting off at 74 Street-Broadway: your train won't stop there. Stay on to the next stop, 82 Street.");
     for (const [k, v] of Object.entries(PATTERNS)) expect(v, k).not.toMatch(/\bWhy\b|\bbecause\b/);
+  });
+});
+
+// Owner, 2026-11-29, on "In the Bronx, no [4] service between 161 St-Yankee Stadium and Woodlawn" (alert 36214): follow
+// the MTA's plan. The shuttle runs only from Bedford Park Blvd on the D to Woodlawn; between 161 St and Bedford Park
+// Blvd-Lehman College riders use nearby D stations.
+describe("the 4's Bronx shuttle notice (alert 36214)", () => {
+  const a = () => alerts.find((x) => x.id === "lmm:planned_work:36214")!;
+  it("says the MTA's plan in the overview", () => {
+    expect(noticeAsk(a(), sys, "4").overview.map((x) => x.text)).toEqual([
+      "No 4 trains between 161 Street-Yankee Stadium and Woodlawn. If your trip stays off that stretch, nothing changes for you.",
+      "4 trains run only between Brooklyn and 161 Street-Yankee Stadium.",
+      "Free shuttle buses run only between Bedford Park Boulevard and Woodlawn, stopping at Mosholu Parkway and Bedford Park Boulevard-Lehman College.",
+      "Between 161 Street-Yankee Stadium and Bedford Park Boulevard-Lehman College, use the nearby D stations instead.",
+      "When: December 4 to 7 and December 11 to 14, Friday 9:30 PM to Monday 5:00 AM.",
+    ]);
+  });
+  it("offers a To chip for each stop on the stretch", () => {
+    expect(chips(noticeAsk(a(), sys, "4"))).toEqual(["To 167 St", "To 170 St", "To Mt Eden Av", "To 176 St", "To Burnside Av", "To 183 St", "To Fordham Rd", "To Kingsbridge Rd", "To Bedford Park Blvd", "To Mosholu Pkwy", "To Woodlawn"]);
+  });
+  it("a stop below Bedford Park Blvd plays the D there and the walk over", () => {
+    expect(noticeAsk(a(), sys, "4").alternative("412", "off").map((x) => x.text)).toEqual([
+      "Ride the 4 to 161 Street-Yankee Stadium, the last stop.",
+      "There, change to a Norwood-bound D.",
+      "Get off the D at 170 Street. 170 Street is a 5-minute walk west.",
+    ]);
+    expect(noticeAsk(a(), sys, "4").alternative("410", "off").at(-1)!.text).toBe("Get off the D at 174-175 Streets. 176 Street is a 4-minute walk north.");
+  });
+  it("Mosholu Pkwy and Woodlawn take the shuttle from its MTA corner at Bedford Park Blvd, never from the stop itself", () => {
+    const ask = noticeAsk(a(), sys, "4");
+    expect(ask.alternative("402", "off").map((x) => x.text)).toEqual([
+      "Ride the 4 to 161 Street-Yankee Stadium, the last stop.",
+      "There, change to a Norwood-bound D.",
+      "Get off the D at Bedford Park Boulevard and go up to the street.",
+      "Take the free shuttle bus from Grand Concourse at Bedford Park Boulevard.",
+      "Get off the bus at Mosholu Parkway, at Jerome Avenue at Mosholu Parkway.",
+    ]);
+    expect(ask.alternative("401", "off").at(-1)!.text).toBe("Get off the bus at Woodlawn, at Jerome Avenue at Bainbridge Avenue.");
+    for (const id of ["402", "401"]) expect(ask.alternative(id, "off").some((x) => /from Jerome Avenue at (?:Mosholu Parkway|Bainbridge Avenue)/.test(x.text))).toBe(false);
   });
 });

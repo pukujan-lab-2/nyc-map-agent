@@ -136,6 +136,7 @@ async function openNotice(page: import("@playwright/test").Page, body: unknown, 
   await expect(sheet.locator('[data-testid$="-walk"]')).toBeVisible({ timeout: slow(15_000) });
   return { panel, sheet };
 }
+const DESC_36214 = "[4] runs between Brooklyn and 161 St-Yankee Stadium, the last stop.\n\n[shuttle bus icon] Free shuttle buses run between Bedford Park Blvd [D] and Woodlawn, stopping at Mosholu Pkwy and Bedford Park Blvd-Lehman College.\n\nTravel alternatives:\nFor service between 161 St-Yankee Stadium and Bedford Park Blvd-Lehman College, use nearby [D] stations along Grand Concourse instead.\n\nFor Mosholu Pkwy and Woodlawn, take a [shuttle bus icon] shuttle bus.\n\nTransfer stations:\n161 St-Yankee Stadium [4][D]\nBedford Park Blvd [accessibility icon] | [D] [shuttle bus icon]\nWhat's happening?\nWe're making accessibility improvements";
 const NO_PLAYER = /^(?:Read it to me|Walk through|Stop|Voice on: turn off|Voice off: turn on)$/;
 
 // Plan step 6: an elevator outage opens as a walk. 161 St-Yankee Stadium on 2026-11-27, both elevators out.
@@ -233,7 +234,8 @@ function skipFeed(id = "lmm:planned_work:e2e", description = "For service to the
 }
 
 // Owner, 2026-11-07: notices read as paragraphs, and "Other ways" was no use. Owner, 2026-11-28: the notice asks
-// where you are going and plays only that.
+// where you are going and plays only that. Owner, 2026-11-29: the chips are "To <stop>" alone, each the ride past
+// and back on this notice's map.
 for (const size of SIZES) {
   test(`a skip notice reads its overview once, asks where you are going, and plays only that stop at ${size.width}×${size.height}`, async ({ page }) => {
     await page.setViewportSize({ width: size.width, height: size.height });
@@ -254,21 +256,20 @@ for (const size of SIZES) {
     await endLinesUntil(page, async () => (await walk.getAttribute("data-ask")) === "true");
     await expect(line).toHaveText("Where are you going?");
     const ask = walk.getByTestId("notice-ask");
-    await expect(ask.getByRole("button")).toHaveText(["Christopher Street-Stonewall", "Houston Street", "Leaving from one of these", "Somewhere else"]);
+    await expect(ask.getByRole("button")).toHaveText(["To Christopher St", "To Houston St"]);
     await expectLayout(page);
-    // Going to Christopher St: only its steps, ride past to Canal St and come back on the 1.
-    await ask.getByRole("button", { name: "Christopher Street-Stonewall" }).click();
-    await expect(line).toHaveText("Getting off at Christopher Street-Stonewall: your train won't stop there. Stay on to Canal Street.");
-    await endLinesUntil(page, async () => (await line.textContent()) === "There, change to an uptown 1.");
+    // Going to Christopher St: only its own way, ride past to Canal St, cross over and ride back, on this map.
+    await ask.getByRole("button", { name: "To Christopher St" }).click();
+    await expect(line).toHaveText("Getting off at Christopher Street-Stonewall: your train won't stop there. Stay on to the next stop, Canal Street.");
+    await expect(page.getByTestId("notice-sheet")).toBeVisible();
+    await endLinesUntil(page, async () => (await line.textContent()) === "At Canal Street, go to the platform for uptown 2 trains.");
     await endLinesUntil(page, async () => (await line.textContent()) === "Anywhere else?");
-    await expect(ask.getByRole("button", { name: "Christopher Street-Stonewall" })).toHaveAttribute("aria-pressed", "true");
-    // Leaving from Houston St instead: the question changes, and its steps play alone.
-    await ask.getByRole("button", { name: "Leaving from one of these" }).click();
-    await expect(line).toHaveText("Which stop are you leaving from?");
-    await expect(ask.getByRole("button", { name: "Going to one of these" })).toBeVisible();
+    await expect(ask.getByRole("button", { name: "To Christopher St" })).toHaveAttribute("aria-pressed", "true");
+    // Houston St next: only its steps, and Christopher St is dimmed as heard.
     await endLinesUntil(page, async () => (await walk.getAttribute("data-playing")) === null);
-    await ask.getByRole("button", { name: "Houston Street" }).click();
-    await expect(line).toHaveText("Getting on at Houston Street: board an uptown 2 and ride to 14 Street.");
+    await ask.getByRole("button", { name: "To Houston St" }).click();
+    await expect(line).toHaveText("Getting off at Houston Street: your train won't stop there. Stay on to the next stop, Canal Street.");
+    await expect(ask.getByRole("button", { name: "To Christopher St" })).toHaveAttribute("data-heard", "true");
     // The overview was said once only.
     expect((await saidLines(page)).filter((t) => /^Downtown 2 trains skip/.test(t))).toHaveLength(1);
     await expectLayout(page);
@@ -282,18 +283,78 @@ for (const size of SIZES) {
   });
 }
 
-test("Somewhere else starts a trip in the Ask box with the notice named", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
+// Owner, 2026-11-29, on the live "Downtown 1 skips 125 St" (alert 35124, all times until 1st Quarter 2027): its walk read
+// the note's December weekends, which have nothing to do with today. Those weekends are their own notice (35318).
+for (const size of SIZES) {
+test(`a notice's walk says only today's change, not the dates in its note, at ${size.width}×${size.height}`, async ({ page }) => {
+  await page.setViewportSize({ width: size.width, height: size.height });
   await silentVoice(page, "none");
-  const { sheet } = await openNotice(page, skipFeed(), "2", "skips");
+  const body = JSON.parse(liveNow()) as { alerts: { alerts: unknown[] } };
+  body.alerts.alerts.push({
+    id: "lmm:planned_work:e2e-35124", kind: "planned", type: "Planned - Stops Skipped", reroute: true, agency: "MTASBWY", routes: ["1"], stops: ["116S"],
+    text: "Downtown [1] skips 125 St", period: "All times, until 1st Quarter 2027",
+    description: "Use nearby 137 St-City College or 116 St-Columbia University stations.\n\nAdditional travel alternatives:\nFor service to this station, take the [1] 116 St-Columbia University and transfer to an uptown train.\n\nFor service from this station, take an uptown [1] 168 St-Washington Hts and transfer to a downtown train.\n\nNote: Downtown [1] skips 125 St, 116 St-Columbia University, Cathedral Pkwy (110 St) and 103 St, Dec 4 - 7, Dec 11 - 14, and Dec 18 - 21, Fri 11:45 PM to Mon 5:00 AM.\n\nWhat's happening?\nWe're making station improvements",
+    changes: [{ alertId: "lmm:planned_work:e2e-35124", route: "1", kind: "skip", names: ["125 St"], toward: "Downtown", notice: "Skipped Downtown-bound" }], skipNames: ["125 St"],
+  });
+  const { sheet } = await openNotice(page, body, "1", "skips 125 St");
   const walk = sheet.getByTestId("notice-walk");
+  await expect(walk.getByTestId("notice-say")).toHaveText(/^Downtown 1 trains skip 125 Street\. Uptown 1 trains still stop there\./);
   await expect(walk).toHaveAttribute("data-ask", "true", { timeout: slow(15_000) });
-  await walk.getByTestId("notice-ask").getByRole("button", { name: "Somewhere else" }).click();
-  const box = page.getByRole("textbox").first();
-  await expect(box).toHaveValue("Downtown 2 trains skip Christopher Street-Stonewall and Houston Street. Plan a trip to ");
-  await expect(box).toBeFocused();
+  // The overview was today's skip and when: nothing about December, or the note's other stops.
+  const said = (await saidLines(page)).join(" ");
+  expect(said).toMatch(/^Downtown 1 trains skip 125th Street\./);
+  expect(said).not.toMatch(/December|Cathedral Parkway|103rd Street/);
+  // The MTA's tips for everyone are said once, in the overview.
+  expect(said).toMatch(/Use 137th Street, City College or 116th Street, Columbia University instead\./);
+  // The chip is today's skipped stop alone, and it plays the ride past and back.
+  const ask = walk.getByTestId("notice-ask");
+  await expect(ask.getByRole("button")).toHaveText(["To 125 St"]);
+  await expectLayout(page);
+  await ask.getByRole("button", { name: "To 125 St" }).click();
+  await expect(walk.getByTestId("notice-say")).toHaveText("Getting off at 125 Street: your train won't stop there. Stay on to the next stop, 116 Street-Columbia University.");
+  await expect(page.getByTestId("notice-sheet")).toBeVisible();
   await expectLayout(page);
 });
+}
+
+// Owner, 2026-11-29, on the 4's Bronx shuttle notice (alert 36214): follow the MTA's plan. The shuttle runs only from
+// Bedford Park Blvd on the D to Woodlawn; between 161 St and Bedford Park Blvd-Lehman College, use the D.
+for (const size of SIZES) {
+  test(`the 4's shuttle notice follows the MTA's plan, at ${size.width}×${size.height}`, async ({ page }) => {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await silentVoice(page, "none");
+    const body = JSON.parse(liveNow()) as { alerts: { alerts: unknown[] } };
+    body.alerts.alerts.push({
+      id: "lmm:planned_work:e2e-36214", kind: "planned", type: "Planned - Part Suspended", reroute: true, agency: "MTASBWY", routes: ["4"], stops: ["413", "412", "411", "410", "409", "408", "407", "406", "405", "402", "401"],
+      text: "In the Bronx, no [4] service between 161 St-Yankee Stadium and Woodlawn", period: "Dec 4 - 7 and Dec 11 - 14, Fri 9:30 PM to Mon 5:00 AM",
+      description: DESC_36214,
+      changes: [{ alertId: "lmm:planned_work:e2e-36214", route: "4", kind: "suspended", names: ["161 St-Yankee Stadium", "Woodlawn"], notice: "No trains" }],
+      alternatives: [
+        { stop: "401", notes: "[shuttle bus icon] Jerome Av at Bainbridge Av" },
+        { stop: "402", notes: "[shuttle bus icon] Jerome Av at Mosholu Pkwy" },
+        { stop: "405", notes: "[shuttle bus icon] Bedford Park Blvd at Jerome Av" },
+        { stop: "D03", notes: "[accessibility icon] | [D]\n[shuttle bus icon] Grand Concourse at Bedford Pk Blvd" },
+      ],
+    });
+    const { sheet } = await openNotice(page, body, "4", "no 4 service");
+    const walk = sheet.getByTestId("notice-walk");
+    await expect(walk).toHaveAttribute("data-ask", "true", { timeout: slow(20_000) });
+    const said = (await saidLines(page)).join(" ");
+    expect(said).toContain("Free shuttle buses run only between Bedford Park Boulevard and Woodlawn");
+    expect(said).toContain("use the nearby D stations instead");
+    // Eleven chips: one row that swipes, so the sheet stays short.
+    const ask = walk.getByTestId("notice-ask");
+    await expect(ask.getByRole("button")).toHaveCount(11);
+    await expect(ask.getByRole("button").first()).toHaveText("To 167 St");
+    await expectLayout(page);
+    // Woodlawn: the D to Bedford Park Blvd, then the shuttle from the MTA's corner there.
+    await ask.getByRole("button", { name: "To Woodlawn" }).click();
+    await expect(walk.getByTestId("notice-say")).toHaveText("Ride the 4 to 161 Street-Yankee Stadium, the last stop.");
+    await expect.poll(async () => (await saidLines(page)).join(" "), { timeout: slow(20_000) }).toContain("Take the free shuttle bus from Grand Concourse at Bedford Park Boulevard.");
+    expect((await saidLines(page)).join(" ")).not.toMatch(/shuttle bus from Jerome Avenue at Bainbridge Avenue/);
+    await expectLayout(page);
+  });
+}
 
 // Owner, 2026-11-28, on "Downtown 1 skips 125 St": the map showed the whole stretch at once. As in the approved
 // preview (docs/design/notice-walks-preview.html), each step flies to the stations it names while it is said,
@@ -321,7 +382,7 @@ async function openFlyWalk(page: import("@playwright/test").Page, id: string) {
   // The overview (the skip) ends on the question; going to Christopher St plays its steps.
   const pick = async () => {
     await endLinesUntil(page, async () => (await walk.getAttribute("data-ask")) === "true");
-    await walk.getByTestId("notice-ask").getByRole("button", { name: "Christopher Street-Stonewall" }).click();
+    await walk.getByTestId("notice-ask").getByRole("button", { name: "To Christopher St" }).click();
   };
   return { walk, cam, still, stationAt, next, pick };
 }
@@ -437,7 +498,7 @@ for (const size of SIZES) {
     // The overview, then the question: going to 34 St-Penn Station takes the train, then the bus.
     await expect(walk).toHaveAttribute("data-ask", "true", { timeout: slow(15_000) });
     expect(await saidLines(page)).toEqual(expect.arrayContaining([expect.stringMatching(/^No 2 trains between Times Square, 42nd Street and 14th Street/)]));
-    await walk.getByTestId("notice-ask").getByRole("button", { name: "34 Street-Penn Station", exact: true }).click();
+    await walk.getByTestId("notice-ask").getByRole("button", { name: "To 34 St", exact: true }).click();
     await expect(line).toHaveText("Take the free shuttle bus from 7 Avenue at 42 Street.", { timeout: slow(10_000) });
     // The map marks that corner at Times Sq-42 St (the walk's own shuttle stop).
     await expect.poll(() => page.evaluate(async () => {
@@ -488,8 +549,7 @@ test("a notice is guided in the rider's language", async ({ page }) => {
   // The question and its words are translated; a station's name stays as it is.
   await endLinesUntil(page, async () => (await walk.getAttribute("data-ask")) === "true");
   await expect(walk.getByTestId("notice-say")).toHaveText("ES Where are you going?");
-  await expect(walk.getByTestId("notice-ask").getByRole("button", { name: "34 Street-Penn Station", exact: true })).toBeVisible();
-  await expect(walk.getByTestId("notice-ask").getByRole("button", { name: "ES Somewhere else" })).toBeVisible();
+  await expect(walk.getByTestId("notice-ask").getByRole("button", { name: "To 34 St", exact: true })).toBeVisible();
   await expectLayout(page);
 });
 
