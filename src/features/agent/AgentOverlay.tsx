@@ -43,13 +43,14 @@ import { useSpeech } from "@/lib/voice/useSpeech";
 import { turnAroundLine, useWrongWay } from "@/lib/geo/wrongWay";
 import { spokenSummary } from "@/lib/voice/tts";
 import { executeCommand, type ExecutorContext } from "./executor";
-import { PLAYBACK_SPEEDS, langTag, type Leg, type MapAction, type PlaybackSpeed, type Trip, type TripMode } from "./schema";
+import { PLAYBACK_SPEEDS, langTag, type Leg, type MapAction, type PlaybackSpeed, type Trip, type TripMode, type TripWhen } from "./schema";
 import { askAgent } from "./stream";
 import { TripSummary, selectAlternative } from "./TripSummary";
 import { TRIP_CHOICES, tripChoiceQuestion } from "./tripChoices";
 import { nameRemindButton, remindAt, saveReminder } from "./reminder";
 import { joinSegments, nameLocationButton } from "./answerText";
 import { toast } from "sonner";
+import { planTrip as planTripDirect, replanOf } from "./tripWhen";
 import { clearPoints, clearTrip, routeColor, showPoints, showTrip } from "./tripLayer";
 import { runMapAction, type ExitAction, type MapActionContext } from "./mapActions";
 import { setQuickLayer } from "@/lib/quickLayers";
@@ -72,6 +73,7 @@ const SettingsSheet = lazy(() => import("@/components/SettingsSheet"));
 // Only once a trip is previewed: keeps the overlay inside its size budget.
 const LostHelper = lazy(() => import("./lost/LostHelper"));
 const TripPreview = lazy(() => import("./TripPreview").then((m) => ({ default: m.TripPreview })));
+const TripForm = lazy(() => import("./TripForm").then((m) => ({ default: m.TripForm })));
 // Only while a live call is up (liveCall pilot), so the agent chunk does not carry it.
 const LiveCallPanel = lazy(() => import("./LiveCallPanel").then((m) => ({ default: m.LiveCallPanel })));
 import { rememberCommute } from "./commute";
@@ -195,6 +197,10 @@ export default function AgentOverlay() {
   // The question is held until the server's gap between questions ends (askSpacing).
   const [waiting, setWaiting] = useState(false);
   const [trip, setTrip] = useState<Trip | null>(null);
+  /** The Plan trip form (owner, 2026-11-29): open from Home's Plan trip button, in the sheet instead of the chat. */
+  const [planForm, setPlanForm] = useState(false);
+  /** A new plan for another time is on its way from the trip sheet's time control. */
+  const [replanning, setReplanning] = useState(false);
   // Phones: language and the QR code, up from behind the chat over the idle home.
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mode, setMode] = useState<TripMode>("transit");
@@ -321,6 +327,20 @@ export default function AgentOverlay() {
     player.start(t, speed);
   };
 
+  /** Plan a trip on the server, with no chat in between, and open it as the agent's trips open: routes and steps first. */
+  const planAndOpen = async (req: Parameters<typeof planTripDirect>[0]): Promise<void> => {
+    const t = await planTripDirect(req);
+    const m = getMapInstance();
+    if (m) clearPoints(m);
+    player.stop();
+    ctxRef.current.showTrip(t);
+    ctxRef.current.openTrip(t);
+  };
+  /** The trip sheet's Leave now / Depart at / Arrive by: the same two places, planned again for that time. */
+  const replan = (t: Trip, w: TripWhen) => {
+    setReplanning(true);
+    planAndOpen(replanOf(t, w)).catch((e: unknown) => toast(e instanceof Error ? e.message : "Could not plan that trip.")).finally(() => setReplanning(false));
+  };
   /** A tapped trip step: frame that stretch and mark where to board and get off. */
   const showLeg = (l: Leg, keepPreview = false) => {
     const f = legFocus(l);
@@ -992,14 +1012,8 @@ export default function AgentOverlay() {
         else if (openLines || transitOn) openLinesWhenReady();
         else void send(tr(appLang, "askLines"));
       },
-      plan: () => {
-        setInput(tr(appLang, "planPrefix"));
-        window.requestAnimationFrame(() => {
-          const el = homeInput.current;
-          el?.focus();
-          el?.setSelectionRange(el.value.length, el.value.length);
-        });
-      },
+      // Plan trip opens its own form, To, From and When, as Google and Apple Maps do (owner, 2026-11-29).
+      plan: () => setPlanForm(true),
       // Find exit opens the where-am-I helper (#131): its guess first, then a text chat.
       exit: () => openLostHelper({ from: "home" }),
     };
@@ -1047,6 +1061,7 @@ export default function AgentOverlay() {
           lift={!window.matchMedia(COLUMN_QUERY).matches && panelContent !== null && panelMinimized}
         />
         {settingsUp ? <Suspense fallback={null}><SettingsSheet onClose={() => setSettingsOpen(false)} /></Suspense> : null}
+        {planForm && !(trip && player.state.active) ? <Suspense fallback={null}><TripForm onClose={() => setPlanForm(false)} onPlan={async (req) => { await planAndOpen(req); setPlanForm(false); }} /></Suspense> : null}
         {/* One card at a time: station help or a station card covers the same spot, so the trip waits under it (owner, 2026-10-27). */}
         {lost ? <Suspense fallback={null}><LostHelper ctx={lost} /></Suspense> : null}
         {trip && player.state.active && !answerOpen && !stationHelpVisible && !lost && !(panelUp && !panelContent.id.startsWith("agent:trip:")) ? <Suspense fallback={null}><TripPreview
@@ -1054,6 +1069,7 @@ export default function AgentOverlay() {
           onPlay={player.play} onSpeed={(s) => { setPrefSpeed(s); player.setSpeed(s); }}
           onPick={(alt) => { const m = getMapInstance(); if (m) clearPoints(m); chooseTrip(selectAlternative(trip, alt)); }}
           onLeg={(l) => showLeg(l, true)}
+          onWhen={(w) => replan(trip, w)} replanning={replanning}
           // Out of the preview, back to the routes and steps: the camera eases back to the trip as it was.
           onEndPreview={() => { player.stop(); player.load(trip, player.state.speed); }}
           onBack={player.back} onNext={player.skip}

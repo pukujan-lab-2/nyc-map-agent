@@ -155,6 +155,37 @@ export const TRANSLATE_ROUTE = createRoute({
   },
 });
 
+/** A place for POST /api/agent/plan: a label and a point (a picked suggestion, or the rider's position), or words to look up. */
+const PlanPlace = z.union([
+  z.object({ label: z.string().min(1).max(120), at: z.tuple([z.number().min(-180).max(180), z.number().min(-90).max(90)]) }),
+  z.object({ text: z.string().min(2).max(120) }),
+]);
+
+/** POST /api/agent/plan: a transit trip planned without the chat, for the trip sheet's time control and the Plan trip form. */
+export const PLAN_ROUTE = createRoute({
+  method: "post",
+  path: "/api/agent/plan",
+  summary: "A transit trip between two places, leaving now, leaving at a New York time or arriving by one, with up to two alternatives; no model is asked",
+  request: {
+    body: {
+      required: true,
+      content: { "application/json": { schema: z.object({
+        from: PlanPlace,
+        to: PlanPlace,
+        when: z.object({ kind: z.enum(["now", "depart", "arrive"]), at: z.string().regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/).optional() }),
+        stepFree: z.boolean().optional(),
+      }) } },
+    },
+  },
+  responses: {
+    200: { description: "The trip, its legs and its alternatives, as the agent's transit_plan draws them", content: { "application/json": { schema: z.object({ id: z.string() }).passthrough().openapi("PlannedTrip") } } },
+    400: { description: "A missing place, or a time in the past or more than two months ahead", content: { "application/json": { schema: ApiError } } },
+    404: { description: "A typed place was not found in New York City", content: { "application/json": { schema: ApiError } } },
+    429: { description: "Too many requests", content: { "application/json": { schema: ApiError } } },
+    502: { description: "The trip planner did not answer", content: { "application/json": { schema: ApiError } } },
+  },
+});
+
 /** POST /api/agent/see-sign: which of a walk's signs a rider's photo shows (#88). */
 export const SEE_SIGN_ROUTE = createRoute({
   method: "post",
