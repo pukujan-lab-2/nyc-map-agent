@@ -62,8 +62,9 @@ export function TripPreview(p: {
   const play = p.onPlay;
   useEffect(() => { if (state.status === "ready") play(); }, [state.status, state.tripId, play]);
   const close = <button type="button" className="task-action task-close" aria-label="Close trip" onClick={p.onClose}><X size={18} /></button>;
-  const speeds = <div className="grid min-w-0 flex-1 grid-cols-4 gap-0.5 rounded-[12px] bg-slate-900/50 p-0.5" role="group" aria-label="Playback speed">
-    {PLAYBACK_SPEEDS.map((s) => <button type="button" key={s} aria-pressed={s === p.speed} onClick={() => p.onSpeed(s)} className={`h-9 min-w-0 rounded-[10px] text-[13px] font-semibold ${s === p.speed ? "bg-slate-50 text-slate-900" : "text-slate-200"}`}>{s}×</button>)}
+  // The speed sits on the bar's row, always in view (owner, 2026-11-29), in one row with no wrap down to 320 px.
+  const speeds = <div className="flex shrink-0 gap-0.5 rounded-[10px] bg-slate-900/50 p-0.5" role="group" aria-label="Playback speed" data-testid="trip-speed">
+    {PLAYBACK_SPEEDS.map((s) => <button type="button" key={s} aria-pressed={s === p.speed} onClick={() => p.onSpeed(s)} className={`h-7 min-w-8 whitespace-nowrap rounded-[8px] px-1.5 text-[12px] font-semibold tabular-nums ${s === p.speed ? "bg-slate-50 text-slate-900" : "text-slate-200"}`}>{s}×</button>)}
   </div>;
   const weather = w ? `${w.summary} · ${Math.round(w.tempC)}°C / ${Math.round(w.tempC * 9 / 5 + 32)}°F${w.precipPct >= 40 ? ` · ${w.precipPct}% rain` : ""}` : null;
   const notice = alert ? <button type="button" disabled={!alertRoute || !p.onAlert} onClick={() => alertRoute && p.onAlert?.(alertRoute)}
@@ -73,8 +74,8 @@ export function TripPreview(p: {
   const bar = p.onSeek
     ? <input type="range" aria-label="Preview progress" data-testid="trip-seek" min={0} max={1000} step={1} value={Math.round(progress * 10)}
       onChange={(e) => p.onSeek?.(Number(e.target.value) / 1000)}
-      className="h-6 w-full shrink-0 cursor-pointer accent-amber-500" />
-    : <div role="progressbar" aria-label="Preview progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} className="h-1.5 shrink-0 overflow-hidden rounded bg-slate-400/25"><div className="h-full bg-amber-500" style={{ width: `${progress}%` }} /></div>;
+      className="h-6 min-w-0 flex-1 cursor-pointer accent-amber-500" />
+    : <div role="progressbar" aria-label="Preview progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} className="h-1.5 min-w-0 flex-1 overflow-hidden rounded bg-slate-400/25"><div className="h-full bg-amber-500" style={{ width: `${progress}%` }} /></div>;
   const place = trip.destination.label.split(",")[0];
   const stepBtn = (label: string, onClick: () => void, icon: ReactNode, disabled = false) =>
     <button type="button" className="task-action task-secondary h-11 w-11 shrink-0 rounded-full p-0 disabled:opacity-35" aria-label={label} disabled={disabled} onClick={onClick}>{icon}</button>;
@@ -84,7 +85,7 @@ export function TripPreview(p: {
   const toggleMore = () => (wide ? setMore((m) => !m) : setLevel((l) => (l === 0 ? 2 : 0)));
   // Where you are now: the step's place once it plays, the start before, and the destination at the end.
   const now = state.status === "ended" ? t("atPlace").replace("{p}", place) : started ? (state.where ?? state.callout) : trip.origin.label;
-  // The first view is only three things (owner, 2026-11-12): where to, where you are now, and the bar.
+  // The first view is only where to, where you are now, and the bar with its speed (owner, 2026-11-12 and 2026-11-29).
   // Everything else waits behind the destination's chevron.
   const head = <div className="flex flex-col gap-1.5" data-testid="trip-heading">
     <div className="flex items-center gap-2">
@@ -102,7 +103,7 @@ export function TripPreview(p: {
       {stepBtn("Next step", p.onNext, <ChevronRight size={22} />, state.status === "ended")}
       {close}
     </div>
-    {bar}
+    <div className="flex items-center gap-2">{bar}{speeds}</div>
   </div>;
   const details = <div className="flex flex-col gap-2.5" data-testid="trip-details">
     {/* A trip the day's changes break says so first, whole. */}
@@ -111,10 +112,7 @@ export function TripPreview(p: {
     {started && state.callout && state.callout !== now ? <p className="text-[13px] text-slate-200">{state.callout}</p> : null}
     {notice}
     {weather ? <p className="text-[13px] text-slate-300">{weather}</p> : null}
-    <div className="flex items-center gap-1.5">
-      <span className="shrink-0 text-[12px] tabular-nums text-slate-300" data-testid="trip-step">{Math.min(state.seg + 1, state.segs.length)} / {state.segs.length}</span>
-      {speeds}
-    </div>
+    <span className="text-[12px] tabular-nums text-slate-300" data-testid="trip-step">{Math.min(state.seg + 1, state.segs.length)} / {state.segs.length}</span>
     {/* A trip planned for later: the answer says "tap Remind me", so the button is here too. */}
     {trip.scheduled?.future ? <button type="button" className="task-action task-secondary flex items-center justify-center gap-1.5" data-testid="preview-remind"
       onClick={() => { saveReminder(trip); toast(t("remindSaved").replace("{t}", remindAt(trip))); }}>

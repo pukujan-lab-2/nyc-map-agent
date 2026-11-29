@@ -445,7 +445,20 @@ for (const size of SIZES) {
         { type: "text", text: "Take this route." },
       ]);
       await ask(page, "Plan a trip from Union Square to Grand Central");
-      await expect(page.getByRole("region", { name: "Trip preview" })).toBeVisible();
+      const preview = page.getByRole("region", { name: "Trip preview" });
+      await expect(preview).toBeVisible();
+      // The speed sits beside the bar in the folded tray, four buttons on one row, none wrapped (owner, 2026-11-29).
+      const speeds = preview.getByTestId("trip-speed").getByRole("button");
+      await expect(speeds).toHaveCount(4);
+      await expect(preview.getByRole("button", { name: "10×", exact: true })).toHaveAttribute("aria-pressed", "true");
+      const boxes = await Promise.all((await speeds.all()).map((b) => b.boundingBox()));
+      const bar = await preview.getByLabel("Preview progress").boundingBox();
+      for (const box of boxes) {
+        expect(box!.height).toBeLessThan(40);
+        expect(Math.abs(box!.y - boxes[0]!.y)).toBeLessThan(2);
+        // On the bar's row.
+        expect(Math.abs(box!.y + box!.height / 2 - (bar!.y + bar!.height / 2))).toBeLessThan(8);
+      }
       await expectLayout(page);
     });
 
