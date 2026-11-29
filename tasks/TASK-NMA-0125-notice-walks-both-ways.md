@@ -51,6 +51,29 @@ Starting revision, material inputs/configuration, runtime, exact command or prom
 
 No checkpoints yet.
 
+### 2026-11-29 20:42:42 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":["src/features/transit/outageWalk.ts, noticeWalk.ts, walkPatterns.ts, NoticeDiagram.tsx, OutageWalkCard.tsx, ask/AskWalk.tsx, noticeTrip.ts, server/features/transit/outagePlaces.ts, outages.ts, routes.ts, scripts/outage-walk-dump.ts"],"completed":["The 125 St skip's chip is up from the start and plays getting off, getting on, then the nearby stations with walking times; spoken trains say 'train' and counts are words. Elevator walks name street corners and play every detour in a row with no direction buttons; escalators ask nothing; the server places the broken elevator and the other street elevators so the map can walk between them."],"decisions":["no new decisions"],"evidence":["Unit suite passes (2,646 tests; the one clip test that pinned the old question flow was updated). The live check script finds no line naming a station part or our data across today's 26 outage walks."],"evidence_class":"observed","next_action":"Finish the notice browser tests, walk the 125 St skip and 42 St elevator in the real app silently, then open the pull request with auto-merge.","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0125","timestamp":"2026-11-29T20:42:42Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"1a2c85d82673a957439b581c15d07659f54b2ad45f40b4fb621f5d2074b7efa9","request_id":"fbb0f27cb7c345fa94a00b6c1b5dd331","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0125"} -->
+
+Completed:
+- The 125 St skip's chip is up from the start and plays getting off, getting on, then the nearby stations with walking times; spoken trains say 'train' and counts are words. Elevator walks name street corners and play every detour in a row with no direction buttons; escalators ask nothing; the server places the broken elevator and the other street elevators so the map can walk between them.
+
+Evidence:
+- Unit suite passes (2,646 tests; the one clip test that pinned the old question flow was updated). The live check script finds no line naming a station part or our data across today's 26 outage walks.
+
+Decisions:
+- no new decisions
+
+Changed:
+- src/features/transit/outageWalk.ts, noticeWalk.ts, walkPatterns.ts, NoticeDiagram.tsx, OutageWalkCard.tsx, ask/AskWalk.tsx, noticeTrip.ts, server/features/transit/outagePlaces.ts, outages.ts, routes.ts, scripts/outage-walk-dump.ts
+
+Blocked/uncertain:
+- none
+
+Next:
+- Finish the notice browser tests, walk the 125 St skip and 42 St elevator in the real app silently, then open the pull request with auto-merge.
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
