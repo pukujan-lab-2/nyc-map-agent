@@ -270,7 +270,8 @@ for (const size of SIZES) {
       await expect(pick.getByText("Dey St Café")).toBeVisible();
       await expect(pick.getByText("May be customers only")).toBeVisible();
       await expect(pick.getByText(/^Free, \d+ min further$/)).toBeVisible();
-      await expect(pick.getByText(/^Open now · until \d/).first()).toBeVisible();
+      // Three hours from now: after 9 pm that is past midnight, and the time carries the day ("until Sun 12:22 AM").
+      await expect(pick.getByText(/^Open now · until (?:[A-Z][a-z]{2} )?\d/).first()).toBeVisible();
       await expect(pick.getByText("Free, confirmed 2 days ago")).toBeVisible();
       await expect(pick.getByRole("button", { name: "Walk me there" })).toBeEnabled();
       await expect(pick.getByRole("button", { name: "Preview in Street view" })).toBeEnabled();

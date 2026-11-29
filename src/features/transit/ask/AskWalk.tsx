@@ -46,6 +46,11 @@ export interface AskWalkProps<S extends AskLine> {
   onStep: (step: S | null, kind: AskItem["kind"]) => void;
   /** "Somewhere else" under every question: plan a trip instead. Left out, the chip is not drawn. */
   onElsewhere?: () => void;
+  /**
+   * A chip with steps was tapped. True when it played somewhere else (an alternative that leaves the station plays
+   * as a trip, in 3D and Street), so the walk stops here instead of reading the steps.
+   */
+  onPick?: (key: string, steps: S[]) => boolean;
 }
 
 /**
@@ -53,7 +58,7 @@ export interface AskWalkProps<S extends AskLine> {
  * button. The voice follows "Speak answers" in Settings; with it off the steps move on paced for reading.
  * Shared by service notices and elevator outages.
  */
-export function AskWalk<S extends AskLine>({ plan, auto, name, mta, onStep, onElsewhere }: AskWalkProps<S>) {
+export function AskWalk<S extends AskLine>({ plan, auto, name, mta, onStep, onElsewhere, onPick }: AskWalkProps<S>) {
   const lang = useAppLang();
   const muted = !useVoicePrefs().speak;
   const sides = useMemo(() => plan.sides.filter((x) => x.chips.length), [plan]);
@@ -165,7 +170,7 @@ export function AskWalk<S extends AskLine>({ plan, auto, name, mta, onStep, onEl
             const heard = s.heard.includes(c.key) && !on;
             const n = c.steps.length;
             return (
-              <button key={c.key} type="button" aria-pressed={on} data-heard={heard || undefined} onClick={() => send({ type: "pick", key: c.key, steps: n })}
+              <button key={c.key} type="button" aria-pressed={on} data-heard={heard || undefined} onClick={() => (onPick?.(c.key, c.steps) ? send({ type: "stop" }) : send({ type: "pick", key: c.key, steps: n }))}
                 className={`${chip} ${on ? "border-[#60a5fa] bg-[rgba(37,99,235,0.24)] text-white" : heard ? "border-[rgba(148,163,184,0.22)] text-[#94a3b8]" : plain}`}>
                 {labelOf.get(c)}
               </button>

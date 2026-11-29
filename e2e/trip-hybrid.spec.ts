@@ -128,3 +128,59 @@ for (const size of SIZES) {
     await expectLayout(page);
   });
 }
+
+/**
+ * A notice's alternative that leaves the station plays the same way (owner, 2026-11-28): the 161 St elevator outage,
+ * step-free to the B or D. The notice sheet hands its steps to the trip player (src/features/transit/noticeTrip.ts);
+ * the test hands over the same steps the outage walk gives that journey.
+ */
+const NOTICE_STEPS = [
+  { text: "Step-free from the street to the B or D: the street elevator is out, so you can't get down to the trains here. Walk east along 161 St to Grand Concourse.", map: { stations: ["D11"], lines: [] } },
+  { text: "Take a Riverdale-bound Bx1 or a Kingsbridge Heights-bound Bx2 to Tremont Av, where the B and D stop. There, use the elevator at East Tremont Av and Grand Concourse.",
+    map: { stations: ["D11", "D07"], lines: [], entrances: [{ station: "D07", id: "864", at: [-73.90547, 40.84974], state: "use" }],
+      bus: [{ route: "Bx1", shuttle: false, stops: [{ station: "D11", corner: null }, { station: "D07", corner: null }] }] } },
+];
+
+for (const size of SIZES) {
+  test(`a notice's detour by bus plays as a trip: Street to the stop, 3D on the bus, Street to the elevator at ${size.name} ${size.width}×${size.height}`, async ({ page }) => {
+    test.slow();
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await mockNetwork(page);
+    await page.goto("/");
+    await expect(page.locator("canvas.maplibregl-canvas").first()).toBeVisible();
+    // The subway's stations load with the map; then the notice sheet's hand-off is ready.
+    await expect.poll(() => page.evaluate(() => typeof (window as unknown as { __playNoticeTrip?: unknown }).__playNoticeTrip), { timeout: slow(20_000) }).toBe("function");
+    const played = await page.evaluate((steps) => (window as unknown as { __playNoticeTrip: (s: unknown, o: unknown) => Promise<boolean> }).__playNoticeTrip(steps, { start: { at: [-73.9254, 40.8282], label: "161 St and River Av" } }), NOTICE_STEPS);
+    expect(played).toBe(true);
+    const preview = page.getByRole("region", { name: "Trip preview" });
+    await expect(preview.getByLabel("Next step")).toBeVisible({ timeout: slow(10_000) });
+    await expect(preview).toContainText("To Tremont Av");
+    const details = page.getByRole("button", { name: "Trip details", exact: true });
+    await details.click();
+    await preview.getByRole("button", { name: "2×", exact: true }).click();
+    await expect(page.getByTestId("trip-step")).toHaveText(/ \/ 4$/);
+    const step = async () => Number((await page.getByTestId("trip-step").textContent())?.split("/")[0]);
+    for (let i = 0; i < 4 && (await step()) > 1; i++) await preview.getByLabel("Previous step").click();
+    await expect.poll(step).toBe(1);
+    await details.click();
+
+    // The walk east to Grand Concourse: Street.
+    await expect.poll(() => pitch(page), { timeout: slow(10_000) }).toBeGreaterThan(STREET);
+    await expectLayout(page);
+    // The Bx1: 3D behind the bus, once it has left the stop.
+    await preview.getByLabel("Next step").click();
+    const seek = preview.getByLabel("Preview progress");
+    const from = Number(await seek.inputValue());
+    await preview.getByLabel("Next step").click();
+    const to = Number(await seek.inputValue());
+    await preview.getByLabel("Previous step").click();
+    await seek.fill(String(Math.round(from + (to - from) * 0.85)));
+    await expect.poll(() => pitch(page), { timeout: slow(10_000) }).toBeLessThan(THREE_D[1]);
+    await expect.poll(() => pitch(page), { timeout: slow(10_000) }).toBeGreaterThan(THREE_D[0]);
+    await expectLayout(page);
+    // The walk to the elevator at Tremont Av: Street again.
+    await preview.getByLabel("Next step").click();
+    await expect.poll(() => pitch(page), { timeout: slow(10_000) }).toBeGreaterThan(STREET);
+  });
+}

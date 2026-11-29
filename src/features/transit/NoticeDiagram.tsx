@@ -9,6 +9,7 @@ import { mtaWords, noticeAsk, noticeWalk, type TripMode, type WalkStep } from ".
 import { setShuttleFocus, setWalkFocus } from "./alertFocus";
 import type { TransitAlert } from "./hooks";
 import type { StaticSystem } from "./model";
+import { noticeTrip, playNoticeTrip } from "./noticeTrip";
 
 /**
  * An open service notice, as a walk that asks (owner approved `docs/design/notice-ask-preview.html`, 2026-11-28):
@@ -41,6 +42,13 @@ export default function NoticeDiagram({ alert, sys, route, auto, stop }: { alert
   // "Somewhere else": the notice's first line, then the start of a trip for the rider to finish.
   const lead = plan.overview[0]?.text ?? "";
   const onElsewhere = useCallback(() => draftAsk(`${lead.split(/(?<=[.!?])\s/)[0]} ${tr(lang, "planPrefix")}`), [lead, lang]);
+  // An alternative that leaves the station (a walk or a bus) plays as a trip, in 3D and Street; one that stays on
+  // the line keeps this walk (owner, 2026-11-28).
+  const onPick = useCallback((key: string, steps: WalkStep[]) => {
+    if (!sys || !noticeTrip(steps, sys)) return false;
+    void playNoticeTrip(steps, sys, { id: `notice:${alert.id}:${key}` });
+    return true;
+  }, [sys, alert.id]);
   // A shuttle notice: the bus's line and every stop stay on the map while the notice is open.
   const corners = useMemo(() => new Map((diagram?.rows ?? []).flatMap((r) => (!isGap(r) && r.corners ? [[r.id, r.corners] as const] : []))), [diagram]);
   useEffect(() => {
@@ -60,5 +68,5 @@ export default function NoticeDiagram({ alert, sys, route, auto, stop }: { alert
       map: m,
     });
   }, []);
-  return <AskWalk plan={plan} auto={auto} name="notice" mta={mta} onStep={onStep} onElsewhere={plan.sides.length ? onElsewhere : undefined} />;
+  return <AskWalk plan={plan} auto={auto} name="notice" mta={mta} onStep={onStep} onElsewhere={plan.sides.length ? onElsewhere : undefined} onPick={onPick} />;
 }

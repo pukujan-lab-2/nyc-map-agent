@@ -1,5 +1,7 @@
 import { COLUMN_QUERY, openNextUnderTop, raiseTag, sendScreen, useOpenMenu, usePullSheetUp, useScreen } from "@/lib/sheet/sheet";
 import { requestRestroomPick } from "@/lib/store/restroomPick";
+import { onTripWalk } from "@/lib/store/tripWalk";
+import { tripFromWalk } from "./tripFromWalk";
 import { Bus, Car, ChevronUp, Compass, Footprints, Headphones, LocateFixed, Mic, MicOff, MoreVertical, Pause, Play, Send, SkipForward, X } from "lucide-react";
 import { legFocus } from "./legFocus";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -389,6 +391,11 @@ export default function AgentOverlay() {
   };
   const ctxRef = useRef(ctx);
   ctxRef.current = ctx;
+  // A notice's alternative that leaves the station plays here as a trip, in the Auto view (src/lib/store/tripWalk.ts).
+  // It takes the screen as a trip from the agent does; closing it leaves the map where the walk ended.
+  const playWalk = useRef<(t: Trip) => void>(() => {});
+  playWalk.current = (t: Trip) => { clearMapTask(); handoffCamera(); revealTripBuses(t); setTrip(t); const m = getMapInstance(); if (m) showTrip(m, t); setChatOpen(false); player.load(t, prefSpeed); };
+  useEffect(() => onTripWalk((w) => playWalk.current(tripFromWalk(w))), []);
 
   // Answer buttons (#371): each draws what a tool returned, then gets out of the map's way on a phone.
   const actionCtx: MapActionContext = {

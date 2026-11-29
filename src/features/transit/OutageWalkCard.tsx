@@ -4,6 +4,7 @@ import { AskWalk, type AskPlan, type AskSide } from "./ask/AskWalk";
 import { outageWalk, type OutageAsk, type OutageStep } from "./outageWalk";
 import type { Outage } from "./hooks";
 import type { StaticSystem } from "./model";
+import { noticeTrip, playNoticeTrip, type NoticeTripOpts } from "./noticeTrip";
 
 /** The outage's questions as the shared player's sides: a choice that asks again ("I need step-free") switches side. */
 function sidesOf(root: OutageAsk): AskSide<OutageStep>[] {
@@ -20,6 +21,12 @@ function sidesOf(root: OutageAsk): AskSide<OutageStep>[] {
   return out;
 }
 
+/** Where a detour starts when it starts on the street: the broken elevator's corner, from its first walk. */
+function startOf(steps: OutageStep[]): NoticeTripOpts["start"] {
+  const first = steps.flatMap((s) => s.legs ?? [])[0];
+  return first?.kind === "walk" && first.from.entrance ? { at: first.from.entrance.at, label: first.from.name } : undefined;
+}
+
 /**
  * An elevator or escalator outage, opened from the line panel (plan step 6, `docs/PLAN-notice-walks.md`), as a walk
  * that asks (`docs/design/notice-ask-preview.html`): what is out and where, once; then "Do you need an elevator?"
@@ -33,7 +40,14 @@ export default function OutageWalkCard({ outages, sys, auto }: { outages: Outage
   const onStep = useCallback((s: OutageStep | null) => {
     setWalkFocus(s ? { ids: s.map.stations, corners: [], bus: (s.map.bus ?? []).map((b) => b.route), map: s.map, ...(s.entrance ? { entrance: s.entrance } : {}) } : null);
   }, []);
+  // A detour that leaves the station ("To the B or D" at 161 St) plays as a trip, in 3D and Street (owner, 2026-11-28).
+  const onPick = useCallback((key: string, steps: OutageStep[]) => {
+    if (!sys || !noticeTrip(steps, sys)) return false;
+    const start = startOf(steps);
+    void playNoticeTrip(steps, sys, { ...(start ? { start } : {}), id: `outage:${outages.map((o) => o.id).join(",")}:${key}` });
+    return true;
+  }, [sys, outages]);
   if (!plan) return null;
   const mta = outages.map((o) => [`${o.equipment}: ${o.serving}`, o.alternative].filter(Boolean).join("\n")).join("\n\n");
-  return <AskWalk plan={plan} auto={auto} name="outage" mta={mta} onStep={onStep} />;
+  return <AskWalk plan={plan} auto={auto} name="outage" mta={mta} onStep={onStep} onPick={onPick} />;
 }

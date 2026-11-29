@@ -14,7 +14,7 @@ import { nyLocalToDate, openPortal, safe, toNyLocal } from "./trip";
 import { decodePolyline } from "./polyline";
 import { OTP_CONTAINER, waker } from "./sablier";
 import { realStop } from "./busStops";
-import { crossingAt, crossingLine } from "./crossing";
+import { crossingAt, crossingLine, stopName } from "../../../src/lib/transit/crossing";
 
 export { decodePolyline };
 
@@ -133,11 +133,7 @@ export function rankItineraries(items: OtpItinerary[], n = 3, arriveBy = false, 
   return out;
 }
 
-/** "BROADWAY/WHITNEY AV" → "Broadway/Whitney Av" (MTA bus stop names are upper case). */
-export function stopName(s: string): string {
-  if (s !== s.toUpperCase()) return s;
-  return s.toLowerCase().replace(/(^|[\s/(-])([a-z])/g, (_, p: string, c: string) => p + c.toUpperCase()).replace(/\b(\d+)(St|Nd|Rd|Th)\b/g, (_, n: string, x: string) => n + x.toLowerCase());
-}
+export { stopName };
 
 const MODE: Record<string, "subway" | "bus" | "rail" | "ferry" | "tram"> = { SUBWAY: "subway", BUS: "bus", RAIL: "rail", FERRY: "ferry", TRAM: "tram", MONORAIL: "tram" };
 const NOUN = { subway: "train", bus: "bus", rail: "train", ferry: "ferry", tram: "tram" } as const;

@@ -172,22 +172,17 @@ for (const size of SIZES) {
     await expect(ask.getByRole("button", { name: "To the B or D" })).toBeVisible();
     await expect(ask.getByRole("button", { name: "Stairs are fine" })).toHaveAttribute("data-heard", "true");
     await expectLayout(page);
-    // Heading for the B or D: only that detour, from the MTA's step-free way to the elevator at Tremont Av.
-    await ask.getByRole("button", { name: "To the B or D" }).click();
-    await expect(line).toHaveText("If you need an elevator, here is the MTA's step-free way around it.");
-    await endLinesUntil(page, async () => /^Take a Riverdale-bound Bx1/.test((await line.textContent()) ?? ""));
-    await expect(line).toHaveText("Take a Riverdale-bound Bx1 or a Kingsbridge Heights-bound Bx2 to Tremont Av, where the B and D stop. There, use the elevator at East Tremont Av and Grand Concourse.");
-    await endLinesUntil(page, async () => (await line.textContent()) === "Anywhere else?");
-    await expect(ask.getByRole("button", { name: "To the B or D" })).toHaveAttribute("aria-pressed", "true");
-    // Another detour plays alone: the overview is never said again.
-    const other = ask.getByRole("button").filter({ hasNotText: /To the B or D|Stairs are fine/ }).first();
-    await other.click();
-    await expect(line).toHaveText("If you need an elevator, here is the MTA's step-free way around it.");
-    await expect(ask.getByRole("button", { name: "To the B or D" })).toHaveAttribute("data-heard", "true");
     expect((await saidLines(page)).filter((t) => /^Two elevators are out/.test(t))).toHaveLength(1);
     // The MTA's own words sit behind (i).
     await walk.getByRole("button", { name: "The MTA's words" }).click();
     await expect(walk.getByTestId("outage-mta")).toContainText("Take a Woodlawn-bound 4 to 170 St.");
+    await walk.getByRole("button", { name: "The MTA's words" }).click();
+    // Heading for the B or D leaves the station, so it plays as a trip (owner, 2026-11-28): Street out to the Bx1,
+    // 3D behind the bus, Street to the elevator at Tremont Av. The trip sheet starts by itself.
+    await ask.getByRole("button", { name: "To the B or D" }).click();
+    const preview = page.getByRole("region", { name: "Trip preview" });
+    await expect(preview.getByLabel("Next step")).toBeVisible({ timeout: slow(10_000) });
+    await expect(preview).toContainText("To Tremont Av");
     await expectLayout(page);
   });
 }
