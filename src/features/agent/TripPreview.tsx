@@ -1,5 +1,5 @@
 import "@/components/task-screens.css";
-import { BellRing, ChevronDown, Clock, MapPin, Pause, PartyPopper, Play, SkipBack, SkipForward, TriangleAlert, X } from "lucide-react";
+import { BellRing, ChevronDown, ChevronLeft, ChevronRight, Clock, MapPin, PartyPopper, TriangleAlert, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useColumnWide } from "@/lib/sheet/sheet";
 import { toast } from "sonner";
@@ -12,10 +12,15 @@ import { PLAYBACK_SPEEDS, type PlaybackSpeed, type Trip } from "./schema";
 import type { PlayerState } from "./usePlayer";
 import { TRIP_CHOICES, type TripChoice } from "./tripChoices";
 
-/** The frame's preview controls; the existing player owns all playback state. */
+/**
+ * The frame's preview controls; the existing player owns all playback state. The walk plays by itself
+ * once the sheet opens, with back and next arrows and no Play, Pause or voice buttons, like a notice
+ * walk (owner, 2026-11-28).
+ */
 export function TripPreview(p: {
   trip: Trip; state: PlayerState; speed: PlaybackSpeed;
-  onToggle: () => void; onSpeed: (s: PlaybackSpeed) => void;
+  /** Start the walk: called once, when the sheet opens on a trip that is loaded and not yet playing. */
+  onPlay: () => void; onSpeed: (s: PlaybackSpeed) => void;
   /** Back one step of the walkthrough, and on to the next. */
   onBack: () => void; onNext: () => void;
   /** Drag the bar to a spot (0 to 1) of the preview, back or forward, as on a video. */
@@ -53,10 +58,10 @@ export function TripPreview(p: {
   const [level, setLevel] = useState<SheetLevel>(0);
   // Playing, the sheet drops to its one bar so the walk has the screen (owner, 2026-11-10: the panel hid half the station).
   useEffect(() => { if (state.playing) setLevel(0); }, [state.playing]);
+  // It plays by itself: a trip put in the player starts as soon as its sheet shows.
+  const play = p.onPlay;
+  useEffect(() => { if (state.status === "ready") play(); }, [state.status, state.tripId, play]);
   const close = <button type="button" className="task-action task-close" aria-label="Close trip" onClick={p.onClose}><X size={18} /></button>;
-  const playBtn = (size: string) => <button type="button" className={`task-action ${size} shrink-0 rounded-full p-0`} aria-label={state.playing ? "Pause preview" : "Play preview"} onClick={p.onToggle}>
-    {state.playing ? <Pause size={22} /> : <Play size={22} />}
-  </button>;
   const speeds = <div className="grid min-w-0 flex-1 grid-cols-4 gap-0.5 rounded-[12px] bg-slate-900/50 p-0.5" role="group" aria-label="Playback speed">
     {PLAYBACK_SPEEDS.map((s) => <button type="button" key={s} aria-pressed={s === p.speed} onClick={() => p.onSpeed(s)} className={`h-9 min-w-0 rounded-[10px] text-[13px] font-semibold ${s === p.speed ? "bg-slate-50 text-slate-900" : "text-slate-200"}`}>{s}×</button>)}
   </div>;
@@ -71,8 +76,8 @@ export function TripPreview(p: {
       className="h-6 w-full shrink-0 cursor-pointer accent-amber-500" />
     : <div role="progressbar" aria-label="Preview progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} className="h-1.5 shrink-0 overflow-hidden rounded bg-slate-400/25"><div className="h-full bg-amber-500" style={{ width: `${progress}%` }} /></div>;
   const place = trip.destination.label.split(",")[0];
-  const stepBtn = (label: string, onClick: () => void, icon: ReactNode) =>
-    <button type="button" className="task-action task-secondary h-10 w-10 shrink-0 rounded-full p-0" aria-label={label} onClick={onClick}>{icon}</button>;
+  const stepBtn = (label: string, onClick: () => void, icon: ReactNode, disabled = false) =>
+    <button type="button" className="task-action task-secondary h-11 w-11 shrink-0 rounded-full p-0 disabled:opacity-35" aria-label={label} disabled={disabled} onClick={onClick}>{icon}</button>;
   const [more, setMore] = useState(false);
   // On a phone the sheet itself is the "more": pulled up, it shows the details.
   const open = wide ? more : level > 0;
@@ -83,7 +88,7 @@ export function TripPreview(p: {
   // Everything else waits behind the destination's chevron.
   const head = <div className="flex flex-col gap-1.5" data-testid="trip-heading">
     <div className="flex items-center gap-2">
-      {playBtn("h-11 w-11")}
+      {stepBtn("Previous step", p.onBack, <ChevronLeft size={22} />, state.seg === 0 && state.status !== "ended")}
       <div className="min-w-0 flex-1">
         <button type="button" className="flex min-h-7 max-w-full items-center gap-1 text-left" aria-expanded={open} aria-label="Trip details" onClick={toggleMore}>
           <span className="truncate text-[15px] font-bold" title={`${trip.origin.label} → ${trip.destination.label}`}>To {place}</span>
@@ -94,6 +99,7 @@ export function TripPreview(p: {
           <MapPin size={12} className="shrink-0" aria-hidden /><span className="truncate" data-testid="trip-caption">{now}</span>
         </p>
       </div>
+      {stepBtn("Next step", p.onNext, <ChevronRight size={22} />, state.status === "ended")}
       {close}
     </div>
     {bar}
@@ -106,9 +112,7 @@ export function TripPreview(p: {
     {notice}
     {weather ? <p className="text-[13px] text-slate-300">{weather}</p> : null}
     <div className="flex items-center gap-1.5">
-      {stepBtn("Previous step", p.onBack, <SkipBack size={16} />)}
       <span className="shrink-0 text-[12px] tabular-nums text-slate-300" data-testid="trip-step">{Math.min(state.seg + 1, state.segs.length)} / {state.segs.length}</span>
-      {stepBtn("Next step", p.onNext, <SkipForward size={16} />)}
       {speeds}
     </div>
     {/* A trip planned for later: the answer says "tap Remind me", so the button is here too. */}
@@ -120,12 +124,14 @@ export function TripPreview(p: {
         className="h-9 shrink-0 rounded-full border border-slate-500/40 px-3 text-[13px] font-semibold text-slate-100 hover:bg-slate-800">
         {t(c === "subway" ? "bySubway" : c === "bus" ? "byBus" : c === "walk" ? "byWalk" : "lessWalking")}</button>)}
     </div> : null}
-    {state.status === "ended"
-      ? <button type="button" className="task-action task-secondary" data-testid="trip-done" onClick={p.onClose}>{t("done")}</button>
-      : <div className="grid grid-cols-2 gap-2">
-        <button type="button" className="task-action" onClick={p.onUse}>Use this route</button>
-        <button type="button" className="task-action task-secondary" onClick={p.onOther}>{t("otherOptions")}</button>
-      </div>}
+    {/* The walk plays by itself, so it can end before anyone has read the card: Use this route stays, and Done
+        takes the place of Other options once it has. */}
+    <div className="grid grid-cols-2 gap-2">
+      <button type="button" className="task-action" onClick={p.onUse}>Use this route</button>
+      {state.status === "ended"
+        ? <button type="button" className="task-action task-secondary" data-testid="trip-done" onClick={p.onClose}>{t("done")}</button>
+        : <button type="button" className="task-action task-secondary" onClick={p.onOther}>{t("otherOptions")}</button>}
+    </div>
   </div>;
   const balloons = state.status === "ended" ? <ArrivedBubble key={state.restart} text={t("arrivedAt").replace("{p}", place)} where={state.where} /> : null;
   // A phone: one pull sheet; resting, it is just the three things, and pulled up it shows the rest (owner, 2026-10-25).

@@ -13,6 +13,8 @@ import { distM, legStation, openDataEntrances, type Station, type StationEntranc
 import { nyLocalToDate, openPortal, safe, toNyLocal } from "./trip";
 import { decodePolyline } from "./polyline";
 import { OTP_CONTAINER, waker } from "./sablier";
+import { realStop } from "./busStops";
+import { crossingAt, crossingLine } from "./crossing";
 
 export { decodePolyline };
 
@@ -148,6 +150,22 @@ async function nearestStation(at: LngLatTuple, src: StationEntrances): Promise<S
   return best && distM(best.at, at) < 250 ? best : null;
 }
 
+type OtpLeg = OtpItinerary["legs"][number];
+const isSubway = (l: OtpLeg | undefined) => Boolean(l?.route) && MODE[l!.mode] === "subway";
+/**
+ * A walk on the street between two rides that are not both the subway (owner, 2026-11-28): train, walk,
+ * bus, or bus, walk, train. It starts at a station exit or ends at an entrance, and is a street walk, not
+ * a transfer inside the station.
+ */
+function streetChange(legs: OtpLeg[], i: number): boolean {
+  const l = legs[i], a = legs[i - 1], b = legs[i + 1];
+  return Boolean(l && !l.route && a?.route && b?.route && !(isSubway(a) && isSubway(b)));
+}
+const geometry = (l: OtpLeg): LngLatTuple[] => {
+  const c = l.legGeometry?.points ? decodePolyline(l.legGeometry.points) : [];
+  return c.length >= 2 ? c : [ll(l.from), ll(l.to)];
+};
+
 /** Map one OTP itinerary onto a Trip (extras: subway exits, elevators, alerts). */
 export async function itineraryToTrip(
   it: OtpItinerary,
@@ -168,6 +186,20 @@ export async function itineraryToTrip(
     const geom: LngLatTuple[] = coords.length >= 2 ? coords : [ll(l.from), ll(l.to)];
     if (!l.route) {
       const prev = it.legs[i - 1]; const next = it.legs[i + 1];
+      if (next && streetChange(it.legs, i)) {
+        // From the exit the train leg picked to the next stop, on the street.
+        const from = exitFrom ?? ll(l.from);
+        exitFrom = null;
+        const toName = stopName(next.from.stop?.name ?? next.from.name ?? "the stop");
+        const bus = MODE[next.mode] === "bus";
+        const route = bullet(next);
+        const to = bus ? await realStop(ll(next.from), route) : ll(next.from);
+        const w = await safe(routeWalk(from, to), { coords: [from, to], distanceM: distM(from, to), durationS: distM(from, to) / 1.35, turns: [] });
+        const c = bus ? crossingAt(from, to, geometry(next), toName) : null;
+        const label = bus ? `Walk to the ${route} stop at ${toName}.${c ? ` ${crossingLine(c, route)}` : ""}` : `Walk to ${toName}`;
+        legs.push({ kind: "walk", label, coords: w.coords.length >= 2 ? w.coords : [from, to], durationS: w.durationS, distanceM: w.distanceM, turns: w.turns });
+        continue;
+      }
       if (exitFrom && prev && !next) {
         const from = exitFrom;
         const w = await safe(routeWalk(from, destination.at), { coords: [from, destination.at], distanceM: distM(from, destination.at), durationS: distM(from, destination.at) / 1.35, turns: [] });
@@ -189,9 +221,15 @@ export async function itineraryToTrip(
     // The way in, when it matters (#133): with Elevators only on, or a notice closing one of the station's entrances.
     // Other trips keep OTP's walk to the platform, as before.
     const firstRide = !legs.some((x) => x.kind === "ride");
-    const inSt = firstRide && mode === "subway" && access.data ? stationOn(access.data.stations, b, ll(l.from), fromStop) : undefined;
-    if (inSt && access.data && (access.stepFree || noticesFor(inSt, access.data).length)) {
-      const enter = await openPortal(inSt, await safe(src.entrances(inSt.complexId), []), origin.at, "entry", elevators, access.data, access.stepFree);
+    // Off a bus (or a ferry) and on to the subway on foot: always the way in, nearest where the walk starts.
+    const afterStreet = mode === "subway" && streetChange(it.legs, i - 1);
+    const inSt = (firstRide || afterStreet) && mode === "subway"
+      ? (access.data ? stationOn(access.data.stations, b, ll(l.from), fromStop) : undefined) ?? (afterStreet ? (await safe(nearestStation(ll(l.from), src), null)) ?? undefined : undefined)
+      : undefined;
+    if (inSt && (afterStreet || (access.data && (access.stepFree || noticesFor(inSt, access.data).length)))) {
+      const walkIn = legs[legs.length - 1];
+      const toward = afterStreet && walkIn?.kind === "walk" ? walkIn.coords[0] : origin.at;
+      const enter = await openPortal(inSt, await safe(src.entrances(inSt.complexId), []), toward, "entry", elevators, access.data, access.stepFree);
       const portalAt: LngLatTuple = [enter.lon, enter.lat];
       const prev = legs[legs.length - 1];
       if (prev && prev.kind === "walk") {
@@ -205,11 +243,16 @@ export async function itineraryToTrip(
       label: `${b} ${NOUN[mode]} ${fromStop} → ${toStop}${l.headsign ? ` (toward ${l.headsign})` : ""}`,
       coords: geom, durationS: l.duration, stops, underground: mode === "subway", geometrySource: "gtfs-shape",
     });
-    if (i === lastTransit && mode === "subway") {
+    // The way out (owner, 2026-11-28): after the last ride, toward the destination; before a walk to a bus,
+    // toward that bus's stop, so train, walk, bus comes up the stairs nearest the stop.
+    const midExit = mode === "subway" && i !== lastTransit && streetChange(it.legs, i + 1);
+    if ((i === lastTransit && mode === "subway") || midExit) {
       const st = (access.data ? stationOn(access.data.stations, b, ll(l.to), toStop) : undefined) ?? await safe(nearestStation(ll(l.to), src), null);
       if (st) {
-        const exit = await openPortal(st, await safe(src.entrances(st.complexId), []), destination.at, "exit", elevators, access.data, access.stepFree);
+        const toward = midExit ? ll(it.legs[i + 2].from) : destination.at;
+        const exit = await openPortal(st, await safe(src.entrances(st.complexId), []), toward, "exit", elevators, access.data, access.stepFree);
         legs.push({ kind: "exit", station: legStation(st), portal: exit, label: `Use the ${exit.label} at ${st.name}${exit.note ? `. ${exit.note}` : ""}` });
+        if (midExit) { exitFrom = [exit.lon, exit.lat]; continue; }
         exitAdvice = `Use the ${exit.label} at ${st.name}.${exit.elevatorOnly ? " It is elevator-only." : ""}${exit.note ? ` ${exit.note}` : ""}`;
         // The walk on from the exit starts at that exit when a closure or Elevators only moved it.
         const next = it.legs[i + 1];

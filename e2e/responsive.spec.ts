@@ -461,14 +461,11 @@ for (const size of SIZES) {
       ]);
       await ask(page, "Plan a trip from Union Square to Grand Central");
       const preview = page.getByRole("region", { name: "Trip preview" });
-      await preview.getByLabel("Play preview", { exact: true }).click();
-      await preview.getByLabel("Pause preview").click();
-      await expect(preview.getByLabel("Play preview", { exact: true })).toBeVisible();
-      // The bar drags like a video's: paused, it holds the spot it was dragged to (owner, 2026-11-12).
+      // It plays by itself (owner, 2026-11-28); the bar still drags like a video's (owner, 2026-11-12).
+      await expect(preview.getByLabel("Next step")).toBeVisible();
       const seek = preview.getByLabel("Preview progress");
-      await seek.fill("500");
-      await expect(seek).toHaveValue("500");
-      await expect(preview.getByLabel("Play preview", { exact: true })).toBeVisible();
+      await seek.fill("150");
+      await expect.poll(async () => Number(await seek.inputValue())).toBeGreaterThanOrEqual(150);
       if (size.width < 640) {
         await expect(page.getByTestId("trip-caption")).toBeVisible();
         const box = (await preview.boundingBox())!;
@@ -480,13 +477,13 @@ for (const size of SIZES) {
       await expect(mini).toBeVisible();
       await page.waitForTimeout(900);
       await expectLayout(page);
-      // The map style names the preview's own view for what it is: a walk through your eyes, not a flat map.
+      // The map style names the preview's own view: Auto, 3D and Street mixed (owner, 2026-11-28).
       await page.getByTestId("map-style-button").click();
-      await expect(page.getByRole("radio", { name: /Walkthrough/ })).toHaveAttribute("aria-checked", "true");
+      await expect(page.getByRole("radio", { name: "Auto", exact: true })).toHaveAttribute("aria-checked", "true");
       await expectLayout(page);
       // The mini map steps aside while the camera choice is open, and is back once a view is picked.
       await expect(mini).toBeHidden();
-      await page.getByRole("radio", { name: /Chase/ }).click();
+      await page.getByRole("radio", { name: "3D", exact: true }).click();
       await expect(mini).toBeVisible();
       await expectLayout(page);
       // Tapping it goes to the flat map, as it does when following a train; it stays in the corner.

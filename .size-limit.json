@@ -22,7 +22,7 @@
   {
     "name": "feature: agent (lazy overlay)",
     "path": ".size-build/assets/AgentOverlay-*.js",
-    "limit": "36.4 kB"
+    "limit": "36.57 kB"
   },
   {
     "name": "feature: city3d (lazy)",

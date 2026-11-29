@@ -322,6 +322,18 @@ export async function loadBusStops(key: string, lat: number, lon: number) {
   return { stops };
 }
 
+/**
+ * The stops near a point, as /api/transit/bus-stops serves them (same ~100 m grid and cache), for the trip
+ * planner's side-of-the-street sentence. Null without a Bus Time key.
+ */
+export function busStopsNear(lat: number, lon: number): Promise<{ stops: Array<{ name: string; lat: number; lon: number; routes: string[] }> }> {
+  const busKey = process.env.MTA_BUSTIME_KEY;
+  if (!busKey) return Promise.reject(new Error("bus_unavailable"));
+  const glat = Math.round(lat * 1000) / 1000;
+  const glon = Math.round(lon * 1000) / 1000;
+  return cached(`bus-stops:v2:${glat},${glon}`, () => loadBusStops(busKey, glat, glon), 24 * 3600_000) as Promise<{ stops: Array<{ name: string; lat: number; lon: number; routes: string[] }> }>;
+}
+
 const STOP_RE = /^(MTA|MTABC)_\d{1,8}$/;
 type SiriVisit = { MonitoredVehicleJourney?: Record<string, unknown> & { MonitoredCall?: SiriCall } };
 /** Next buses at one stop (SIRI stop-monitoring), soonest first. */

@@ -19,7 +19,7 @@ const trip = {
       coords: [stop, [-74.0072, 40.7146], [-74.0023, 40.7253]], durationS: 600, stops: [{ at: [-74.0072, 40.7146], text: "Chambers St" }], underground: false, geometrySource: "gtfs-shape" },
   ],
 };
-// At 10x: the walk 4 s, then the bus leg 17 s, the first 7 of them at the stop. Spots on the bar, of 1000.
+// At 10x: the walk 4 s, then the bus leg 17 s, the first 7 of them at the stop (at 2x, five times that). Spots on the bar, of 1000.
 const AT_STOP = 280, BOARDING = 440, RIDING = 800;
 const stream = (events: unknown[]) => events.map((e) => JSON.stringify(e)).join("\n") + "\n";
 const shots = process.env.SHOTS;
@@ -46,8 +46,12 @@ for (const size of SIZES) {
     await page.getByLabel("Ask the assistant").fill("Bus to Houston St");
     await page.getByRole("button", { name: "Send", exact: true }).click();
     const preview = page.getByRole("region", { name: "Trip preview" });
-    await preview.getByLabel("Play preview", { exact: true }).click();
-    await preview.getByLabel("Pause preview").click();
+    // It plays by itself (owner, 2026-11-28). At 2× each stage lasts five times as long as at 10×, on the
+    // same spots of the bar, so the checks below catch it while it plays.
+    const details = page.getByRole("button", { name: "Trip details", exact: true });
+    await details.click();
+    await preview.getByRole("button", { name: "2×", exact: true }).click();
+    await details.click();
     const seek = preview.getByLabel("Preview progress");
     const caption = page.getByTestId("trip-caption");
 
