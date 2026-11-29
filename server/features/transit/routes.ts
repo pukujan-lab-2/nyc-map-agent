@@ -21,6 +21,7 @@ import { busCatalog, filterBuses, parseBusRoutes } from "./busLines";
 import { conflate, loadCenterlines } from "./conflate";
 import { slimAlert, type MercuryAlert, type SlimAlert } from "./alerts";
 import { outagesBetween, slimOutages } from "./outages";
+import { stationNear } from "./outagePlaces";
 
 const { FeedMessage } = GtfsRealtimeBindings.transit_realtime;
 const MTA = "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/";
@@ -189,7 +190,7 @@ export async function loadAlertsBetween(from: number, to: number) {
   if (feed.status === "rejected") throw feed.reason;
   const alerts = ((feed.value as { entity?: MercuryAlert[] }).entity ?? []).flatMap((e) => slimAlert(e, from, to) ?? []);
   const rows = (r: PromiseSettledResult<unknown>) => (r.status === "fulfilled" && Array.isArray(r.value) ? (r.value as Array<Record<string, string>>) : []);
-  const outages = outagesBetween(slimOutages(rows(ene), rows(equipment), rows(upcoming)), from, to);
+  const outages = outagesBetween(slimOutages(rows(ene), rows(equipment), rows(upcoming), stationNear), from, to);
   return { at: Math.round(Date.now() / 1000), from, to, alerts, outages };
 }
 
@@ -210,7 +211,7 @@ export async function loadAlerts() {
   }
   // Elevator / escalator outages out right now, placed by the equipment list's GTFS stop ids.
   const rows = (r: PromiseSettledResult<unknown>) => (r.status === "fulfilled" && Array.isArray(r.value) ? (r.value as Array<Record<string, string>>) : []);
-  const outages = slimOutages(rows(eneRes), rows(equipRes));
+  const outages = slimOutages(rows(eneRes), rows(equipRes), [], stationNear);
   return { at: Math.round(now), alerts, outages };
 }
 

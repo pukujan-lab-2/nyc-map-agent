@@ -5,6 +5,7 @@
  * upcoming feed listed 67 outages the app never read).
  */
 import { nyEpoch } from "../../../src/lib/transit/weekend";
+import { outagePlaces, type OutagePlaces } from "./outagePlaces";
 
 type Row = Record<string, string>;
 
@@ -15,6 +16,22 @@ type SlimOutage = {
   from: number; to: number;
   /** From the MTA's list of planned outages that have not started yet. */
   upcoming: boolean;
+  /**
+   * For an elevator inside the station: the street elevators at the same stops whose lower end is one of its ends
+   * ("8th Ave & 44 St entrance (SW corner) to intermediate landing" above "intermediate landing to mezzanine" at
+   * 42 St). `via` is the end they share. The walk names the street corner riders know instead of the landing.
+   */
+  above?: Array<{ id: string; serving: string; via: string }>;
+} & OutagePlaces;
+
+/** One end of an elevator, as the MTA writes it, compared loosely: "the Intermediate Landing." is "intermediate landing". */
+const endKey = (p: string) => p.toLowerCase().replace(/\s+for\s+.*$/, "").replace(/\([^)]*\)/g, "").replace(/[.,]/g, "").replace(/^the\s+/, "").replace(/\s+/g, " ").trim();
+/** A street end: a corner, "Street (…)", or an entrance. */
+const streetEnd = (p: string) => /\((?:NE|NW|SE|SW) corner\)|^\s*street\b|\bentrance\b/i.test(p);
+/** The two ends of "A to B", or null. */
+const endsOf = (serving: string): [string, string] | null => {
+  const [a, b] = serving.replace(/\.$/, "").split(/\s+to\s+/i);
+  return a && b ? [a, b] : null;
 };
 
 /** "11/26/2026 05:07:00 PM" in New York time as epoch seconds; 0 when it does not parse. */
@@ -30,7 +47,7 @@ export function outageTime(s: string | undefined): number {
  * Outages placed by the equipment list's GTFS stop ids. `rows` are the current feed's rows (upcoming ones in it are
  * skipped) and `upcoming` the planned-outage feed's rows; pass none for a right-now answer.
  */
-export function slimOutages(rows: Row[], equipmentRows: Row[], upcoming: Row[] = []): SlimOutage[] {
+export function slimOutages(rows: Row[], equipmentRows: Row[], upcoming: Row[] = [], near?: (stops: string[]) => [number, number] | null): SlimOutage[] {
   const equipment = new Map(equipmentRows.map((q) => [q.equipmentno, q] as const));
   const current = rows.filter((o) => o.isupcomingoutage !== "Y");
   const outNow = new Set(current.map((o) => o.equipment));
@@ -57,11 +74,28 @@ export function slimOutages(rows: Row[], equipmentRows: Row[], upcoming: Row[] =
       from: outageTime(o.outagedate),
       to: outageTime(o.estimatedreturntoservice),
       upcoming: isUpcoming,
+      ...(above(o, stops).length ? { above: above(o, stops) } : {}),
     };
+  };
+  // With the stations' positions: where the broken elevator and the ones still working stand, for the walk's map.
+  const placed = (o: SlimOutage): SlimOutage => ({ ...o, ...outagePlaces(o, near ? near(o.stops) : null, equipmentRows, outNow) });
+  /** The street elevators that lead down to this inside elevator, by the end they share. */
+  const above = (o: Row, stops: string[]): NonNullable<SlimOutage["above"]> => {
+    const mine = endsOf(o.serving ?? "");
+    if (o.equipmenttype !== "EL" || !mine || mine.some(streetEnd)) return [];
+    // A plain "mezzanine" is every station's ticket level, shared by a whole complex (42 St's matched Times Sq's
+    // street elevators): only a named middle level ("intermediate landing") ties two elevators together.
+    const keys = new Set(mine.map(endKey).filter((k) => !/^(?:main\s+)?mezzanine$/.test(k) && !/platform/.test(k)));
+    return [...equipment.values()].flatMap((x) => {
+      const e = endsOf(x.serving ?? "");
+      if (x.equipmentno === o.equipment || x.equipmenttype !== "EL" || x.isactive === "N" || !e || !stopsOf(x).some((s) => stops.includes(s))) return [];
+      const [top, bottom] = streetEnd(e[0]) ? e : streetEnd(e[1]) ? [e[1], e[0]] : [null, null];
+      return top && bottom && keys.has(endKey(bottom)) ? [{ id: x.equipmentno, serving: x.serving, via: endKey(bottom) }] : [];
+    });
   };
   const seen = new Set(current.map((o) => `${o.equipment}|${o.outagedate}`));
   const later = upcoming.filter((o) => !seen.has(`${o.equipment}|${o.outagedate}`));
-  return [...current.map((o) => shape(o, false)), ...later.map((o) => shape(o, true))];
+  return [...current.map((o) => placed(shape(o, false))), ...later.map((o) => placed(shape(o, true)))];
 }
 
 /** Outages in effect at any time from → to: started by `to` and not yet back by `from`. */

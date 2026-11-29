@@ -17,7 +17,8 @@ const byText = (t: string) => alerts.find((a) => a.text.includes(t))!;
 const texts = (w: NoticeWalk) => w.steps.map((s) => s.text);
 const stationName = (id: string) => String(sys.stations.features.find((f) => f.properties.id === id)?.properties.name ?? id);
 /** The ask flow's chips, as NoticeDiagram labels them. */
-const chips = (ask: ReturnType<typeof noticeAsk>) => ask.stops.filter((id) => ask.alternative(id, "off").length).map((id) => `To ${chipName(stationName(id))}`);
+/** The chips the notice sheet shows: one a stop, named by the stop alone (NoticeDiagram.tsx). */
+const chips = (ask: ReturnType<typeof noticeAsk>) => ask.stops.filter((id) => ask.part(id).length).map((id) => chipName(stationName(id)));
 const stationIds = new Set(sys.stations.features.map((f) => String(f.properties.id)));
 
 /** Every walk the app can show for a notice on a line: no stop picked, then each stop getting off and getting on. */
@@ -96,13 +97,13 @@ describe("notice walks over every saved notice (plan step 3)", () => {
     expect(texts(off).slice(-4, -1)).toEqual([
       "Getting off at 74 Street-Broadway: your train won't stop there. Stay on to the next stop, Junction Boulevard.",
       "At Junction Boulevard, go to the platform for Manhattan-bound 7 trains.",
-      "Take a Manhattan-bound 7 back 3 stops and get off at 74 Street-Broadway.",
+      "Take a Manhattan-bound 7 train three stops back, to 74 Street-Broadway.",
     ]);
     // Platform notes for other stops are said once in the lead, not as the rider's steps.
     expect(texts(off).filter((t) => t.startsWith("Getting"))).toHaveLength(1);
     expect(texts(off).join(" ")).not.toMatch(/Getting on/);
     const on = noticeWalk(seven, sys, "7", { stop: "710", mode: "on" });
-    expect(texts(on)).toContain("Getting on at 74 Street-Broadway toward Flushing: trains that way won't stop for you. Board a Manhattan-bound 7 and ride 2 stops to 61 Street-Woodside.");
+    expect(texts(on)).toContain("Getting on at 74 Street-Broadway toward Flushing: trains that way won't stop for you. Board a Manhattan-bound 7 train and ride two stops, to 61 Street-Woodside.");
     expect(texts(on)).toContain("At 61 Street-Woodside, go to the platform for Flushing-bound 7 trains.");
     expect(texts(on).join(" ")).not.toMatch(/Getting off/);
   });
@@ -114,7 +115,7 @@ describe("notice walks over every saved notice (plan step 3)", () => {
       "Downtown 1 trains skip 125 Street, 116 Street-Columbia University, Cathedral Parkway (110 Street) and 103 Street. Uptown 1 trains still stop there. If you aren't getting on or off at one of these stops, nothing changes for you.",
       "Getting off at 116 Street-Columbia University: your train won't stop there. Stay on to the next stop, 96 Street.",
       "At 96 Street, go to the platform for uptown 1 trains.",
-      "Take an uptown 1 back 3 stops and get off at 116 Street-Columbia University.",
+      "Take an uptown 1 train three stops back, to 116 Street-Columbia University.",
       "When: December 4 to 7, December 11 to 14, and December 18 to 21, Friday 11:45 PM to Monday 5:00 AM.",
     ]);
     const s = w.steps[1].map;
@@ -136,18 +137,32 @@ describe("notice walks over every saved notice (plan step 3)", () => {
       const ask = noticeAsk(a(), sys, "1");
       expect(ask.overview.map((x) => x.text)).toEqual([
         "Downtown 1 trains skip 125 Street. Uptown 1 trains still stop there. If you aren't getting on or off at 125 Street, nothing changes for you.",
-        "Use 137 Street-City College or 116 Street-Columbia University instead.",
         "Take the M125 bus to 125 Street on the A, B, C and D.",
         "When: All times, until 1st Quarter 2027.",
       ]);
-      expect(chips(ask)).toEqual(["To 125 St"]);
+      expect(chips(ask)).toEqual(["125 St"]);
+    });
+    it("the 125 St chip plays getting off, getting on, then the nearby stations with why and how far (owner, 2026-11-29)", () => {
+      const part = noticeAsk(a(), sys, "1").part("116").map((x) => x.text);
+      expect(part).toEqual([
+        "Getting off at 125 Street: your train won't stop there. Stay on to the next stop, 116 Street-Columbia University.",
+        "At 116 Street-Columbia University, go to the platform for uptown 1 trains.",
+        "Take an uptown 1 train one stop back, to 125 Street.",
+        "Getting on at 125 Street toward downtown: trains that way won't stop for you. Board an uptown 1 train and ride four stops, to 168 Street-Washington Heights.",
+        "At 168 Street-Washington Heights, go to the platform for downtown 1 trains.",
+        "Then take a downtown 1 train. It goes past 125 Street without stopping.",
+        "Or walk to 137 Street-City College, about 10 minutes away, or to 116 Street-Columbia University, about 12 minutes away.",
+        "At 137 Street-City College, you can switch between uptown and downtown 1 trains by going out and back in. With OMNY, that's free once you've hit the weekly fare cap.",
+      ]);
+      // Nothing riders hear runs a line's number into a count: "an uptown 1 train one stop back".
+      expect(part.join(" ")).not.toMatch(/\b(?:uptown|downtown|-bound) [0-9A-Z] (?:back|\d)/);
     });
     it("as a walk that asks: To 125 St is the ride past and back alone, on the notice's map", () => {
       const steps = noticeAsk(a(), sys, "1").alternative("116", "off");
       expect(steps.map((x) => x.text)).toEqual([
         "Getting off at 125 Street: your train won't stop there. Stay on to the next stop, 116 Street-Columbia University.",
         "At 116 Street-Columbia University, go to the platform for uptown 1 trains.",
-        "Take an uptown 1 back 1 stop and get off at 125 Street.",
+        "Take an uptown 1 train one stop back, to 125 Street.",
       ]);
       expect(noticeTrip(steps, sys)).toBeNull();
     });
@@ -197,11 +212,11 @@ describe("notice walks over every saved notice (plan step 3)", () => {
         "Downtown 1 trains skip 125 Street, 116 Street-Columbia University, Cathedral Parkway (110 Street) and 103 Street. Uptown 1 trains still stop there. If you aren't getting on or off at one of these stops, nothing changes for you.",
         "When: December 4 to 7, December 11 to 14, and December 18 to 21, Friday 11:45 PM to Monday 5:00 AM.",
       ]);
-      expect(chips(ask)).toEqual(["To 125 St", "To 116 St", "To Cathedral Pkwy", "To 103 St"]);
+      expect(chips(ask)).toEqual(["125 St", "116 St", "Cathedral Pkwy", "103 St"]);
       expect(ask.alternative("118", "off").map((x) => x.text)).toEqual([
         "Getting off at Cathedral Parkway (110 Street): your train won't stop there. Stay on to the next stop, 96 Street.",
         "At 96 Street, go to the platform for uptown 1 trains.",
-        "Take an uptown 1 back 2 stops and get off at Cathedral Parkway (110 Street).",
+        "Take an uptown 1 train two stops back, to Cathedral Parkway (110 Street).",
       ]);
       for (const id of ask.stops) expect(noticeTrip(ask.alternative(id, "off"), sys)).toBeNull();
     });
@@ -218,7 +233,7 @@ describe("notice walks over every saved notice (plan step 3)", () => {
       expect(t.slice(1, 4)).toEqual([
         "Getting off at 125 Street: your train won't stop there. Stay on to the next stop, 116 Street-Columbia University.",
         "At 116 Street-Columbia University, go to the platform for uptown 1 trains.",
-        "Take an uptown 1 back 1 stop and get off at 125 Street.",
+        "Take an uptown 1 train one stop back, to 125 Street.",
       ]);
       expect(w.steps[3].map.ride).toEqual({ line: "1", from: "117", to: "116", toward: "uptown" });
       expect(t).toContain("Take the M125 bus to 125 Street on the A, B, C and D.");
@@ -227,9 +242,9 @@ describe("notice walks over every saved notice (plan step 3)", () => {
     it("getting on at 125 St rides uptown to 168 St and comes back downtown", () => {
       const w = noticeWalk(a(), sys, "1", { stop: "116", mode: "on" });
       expect(texts(w).slice(1, 4)).toEqual([
-        "Getting on at 125 Street toward downtown: trains that way won't stop for you. Board an uptown 1 and ride 4 stops to 168 Street-Washington Heights.",
+        "Getting on at 125 Street toward downtown: trains that way won't stop for you. Board an uptown 1 train and ride four stops, to 168 Street-Washington Heights.",
         "At 168 Street-Washington Heights, go to the platform for downtown 1 trains.",
-        "Take a downtown 1. It goes past 125 Street without stopping, on toward downtown.",
+        "Then take a downtown 1 train. It goes past 125 Street without stopping.",
       ]);
       expect(w.steps[1].map.ride).toMatchObject({ line: "1", from: "116", to: "112", toward: "uptown" });
     });
@@ -305,12 +320,12 @@ describe("the 4's Bronx shuttle notice (alert 36214)", () => {
     ]);
   });
   it("offers a To chip for each stop on the stretch", () => {
-    expect(chips(noticeAsk(a(), sys, "4"))).toEqual(["To 167 St", "To 170 St", "To Mt Eden Av", "To 176 St", "To Burnside Av", "To 183 St", "To Fordham Rd", "To Kingsbridge Rd", "To Bedford Park Blvd", "To Mosholu Pkwy", "To Woodlawn"]);
+    expect(chips(noticeAsk(a(), sys, "4"))).toEqual(["167 St", "170 St", "Mt Eden Av", "176 St", "Burnside Av", "183 St", "Fordham Rd", "Kingsbridge Rd", "Bedford Park Blvd", "Mosholu Pkwy", "Woodlawn"]);
   });
   it("a stop below Bedford Park Blvd plays the D there and the walk over", () => {
     expect(noticeAsk(a(), sys, "4").alternative("412", "off").map((x) => x.text)).toEqual([
       "Ride the 4 to 161 Street-Yankee Stadium, the last stop.",
-      "There, change to a Norwood-bound D.",
+      "There, change to a Norwood-bound D train.",
       "Get off the D at 170 Street. 170 Street is a 5-minute walk west.",
     ]);
     expect(noticeAsk(a(), sys, "4").alternative("410", "off").at(-1)!.text).toBe("Get off the D at 174-175 Streets. 176 Street is a 4-minute walk north.");
@@ -319,7 +334,7 @@ describe("the 4's Bronx shuttle notice (alert 36214)", () => {
     const ask = noticeAsk(a(), sys, "4");
     expect(ask.alternative("402", "off").map((x) => x.text)).toEqual([
       "Ride the 4 to 161 Street-Yankee Stadium, the last stop.",
-      "There, change to a Norwood-bound D.",
+      "There, change to a Norwood-bound D train.",
       "Get off the D at Bedford Park Boulevard and go up to the street.",
       "Take the free shuttle bus from Grand Concourse at Bedford Park Boulevard.",
       "Get off the bus at Mosholu Parkway, at Jerome Avenue at Mosholu Parkway.",

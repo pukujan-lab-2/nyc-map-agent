@@ -12,7 +12,7 @@ import { metres } from "@/lib/map/mapRead";
 import { formatStationName } from "@/lib/streetName";
 import { lineOf } from "@/lib/transit/selectedLine";
 import CORNERS from "./entranceCorners.json";
-import { elevatorWalk, mtaCorner, type Journey, type Leg, type StationRef } from "./elevatorWalk";
+import { elevatorWalk, mtaCorner, type ElevatorWalk, type Journey, type Leg, type StationRef } from "./elevatorWalk";
 import type { Outage } from "./hooks";
 import { stationOf, type StaticSystem } from "./model";
 import type { StepMap } from "./walkMap";
@@ -35,7 +35,13 @@ export type TripLeg =
   | { kind: "elevator"; station: string; entrance: { id: string; at: Pos } | null; way: "in" | "out" };
 type Step = { text: string; map: StepMap; entrance?: Entrance; legs?: TripLeg[] };
 /** One step: what the panel shows, what the voice says, the map, and the entrance it points to (3D and Street view use it). */
-export type OutageStep = Step & { say: string };
+export type OutageStep = Step & {
+  say: string;
+  /** Which detour of the step-free walk this step belongs to (0, 1, …), so each can be played as its own trip. */
+  part?: number;
+  /** Where that detour starts when it starts on the street: the broken elevator. */
+  from?: Pos;
+};
 /**
  * One answer the rider can pick: either the steps it plays (and, for a detour, its whole trip as legs) or a next
  * question ("I need step-free" asks "Where are you going, step-free?").
@@ -94,7 +100,22 @@ function isStreetEnd(p: string): boolean {
   return Boolean(mtaCorner(p)) || /^\s*street\b/i.test(p) || (!LEVEL.test(p) && /\b(?:St|Ave?|Av|Blvd|Plaza|Sq|Pl|Rd)\b/.test(p));
 }
 
-function levelWords(part: string): string {
+/**
+ * The MTA's station parts in words riders use (owner, 2026-11-29: "intermediate landing" and "mezzanine" mean
+ * nothing to a rider): the mezzanine is where the fare gates are, an upper or lower mezzanine is a level.
+ */
+function plainLevel(w: string): string {
+  return w
+    .replace(/^the (?:main )?mezzanine$/i, "the fare gates")
+    // "intemediate" is the MTA's own spelling at Herald Sq.
+    .replace(/^the inte(?:rm|m)ediate (?:landing|mezzanine|level)$/i, "the middle level")
+    .replace(/^the path (?:mezzanine|level)$/i, "the PATH level")
+    .replace(/^the (\S+) mezzanine$/i, "the $1 level")
+    .replace(/^the landing$/i, "the middle level");
+}
+const levelWords = (part: string) => plainLevel(rawLevelWords(part));
+
+function rawLevelWords(part: string): string {
   // "42 St (between Park Ave & Lexington Ave)" is the street, said as it is; "mezzanine (Sutphin Blvd & Archer Ave)" is the mezzanine.
   if (isStreetEnd(part) && !mtaCorner(part)) return street(part.replace(/\.$/, "").replace(/\s*&\s*/g, " and "));
   const t = part.replace(/\s+for\s+.*$/i, "").replace(/\s*\([^)]*\)/g, "").replace(/\.$/, "").trim();
@@ -132,16 +153,19 @@ function arrive(r: StationRef): { words: string; ents: Entrance[]; station: stri
   if (m.status === "found" && m.elevators.length) {
     return { words: `use ${elevatorAt(m.elevators[0].at)}`, ents: m.elevators.map((e) => ({ id: String(e.index), at: e.at, state: "use" as const })), station: m.ids[0] };
   }
-  if (m.status === "found") return { words: `no elevator entrance is listed at ${m.name}`, ents: [], station: m.ids[0] };
-  if (m.status === "not-in-data") return { words: `${r.name} is not on the subway map`, ents: [], station: null };
-  return { words: `there is more than one ${r.name}, so the map can't show which`, ents: [], station: null };
+  // What our data lacks is left out: riders hear what to do, never what the map can't show (owner, 2026-11-29).
+  if (m.status === "found") return { words: "", ents: [], station: m.ids[0] };
+  return { words: "", ents: [], station: null };
 }
 
 /** Our station for the outage: the stop with an elevator entrance first (161 St's lies under the B/D stop). */
 function ownStation(list: Outage[], sys: StaticSystem): string | null {
   const ids = [...new Set(list.flatMap((o) => o.stops.map((s) => stationOf("subway", s))))].filter((id) => sys.stations.features.some((f) => f.properties.id === id));
-  const withLift = ids.find((id) => (sys.entrances?.features ?? []).some((f) => /elevator/i.test(f.properties.kind) && String(f.properties.id).split(/;\s*/).includes(id)));
-  return withLift ?? ids[0] ?? null;
+  const lift = (id: string) => (sys.entrances?.features ?? []).some((f) => /elevator/i.test(f.properties.kind) && String(f.properties.id).split(/;\s*/).includes(id));
+  // In a complex, the stop of the lines the elevator is for: 42 St's A, C and E, not Times Sq's 1, 2 and 3.
+  const lines = new Set(list.flatMap((o) => linesOf(o.serving)));
+  const serves = (id: string) => !lines.size || String(sys.stations.features.find((f) => f.properties.id === id)?.properties.routes ?? "").split(/[\s,]+/).some((r) => lines.has(r));
+  return ids.find((id) => serves(id) && lift(id)) ?? ids.find(serves) ?? ids.find(lift) ?? ids[0] ?? null;
 }
 
 /** A journey's place to go, for its chip and its first step: "the B or D", "the 4", "the street", "Manhattan"; null when the MTA names none. */
@@ -174,15 +198,6 @@ function otherEnd(o: Outage, start: Journey["start"]): string | null {
   const here = start === "train" ? "platform" : start;
   return ends.find((e) => !e.includes(here)) ?? null;
 }
-/** Where a detour starts, for its chip: "the street", "the 4" (riding in on it), "the platform". */
-function fromOf(j: Journey): string {
-  if (j.start === "train") {
-    const ride = j.legs.find((l): l is Extract<Leg, { kind: "ride" }> => l.kind === "ride" && l.lines.length > 0);
-    return ride ? `the ${lineWords(ride.lines)}` : "the train";
-  }
-  return j.start === "platform" ? "the platform" : j.start === "mezzanine" ? "the mezzanine" : j.start === "landing" ? "the landing" : "the street";
-}
-const START: Record<string, string> = { street: "From the street", train: "On the train", platform: "From the platform", mezzanine: "From the mezzanine", landing: "From the landing" };
 
 /** Rail at a Reduced-Fare discount (Metro-North, the LIRR): a ride on no subway line. */
 const rail = (j: Journey) => j.legs.some((l) => l.kind === "ride" && !l.lines.length);
@@ -207,14 +222,17 @@ function placeOf(r: StationRef): TripPlace {
   return { name: nameOf(r), ...(m.status === "found" ? { station: m.ids[0] } : {}), ...(e ? { entrance: { id: String(e.index), at: e.at } } : {}) };
 }
 
-function journeySteps(j: Journey, own: string | null, streetOut: boolean, dest: string | null, start: TripPlace): Step[] {
+/**
+ * One detour's steps. `head` opens its first step ("Going in:", "Coming out:", "Changing to the B or D:"); null
+ * leaves it plain. `skip` drops legs the rider has already done (the 44 St elevator up to the street, at 42 St).
+ */
+function journeySteps(j: Journey, own: string | null, head: string | null, start: TripPlace, skip = 0): Step[] {
   const out: Step[] = [];
   let cur = own;
   let here = start;
   const fare = j.legs.some((l) => l.kind === "note" && /reduced.fare/i.test(l.text));
   // "Use elevators to transfer to a Manhattan-bound E": the ride after it says it.
-  const legs = j.legs.filter((l, k) => !(l.kind === "note" && /reduced.fare|must present|conductor|also available/i.test(l.text)) && l.kind !== "agent" && !(l.kind === "elevator" && j.legs[k + 1]?.text === l.text));
-  const firstLines = j.legs.find((l): l is Extract<Leg, { kind: "ride" }> => l.kind === "ride" && l.lines.length > 0)?.lines ?? [];
+  const legs = j.legs.slice(skip).filter((l, k) => !(l.kind === "note" && /reduced.fare|must present|conductor|also available/i.test(l.text)) && l.kind !== "agent" && !(l.kind === "elevator" && j.legs[skip + k + 1]?.text === l.text));
   let i = 0;
   while (i < legs.length) {
     const first = out.length === 0;
@@ -248,7 +266,7 @@ function journeySteps(j: Journey, own: string | null, streetOut: boolean, dest: 
       if (to) {
         const w = reach(to);
         // Leaving at a station with an elevator: by that elevator ("leave the station by the elevator at …").
-        parts.push(exit ? (w.startsWith("use ") ? `and leave the station by ${w.slice(4)}` : `and leave the station. ${cap(w)}`) : `. There, ${w}`);
+        parts.push(exit ? (w.startsWith("use ") ? `and leave the station by ${w.slice(4)}` : `and leave the station${w ? `. ${cap(w)}` : ""}`) : w ? `. There, ${w}` : "");
       }
       if (l.lines[0] && from && idOf(to) && from !== idOf(to)) map.ride = { line: lineOf(l.lines[0]), from, to: idOf(to)!, toward: l.toward };
       i += exit ? 2 : 1;
@@ -286,15 +304,15 @@ function journeySteps(j: Journey, own: string | null, streetOut: boolean, dest: 
           for (const s of bus.stations) {
             const w = reach(s);
             if (idOf(s)) stopIds.push(idOf(s)!);
-            said.push(w.startsWith("use ") ? `At ${nameOf(s)}, ${w}.` : `${cap(w)}.`);
+            if (w) said.push(w.startsWith("use ") ? `At ${nameOf(s)}, ${w}.` : `${cap(w)}.`);
           }
-          parts.push(`. ${said.join(" ")}`);
+          if (said.length) parts.push(`. ${said.join(" ")}`);
         } else if (bus.stations.length === 1) {
           const s = bus.stations[0];
           if (lines.length) parts.push(`, where ${stopsWord(lines)}`);
           const w = reach(s);
           if (idOf(s)) stopIds.push(idOf(s)!);
-          parts.push(`. There, ${w}`);
+          if (w) parts.push(`. There, ${w}`);
         }
         map.bus = bus.routes.map((route) => ({ route, shuttle: false, stops: [...(start ? [{ station: start, corner: bus.from }] : []), ...stopIds.map((station) => ({ station, corner: null }))] }));
         busLeg.alight = bus.stations.length ? bus.stations.map(placeOf) : [{ name: bus.to ? street(bus.to) : "the stop the MTA names" }];
@@ -310,7 +328,8 @@ function journeySteps(j: Journey, own: string | null, streetOut: boolean, dest: 
           const station = placeOf(next.from);
           go(station);
           if (station.station) trip.push({ kind: "elevator", station: station.station, entrance: station.entrance ?? null, way: "in" });
-          parts.push(`. There, ${reach(next.from)}`);
+          const w = reach(next.from);
+          if (w) parts.push(`. There, ${w}`);
         }
       } else if (!walks.length && l.kind !== "exit") {
         // A bus that opens the walk's first step after a walk waits for the next step; anything else moves on.
@@ -322,8 +341,7 @@ function journeySteps(j: Journey, own: string | null, streetOut: boolean, dest: 
       const railLeg = [...out.flatMap((x) => x.legs ?? []), ...trip].reverse().find((x): x is Extract<TripLeg, { kind: "rail" }> => x.kind === "rail");
       if (railLeg) railLeg.to = l.at.map(placeOf);
       for (const r of l.at) { const id = idOf(r); if (id) map.stations.push(id); }
-      const unknown = l.at.filter((r) => r.match.status !== "found");
-      if (unknown.length) parts.push(`. ${cap(and(unknown.map((r) => arrive(r).words)))}`);
+
       i++;
     } else {
       parts.push(l.text.replace(/\.$/, ""));
@@ -332,14 +350,8 @@ function journeySteps(j: Journey, own: string | null, streetOut: boolean, dest: 
     let text = parts.join(" ").replace(/\s+([.,:])/g, "$1").replace(/\.(?:\s*\.)+/g, ".").replace(/,\s*,/g, ",").trim();
     if (!text) continue;
     if (first) {
-      const line = firstLines.length ? lineWords(firstLines) : "";
-      const from = j.start === "train" ? (dest === "the street" && line ? `the ${line} platform` : line ? `${a(line)} ${line} train` : "the train")
-        : j.start === "platform" ? "the platform" : j.start === "mezzanine" ? "the mezzanine" : j.start === "landing" ? "the landing" : "the street";
-      const why = j.start === "street" && streetOut ? " the street elevator is out, so you can't get down to the trains here." : "";
       const railWay = rail(j) && fare ? " With a Reduced-Fare card, Metro-North is a step-free way instead." : "";
-      // A detour the MTA gives without saying where it starts ("Use an adjacent elevator") claims no start.
-      const head = !j.start ? (dest ? `Step-free to ${dest}:` : "Step-free:") : dest === "Manhattan" ? `Heading to Manhattan from ${from}:` : dest ? `Step-free from ${from} to ${dest}:` : `Step-free from ${from}:`;
-      text = `${head}${why}${railWay} ${why || railWay ? cap(text) : lower(text)}`;
+      text = head ? `${head}${railWay} ${railWay ? cap(text) : lower(text)}` : `${railWay.trim()} ${cap(text)}`.trim();
     } else text = cap(text);
     out.push({ text: /[.!?]$/.test(text) ? text : `${text}.`, map: { ...map, stations: [...new Set(map.stations)], lines: [...new Set(map.lines)] }, ...(entrance ? { entrance } : {}), ...(trip.length ? { legs: trip } : {}) });
   }
@@ -348,7 +360,15 @@ function journeySteps(j: Journey, own: string | null, streetOut: boolean, dest: 
 
 /** Names and streets in full, as the notice walks write them ("161 Street-Yankee Stadium", "River Avenue"). */
 const full = (t: string) => formatStationName(t.replace(/\b(\d+)(St|Av|Ave)\b/g, "$1 $2")); // "42St/Port Authority" too
-const toStep = (s: Step): OutageStep => ({ text: full(s.text), say: spoken(full(s.text)), map: s.map, ...(s.entrance ? { entrance: s.entrance } : {}), ...(s.legs ? { legs: s.legs } : {}) });
+/** The MTA's station-office phrases as a rider says them. */
+const riderWords = (t: string) => t
+  .replace(/\b([Uu])se an adjacent elevator\b/g, "$1se the other elevator nearby")
+  .replace(/\bto exit via (?:the )?(.+?)(?=\s+(?:and|or)\s|[.,;]|$)/g, "to the $1 exit")
+  .replace(/\s+for access to (?:the )?(?:subway|[A-Z0-9/, ]+ service)\b/g, "")
+  .replace(/\bto (Port Authority Bus Terminal|Transit Center|Barclays Center)\b/g, "to the $1")
+  // "a downtown 2 or 5 to Simpson St" is "a downtown 2 or 5 train": the word keeps a line apart from what follows.
+  .replace(/\b((?:an?|the)\s+(?:(?:uptown|downtown|[\w.'’ -]+?-bound)\s+)?)([A-Z0-9](?:(?:,\s*|\s+or\s+|\s+and\s+)[A-Z0-9])*)(?=\s+(?:to|at|and leave)\b|[.;]|$)/g, "$1$2 train");
+const toStep = (s: Step): OutageStep => { const t = riderWords(full(s.text)); return { text: t, say: spoken(t), map: s.map, ...(s.entrance ? { entrance: s.entrance } : {}), ...(s.legs ? { legs: s.legs } : {}) }; };
 const merge = (maps: StepMap[]): StepMap => ({
   stations: [...new Set(maps.flatMap((m) => m.stations))],
   lines: [...new Set(maps.flatMap((m) => m.lines))],
@@ -449,7 +469,7 @@ function escalatorWalk(list: Outage[], sys: StaticSystem, nowS: number, liftOut:
       const verb = key === "in" ? (k ? "Or" : "Use") : k ? "Or leave by" : "Leave by";
       return { text: `${verb} ${words}.`, map: { ...stationMap, entrances: [...(stationMap.entrances ?? []), { station: own ?? "", id: String(index), at, state: "use" }] }, entrance: { id: String(index), at, state: "use" } };
     });
-    if (!steps.length) steps.push({ text: key === "in" ? "No other entrance is listed for this station." : "No other exit is listed for this station.", map: stationMap });
+    if (!steps.length) steps.push({ text: "Use the stairs instead.", map: stationMap });
     return { key, label: key === "in" ? "Going in" : "Coming out", steps: steps.map(toStep) };
   };
   return { intro, broken, choices: [choice("in"), choice("out")], inside: null, own };
@@ -459,103 +479,185 @@ function escalatorWalk(list: Outage[], sys: StaticSystem, nowS: number, liftOut:
 export function outageWalk(list: Outage[], sys: StaticSystem, nowS = Date.now() / 1000): OutageWalk | null {
   const elevators = list.filter((o) => o.equipment === "Elevator");
   const escalators = list.filter((o) => o.equipment === "Escalator");
-  const stepsOf = (c: OutageChoice): OutageStep[] => [...(c.steps ?? []), ...(c.ask?.choices.flatMap(stepsOf) ?? [])];
   if (!elevators.length) {
     if (!escalators.length) return null;
     const e = escalatorWalk(escalators, sys, nowS, false);
     const map: StepMap = { stations: e.own ? [e.own] : [], lines: [], entrances: e.broken.map((b) => ({ station: e.own ?? "", ...b })) };
-    const overview = [toStep({ text: e.intro, map, entrance: e.broken[0] }), ...(e.inside ? [toStep(e.inside)] : [])];
-    // "Going in or coming out?"; once one has played, the other is offered with nothing more said.
-    const a = e.choices.length ? { say: toStep({ text: "Going in or coming out?", map }), choices: e.choices, again: null } : null;
-    return { overview, ask: a, again: toStep({ text: "Anywhere else?", map }), whole: merge([...overview.map((s) => s.map), ...e.choices.flatMap(stepsOf).map((s) => s.map)]) };
+    // No "Going in or coming out?" (owner, 2026-11-29): the other ways play in a row. Most stations' ways serve both
+    // directions, so they are said once; an exit-only or entry-only one gets its own "Going in:" or "Coming out:".
+    const [inn, out] = [e.choices.find((c) => c.key === "in")?.steps ?? [], e.choices.find((c) => c.key === "out")?.steps ?? []];
+    const same = inn.length === out.length && inn.every((x, k) => x.text === out[k].text || x.text.replace(/^Use /, "Leave by ").replace(/^Or /, "Or leave by ") === out[k].text);
+    const ways = same ? inn : [
+      ...inn.map((x, k) => (k ? x : toStep({ text: `Going in: ${lower(x.text)}`, map: x.map, ...(x.entrance ? { entrance: x.entrance } : {}) }))),
+      ...out.map((x, k) => (k ? x : toStep({ text: `Coming out: ${lower(x.text)}`, map: x.map, ...(x.entrance ? { entrance: x.entrance } : {}) }))),
+    ];
+    const overview = [toStep({ text: e.intro, map, entrance: e.broken[0] }), ...(e.inside ? [toStep(e.inside)] : []), ...ways];
+    return { overview, ask: null, again: toStep({ text: "Anywhere else?", map }), whole: merge(overview.map((x) => x.map)) };
   }
   const own = ownStation(elevators, sys);
-  const station = elevators[0].station;
+  const station = full(elevators[0].station);
   const walks = elevators.map((o) => ({ o, w: elevatorWalk(o, sys, { bearingOf: tableBearing }) }));
-  const streetOut = walks.some(({ w }) => w.where === "street");
 
-  // One journey per place to go. With the street elevator out, riders start on the street: its detours win.
-  // Two elevators' detours to one place are one chip; one elevator's own detours from different places stay apart
-  // (Court Sq: from the 7 mezzanine and from the lower landing both reach the 7 platform).
-  const byDest = new Map<string, { key: string; j: Journey; street: boolean; unit: string; dest: string }>();
-  for (const { o, w } of walks) {
-    w.journeys.forEach((j, i) => {
-      const dest = destOf(j) ?? otherEnd(o, j.start) ?? (j.start ? START[j.start] : "Another way");
-      const fromStreet = w.where === "street";
-      const had = byDest.get(dest);
-      const entry = { key: `${o.id}:${i}`, j, street: fromStreet, unit: o.id, dest };
-      // Same elevator, same place, another start: its own chip. Same start too ("Then either … Or …"): the MTA's first way.
-      if (had && had.unit === o.id) { if (had.j.start !== j.start && !byDest.has(`${dest}|${j.start ?? ""}`)) byDest.set(`${dest}|${j.start ?? ""}`, entry); }
-      else if (!had || (fromStreet && !had.street)) byDest.set(dest, entry);
-    });
-  }
-  // In the owner's order (2026-11-29): the MTA's first way to a train, then out to the street, then the other
-  // trains, Manhattan by rail last.
-  const order = [...byDest.keys()];
-  const firstTrain = [...byDest.values()].find((v) => v.dest !== "the street" && v.dest !== "Manhattan")?.dest;
-  const rank = (k: string) => { const d = byDest.get(k)!.dest; return d === firstTrain ? 0 : d === "the street" ? 1 : d === "Manhattan" ? 3 : 2; };
-  const journeys = [...byDest.entries()].sort(([x], [y]) => rank(x) - rank(y) || order.indexOf(x) - order.indexOf(y)).map(([, v]) => {
-    const dest = v.dest;
-    const to = Object.values(START).includes(dest) || dest === "Another way" ? null : dest;
-    // Each detour starts somewhere of its own: the rider picks the one that fits ("From the 4 to the street").
-    const from = fromOf(v.j);
-    return { ...v, dest: to, label: !v.j.start ? (to ? `To ${to}` : "Another way") : to ? `From ${from} to ${to}` : `From ${from}` };
-  });
+  // Where the broken elevator stands: our entrance when the corner matched it, else the place the server found from
+  // the MTA's words. An inside elevator under a street one (42 St's landing under 8 Av and 44 St) stands at that
+  // street elevator, and the walk names its corner rather than the landing (owner, 2026-11-29).
+  const chained = (o: Outage) => o.above?.find((x) => mtaCorner(x.serving)) ?? null;
+  const brokenAt = (o: Outage, w: ElevatorWalk): Pos | null => {
+    if (w.entrance.status === "matched") return w.entrance.entrance.at;
+    const up = chained(o);
+    return (up ? o.aboveAt?.[up.id] : o.at) ?? null;
+  };
+  const brokenEnt: Entrance[] = walks.flatMap(({ o, w }) => { const at = brokenAt(o, w); return at ? [{ id: w.entrance.status === "matched" ? String(w.entrance.entrance.index) : "", at, state: "closed" as const }] : []; });
+  const broken: StepMap = { stations: own ? [own] : [], lines: [], entrances: brokenEnt.map((e) => ({ station: own ?? "", ...e, id: e.id || null })) };
 
-  // Step one: what is broken and where, and when it should be back.
-  const parts = walks.map(({ o, w }) => {
+  // Step one: which elevator is out, in street words, and when it should be back.
+  const said = walks.map(({ o, w }) => {
     const when = backWhen(o.to, nowS);
+    const up = chained(o);
+    const lines = linesOf(o.serving);
+    if (up) return `The elevator at ${cornerWords(mtaCorner(up.serving)!)} can't take you to the ${lines.length ? and(lines) : ""} trains right now${when ? `. It should be back ${when}` : ""}.`.replace(/the\s+trains/, "the trains");
     if (w.where === "inside") {
       const [from, to] = o.serving.split(/\s+to\s+/i);
-      return { street: false, what: to ? `between ${levelWords(from)} and ${levelWords(to)}` : levelWords(o.serving), when };
+      return `The elevator ${to ? `between ${levelWords(from)} and ${levelWords(to)}` : levelWords(o.serving)} at ${station} is out${when ? `. It should be back ${when}` : ""}.`;
     }
-    const c = w.corner && w.corner.streets.length >= 2 ? `at the ${COMPASS[w.corner.corner]} corner of ${street(w.corner.streets[0])} and ${street(w.corner.streets[1])}` : "";
-    return { street: true, what: c, when };
+    const at = w.corner && w.corner.streets.length >= 2 ? cornerWords(w.corner) : "";
+    return `The street elevator ${at ? `at ${at}` : `at ${station}`} is out${when ? `. It should be back ${when}` : ""}.`;
   });
-  let intro: string;
-  if (parts.length > 1) {
-    intro = `${NUMBER[parts.length] ?? parts.length} elevators are out at ${station}.`;
-    parts.forEach((p, k) => {
-      const who = p.street ? `The street elevator${p.what ? `, ${p.what},` : ""}` : `${k ? "The one" : "The elevator"} ${p.what}`;
-      intro += p.when ? ` ${who} should be back ${p.when}.` : ` ${who} has no return time yet.`;
-    });
-  } else {
-    const p = parts[0];
-    intro = p.street ? `The street elevator at ${station}${p.what ? `, ${p.what},` : ""} is out.` : `The elevator ${p.what} at ${station} is out.`;
-    if (p.when) intro += ` It should be back ${p.when}.`;
-  }
-  const unplaced = walks.filter(({ w }) => w.where === "street" && w.entrance.status !== "matched");
-  if (unplaced.length) intro += unplaced.some(({ w }) => w.entrance.status === "unsure") ? " The map can't show which of this station's elevator entrances is out." : " Its entrance is not on the map.";
+  // Two the same ("the street elevator at Howard Beach", twice): one line with both return times.
+  const one = new Set(said.map((x) => x.replace(/\.\s*It should be back .*$/, ""))).size === 1;
+  const backs = walks.map(({ o }) => backWhen(o.to, nowS)).filter(Boolean);
+  // Several different ones: one short line each, as the approved prototype says them ("The street elevator, at …,
+  // should be back about 2 PM. The one between … should be back Monday about 3 AM.").
+  const each = walks.map(({ o, w }, k) => {
+    const when = backWhen(o.to, nowS);
+    const back = when ? `should be back ${when}` : "has no return time yet";
+    const up = chained(o);
+    if (up) return `${k ? "The one" : "The elevator"} below the elevator at ${cornerWords(mtaCorner(up.serving)!)} ${back}.`;
+    if (w.where === "inside") { const [from, to] = o.serving.split(/\s+to\s+/i); return `${k ? "The one" : "The elevator"} ${to ? `between ${levelWords(from)} and ${levelWords(to)}` : levelWords(o.serving)} ${back}.`; }
+    const at = w.corner && w.corner.streets.length >= 2 ? cornerWords(w.corner) : "";
+    return `The street elevator${at ? `, at ${at},` : ""} ${back}.`;
+  });
+  let intro = said.length < 2 ? said[0]
+    : one ? `${NUMBER[said.length] ?? said.length} ${said[0].replace(/^The (street )?elevator\b(.*?) is out.*$/, "$1elevators$2")} are out.${backs.length ? ` They should be back ${and([...new Set(backs)])}.` : ""}`
+      : `${NUMBER[said.length] ?? said.length} elevators are out at ${station}. ${each.join(" ")}`;
   // An escalator out at the same station is said too; its ways round are the stairs, so nothing more is asked.
   if (escalators.length) intro += ` ${escalators.length > 1 ? `${NUMBER[escalators.length] ?? escalators.length} escalators are` : "An escalator is"} out too: ${escalators.map((o) => `the one ${escalatorWords(o)}`).join("; ")}.`;
 
-  const brokenEnt: Entrance[] = walks.flatMap(({ w }) => (w.entrance.status === "matched" ? [{ id: String(w.entrance.entrance.index), at: w.entrance.entrance.at, state: "closed" as const }] : []));
-  const broken: StepMap = { stations: own ? [own] : [], lines: [], entrances: brokenEnt.map((e) => ({ station: own ?? "", ...e })) };
+  // Each detour, said as going in, coming out or changing trains, in that order, all in a row: no "Where are you
+  // going?" and no buttons for a direction (owner, 2026-11-29).
+  type Way = { j: Journey; o: Outage; kind: "in" | "out" | "change" | "manhattan" | "other"; dest: string | null; skip: number };
+  const found: Way[] = [];
+  for (const { o, w } of walks) {
+    const up = chained(o);
+    w.journeys.forEach((j) => {
+      const dest = destOf(j) ?? otherEnd(o, j.start);
+      // 42 St: "If you are on the intermediate landing: take elevator to street level and walk down 8 Av…" is a rider
+      // on the street at 44 St, going in; the ride up they never took is left out.
+      const fromStreet = j.start === "street" || (j.start === "landing" && Boolean(up));
+      const skip = j.start === "landing" && up && j.legs[0]?.kind === "elevator" && /street/i.test(j.legs[0].text) ? 1 : 0;
+      // Away from the trains: to the street, an entrance, or a level above the platforms.
+      const away = dest && /street|entrance|sidewalk|exit|level|landing|fare gates|concourse/i.test(dest) && !/platform/i.test(dest);
+      const kind: Way["kind"] = dest === "Manhattan" ? "manhattan"
+        : dest === "the street" || (!fromStreet && away) ? "out"
+          : fromStreet || j.start === "mezzanine" ? "in"
+            : (j.start === "platform" || j.start === "train") && dest && !/level|fare gates|concourse/.test(dest) ? "change"
+              : (j.start === "platform" || j.start === "train") ? "out" : "other";
+      if (found.some((x) => x.kind === kind && x.dest === dest && x.j.legs.map((l) => l.text).join() === j.legs.map((l) => l.text).join())) return;
+      found.push({ j, o, kind, dest, skip });
+    });
+  }
+  const RANK = { in: 0, out: 1, change: 2, other: 3, manhattan: 4 } as const;
+  found.sort((x, y) => RANK[x.kind] - RANK[y.kind]);
+  const seenKind = new Map<string, number>();
+  const ways = (o: Outage) => o.ways ?? [];
+  const stepFree: OutageStep[] = [];
+  found.forEach((x, part) => {
+    const n = seenKind.get(x.kind) ?? 0;
+    seenKind.set(x.kind, n + 1);
+    // "Going in, for the B or D:" when the way in reaches only some of the station's trains.
+    const forLines = x.dest && /^the [A-Z0-9](?:(?:,\s*|\s+or\s+|\s+and\s+)[A-Z0-9])*$/.test(x.dest) ? `, for ${x.dest}` : "";
+    const head = x.kind === "in" ? `${n ? "Or, going in" : "Going in"}${forLines}:` : x.kind === "out" ? (n ? "Or, coming out:" : "Coming out:")
+      : x.kind === "change" ? `${n ? "Or, changing" : "Changing"} to ${x.dest}:` : x.kind === "manhattan" ? (n ? "Or, heading to Manhattan:" : "Heading to Manhattan:") : null;
+    const at = brokenAt(x.o, walks.find((v) => v.o === x.o)!.w);
+    const start: TripPlace = (x.kind === "in" || x.kind === "manhattan") && at ? { name: station, ...(own ? { station: own } : {}), entrance: { id: "", at } } : { name: station, ...(own ? { station: own } : {}) };
+    const steps = journeySteps(x.j, own, head, start, x.skip);
+    // The street elevator the detour sends the rider to, when the MTA names one the server placed ("Port Authority Bus
+    // Terminal"): on the map with a walk to it, and "take the elevator down (up) there" in the words.
+    // Only a last walk or exit that names it ("walk down 8 Av to the Port Authority Bus Terminal"), never a bus stop.
+    const end = x.j.legs.at(-1);
+    const to = end && (end.kind === "walk" || end.kind === "exit" || end.kind === "note") ? ways(x.o).find((v) => placeIn(v.place, end.text)) : undefined;
+    if (to && steps.length) {
+      const last = steps.length - 1;
+      const lift = x.kind === "out" ? " and take the elevator up there" : x.kind === "in" ? " and take the elevator down there" : "";
+      steps[last] = { ...steps[last], text: steps[last].text.replace(/\s+for access to (?:the )?subway/i, "").replace(/\.$/, `${lift}.`) };
+    }
+    if (to?.at && steps.length) {
+      const first = steps[0];
+      const last = steps.length - 1;
+      const use = { station: own ?? "", id: null, at: to.at, state: "use" as const };
+      for (const st of steps) st.map = { ...st.map, entrances: [...(st.map.entrances ?? []), use] };
+      if (x.kind === "in" && at) first.map = { ...first.map, entrances: [...(first.map.entrances ?? []), { station: own ?? "", id: null, at, state: "closed" as const }], walk: [...(first.map.walk ?? []), ...(own ? [{ from: own, to: own, path: [at, to.at] as [Pos, Pos] }] : [])] };
+      steps[last].entrance = { id: "", at: to.at, state: "use" };
+    } else if (x.kind === "in" && at && steps[0]) {
+      steps[0].map = { ...steps[0].map, entrances: [...(steps[0].map.entrances ?? []), { station: own ?? "", id: null, at, state: "closed" as const }] };
+    }
+    stepFree.push(...steps.map((st) => ({ ...toStep(st), part, ...(start.entrance ? { from: start.entrance.at } : {}) })));
+  });
+  // The MTA gives no way around it: the nearest station on the same lines with an elevator entrance.
+  if (!stepFree.length) {
+    const near = nearestStepFree(sys, own, elevators.flatMap((o) => o.routes));
+    stepFree.push(toStep({ text: near ? `The nearest station with an elevator is ${full(near.name)}, on the ${and(near.lines)}.` : "Use another station with an elevator.", map: near ? { ...broken, stations: [...broken.stations, near.id], entrances: [...(broken.entrances ?? []), { station: near.id, id: String(near.index), at: near.at, state: "use" }] } : broken }));
+  }
+
   // The station's stairs, as usual: drawn with the stairs step.
   const stairs = own ? (sys.entrances?.features ?? []).flatMap((f, k) => (/stair/i.test(f.properties.kind) && String(f.properties.id).split(/;\s*/).includes(own) ? [{ station: own, id: String(k), at: f.geometry.coordinates as Pos, state: "use" as const }] : [])) : [];
-  // The prototype's two questions: "Do you need an elevator?", then, for step-free riders, where they are going.
-  const stairsStep = toStep({ text: "If you can use the stairs, nothing changes for you.", map: { ...broken, entrances: [...(broken.entrances ?? []), ...stairs] }, entrance: brokenEnt[0] });
-  const stairsFine: OutageChoice = { key: "stairs", label: "Stairs are fine", steps: [stairsStep] };
-  // Where a detour starts: the street elevator's own corner, or the station for one that starts on a train.
-  const startOf = (j: Journey): TripPlace => {
-    const c = walks.find(({ w }) => w.where === "street")?.w.corner;
-    const e = brokenEnt[0];
-    return j.start === "street" && c ? { name: `the ${COMPASS[c.corner]} corner of ${street(c.streets[0])} and ${street(c.streets[1] ?? "")}`, ...(own ? { station: own } : {}), ...(e ? { entrance: { id: e.id, at: e.at } } : {}) } : { name: station, ...(own ? { station: own } : {}) };
-  };
-  const ways: OutageChoice[] = journeys.map((x) => {
-    const steps = journeySteps(x.j, own, streetOut, x.dest, startOf(x.j)).map(toStep);
-    return { key: x.key, label: x.label, steps, trip: steps.flatMap((st) => st.legs ?? []) };
-  });
-  const stepFree: OutageChoice = ways.length
-    ? { key: "step-free", label: "I need step-free", ask: { say: toStep({ text: "Where are you going, step-free?", map: broken }), choices: ways } }
-    : { key: "step-free", label: "I need step-free", steps: [toStep({ text: "The MTA gives no step-free way around it.", map: broken })] };
-  const shown = [toStep({ text: intro, map: broken, entrance: brokenEnt[0] })];
+  const stairsStep = toStep({ text: "If you can use the stairs, nothing changes for you.", map: { ...broken, entrances: [...(broken.entrances ?? []), ...stairs] }, ...(brokenEnt[0] ? { entrance: brokenEnt[0] } : {}) });
+  const shown = [toStep({ text: intro, map: broken, ...(brokenEnt[0] ? { entrance: brokenEnt[0] } : {}) })];
   return {
     overview: shown,
-    ask: { say: toStep({ text: "Do you need an elevator?", map: broken }), choices: [stepFree, stairsFine] },
+    ask: { say: toStep({ text: "Do you need an elevator?", map: broken }), choices: [{ key: "step-free", label: "I need step-free", steps: stepFree }, { key: "stairs", label: "Stairs are fine", steps: [stairsStep] }] },
     again: toStep({ text: "Anywhere else?", map: broken }),
-    whole: merge([...shown.map((s) => s.map), stairsStep.map, ...ways.flatMap(stepsOf).map((s) => s.map)]),
+    whole: merge([...shown.map((x) => x.map), stairsStep.map, ...stepFree.map((x) => x.map)]),
   };
+}
+
+/** "A/C/E" in "for A/C/E service in both directions": the lines an elevator is for. */
+function linesOf(serving: string): string[] {
+  const m = /\bfor\s+([A-Z0-9](?:\/[A-Z0-9])*)\s+service/i.exec(serving);
+  return m ? m[1].split("/") : [];
+}
+
+/** "the southwest corner of 8 Av and 44 St". */
+function cornerWords(c: { streets: string[]; corner: string }): string {
+  return `the ${COMPASS[c.corner] ?? c.corner} corner of ${street(c.streets[0])} and ${street(c.streets[1] ?? "")}`;
+}
+
+/** Does the detour's text name this place ("Port Authority Bus Terminal"; "Jackson Ave & 23 St" by both streets)? */
+function placeIn(place: string, text: string): boolean {
+  const norm = (x: string) => x.toLowerCase().replace(/\b(\d+)(?:st|nd|rd|th)\b/g, "$1").replace(/\b(?:avenue|ave)\b/g, "av").replace(/\bstreet\b/g, "st").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+  const t = norm(text);
+  const parts = place.split(/\s*(?:&|\band\b)\s*/i).map(norm).filter(Boolean);
+  return parts.length > 1 ? parts.every((p) => t.includes(p)) : Boolean(parts[0]) && t.includes(parts[0]);
+}
+
+/** The nearest other station on any of these lines with an elevator entrance in our data. */
+function nearestStepFree(sys: StaticSystem, own: string | null, routes: string[]): { id: string; name: string; lines: string[]; at: Pos; index: number } | null {
+  const lines = new Set(routes.map(lineOf));
+  const here = own ? (sys.stations.features.find((f) => f.properties.id === own)?.geometry.coordinates as Pos | undefined) : undefined;
+  if (!here) return null;
+  let best: { id: string; name: string; lines: string[]; at: Pos; index: number; d: number } | null = null;
+  (sys.entrances?.features ?? []).forEach((f, index) => {
+    if (!/elevator/i.test(f.properties.kind)) return;
+    for (const id of String(f.properties.id).split(/;\s*/)) {
+      if (id === own) continue;
+      const st = sys.stations.features.find((x) => x.properties.id === id);
+      const shared = String(st?.properties.routes ?? "").split(/[\s,]+/).filter((r) => lines.has(lineOf(r)));
+      if (!st || !shared.length) continue;
+      const d = metres(here, st.geometry.coordinates as Pos);
+      if (!best || d < best.d) best = { id, name: String(st.properties.name), lines: [...new Set(shared.map(lineOf))], at: f.geometry.coordinates as Pos, index, d };
+    }
+  });
+  return best;
 }
 
 /** Every line the walk can say, as spoken: the server makes these ahead. Pure. */

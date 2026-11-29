@@ -5,7 +5,7 @@
  * same names, so a key never changes meaning: add a new key instead.
  *
  * Slots: {station}, {stations}, {you}, {next}, {at}, {from}, {to}, {near} are station names; {line} is a line
- * ("7"); {trains} and {train} are a line with its direction ("Flushing-bound 7 trains", "a Manhattan-bound 7");
+ * ("7"); {trains} and {train} are a line with its direction ("Flushing-bound 7 trains", "a Manhattan-bound 7 train");
  * {bus} is a bus route; {corner} is the MTA's corner; {stops} is a count of stops ("2 stops"); {n} is a number;
  * {end} is a direction ("Flushing"); {platform}, {detail} and {period} are the MTA's words.
  */
@@ -52,9 +52,9 @@ export const PATTERNS = {
   "skip.offTo": "Getting off at {you}: your train won't stop there. Stay on to {next}.",
   "skip.offEnd": "Getting off at {you}: your train won't stop there. Get off at {next}, the stop before.",
   "skip.otherPlatform": "At {at}, go to the platform for {trains}.",
-  "skip.rideBack": "Take {train} back {stops} and get off at {you}.",
-  "skip.on": "Getting on at {you} toward {end}: trains that way won't stop for you. Board {train} and ride {stops} to {at}.",
-  "skip.rideOn": "Take {train}. It goes past {you} without stopping, on toward {end}.",
+  "skip.rideBack": "Take {train} {stops} back, to {you}.",
+  "skip.on": "Getting on at {you} toward {end}: trains that way won't stop for you. Board {train} and ride {stops}, to {at}.",
+  "skip.rideOn": "Then take {train}. It goes past {you} without stopping.",
   "skip.offBoth": "Getting off at {you}: no {line} trains stop there. The nearest stop with trains is {near}.",
   "skip.onBoth": "Getting on at {you}: no {line} trains stop there. The nearest stop with trains is {near}.",
   "closed.off": "Getting off at {you}: no {line} trains stop there. The nearest stop with trains is {near}.",
@@ -79,7 +79,7 @@ export const PATTERNS = {
   "platform.on": "Getting on at {you}: board {trains} from the {platform}.",
   "platform.off": "Getting off at {you}: your train still stops there. Nothing else changes.",
   "extra.you": "Your train now stops at {you}.",
-  "express.off": "Getting off at {you}: your train runs express past it. Get off at {next} and take {train} back {stops}.",
+  "express.off": "Getting off at {you}: your train runs express past it. Get off at {next} and take {train} {stops} back.",
   "express.on": "Getting on at {you}: express trains don't stop there. Take {train} to {at} and change there.",
   "reroute.off": "Getting off at {you}: {line} trains don't run there. The nearest stop with trains is {near}.",
   "reroute.on": "Getting on at {you}: {line} trains don't run there. The nearest stop with trains is {near}.",
@@ -99,6 +99,8 @@ export const PATTERNS = {
   "advice.boardTo": "Getting on at {you}: board {trains} and ride to {to}.",
   "advice.nearby": "Use {stations} instead, on the {lines}.",
   "advice.nearbyAny": "Use {stations} instead.",
+  "advice.nearbyWalk": "Or walk to {stations}.",
+  "advice.nearbyWalkLines": "Or walk to the {lines} at {stations}.",
   "advice.nearbyBetween": "Between {from} and {to}, use the nearby {lines} stations instead.",
   "advice.nearbyLines": "Use the nearby {lines} stations instead.",
   "advice.forNearby": "For {you}, use {stations} instead, on the {lines}.",
@@ -112,6 +114,8 @@ export const PATTERNS = {
   "advice.shuttle": "Take the free shuttle bus.",
   "advice.shuttleAt": "Take the free shuttle bus from {corner}.",
   "transfer.at": "You can change between {trains} at {stations}.",
+  "transfer.turn": "At {stations}, you can switch between uptown and downtown {line} trains.",
+  "transfer.turnOmny": "At {stations}, you can switch between uptown and downtown {line} trains by going out and back in. With OMNY, that's free once you've hit the weekly fare cap.",
   "transfer.any": "You can change trains at {stations}.",
   "transfer.bus": "You can change between the trains and the shuttle bus at {stations}.",
 

@@ -496,7 +496,8 @@ function sentences(text: string): string[] {
 const SKIP = /out of service for replacement|read on for alternatives|^note that\b/i;
 const IF_ON = /^If you(?:'re| are)\s+(?:on|at|in)\s+(?:the\s+)?(?:on the\s+)?([^:]+?)(?:\s+level)?:\s*/i;
 const HEADING = /^((?:For|To access|To)\s[^:,]{1,60}|[A-Z][^:,]{2,40}):\s*/;
-const HEADING_COMMA = /^(For\s+(?:[A-Z0-9/]+|[^,]{1,60}?\bservice\b[^,]{0,40})|To exit(?: the station)?),\s*/;
+// "For B, D, F, M, use ramps", "For downtown A, C, or E, take": a list of lines is one heading, not "For B".
+const HEADING_COMMA = /^(For\s+(?:(?:uptown|downtown)\s+)?[A-Z0-9](?:(?:\/|,\s*(?:or\s+)?|\s+or\s+)[A-Z0-9](?![\w’']))*(?![\w’'])|For\s+[^,]{1,60}?\bservice\b[^,]{0,40}|To exit(?: the station)?),\s*/;
 const CLAUSES = /\s*;\s*|\.\s+|\s+then,?\s+|,?\s+and then\s+|,\s+and\s+(?=[a-z])|\s+and\s+(?=(?:take|use|proceed|transfer|exit|travel|follow|cross|board|go|head|walk|change)\b)/i;
 
 function startFrom(where: string): Start | null {
