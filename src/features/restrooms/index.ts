@@ -8,7 +8,7 @@ const restrooms: FeatureModule = {
   panel: { idPrefix: "restroom:" },
   chips: ["restrooms"],
   flags: ["restrooms"],
-  routes: ["/api/restrooms", "/api/restroom-answers"],
+  routes: ["/api/restrooms", "/api/restroom-answers", "/api/indoor-plan"],
 };
 
 export default restrooms;

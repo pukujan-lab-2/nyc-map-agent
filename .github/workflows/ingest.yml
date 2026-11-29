@@ -39,7 +39,7 @@ jobs:
           # shellcheck disable=SC2086 # space-separated ids are meant to split
           pnpm exec tsx scripts/ingest.ts $SOURCES
         env:
-          SOURCES: ${{ github.event_name == 'schedule' && 'restrooms place-toilets google-hours osm-toilets' || github.event.inputs.sources }}
+          SOURCES: ${{ github.event_name == 'schedule' && 'restrooms indoor-plans place-toilets google-hours osm-toilets' || github.event.inputs.sources }}
       # The nightly restroom run needs none of the rebuilds below.
       - if: always() && github.event_name != 'schedule'
         run: pnpm db:refresh

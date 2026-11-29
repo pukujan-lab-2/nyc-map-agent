@@ -902,6 +902,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/indoor-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One mall's or department store's indoor plan from OpenStreetMap (ODbL): rooms, corridors and areas by floor; 404 where OpenStreetMap has none (alias of /api/v1/indoor-plan)
+         * @deprecated
+         */
+        get: {
+            parameters: {
+                query: {
+                    building: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IndoorPlanResponse"];
+                    };
+                };
+                /** @description Invalid query */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Upstream (Octo / R2) error */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/live/{code}/state": {
         parameters: {
             query?: never;
@@ -4073,6 +4132,62 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/indoor-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One mall's or department store's indoor plan from OpenStreetMap (ODbL): rooms, corridors and areas by floor; 404 where OpenStreetMap has none */
+        get: {
+            parameters: {
+                query: {
+                    building: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["IndoorPlanResponse"];
+                    };
+                };
+                /** @description Invalid query */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Upstream (Octo / R2) error */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/live/{code}/state": {
         parameters: {
             query?: never;
@@ -6876,6 +6991,8 @@ export interface components {
         Floor: {
             /** @description Set only for a building with more than one floor */
             building: {
+                /** @example osm:way/246241924 */
+                id: string;
                 /** @description Every floor the building has, as OpenStreetMap levels */
                 levels: number[];
                 name: string | null;
@@ -6884,6 +7001,8 @@ export interface components {
                     number,
                     number
                 ][];
+                /** @description OpenStreetMap has an indoor plan for it: GET /api/v1/indoor-plan?building=<id> */
+                plan: boolean;
             } | null;
             /**
              * @description The named mall or department store it is inside
@@ -6897,6 +7016,36 @@ export interface components {
             /** @example the food court */
             near: string | null;
         } | null;
+        IndoorPlanResponse: {
+            building: {
+                id: string;
+                name: string | null;
+            };
+            features: {
+                geometry: {
+                    coordinates: [
+                        number,
+                        number
+                    ][][];
+                    /** @enum {string} */
+                    type: "Polygon";
+                };
+                properties: {
+                    /** @enum {string} */
+                    kind: "room" | "corridor" | "area";
+                    level: number;
+                    name: string | null;
+                    toilets: boolean;
+                };
+                /** @enum {string} */
+                type: "Feature";
+            }[];
+            fetchedAt: string | null;
+            /** @description The floors the plan covers, as OpenStreetMap levels (0 is the street floor) */
+            levels: number[];
+            /** @enum {string} */
+            type: "FeatureCollection";
+        };
         Json: {
             [key: string]: unknown;
         };
