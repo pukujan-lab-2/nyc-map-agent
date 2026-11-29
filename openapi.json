@@ -224,6 +224,9 @@
             ],
             "description": "When we last fetched the record from its source (ISO); over 30 days old reads as Hours may have changed"
           },
+          "floor": {
+            "$ref": "#/components/schemas/Floor"
+          },
           "open": {
             "$ref": "#/components/schemas/OpenState"
           }
@@ -245,8 +248,96 @@
           "osmUrl",
           "filledFromOsm",
           "fetchedAt",
+          "floor",
           "open"
         ]
+      },
+      "Floor": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "level": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "OpenStreetMap level: 0 is the street floor, 1 the floor above (US Level 2), -1 below"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "Level 2"
+          },
+          "inside": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The named mall or department store it is inside",
+            "example": "Macy's"
+          },
+          "near": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "the food court"
+          },
+          "building": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "levels": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "description": "Every floor the building has, as OpenStreetMap levels"
+              },
+              "outline": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "description": "Outer outline, lon/lat; the phone checks whether the rider is inside it"
+              }
+            },
+            "required": [
+              "name",
+              "levels",
+              "outline"
+            ],
+            "description": "Set only for a building with more than one floor"
+          }
+        },
+        "required": [
+          "level",
+          "label",
+          "inside",
+          "near",
+          "building"
+        ],
+        "description": "Its floor and what it is inside or near, from OpenStreetMap; null when unknown"
       },
       "OpenState": {
         "type": "object",
@@ -680,6 +771,59 @@
             ],
             "description": "When we last fetched it from OpenStreetMap (ISO)"
           },
+          "hoursSource": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "openstreetmap",
+              "google",
+              null
+            ],
+            "description": "Whose hours `open` was worked out from; null when neither has any"
+          },
+          "google": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "placeId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "hours": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Google's own weekday lines (\"Monday: 10:00 AM – 9:30 PM\"), one per line"
+              },
+              "fetchedAt": {
+                "type": "string",
+                "description": "When we asked Google (ISO); open now is hidden once this is over 7 days old"
+              }
+            },
+            "required": [
+              "placeId",
+              "hours",
+              "fetchedAt"
+            ],
+            "description": "Google Places hours, kept apart from OpenStreetMap's; null when Google was not asked or matched nothing"
+          },
+          "floor": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Floor"
+              },
+              {
+                "description": "Its floor and what it is inside or near (OpenStreetMap, or Google's located-in); null when unknown"
+              }
+            ]
+          },
           "open": {
             "$ref": "#/components/schemas/OpenState"
           }
@@ -702,6 +846,9 @@
           "brandWikidata",
           "checkDate",
           "fetchedAt",
+          "hoursSource",
+          "google",
+          "floor",
           "open"
         ]
       },

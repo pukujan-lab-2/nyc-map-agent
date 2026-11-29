@@ -722,8 +722,9 @@ export default function TransitLayer() {
     if (!map || !bounds || (!alertFocus && !walkMapRef.current) || followedRef.current) return;
     const wide = window.innerWidth >= 768;
     const pad = framePadding(map, lineSelRef.current ? (wide ? { top: 90, bottom: 120, left: 80, right: 460 } : { top: 90, bottom: 24, left: 30, right: 72 }) : wide ? { top: 90, bottom: 60, left: 440, right: 80 } : { top: 90, bottom: Math.round(window.innerHeight * 0.45), left: 30, right: 30 });
-    map.fitBounds(bounds, { padding: pad, maxZoom: 15.5, duration: 900, bearing: 0, pitch: 0 });
-  }, [map, noticeView, shuttleFc, alertFocus]);
+    // A step that looks close at one station flies there and back out (fitBounds flies unless told to ease); no motion when asked.
+    map.fitBounds(bounds, { padding: pad, maxZoom: 15.5, duration: reducedMotion ? 0 : 1100, bearing: 0, pitch: 0 });
+  }, [map, noticeView, shuttleFc, alertFocus, reducedMotion]);
   // The alert card owns the focus: once it leaves the panel (Back, Esc, another pick), clear it.
   const shownAlert = useRef<string | null>(null);
   useEffect(() => {

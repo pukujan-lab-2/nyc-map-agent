@@ -8,7 +8,7 @@ import OpeningHours from "opening_hours";
  *
  * Never a guess: missing hours, hours the parser cannot read, and data we
  * fetched more than {@link STALE_DAYS} days ago are all "unknown", which the
- * card shows as "Hours may have changed".
+ * card shows as "No hours listed" (missing) or "Hours may have changed".
  */
 const NYC_TZ = "America/New_York";
 /** Our copy is older than this: the hours may have changed since. */
@@ -107,17 +107,19 @@ export interface OpenStateOptions {
    * later seasonally"): closed then reads as unknown, never closed.
    */
   mayOpenLater?: boolean;
+  /** Older than this many days is stale; {@link STALE_DAYS} unless the source refreshes more often (Google: weekly). */
+  staleDays?: number;
 }
 
-/** No fetch date, or one more than {@link STALE_DAYS} days before `now`. */
-function isStale(fetchedAt: string | Date | null, now: Date): boolean {
+/** No fetch date, or one more than `days` ({@link STALE_DAYS}) days before `now`. */
+function isStale(fetchedAt: string | Date | null, now: Date, days = STALE_DAYS): boolean {
   const fetched = fetchedAt ? new Date(fetchedAt) : null;
-  return !fetched || Number.isNaN(fetched.getTime()) || now.getTime() - fetched.getTime() > STALE_DAYS * DAY_MS;
+  return !fetched || Number.isNaN(fetched.getTime()) || now.getTime() - fetched.getTime() > days * DAY_MS;
 }
 
 /** Open, closed or unknown at `now`, from an OSM `opening_hours` value. */
 export function openState(value: string | null, opts: OpenStateOptions): OpenState {
-  if (isStale(opts.fetchedAt, opts.now)) return UNKNOWN("stale");
+  if (isStale(opts.fetchedAt, opts.now, opts.staleDays)) return UNKNOWN("stale");
   if (!value?.trim()) return UNKNOWN("missing");
   const oh = parse(value.trim());
   if (!oh) return UNKNOWN("unclear");

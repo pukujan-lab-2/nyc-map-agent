@@ -1,5 +1,6 @@
 import type { BusinessKind } from "@/lib/map/restroomIcons";
 import type { OpenState } from "@/lib/openHours";
+import type { RestroomFloor } from "@/lib/restroomFloor";
 
 /**
  * The restroom pick (#249): the closest open restroom by walking time, public
@@ -25,6 +26,8 @@ export interface RestroomOption {
   website: string | null;
   /** Walking minutes from the rider (routed when the router answers, else estimated). */
   minutes: number;
+  /** Its floor and landmark, when OpenStreetMap (or Google's located-in) says; absent or null when unknown. */
+  floor?: RestroomFloor | null;
 }
 
 export const FREE_EXTRA_MIN = 5;
@@ -50,6 +53,19 @@ const RANK = { open: 0, unknown: 1, closed: 2 } as const;
 /** The full list: open ones first, then unknown, then closed, each nearest first. */
 export function listOrder(options: RestroomOption[]): RestroomOption[] {
   return [...options].sort((a, b) => RANK[a.open.status] - RANK[b.open.status] || byMinutes(a, b));
+}
+
+/**
+ * The line above the list when nothing nearby is known to be open. Unknown
+ * hours are not closed hours: "Nothing nearby is open now" only when every
+ * nearby restroom is known to be closed. Null when one is open.
+ */
+export function pickHeading(options: RestroomOption[]): string | null {
+  if (!options.length || options.some((o) => o.open.status === "open")) return null;
+  const closed = options.filter((o) => o.open.status === "closed").length;
+  if (closed === options.length) return "Nothing nearby is open now";
+  if (closed === 0) return "No hours for the nearest ones";
+  return "None nearby is known to be open";
 }
 
 /** A city walk is about 1.3 times the straight line, at 1.3 m/s. */

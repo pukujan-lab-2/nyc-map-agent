@@ -3,6 +3,7 @@ import { OSRM_FOOT_URL, type LngLat } from "@/lib/api/routing";
 import { businessKind } from "@/lib/map/restroomIcons";
 import { loadRestrooms, metresBetween } from "./layers";
 import { stateAt, type OpenState } from "@/lib/openHours";
+import { floorProp } from "@/lib/restroomFloor";
 import { estimateMinutes, type RestroomOption } from "./pick";
 
 /**
@@ -65,6 +66,7 @@ function toOption(f: GeoJSON.Feature, business: boolean, here: LngLat, now: Date
     phone: s(p, "phone"),
     website: s(p, "website"),
     minutes: estimateMinutes(metresBetween([here.lon, here.lat], at)),
+    floor: floorProp(p.floor),
   };
 }
 

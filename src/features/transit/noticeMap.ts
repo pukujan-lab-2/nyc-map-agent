@@ -316,12 +316,15 @@ export function noticeMapFeatures(
     labels.push(pt(p, { id, label: line ? `${nameOf(id)} (${line})` : nameOf(id), skip: skipIds.has(id), change: (map.change ?? []).some((c) => c.at === id) }));
   }
 
-  const xs = all.map((p) => p[0]), ys = all.map((p) => p[1]);
+  // A step that looks close at a station frames that station alone; everything else it draws stays drawn.
+  const close = (map.focus ?? []).flatMap((id) => { const p = at(id); return p ? [p] : []; });
+  const frame = close.length ? close : all;
+  const xs = frame.map((p) => p[0]), ys = frame.map((p) => p[1]);
   return {
     stations: fc(stations), labels: fc(labels), tracks: fc(tracks), trackStops: fc(trackStops), signposts: fc(signposts),
     closed: fc(closed), train: fc(train), changes: fc(changes), buses: fc(buses), busStops: fc(busStops), walks: fc(walks),
     entrances: fc(entrances), bullets: [...new Set(train.map((t) => String(t.properties.line)))],
-    bounds: all.length ? [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]] : null,
+    bounds: frame.length ? [[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]] : null,
   };
 }
 

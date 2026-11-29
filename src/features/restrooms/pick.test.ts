@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accessLine, listOrder, pickable, pickRestroom, type RestroomOption } from "./pick";
+import { accessLine, listOrder, pickable, pickHeading, pickRestroom, type RestroomOption } from "./pick";
 import { clockLabel, hoursLabel, stateAt, type OpenState } from "@/lib/openHours";
 
 const OPEN: OpenState = { status: "open", until: null, opensAt: null, reason: null };
@@ -44,11 +44,19 @@ describe("listOrder", () => {
 describe("labels", () => {
   const now = new Date("2026-11-28T18:00:00Z"); // 1 PM in New York
   it("says when it closes or opens, in New York time", () => {
-    expect(hoursLabel({ ...OPEN, until: "2026-11-29T00:00:00Z" }, now)).toBe("Open until 7 PM");
-    expect(hoursLabel({ ...OPEN, until: "2026-11-28T23:30:00Z" }, now)).toBe("Open until 6:30 PM");
-    expect(hoursLabel(OPEN, now)).toBe("Open 24 hours");
-    expect(hoursLabel(CLOSED, now)).toBe("Closed · opens Sun 8 AM");
-    expect(hoursLabel(UNKNOWN, now)).toBe("Hours may have changed");
+    expect(hoursLabel({ ...OPEN, until: "2026-11-29T02:00:00Z" }, now)).toBe("Open now · until 9 PM");
+    expect(hoursLabel({ ...OPEN, until: "2026-11-28T23:30:00Z" }, now)).toBe("Open now · until 6:30 PM");
+    expect(hoursLabel(OPEN, now)).toBe("Open now · 24 hours");
+    expect(hoursLabel({ ...CLOSED, opensAt: "2026-11-29T15:00:00Z" }, now)).toBe("Closed · opens Sun 10 AM");
+    expect(hoursLabel({ ...CLOSED, opensAt: "2026-11-28T20:00:00Z" }, now)).toBe("Closed · opens 3 PM");
+    expect(hoursLabel({ ...CLOSED, opensAt: null }, now)).toBe("Closed");
+    expect(clockLabel("2026-11-28T13:00:00Z", now)).toBe("8 AM");
+  });
+  // Owner at Queens Center, 2026-11-28: four places with no hours were headed "Nothing nearby is open now".
+  it("never calls unknown hours closed", () => {
+    expect(hoursLabel(UNKNOWN, now)).toBe("No hours listed");
+    expect(hoursLabel({ ...UNKNOWN, reason: "stale" }, now)).toBe("Hours may have changed");
+    expect(hoursLabel({ ...UNKNOWN, reason: "unclear" }, now)).toBe("Hours may have changed");
     expect(clockLabel("2026-11-28T13:00:00Z", now)).toBe("8 AM");
   });
   it("a cached open state past its closing time reads as closed", () => {
@@ -60,5 +68,22 @@ describe("labels", () => {
     expect(accessLine(r("cafe", 1, { business: true }))).toBe("May be customers only");
     expect(accessLine(r("park", 1))).toBe("Public · free");
     expect(accessLine(r("paid", 1, { fee: true }))).toBe("Public · fee");
+  });
+});
+
+describe("pickHeading", () => {
+  it("says nothing when one nearby is open", () => {
+    expect(pickHeading([r("park", 3), r("shut", 1, { open: CLOSED })])).toBeNull();
+    expect(pickHeading([])).toBeNull();
+  });
+  it("says nothing is open only when every nearby one is known closed", () => {
+    expect(pickHeading([r("a", 1, { open: CLOSED }), r("b", 4, { open: CLOSED })])).toBe("Nothing nearby is open now");
+  });
+  it("says there are no hours when none are known (Queens Center)", () => {
+    const mall = ["Queens Center", "JCPenney", "Macy's"].map((n, i) => r(n, i + 2, { business: true, kind: "shop", open: UNKNOWN }));
+    expect(pickHeading([...mall, r("Newtown Playground", 7, { open: { ...UNKNOWN, reason: "unclear" } })])).toBe("No hours for the nearest ones");
+  });
+  it("says none is known to be open when some are closed and the rest unknown", () => {
+    expect(pickHeading([r("a", 1, { open: CLOSED }), r("b", 4, { open: UNKNOWN })])).toBe("None nearby is known to be open");
   });
 });

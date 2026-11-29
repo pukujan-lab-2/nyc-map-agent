@@ -1,5 +1,10 @@
 name: nightly-ingest
 on:
+  # Restroom data every night (09:20 UTC, 4:20 or 5:20 in New York), so hours
+  # never go stale: OpenStreetMap's are hidden past 30 days, Google's past 7
+  # (#249). The other sources still run on demand only.
+  schedule:
+    - cron: "20 9 * * *"
   workflow_dispatch:
     inputs:
       sources:
@@ -20,6 +25,8 @@ jobs:
       SOCRATA_KEY_ID: ${{ secrets.SOCRATA_KEY_ID }}
       SOCRATA_KEY_SECRET: ${{ secrets.SOCRATA_KEY_SECRET }}
       SOCRATA_APP_TOKEN: ${{ secrets.SOCRATA_APP_TOKEN }}
+      # Google Places, for business restroom hours OpenStreetMap lacks; the google-hours source skips without it.
+      GOOGLE_PLACES_KEY: ${{ secrets.GOOGLE_PLACES_KEY }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
@@ -32,14 +39,15 @@ jobs:
           # shellcheck disable=SC2086 # space-separated ids are meant to split
           pnpm exec tsx scripts/ingest.ts $SOURCES
         env:
-          SOURCES: ${{ github.event.inputs.sources }}
-      - if: always()
+          SOURCES: ${{ github.event_name == 'schedule' && 'restrooms place-toilets google-hours osm-toilets' || github.event.inputs.sources }}
+      # The nightly restroom run needs none of the rebuilds below.
+      - if: always() && github.event_name != 'schedule'
         run: pnpm db:refresh
       # Boundaries change rarely; reloading is cheap and keeps /api/areas current.
-      - if: always()
+      - if: always() && github.event_name != 'schedule'
         run: pnpm load:areas
       # Precomputed browser rollups for /api/aggregate (octo backend).
-      - if: always()
+      - if: always() && github.event_name != 'schedule'
         run: pnpm build:aggregates
       - name: Clean workspace (persistent runner)
         if: always()

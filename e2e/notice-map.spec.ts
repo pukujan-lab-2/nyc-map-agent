@@ -25,7 +25,7 @@ async function openNotice(page: Page, line: string, notice: string, title: RegEx
   const card = sheet.locator("[data-notice]", { hasText: title }).first();
   await card.scrollIntoViewIfNeeded();
   await card.click();
-  await expect(sheet.getByTestId("notice-walk")).toBeVisible({ timeout: slow(10_000) });
+  await expect(page.getByTestId("notice-sheet").getByTestId("notice-walk")).toBeVisible({ timeout: slow(10_000) });
 }
 
 /** What the notice layers drew, read from the map's own sources. */

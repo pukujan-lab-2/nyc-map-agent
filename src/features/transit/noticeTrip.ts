@@ -66,6 +66,9 @@ export function noticeTrip(steps: NoticeTripStep[], sys: StaticSystem, opts: Not
   };
   const walk = (from: Pos, to: Pos, label: string): WalkLeg => ({ kind: "walk", label, coords: [from, to], durationS: metres(from, to) / WALK_MPS, distanceM: metres(from, to), turns: [] });
 
+  // A shuttle runs in place of the line, and the notice has its own guide for it (the bus corners and the shuttle's
+  // route on the map), so it stays in the notice's view.
+  if (steps.some((s) => s.map.bus?.some((b) => b.shuttle))) return null;
   const first = steps.flatMap((s) => s.map.stations).find((id) => at(id));
   if (!first) return null;
   let here: Here = opts.start ? { kind: "street", at: opts.start.at } : { kind: "station", id: first };

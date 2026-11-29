@@ -67,4 +67,8 @@ describe("an alternative that stays on the line", () => {
     ];
     expect(noticeTrip(steps, sys)).toBeNull();
   });
+  it("gives no trip for a shuttle bus, which runs in place of the line and has the notice's own guide", () => {
+    const steps = [{ text: "Take the free shuttle bus from 7 Avenue at 42 Street.", map: { stations: ["127", "128"], lines: ["2"], bus: [{ route: "shuttle", shuttle: true, stops: [{ station: "127", corner: "7 Avenue at 42 Street" }, { station: "128", corner: "7 Avenue at 34 Street" }] }] } }];
+    expect(noticeTrip(steps, sys)).toBeNull();
+  });
 });

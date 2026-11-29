@@ -1,5 +1,6 @@
 import { octoQuery } from "../../../api/_lib/octo";
 import { fail, json } from "../../../api/_lib/http";
+import type { Floor } from "../../lib/indoorFloor";
 import { openState } from "../../lib/openingHours";
 import type { PlaceToiletsResponse } from "./schema";
 
@@ -9,7 +10,13 @@ import type { PlaceToiletsResponse } from "./schema";
  * City-wide; about a thousand points, so the client filters by zoom. Each
  * place says whether it is open now, read in New York time at request time,
  * so the response is cached for five minutes only.
+ *
+ * Hours come from OpenStreetMap when it has them; otherwise from Google
+ * Places (core.place_toilet_google, refreshed weekly), which counts as stale
+ * after {@link GOOGLE_STALE_DAYS} days so an old copy never says open now.
  */
+const GOOGLE_STALE_DAYS = 7;
+
 interface Row {
   id: string;
   name: string;
@@ -29,6 +36,31 @@ interface Row {
   brand_wikidata: string | null;
   check_date: string | null;
   refreshed_at: string | Date | null;
+  google_place_id: string | null;
+  google_hours: string | null;
+  google_text: string | null;
+  google_fetched_at: string | Date | null;
+  google_located_in: string | null;
+  floor: Floor | string | null;
+}
+
+/**
+ * OpenStreetMap's floor for the place; where OpenStreetMap does not say what
+ * it is inside, Google's "located in" (a mall) fills that one field.
+ */
+export function placeFloor(r: Pick<Row, "floor" | "google_located_in">): Floor | null {
+  let osm: Floor | null = null;
+  if (r.floor && typeof r.floor === "object") osm = r.floor;
+  else if (typeof r.floor === "string") {
+    try {
+      osm = JSON.parse(r.floor) as Floor;
+    } catch {
+      osm = null;
+    }
+  }
+  const google = r.google_located_in?.trim() || null;
+  if (osm) return osm.inside || !google ? osm : { ...osm, inside: google };
+  return google ? { level: null, label: null, inside: google, near: null, building: null } : null;
 }
 
 const iso = (v: string | Date | null): string | null => {
@@ -37,12 +69,24 @@ const iso = (v: string | Date | null): string | null => {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 };
 
+/** Open now from OpenStreetMap's hours, else Google's, and which one it was. */
+export function placeOpen(r: Pick<Row, "opening_hours" | "refreshed_at" | "google_hours" | "google_fetched_at">, now: Date) {
+  const osm = r.opening_hours?.trim() ? r.opening_hours : null;
+  if (osm) return { hoursSource: "openstreetmap" as const, open: openState(osm, { now, fetchedAt: iso(r.refreshed_at) }) };
+  const google = iso(r.google_fetched_at);
+  if (r.google_hours && google) return { hoursSource: "google" as const, open: openState(r.google_hours, { now, fetchedAt: google, staleDays: GOOGLE_STALE_DAYS }) };
+  return { hoursSource: null, open: openState(null, { now, fetchedAt: iso(r.refreshed_at) }) };
+}
+
 export async function GET(): Promise<Response> {
   try {
     const { rows } = await octoQuery<Row>(
-      `SELECT id, name, kind, access, access_tagged, wheelchair, changing_table, fee, lon, lat, url,
-              opening_hours, phone, website, address, brand_wikidata, check_date, refreshed_at
-       FROM core.place_toilets ORDER BY id`,
+      `SELECT p.id, p.name, p.kind, p.access, p.access_tagged, p.wheelchair, p.changing_table, p.fee, p.lon, p.lat, p.url,
+              p.opening_hours, p.phone, p.website, p.address, p.brand_wikidata, p.check_date, p.refreshed_at, p.floor,
+              g.place_id AS google_place_id, g.opening_hours AS google_hours, g.weekday_text AS google_text, g.fetched_at AS google_fetched_at,
+              g.located_in AS google_located_in
+       FROM core.place_toilets p LEFT JOIN core.place_toilet_google g ON g.id = p.id
+       ORDER BY p.id`,
       [],
       { rowLimit: 10000 },
     );
@@ -51,6 +95,8 @@ export async function GET(): Promise<Response> {
       type: "FeatureCollection",
       features: rows.map((r) => {
         const fetchedAt = iso(r.refreshed_at);
+        const googleAt = iso(r.google_fetched_at);
+        const { hoursSource, open } = placeOpen(r, now);
         return {
           type: "Feature" as const,
           id: r.id,
@@ -73,7 +119,10 @@ export async function GET(): Promise<Response> {
             brandWikidata: r.brand_wikidata ?? null,
             checkDate: r.check_date ?? null,
             fetchedAt,
-            open: openState(r.opening_hours ?? null, { now, fetchedAt }),
+            hoursSource,
+            google: googleAt && r.google_place_id ? { placeId: r.google_place_id, hours: r.google_text ?? null, fetchedAt: googleAt } : null,
+            floor: placeFloor(r),
+            open,
           },
         };
       }),

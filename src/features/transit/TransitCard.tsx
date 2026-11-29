@@ -61,7 +61,7 @@ function SkipWalk({ alert, route, stationId, auto }: { alert: TransitAlert | und
   return (
     <div data-testid="skip-walk" className="mt-1 rounded-[14px] bg-[#0f172a]">
       <Suspense fallback={null}>
-        <NoticeDiagram alert={alert} sys={sys} route={lineOf(route)} color={sys?.routes[route]?.color ?? "#808183"} auto={auto} stop={stationId} />
+        <NoticeDiagram alert={alert} sys={sys} route={lineOf(route)} auto={auto} stop={stationId} />
       </Suspense>
     </div>
   );

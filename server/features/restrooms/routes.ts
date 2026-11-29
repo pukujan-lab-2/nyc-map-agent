@@ -1,6 +1,7 @@
 import { octoQuery } from "../../../api/_lib/octo";
 import { fail, json } from "../../../api/_lib/http";
 import { mergeRestrooms, type CityRestroom } from "./merge";
+import type { Floor } from "../../lib/indoorFloor";
 import type { OsmToilet } from "./osm";
 
 /**
@@ -20,12 +21,22 @@ const iso = (v: unknown): string | null => {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 };
 const text = (v: unknown): string | null => (typeof v === "string" && v ? v : null);
+/** A jsonb column comes back parsed, or as its text. */
+const jsonb = <T>(v: unknown): T | null => {
+  if (v && typeof v === "object") return v as T;
+  if (typeof v !== "string" || !v) return null;
+  try {
+    return JSON.parse(v) as T;
+  } catch {
+    return null;
+  }
+};
 const bool = (v: unknown): boolean | null => (typeof v === "boolean" ? v : v === "true" || v === "t" ? true : v === "false" || v === "f" ? false : null);
 
 async function readOsm(): Promise<OsmToilet[]> {
   try {
-    const { rows } = await octoQuery<Raw<OsmToilet> & { opening_hours: unknown; changing_table: unknown; edited_at: unknown; refreshed_at: unknown }>(
-      "SELECT id, name, access, fee, wheelchair, opening_hours, changing_table, unisex, operator, url, edited_at, refreshed_at, lon, lat FROM core.osm_toilets ORDER BY id",
+    const { rows } = await octoQuery<Raw<OsmToilet> & { opening_hours: unknown; changing_table: unknown; edited_at: unknown; refreshed_at: unknown; floor: unknown }>(
+      "SELECT id, name, access, fee, wheelchair, opening_hours, changing_table, unisex, operator, url, edited_at, refreshed_at, lon, lat, floor FROM core.osm_toilets ORDER BY id",
       [],
       { rowLimit: 10000 },
     );
@@ -44,6 +55,7 @@ async function readOsm(): Promise<OsmToilet[]> {
       fetchedAt: iso(r.refreshed_at),
       lon: Number(r.lon),
       lat: Number(r.lat),
+      floor: jsonb<Floor>(r.floor),
     }));
   } catch (err) {
     console.error(`restrooms: OSM toilets unavailable, serving the city list alone (${err instanceof Error ? err.message : String(err)})`);
