@@ -78,6 +78,29 @@ Blocked/uncertain:
 Next:
 - Finish the e2e run at four sizes, the unit suite and size, then open the pull request with auto-merge.
 
+### 2026-11-29 17:05:45 UTC — agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686","blocked":[],"changed":[".size-limit.json"],"completed":["Pull request 323 is open: an outage walk stays where it is when a live train update rebuilds the line panel's notices."],"decisions":["no new decisions"],"evidence":["Locally the 15 outage e2e cases pass at every size, the unit suite passes (2655 tests), type checks pass and the size check passes at the measured 15.53 kB."],"evidence_class":"observed","next_action":"Let 323 merge when CI passes.","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0123","timestamp":"2026-11-29T17:05:45Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"d767949bf2b010bb053972b3605cec253231d8b32517515fa4411943821d7e96","request_id":"8be1cb9fcd094456b58bbe47949e20e5","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0123"} -->
+
+Completed:
+- Pull request 323 is open: an outage walk stays where it is when a live train update rebuilds the line panel's notices.
+
+Evidence:
+- Locally the 15 outage e2e cases pass at every size, the unit suite passes (2655 tests), type checks pass and the size check passes at the measured 15.53 kB.
+
+Decisions:
+- no new decisions
+
+Changed:
+- .size-limit.json
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let 323 merge when CI passes.
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
