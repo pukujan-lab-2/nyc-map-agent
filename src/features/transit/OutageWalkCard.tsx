@@ -34,7 +34,12 @@ function startOf(steps: OutageStep[]): NoticeTripOpts["start"] {
  * detours), or for an escalator "Going in or coming out?". Each chip plays only its own way while the map flies to
  * each part of it. The MTA's own words sit behind (i).
  */
-export default function OutageWalkCard({ outages, sys, auto }: { outages: Outage[]; sys: StaticSystem | undefined; auto: boolean }) {
+export default function OutageWalkCard({ outages: given, sys, auto }: { outages: Outage[]; sys: StaticSystem | undefined; auto: boolean }) {
+  // The line panel builds its notices again on every live train update, so `given` is a new array every few
+  // seconds. A new plan makes the player start over ("Do you need an elevator?" again, mid-detour: 231 St, owner
+  // 2026-11-29), so the walk is rebuilt only when what the MTA says about these outages changes.
+  const key = given.map((o) => [o.id, o.serving, o.alternative, o.from ?? "", o.to ?? "", o.back].join("\u0001")).join("\u0002");
+  const outages = useMemo(() => given, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   const walk = useMemo(() => (sys ? outageWalk(outages, sys) : null), [outages, sys]);
   const plan = useMemo<AskPlan<OutageStep> | null>(() => (walk ? { overview: walk.overview, sides: walk.ask ? sidesOf(walk.ask) : [] } : null), [walk]);
   const onStep = useCallback((s: OutageStep | null) => {
