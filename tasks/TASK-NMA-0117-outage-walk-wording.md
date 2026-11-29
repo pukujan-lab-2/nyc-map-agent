@@ -171,6 +171,29 @@ Blocked/uncertain:
 Next:
 - Let 321 merge when CI passes.
 
+### 2026-11-29 07:24:14 UTC — agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686","blocked":[],"changed":["outageWalk.ts, outageWalk.test.ts"],"completed":["No outage walk sentence speaks of our data any more; each says plainly what is not listed or not on the map."],"decisions":["no new decisions"],"evidence":["78 tests in the touched files pass, including a check over all 28 live-feed stations that no line says our data; lint passes."],"evidence_class":"observed","next_action":"Let 321 merge when CI passes.","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0117","timestamp":"2026-11-29T07:24:14Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"ff124069bbab4d255182dedbaa12efbb90825f513deaf979d7ec2f7b03be49e7","request_id":"7de76129ddcd4da2b3162c51fff749bc","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0117"} -->
+
+Completed:
+- No outage walk sentence speaks of our data any more; each says plainly what is not listed or not on the map.
+
+Evidence:
+- 78 tests in the touched files pass, including a check over all 28 live-feed stations that no line says our data; lint passes.
+
+Decisions:
+- no new decisions
+
+Changed:
+- outageWalk.ts, outageWalk.test.ts
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let 321 merge when CI passes.
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
