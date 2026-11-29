@@ -185,3 +185,64 @@ describe("escalator outages", () => {
     }
   });
 });
+
+// Every elevator and escalator out on 2026-11-29 (outageWalk.live.fixtures.json, the MTA's live feed that day): the
+// rules must hold for all of them, not only for 161 St and 125 St.
+const live = JSON.parse(readFileSync(new URL("./outageWalk.live.fixtures.json", import.meta.url), "utf8")) as { current: Array<Record<string, string>>; equipment: Array<Record<string, string>> };
+const SUN = Date.UTC(2026, 10, 29, 17) / 1000;
+const liveGroups = outageGroups(slimOutages(live.current, live.equipment));
+const liveWalk = (station: string) => outageWalk(liveGroups.find((g) => g[0].station === station)!, sys, SUN)!;
+const stepFree = (station: string) => liveWalk(station).ask!.choices.find((c) => c.key === "step-free")!;
+const allSteps = (w: NonNullable<ReturnType<typeof outageWalk>>) => {
+  const out = [...w.overview];
+  const visit = (a: NonNullable<typeof w.ask>) => { out.push(a.say); for (const c of a.choices) { out.push(...(c.steps ?? [])); if (c.ask) visit(c.ask); } };
+  if (w.ask) visit(w.ask);
+  return out;
+};
+
+describe("every outage in the live feed of 2026-11-29", () => {
+  it("is 35 outages at 28 stations: 18 with an elevator out, 10 with escalators only", () => {
+    expect(liveGroups).toHaveLength(28);
+    expect(liveGroups.filter((g) => g.some((o) => o.equipment === "Elevator"))).toHaveLength(18);
+  });
+
+  it("labels every step-free detour by where it starts and where it goes, unless the MTA names neither", () => {
+    const labels = liveGroups.flatMap((g) => outageWalk(g, sys, SUN)!.ask?.choices.find((c) => c.key === "step-free")?.ask?.choices.map((c) => c.label) ?? []);
+    expect(labels.length).toBeGreaterThan(30);
+    for (const l of labels) expect(l).toMatch(/^From the .+ to .+$|^Another way$/);
+    // Only 34 St-Hudson Yards' "Use an adjacent elevator" names neither.
+    expect(labels.filter((l) => l === "Another way")).toHaveLength(1);
+  });
+
+  it("labels detours with no MTA goal by the elevator's other end", () => {
+    expect(stepFree("Gun Hill Rd").ask!.choices.map((c) => c.label)).toEqual(["From the street to the Manhattan-bound platform", "From the platform to the street"]);
+    expect(stepFree("Jamaica Center-Parsons/Archer").ask!.choices.map((c) => c.label)).toEqual(["From the street to the trains", "From the mezzanine to the street"]);
+    expect(stepFree("42St/Port Authority-Bus Terminal").ask!.choices.map((c) => c.label)).toEqual(["From the landing to the mezzanine", "From the mezzanine to the intermediate landing"]);
+  });
+
+  it("keeps one elevator's detours from different places apart (Court Sq)", () => {
+    expect(stepFree("Court Sq").ask!.choices.map((c) => c.label)).toEqual(["From the mezzanine to the Flushing-bound 7 platform", "From the platform to the mezzanine", "From the mezzanine to the 7"]);
+  });
+
+  it("finds stations the MTA spells another way, and the outage's own station among two of one name", () => {
+    const said = liveGroups.flatMap((g) => allSteps(outageWalk(g, sys, SUN)!).map((s) => s.text)).join("\n");
+    // "Forest Hills 71 Av", "Eastchester Dyre Av", "Bedford Pk Blvd", and Gun Hill Rd back at the outage.
+    expect(said).not.toMatch(/not a subway station in our data/);
+    expect(said).not.toMatch(/more than one Gun Hill/);
+    expect(said).not.toMatch(/\ba n\b|42St/);
+  });
+
+  it("asks every escalator to or from the street going in or coming out, and says the stairs for one inside", () => {
+    const esc = liveGroups.filter((g) => g.every((o) => o.equipment === "Escalator")).map((g) => outageWalk(g, sys, SUN)!);
+    expect(esc).toHaveLength(10);
+    expect(esc.filter((w) => w.ask?.say.text === "Going in or coming out?")).toHaveLength(7);
+    expect(esc.filter((w) => !w.ask).map((w) => w.overview.at(-1)!.text.split(".")[0])).toEqual(["Use the stairs instead", "Use the stairs instead", "Use the stairs instead"]);
+    // Grand Central's escalator up to 42 Street names no corner, and is still a way out to the street.
+    expect(liveWalk("Grand Central-42 St").overview[0].text).toBe("The escalator from the main mezzanine up to 42 Street (between Park Avenue and Lexington Avenue) at Grand Central-42 Street is out. It should be back Monday about 1:33 AM.");
+  });
+
+  it("falls back in words where our data or the MTA has nothing", () => {
+    expect(stepFree("Hoyt-Schermerhorn").steps!.map((s) => s.text)).toEqual(["The MTA gives no step-free way around it."]);
+    expect(liveWalk("Smith-9 Sts").ask!.choices.map((c) => c.steps!.map((s) => s.text))).toEqual([["Our data has no other way in at this station."], ["Our data has no other way out at this station."]]);
+  });
+});

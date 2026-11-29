@@ -65,7 +65,7 @@ const or = (list: string[], word = "or") => (list.length < 2 ? list.join("") : `
 const and = (list: string[]) => or(list, "and");
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** Lower-case a sentence's first word for the middle of another, never a name ("Woodlawn-bound"). */
-const lower = (s: string) => (/^(?:Take|Walk|Leave|Use|See|Contact|Change|Exit|Get|Cross|Follow|Enter|Go|Ride|Travel|Proceed|Head|Show|From)\b/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
+const lower = (s: string) => (/^(?:Take|Walk|Leave|Use|See|Contact|Change|Exit|Get|Cross|Follow|Enter|Go|Ride|Travel|Proceed|Head|Show|From|To|If|Ask)\b/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
 /** "an M7", "an uptown A", "a Mott Haven-bound Bx1": a letter said on its own takes "an" when it sounds like one. */
 const a = (word: string) => (/^[aeiou]/i.test(word) || /^(?:[AEFHILMNORSX](?![a-z])|8|11|18(?!\d))/.test(word) ? "an" : "a");
 /** The MTA's "Ave" as the prototype writes it: "161 St and River Av". */
@@ -88,8 +88,16 @@ function backWhen(to: number | undefined, nowS: number): string {
 }
 
 /** One level of the station, in a few words: "B/D mezzanine" is the B and D level; the 4 platforms both ways. */
+/** One end of an elevator or escalator that is the street: a corner, "Street (…)", or street names with no level. */
+const LEVEL = /mezzanine|platform|landing|concourse|level|bridge|passageway|control area/i;
+function isStreetEnd(p: string): boolean {
+  return Boolean(mtaCorner(p)) || /^\s*street\b/i.test(p) || (!LEVEL.test(p) && /\b(?:St|Ave?|Av|Blvd|Plaza|Sq|Pl|Rd)\b/.test(p));
+}
+
 function levelWords(part: string): string {
-  const t = part.replace(/\s+for\s+.*$/i, "").replace(/\.$/, "").trim();
+  // "42 St (between Park Ave & Lexington Ave)" is the street, said as it is; "mezzanine (Sutphin Blvd & Archer Ave)" is the mezzanine.
+  if (isStreetEnd(part) && !mtaCorner(part)) return street(part.replace(/\.$/, "").replace(/\s*&\s*/g, " and "));
+  const t = part.replace(/\s+for\s+.*$/i, "").replace(/\s*\([^)]*\)/g, "").replace(/\.$/, "").trim();
   const lines = [...new Set(t.match(/(?<![\w-])(?:[1-7]|[B-GJLMNQRWZ]|A(?=\/|\s+platform|\s+mezzanine))(?![\w-])/g) ?? [])];
   // "Woodlawn-bound", "Jamaica 179 St-bound", "uptown".
   const ways = part.match(/(?:[A-Z0-9][\w.]*\s+){0,3}[\w-]+-bound\b|\b(?:uptown|downtown)\b/g) ?? [];
@@ -143,8 +151,28 @@ function destOf(j: Journey): string | null {
   if (/^manhattan/i.test(g) || /reduced.fare/i.test(g)) return "Manhattan";
   const lines = g.replace(/\b[\w-]+-bound\b/gi, "").match(/(?<![\w-])(?:[1-7]|[A-GJLMNQRWZ])(?![\w-])/g);
   if (lines?.length) return `the ${or([...new Set(lines)])}`;
+  // "uptown and Queens-bound" names trains, not a place.
+  if (/-bound\b|\b(?:uptown|downtown)\b/i.test(g)) return `the ${g.replace(/^the\s+/i, "")} trains`;
   if (g) return g.replace(/^the\s+/i, "");
   return null;
+}
+
+/**
+ * Where a detour the MTA heads only "If you are on the street" goes: the elevator's other end. A street elevator
+ * takes the street to the trains (or the one platform it serves); from below, it is the way to the street.
+ */
+function otherEnd(o: Outage, start: Journey["start"]): string | null {
+  const [a, b] = o.serving.replace(/\.$/, "").split(/\s+to\s+/i);
+  if (!start || !b) return null;
+  const word = (p: string) => (isStreetEnd(p) ? "the street" : levelWords(p));
+  const ends = [word(a), word(b)];
+  if (start === "street") {
+    const below = ends.find((e) => e !== "the street");
+    return !below || !/platform/.test(below) ? "the trains" : below;
+  }
+  if (ends.includes("the street")) return "the street";
+  const here = start === "train" ? "platform" : start;
+  return ends.find((e) => !e.includes(here)) ?? null;
 }
 /** Where a detour starts, for its chip: "the street", "the 4" (riding in on it), "the platform". */
 function fromOf(j: Journey): string {
@@ -152,9 +180,9 @@ function fromOf(j: Journey): string {
     const ride = j.legs.find((l): l is Extract<Leg, { kind: "ride" }> => l.kind === "ride" && l.lines.length > 0);
     return ride ? `the ${lineWords(ride.lines)}` : "the train";
   }
-  return j.start === "platform" ? "the platform" : j.start === "mezzanine" ? "the mezzanine" : "the street";
+  return j.start === "platform" ? "the platform" : j.start === "mezzanine" ? "the mezzanine" : j.start === "landing" ? "the landing" : "the street";
 }
-const START: Record<string, string> = { street: "From the street", train: "On the train", platform: "From the platform", mezzanine: "From the mezzanine" };
+const START: Record<string, string> = { street: "From the street", train: "On the train", platform: "From the platform", mezzanine: "From the mezzanine", landing: "From the landing" };
 
 /** Rail at a Reduced-Fare discount (Metro-North, the LIRR): a ride on no subway line. */
 const rail = (j: Journey) => j.legs.some((l) => l.kind === "ride" && !l.lines.length);
@@ -306,10 +334,11 @@ function journeySteps(j: Journey, own: string | null, streetOut: boolean, dest: 
     if (first) {
       const line = firstLines.length ? lineWords(firstLines) : "";
       const from = j.start === "train" ? (dest === "the street" && line ? `the ${line} platform` : line ? `${a(line)} ${line} train` : "the train")
-        : j.start === "platform" ? "the platform" : j.start === "mezzanine" ? "the mezzanine" : "the street";
+        : j.start === "platform" ? "the platform" : j.start === "mezzanine" ? "the mezzanine" : j.start === "landing" ? "the landing" : "the street";
       const why = j.start === "street" && streetOut ? " the street elevator is out, so you can't get down to the trains here." : "";
       const railWay = rail(j) && fare ? " With a Reduced-Fare card, Metro-North is a step-free way instead." : "";
-      const head = dest === "Manhattan" ? `Heading to Manhattan from ${from}:` : dest ? `Step-free from ${from} to ${dest}:` : `Step-free from ${from}:`;
+      // A detour the MTA gives without saying where it starts ("Use an adjacent elevator") claims no start.
+      const head = !j.start ? (dest ? `Step-free to ${dest}:` : "Step-free:") : dest === "Manhattan" ? `Heading to Manhattan from ${from}:` : dest ? `Step-free from ${from} to ${dest}:` : `Step-free from ${from}:`;
       text = `${head}${why}${railWay} ${why || railWay ? cap(text) : lower(text)}`;
     } else text = cap(text);
     out.push({ text: /[.!?]$/.test(text) ? text : `${text}.`, map: { ...map, stations: [...new Set(map.stations)], lines: [...new Set(map.lines)] }, ...(entrance ? { entrance } : {}), ...(trip.length ? { legs: trip } : {}) });
@@ -318,7 +347,8 @@ function journeySteps(j: Journey, own: string | null, streetOut: boolean, dest: 
 }
 
 /** Names and streets in full, as the notice walks write them ("161 Street-Yankee Stadium", "River Avenue"). */
-const toStep = (s: Step): OutageStep => ({ text: formatStationName(s.text), say: spoken(formatStationName(s.text)), map: s.map, ...(s.entrance ? { entrance: s.entrance } : {}), ...(s.legs ? { legs: s.legs } : {}) });
+const full = (t: string) => formatStationName(t.replace(/\b(\d+)(St|Av|Ave)\b/g, "$1 $2")); // "42St/Port Authority" too
+const toStep = (s: Step): OutageStep => ({ text: full(s.text), say: spoken(full(s.text)), map: s.map, ...(s.entrance ? { entrance: s.entrance } : {}), ...(s.legs ? { legs: s.legs } : {}) });
 const merge = (maps: StepMap[]): StepMap => ({
   stations: [...new Set(maps.flatMap((m) => m.stations))],
   lines: [...new Set(maps.flatMap((m) => m.lines))],
@@ -334,6 +364,9 @@ function escalatorWords(o: Outage): string {
     // Which end is the street: "125 St & Broadway (SW corner) to mezzanine" or "4/5/6 mezzanine to 14 St & 4th Ave (NE corner)".
     return mtaCorner(from ?? "") ? `from ${at} to ${levelWords(to ?? "the station")}` : `from ${levelWords(from)} up to ${at}`;
   }
+  // A street end with no corner: "from the main mezzanine up to 42 Street (between Park Avenue and Lexington Avenue)".
+  if (to && isStreetEnd(to)) return `from ${levelWords(from)} up to ${levelWords(to)}`;
+  if (to && isStreetEnd(from)) return `from ${levelWords(from)} to ${levelWords(to)}`;
   return to ? `between ${levelWords(from)} and ${levelWords(to)}` : levelWords(o.serving);
 }
 
@@ -348,7 +381,7 @@ function placeWords(at: Pos): string | null {
 }
 
 /** An escalator to or from the street, by the corner the MTA names at one end. */
-const isStreet = (o: Outage) => { const [from, to] = o.serving.split(/\s+to\s+/i); return Boolean(mtaCorner(from ?? "") || mtaCorner(to ?? "")); };
+const isStreet = (o: Outage) => { const [from, to] = o.serving.split(/\s+to\s+/i); return Boolean(to && (isStreetEnd(from ?? "") || isStreetEnd(to))); };
 
 /** The escalators out at one station: what is out, then the other ways in or out from our entrance data. */
 function escalatorWalk(list: Outage[], sys: StaticSystem, nowS: number, liftOut: boolean): { intro: string; broken: Entrance[]; choices: OutageChoice[]; inside: Step | null; own: string | null } {
@@ -442,25 +475,31 @@ export function outageWalk(list: Outage[], sys: StaticSystem, nowS = Date.now() 
   const streetOut = walks.some(({ w }) => w.where === "street");
 
   // One journey per place to go. With the street elevator out, riders start on the street: its detours win.
-  const byDest = new Map<string, { key: string; j: Journey; street: boolean }>();
+  // Two elevators' detours to one place are one chip; one elevator's own detours from different places stay apart
+  // (Court Sq: from the 7 mezzanine and from the lower landing both reach the 7 platform).
+  const byDest = new Map<string, { key: string; j: Journey; street: boolean; unit: string; dest: string }>();
   for (const { o, w } of walks) {
     w.journeys.forEach((j, i) => {
-      const dest = destOf(j) ?? START[j.start ?? "street"];
-      const had = byDest.get(dest);
+      const dest = destOf(j) ?? otherEnd(o, j.start) ?? (j.start ? START[j.start] : "Another way");
       const fromStreet = w.where === "street";
-      if (!had || (fromStreet && !had.street)) byDest.set(dest, { key: `${o.id}:${i}`, j, street: fromStreet });
+      const had = byDest.get(dest);
+      const entry = { key: `${o.id}:${i}`, j, street: fromStreet, unit: o.id, dest };
+      // Same elevator, same place, another start: its own chip. Same start too ("Then either … Or …"): the MTA's first way.
+      if (had && had.unit === o.id) { if (had.j.start !== j.start && !byDest.has(`${dest}|${j.start ?? ""}`)) byDest.set(`${dest}|${j.start ?? ""}`, entry); }
+      else if (!had || (fromStreet && !had.street)) byDest.set(dest, entry);
     });
   }
   // In the owner's order (2026-11-29): the MTA's first way to a train, then out to the street, then the other
   // trains, Manhattan by rail last.
   const order = [...byDest.keys()];
-  const firstTrain = order.find((d) => d !== "the street" && d !== "Manhattan");
-  const rank = (d: string) => (d === firstTrain ? 0 : d === "the street" ? 1 : d === "Manhattan" ? 3 : 2);
-  const journeys = [...byDest.entries()].sort(([x], [y]) => rank(x) - rank(y) || order.indexOf(x) - order.indexOf(y)).map(([dest, v]) => {
-    const to = Object.values(START).includes(dest) ? null : dest;
+  const firstTrain = [...byDest.values()].find((v) => v.dest !== "the street" && v.dest !== "Manhattan")?.dest;
+  const rank = (k: string) => { const d = byDest.get(k)!.dest; return d === firstTrain ? 0 : d === "the street" ? 1 : d === "Manhattan" ? 3 : 2; };
+  const journeys = [...byDest.entries()].sort(([x], [y]) => rank(x) - rank(y) || order.indexOf(x) - order.indexOf(y)).map(([, v]) => {
+    const dest = v.dest;
+    const to = Object.values(START).includes(dest) || dest === "Another way" ? null : dest;
     // Each detour starts somewhere of its own: the rider picks the one that fits ("From the 4 to the street").
     const from = fromOf(v.j);
-    return { ...v, dest: to, label: to ? `From ${from} to ${to}` : `From ${from}` };
+    return { ...v, dest: to, label: !v.j.start ? (to ? `To ${to}` : "Another way") : to ? `From ${from} to ${to}` : `From ${from}` };
   });
 
   // Step one: what is broken and where, and when it should be back.

@@ -15,7 +15,7 @@
 import type { Pt } from "@/lib/map/mapRead";
 import { parseCorner, type StreetUnit } from "@/lib/transit/equipment";
 import type { Outage } from "./hooks";
-import type { StaticSystem } from "./model";
+import { stationOf, type StaticSystem } from "./model";
 
 type WalkSystem = Pick<StaticSystem, "stations" | "entrances">;
 
@@ -56,7 +56,7 @@ export type Leg =
   | { kind: "note"; text: string };
 
 /** Where the rider is when the journey starts. `train`: already riding in, as "Take a Woodlawn-bound 4 to 170 St" assumes. */
-type Start = "street" | "mezzanine" | "platform" | "train";
+type Start = "street" | "mezzanine" | "platform" | "train" | "landing";
 
 type JourneyEnd =
   | { kind: "station"; stations: StationRef[] }
@@ -157,7 +157,7 @@ function elevatorsOf(sys: WalkSystem, stopIds: string[]): ElevatorEntrance[] {
 
 const WORDS: Array<[RegExp, string]> = [
   [/[’‘]/g, "'"], [/\s*[–—]\s*/g, "-"], [/\s*-\s*/g, "-"], [/\s*\/\s*/g, "-"], [/\bb'way\b/g, "broadway"],
-  [/\bavenues?\b|\bave\b|\bavs\b/g, "av"], [/\bstreets?\b/g, "st"], [/\bboulevard\b/g, "blvd"], [/\bparkway\b/g, "pkwy"],
+  [/\bavenues?\b|\bave\b|\bavs\b/g, "av"], [/\bstreets?\b/g, "st"], [/\bboulevard\b/g, "blvd"], [/\bparkway\b/g, "pkwy"], [/\bpk\b/g, "park"], [/\b(\d+)(?:st|nd|rd|th)\b/g, "$1"], [/\b(\d+)(st|av)\b/g, "$1 $2"],
   [/\bsquare\b/g, "sq"], [/\bheights\b/g, "hts"], [/\bcent(?:er|re)\b/g, "ctr"], [/\beast\b/g, "e"], [/\bwest\b/g, "w"],
   [/\bplace\b/g, "pl"], [/\broad\b/g, "rd"], [/\s+station$/g, ""], [/\s+/g, " "],
 ];
@@ -192,7 +192,9 @@ export function findStation(sys: WalkSystem, name: string, lines: string[] = [])
   const all = stationsOf(sys);
   const key = ALIASES[norm(name)] ?? norm(name);
   const byLines = (list: StationFeature[]) => (lines.length ? list.filter((s) => s.routes.split(" ").some((r) => lines.includes(r.replace(/X$/, "")))) : list);
-  const exact = all.filter((s) => s.key === key);
+  // "Forest Hills 71 Av" is our "Forest Hills-71 Av": a hyphen and a space read the same.
+  const flat = (k: string) => k.replace(/-/g, " ");
+  const exact = all.filter((s) => s.key === key || flat(s.key) === flat(key));
   const partial = all.filter((s) => s.key !== key && (s.key.split("-").includes(key) || s.key.startsWith(`${key}-`) || s.key.startsWith(`${key} `)));
   let fits = byLines(exact);
   if (!fits.length) fits = byLines(partial);
@@ -353,7 +355,8 @@ function forStation(sys: WalkSystem, place: string | null, tail: string): Statio
 function rideLeg(sys: WalkSystem, c: string): Leg | null {
   const at = /^take\s+(?:a|an|the)\s+(.+?)\s+train\s+at\s+(.+?)(?:\s+station)?$/i.exec(c);
   if (at && linesIn(at[1]).length) return { kind: "ride", lines: linesIn(at[1]), toward: null, from: stationNamed(sys, at[2], linesIn(at[1])), to: null, text: c };
-  const m = /\b(?:(?:take|board|ride)\s+(?:a|an|the)|transfer(?:\s+(?:across the platform|cross-platform|via the platform))?\s+(?:to|for)(?:\s+(?:a|an|the))?)\s+(.+?)(?:\s+trains?)?(?:\s+from\s+(.+?))?(?:\s+to\s+(.+))?$/i.exec(c);
+  // "Take a Woodlawn-bound 4", or with no article, as the MTA writes it sometimes: "Take Flushing-bound 7".
+  const m = /\b(?:(?:take|board|ride)(?:\s+(?:an|a|the)(?=\s)|(?=\s+(?:[A-Z0-9][\w.-]*\s+){0,3}[\w-]+-bound\b))|transfer(?:\s+(?:across the platform|cross-platform|via the platform))?\s+(?:to|for)(?:\s+(?:a|an|the))?)\s+(.+?)(?:\s+trains?)?(?:\s+from\s+(.+?))?(?:\s+to\s+(.+))?$/i.exec(c);
   if (!m || /\belevator\b/i.test(m[1]) || m[1].match(BUS)) return null;
   m[1] = m[1].replace(/\s+service$/i, "");
   const lines = linesIn(m[1]);
@@ -375,7 +378,7 @@ function busLeg(sys: WalkSystem, c: string): Leg | null {
   if (!routes.length || !/\b(?:take|board|transfer to|ride)\b/i.test(c)) return null;
   const first = c.search(BUS);
   const lastRoute = [...c.matchAll(BUS)].pop()!;
-  const before = c.slice(0, first).replace(/^.*?\b(?:take|board|transfer to|ride)\s+(?:a|an|the)?\s*/i, "").trim();
+  const before = c.slice(0, first).replace(/^.*?\b(?:take|board|transfer to|ride)\s+(?:(?:an|a|the)\b)?\s*/i, "").trim();
   // Each route with the words just before it: "Riverdale-bound Bx1 or a Kingsbridge Heights-bound Bx2".
   const found = [...c.matchAll(BUS)];
   const towards = found.map((r, i) => {
@@ -498,6 +501,8 @@ const CLAUSES = /\s*;\s*|\.\s+|\s+then,?\s+|,?\s+and then\s+|,\s+and\s+(?=[a-z])
 
 function startFrom(where: string): Start | null {
   if (/street/i.test(where)) return "street";
+  // An intermediate landing is a place of its own: Port Authority's detour from it starts there (owner, 2026-11-29).
+  if (/landing/i.test(where) && !/mezzanine/i.test(where)) return "landing";
   if (/mezzanine|concourse|landing|control/i.test(where)) return "mezzanine";
   if (/platform/i.test(where)) return "platform";
   return null;
@@ -551,7 +556,9 @@ function detourJourneys(sys: WalkSystem, alternative: string): Journey[] {
       const h = HEADING.exec(s) ?? HEADING_COMMA.exec(s);
       if (h && !/^then\b/i.test(h[1])) {
         const inherit = cur.explicit ? cur.start : null;
-        open({ heading: h[1], goal: h[1].replace(/^(?:for|to access|to)\s+/i, "").replace(/^access to\s+/i, ""), start: inherit, explicit: cur.explicit, legs: [], branchAt: 0 });
+        const from = /\s+from\s+(?:the\s+)?(street|mezzanine|platform)\b.*$/i.exec(h[1]);
+        const goal = h[1].replace(/^(?:for|to access|to)\s+/i, "").replace(/^access to\s+/i, "").replace(/\s+from\s+(?:the\s+)?(?:street|mezzanine|platform)\b.*$/i, "");
+        open({ heading: h[1], goal, start: from ? startFrom(from[1]) : inherit, explicit: Boolean(from) || cur.explicit, legs: [], branchAt: 0 });
         s = s.slice(h[0].length);
       }
     }
@@ -585,6 +592,22 @@ function stationsIn(journeys: Journey[]): StationRef[] {
 export function elevatorWalk(o: Outage, sys: WalkSystem, opts: ElevatorWalkOpts = {}): ElevatorWalk {
   const noDetour = !o.alternative.trim() || /alt(?:ernative)? route not available/i.test(o.alternative);
   const journeys = noDetour ? [] : detourJourneys(sys, o.alternative);
+  // "…to Gun Hill Rd" back at the outage's own station: our two Gun Hill Rd stations on the 5 are not unsure then.
+  const own = new Set(o.stops.map((st) => stationOf("subway", st)));
+  const settle = (r: StationRef | null) => {
+    if (r?.match.status !== "unsure") return;
+    const hit = r.match.candidates.filter((c) => own.has(c.id));
+    if (hit.length) r.match = { status: "found", ids: hit.map((c) => c.id), name: hit[0].name, elevators: elevatorsOf(sys, hit.map((c) => c.id)) };
+  };
+  for (const j of journeys) {
+    for (const l of j.legs) {
+      if (l.kind === "ride") { settle(l.from); settle(l.to); }
+      if (l.kind === "bus") l.stations.forEach(settle);
+      if (l.kind === "walk") settle(l.station);
+      if (l.kind === "transfer") l.at.forEach(settle);
+    }
+    if (j.end.kind === "station") j.end.stations.forEach(settle);
+  }
   return {
     id: o.id,
     station: o.station,
