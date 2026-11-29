@@ -74,6 +74,29 @@ Blocked/uncertain:
 Next:
 - Finish the notice browser tests, walk the 125 St skip and 42 St elevator in the real app silently, then open the pull request with auto-merge.
 
+### 2026-11-29 21:36:20 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":["src/features/transit/outageWalk.ts, lineNotices.ts, TransitCard.tsx, noticeTrip.ts, checkpoints/CURRENT.md"],"completed":["Outage subtitles, unit rows and station cards say where in rider words; trip lines join their opening and action into one sentence and start after the walk card's voice stops; main merged in with the checkpoint conflict resolved."],"decisions":["no new decisions"],"evidence":["Unit tests pass (992 transit and server tests); all 50 notice browser cases and the notice cases in responsive.spec pass locally, muted; walked 125 St and 42 St in the real app silently against live feeds."],"evidence_class":"observed","next_action":"Let pull request 332 merge on green CI, then listen to the 42 St trip on a phone for the walk line.","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0125","timestamp":"2026-11-29T21:36:20Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"d691f8f5276c00c763a41ce36868f08ac60866fddf685469fe8f2ad3e591416d","request_id":"dd9ab32bba9c4e7ebcf6122091bf9b52","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0125"} -->
+
+Completed:
+- Outage subtitles, unit rows and station cards say where in rider words; trip lines join their opening and action into one sentence and start after the walk card's voice stops; main merged in with the checkpoint conflict resolved.
+
+Evidence:
+- Unit tests pass (992 transit and server tests); all 50 notice browser cases and the notice cases in responsive.spec pass locally, muted; walked 125 St and 42 St in the real app silently against live feeds.
+
+Decisions:
+- no new decisions
+
+Changed:
+- src/features/transit/outageWalk.ts, lineNotices.ts, TransitCard.tsx, noticeTrip.ts, checkpoints/CURRENT.md
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let pull request 332 merge on green CI, then listen to the 42 St trip on a phone for the walk line.
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
