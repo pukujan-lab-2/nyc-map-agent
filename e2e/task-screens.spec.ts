@@ -74,6 +74,10 @@ for (const width of [390, 1280]) {
       expect(bar!.x).toBeLessThan(40);
       await expectLayout(page);
     }
+    // End preview goes back to the routes and steps; Close then puts the trip away.
+    await preview.getByRole("button", { name: "End preview", exact: true }).click();
+    await expect(preview.getByTestId("trip-steps")).toBeVisible();
+    await expect(preview.getByLabel("Next step")).toHaveCount(0);
     await page.getByRole("button", { name: "Close trip", exact: true }).click();
     await expect(preview).toBeHidden();
     await expect(page.getByTestId("agent-bar")).toBeVisible();
