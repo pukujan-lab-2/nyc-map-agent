@@ -1,6 +1,6 @@
-# TASK-NMA-0125 — Notice Walks Both Ways
+# TASK-NMA-0126 — Notice Walks Both Ways
 
-<!-- continuity:task {"acceptance":["replace this with observable, task-specific acceptance checks"],"depends_on":[],"goal":"Skip notices play getting off and getting on under one stop chip that is up from the start, with the nearby stations said after why; elevator and escalator walks speak street places, not station parts, and play every direction in a row with no direction buttons","id":"NMA-0125","issue_url":"https://github.com/pukujan-lab-2/nyc-map-agent/issues/208","next_action":"define scope and observable acceptance checks, then begin bounded work","owner":"claude","priority":"P1","protocol_version":"0.1.0-draft","schema":"project-continuity.task.v1","status":"active","why":"Owner, 2026-11-29: 'Use 137 St or 116 St instead' came before any reason, the voice ran numbers together, the 125 St chip was not tappable during the overview, and the 42 St elevator walk said 'intermediate landing' with nothing moving on the map"} -->
+<!-- continuity:task {"acceptance":["replace this with observable, task-specific acceptance checks"],"depends_on":[],"goal":"Skip notices play getting off and getting on under one stop chip that is up from the start, with the nearby stations said after why; elevator and escalator walks speak street places, not station parts, and play every direction in a row with no direction buttons","id":"NMA-0126","issue_url":"https://github.com/pukujan-lab-2/nyc-map-agent/issues/208","next_action":"define scope and observable acceptance checks, then begin bounded work","owner":"claude","priority":"P1","protocol_version":"0.1.0-draft","schema":"project-continuity.task.v1","status":"active","why":"Owner, 2026-11-29: 'Use 137 St or 116 St instead' came before any reason, the voice ran numbers together, the 125 St chip was not tappable during the overview, and the 42 St elevator walk said 'intermediate landing' with nothing moving on the map"} -->
 
 - Status: active
 - Owner: claude
@@ -136,6 +136,29 @@ Decisions:
 
 Changed:
 - checkpoints/CURRENT.md
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let pull request 332 merge on green CI and deploy, then listen to the 42 St trip on a phone.
+
+### 2026-11-29 23:27:08 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":[".size-limit.json"],"completed":["Size budgets raised to fit main's trip preview change plus this branch: whole app 1354 kB, agent chunk 38 kB."],"decisions":["no new decisions"],"evidence":["CI's size job measured 1353.36 kB total and 37.91 kB for the agent chunk; every other check passed."],"evidence_class":"observed","next_action":"Let pull request 332 merge on green CI and deploy, then listen to the 42 St trip on a phone.","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0125","timestamp":"2026-11-29T23:27:08Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"0d410f492c7c4ee9f3a1bdaf2d46e1252c6f721270ec574d2e602c77959a694f","request_id":"c8b7ea01ec8648ec9f3e472c9ef2ecd6","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0125"} -->
+
+Completed:
+- Size budgets raised to fit main's trip preview change plus this branch: whole app 1354 kB, agent chunk 38 kB.
+
+Evidence:
+- CI's size job measured 1353.36 kB total and 37.91 kB for the agent chunk; every other check passed.
+
+Decisions:
+- no new decisions
+
+Changed:
+- .size-limit.json
 
 Blocked/uncertain:
 - none
