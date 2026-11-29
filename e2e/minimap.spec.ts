@@ -54,7 +54,7 @@ test("street level mini map points to the nearest restroom and the card offers d
   await page.getByTestId("view-switcher").getByRole("button", { name: "Street", exact: true }).click();
   const chip = page.getByTestId("minimap-nearest-restroom");
   await expect(chip).toBeVisible({ timeout: slow(20_000) });
-  await expect(chip).toHaveAttribute("aria-label", /^Nearest restroom, \d+ m /);
+  await expect(chip).toHaveAttribute("aria-label", /^Nearest restroom, Bryant Park, \d+ m /);
   await expect(chip).toContainText(" m");
   await chip.click();
   await expect(page.getByText("Bryant Park").first()).toBeVisible();

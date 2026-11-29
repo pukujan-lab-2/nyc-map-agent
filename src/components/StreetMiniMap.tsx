@@ -12,12 +12,16 @@ import { metresBetween } from "@/lib/map/walk";
 import { pushPanel } from "@/lib/store/PanelContext";
 import { dotsNear, useLiveDots } from "@/lib/transit/liveVehicles";
 import { useRestroomWalk } from "@/lib/store/restroomWalk";
+import { defaultRestroom, loadBusinessRestrooms, type DefaultRestroom } from "@/lib/map/defaultRestroom";
+import { hoursLabel } from "@/lib/openHours";
+import { RestroomPhoto } from "@/components/RestroomPhoto";
 
 const DOTS = "mini-live-vehicles";
 /** Live vehicles drawn on the inset: about what it shows at z15.5. */
 const DOTS_RADIUS_M = 900;
 
-interface NearestRestroom { info: RestroomInfo; metres: number; bearing: number }
+/** The chip's restroom: the default pick (closest open, any kind); `info` is set for a public one. */
+interface NearestRestroom { pick: DefaultRestroom; info: RestroomInfo | null; metres: number; bearing: number }
 
 /** Where the inset floats and how big it is, kept per browser. Offsets are from the bottom-right corner. */
 interface Placement { size: number; right: number | null; bottom: number | null }
@@ -84,6 +88,29 @@ function useDrag(onStart: () => void, onMove: (dx: number, dy: number) => void, 
       start.current = null;
     },
   };
+}
+
+/** A business's restroom from the chip: its hours, the one warning, and what the store looks like. */
+function openBusinessRestroom(pick: DefaultRestroom, distanceLabel: string): void {
+  const p = (pick.feature.properties ?? {}) as Record<string, unknown>;
+  const str = (k: string) => (typeof p[k] === "string" && p[k] ? p[k] : null);
+  const g = p.google as { placeId?: unknown } | null | undefined;
+  const placeId = g && typeof g.placeId === "string" ? g.placeId : null;
+  const id = str("id");
+  pushPanel({
+    id: `restroom:${pick.lon.toFixed(5)},${pick.lat.toFixed(5)}`,
+    title: pick.name,
+    subtitle: distanceLabel,
+    details: (
+      <div>
+        <div className="mb-2 flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
+          <span className={pick.open.status === "open" ? "rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-900" : "rounded-full bg-stone-200 px-2 py-0.5 text-stone-800"}>{hoursLabel(pick.open, new Date())}</span>
+          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-900">May be customers only</span>
+        </div>
+        <RestroomPhoto lon={pick.lon} lat={pick.lat} name={pick.name} address={str("address")} placeId={placeId} photoId={placeId && id ? id : null} />
+      </div>
+    ),
+  });
 }
 
 function openRestroom(info: RestroomInfo, distanceLabel?: string): void {
@@ -182,8 +209,12 @@ export function StreetMiniMap({ main, getEye, onExit, onMap, filters }: {
           });
           const here: [number, number] = [e.lon, e.lat];
           const closest = mod.nearestRestrooms(all, here, 1).features[0];
-          const info = closest ? mod.restroomInfo(closest) : null;
-          setNearest(info ? { info, metres: metresBetween(here, [info.lon, info.lat]), bearing: bearingTo(here, [info.lon, info.lat]) } : null);
+          // The chip points to the default pick, public or business (Joju, 2026-11-29: it pointed to a park 320 m away).
+          void loadBusinessRestrooms().then((biz) => {
+            if (!alive) return;
+            const pick = defaultRestroom(all.features, biz, here);
+            setNearest(pick ? { pick, info: pick.business ? null : mod.restroomInfo(pick.feature), metres: pick.metres, bearing: bearingTo(here, [pick.lon, pick.lat]) } : null);
+          });
           const has = (f: GeoJSON.Feature) => view.features.some((v) => v.geometry?.type === "Point" && f.geometry?.type === "Point" && v.geometry.coordinates[0] === f.geometry.coordinates[0] && v.geometry.coordinates[1] === f.geometry.coordinates[1]);
           const next: GeoJSON.FeatureCollection = closest && !has(closest) ? { type: "FeatureCollection", features: [...view.features, closest] } : view;
           const key = next.features.map((f) => {
@@ -415,8 +446,12 @@ export function StreetMiniMap({ main, getEye, onExit, onMap, filters }: {
         <button
           type="button"
           data-testid="minimap-nearest-restroom"
-          aria-label={`Nearest restroom, ${whereLabel(nearest.metres, nearest.bearing)}`}
-          onClick={() => openRestroom(nearest.info, `${whereLabel(nearest.metres, nearest.bearing)} from you`)}
+          aria-label={`Nearest restroom, ${nearest.pick.name}${nearest.pick.business ? ", may be customers only" : ""}, ${whereLabel(nearest.metres, nearest.bearing)}`}
+          onClick={() => {
+            const where = `${whereLabel(nearest.metres, nearest.bearing)} from you`;
+            if (nearest.info) openRestroom(nearest.info, where);
+            else openBusinessRestroom(nearest.pick, where);
+          }}
           className="flex h-7 items-center gap-1 rounded-full border border-border bg-card px-[var(--sp-3)] text-[12px] font-semibold text-foreground shadow-md"
         >
           {/* Turned to where you are facing: straight up means ahead. */}
