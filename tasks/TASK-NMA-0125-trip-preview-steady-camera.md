@@ -171,6 +171,29 @@ Blocked/uncertain:
 Next:
 - Let #329 merge, then #330
 
+### 2026-11-29 23:02:57 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["#330 merged with #329's commits; #329 rebuilt as main plus the bus-detour test fix"],"decisions":["no new decisions"],"evidence":["The test fix alone differs from main (e2e/trip-hybrid.spec.ts)"],"next_action":"Let #329 merge (closes #326)","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0125","timestamp":"2026-11-29T23:02:57Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"80cc6cf652f4fb9c8407ad689ffc80ad761382b52874ea279bc5022e1170fa0b","request_id":"6c405758e2b949df8c48426b666c3870","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0125"} -->
+
+Completed:
+- #330 merged with #329's commits; #329 rebuilt as main plus the bus-detour test fix
+
+Evidence:
+- The test fix alone differs from main (e2e/trip-hybrid.spec.ts)
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let #329 merge (closes #326)
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
