@@ -166,6 +166,29 @@ Blocked/uncertain:
 Next:
 - Let pull request 332 merge on green CI and deploy, then listen to the 42 St trip on a phone.
 
+### 2026-11-29 23:27:29 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":[".size-limit.json, checkpoints/CURRENT.md, tasks/TASK-NMA-0126-notice-walks-both-ways.md"],"completed":["Size budgets raised to fit main's trip preview change plus this branch (whole app 1354 kB, agent chunk 38 kB); main merged again; this work moved to task NMA-0126 because another session's trip preview work took NMA-0125 on main first."],"decisions":["no new decisions"],"evidence":["CI's size job measured 1353.36 kB total and 37.91 kB for the agent chunk; every other check passed on the previous head."],"evidence_class":"observed","next_action":"Let pull request 332 merge on green CI and deploy, then listen to the 42 St trip on a phone.","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0126","timestamp":"2026-11-29T23:27:29Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"41c9fa2f360acaf9d565e461925d7ae54bb8ab20fcfe04f45750642e66b7ea0b","request_id":"d577f1df4e7a437ba07f055484ae9372","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0126"} -->
+
+Completed:
+- Size budgets raised to fit main's trip preview change plus this branch (whole app 1354 kB, agent chunk 38 kB); main merged again; this work moved to task NMA-0126 because another session's trip preview work took NMA-0125 on main first.
+
+Evidence:
+- CI's size job measured 1353.36 kB total and 37.91 kB for the agent chunk; every other check passed on the previous head.
+
+Decisions:
+- no new decisions
+
+Changed:
+- .size-limit.json, checkpoints/CURRENT.md, tasks/TASK-NMA-0126-notice-walks-both-ways.md
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let pull request 332 merge on green CI and deploy, then listen to the 42 St trip on a phone.
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
