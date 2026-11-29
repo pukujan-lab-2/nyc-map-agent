@@ -148,6 +148,29 @@ Blocked/uncertain:
 Next:
 - Let #329 merge, then #330
 
+### 2026-11-29 22:08:29 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Rebased #330 onto the rebased #329; all-JS budget 1351.5 kB (measured 1351.23 kB with main, #329 and #330)"],"decisions":["no new decisions"],"evidence":["Typecheck and lint clean; 203 agent unit tests pass; pnpm size passes"],"next_action":"Let #329 merge, then #330","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0125","timestamp":"2026-11-29T22:08:29Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"eb057d94186d18855bdf5c689639e3958f7ad24aafb793f81012eb206fe1fe67","request_id":"acb7c7e4061c4c28ae905615c87cca0d","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0125"} -->
+
+Completed:
+- Rebased #330 onto the rebased #329; all-JS budget 1351.5 kB (measured 1351.23 kB with main, #329 and #330)
+
+Evidence:
+- Typecheck and lint clean; 203 agent unit tests pass; pnpm size passes
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let #329 merge, then #330
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
