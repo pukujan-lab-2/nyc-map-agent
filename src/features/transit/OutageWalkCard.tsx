@@ -6,11 +6,14 @@ import type { Outage } from "./hooks";
 import type { StaticSystem } from "./model";
 import { noticeTrip, playNoticeTrip, type NoticeTripOpts } from "./noticeTrip";
 
-/** The outage's questions as the shared player's sides: a choice that asks again ("I need step-free") switches side. */
+/**
+ * The outage's questions as the shared player's sides: a choice that asks again ("I need step-free") switches side.
+ * Only the first question is asked; the step-free detours after it ask nothing and play in turn (owner, 2026-11-29).
+ */
 function sidesOf(root: OutageAsk): AskSide<OutageStep>[] {
   const out: AskSide<OutageStep>[] = [];
   const visit = (a: OutageAsk, key: string) => {
-    const side: AskSide<OutageStep> = { key, question: a.say.text, chips: [], ...(a.again === null ? { again: null } : {}) };
+    const side: AskSide<OutageStep> = { key, ...(key === "ask" ? { question: a.say.text } : {}), chips: [], ...(a.again === null ? { again: null } : {}) };
     out.push(side);
     for (const c of a.choices) {
       if (c.ask) { side.chips.push({ key: c.key, label: c.label, side: `ask:${c.key}` }); visit(c.ask, `ask:${c.key}`); }
@@ -30,9 +33,9 @@ function startOf(steps: OutageStep[]): NoticeTripOpts["start"] {
 /**
  * An elevator or escalator outage, opened from the line panel (plan step 6, `docs/PLAN-notice-walks.md`), as a walk
  * that asks (`docs/design/notice-ask-preview.html`): what is out and where, once; then "Do you need an elevator?"
- * ("Stairs are fine" says nothing changes; "I need step-free" asks "Where are you going, step-free?" with the MTA's
- * detours), or for an escalator "Going in or coming out?". Each chip plays only its own way while the map flies to
- * each part of it. The MTA's own words sit behind (i).
+ * ("Stairs are fine" says nothing changes; "I need step-free" plays the MTA's detours in turn, or only the one tapped),
+ * or for an escalator "Going in or coming out?". Each chip plays only its own way while the map flies to each part of
+ * it; a detour that leaves the station opens the trip player only on a tap. The MTA's own words sit behind (i).
  */
 export default function OutageWalkCard({ outages: given, sys, auto }: { outages: Outage[]; sys: StaticSystem | undefined; auto: boolean }) {
   // The line panel builds its notices again on every live train update, so `given` is a new array every few

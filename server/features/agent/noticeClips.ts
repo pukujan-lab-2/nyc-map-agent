@@ -47,7 +47,7 @@ export function walkLines(a: Notice, sys: StaticSystem, lang: string): string[] 
   if (a.outages) {
     add(outageWalkLines(a.outages, sys).map((say) => ({ say })));
     // The walk asks where the rider is going (src/features/transit/ask/askSequence.ts).
-    add([ASK_QUESTIONS.need, ASK_QUESTIONS.stepFree, ASK_QUESTIONS.again].map((say) => ({ say })));
+    add([ASK_QUESTIONS.need, ASK_QUESTIONS.again].map((say) => ({ say })));
     return [...out];
   }
   const alert = a as unknown as Parameters<typeof noticeWalk>[0];
@@ -59,7 +59,6 @@ export function walkLines(a: Notice, sys: StaticSystem, lang: string): string[] 
     const ask = noticeAsk(alert, sys, route);
     add(ask.overview);
     for (const stop of ask.stops) add(ask.alternative(stop, "off"));
-    if (w.stops.length) add([ASK_QUESTIONS.where, ASK_QUESTIONS.again].map((say) => ({ say })));
   }
   return [...out];
 }

@@ -117,7 +117,7 @@ button:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
         <li><b>Four time buttons on one row.</b> The one for the current New York time is already picked. Day and Night are weekdays; weekend nights run Friday to Sunday night.</li>
         <li><b>Only what applies then.</b> The Burnside Av skip disappears this weekend because the MTA lifts it; two overlapping downtown 4 notices become one.</li>
         <li><b>Today first.</b> The overview says today's change, when nothing changes for you, the MTA's tips (nearby stations, a bus) once, and when it ends. A note's other dates are their own notice. No Full notice button; the MTA's own words sit behind (i).</li>
-        <li><b>Pick where you're going.</b> One "To 125 St" chip per stop the notice affects, nothing else. Each names the exact station to stay on to and how many stops to ride back; a shuttle stop follows the MTA's plan.</li>
+        <li><b>Every stop, or the one you tap.</b> One "To 125 St" chip per stop the notice affects, and no question. Left alone, the walk plays each stop's way there in turn, its chip lit, and ends after the last. Tap one and only that stop plays, then it stops. Each names the exact station to stay on to and how many stops to ride back; a shuttle stop follows the MTA's plan. An elevator still asks "Do you need an elevator?"; its step-free detours then play the same way.</li>
         <li><b>The map plays it.</b> The train runs the line, stops where it stops and flies past skipped stations; you change trains, walk, and ride the Bx1 to the right corner.</li>
         <li><b>Live problems first,</b> with the MTA's updates merged into one story.</li>
       </ul>
@@ -758,6 +758,8 @@ function show(i, autoplay) {
   const next = () => { if (tok !== player.token || !player.playing) return; if (!(spoke && animDone)) return;
     if (step?.ask) { player.playing = false; renderSteps(); return; }
     if (i + 1 < player.steps.length && !player.steps[i + 1].ask) show(i + 1, true);
+    // No question: the next stop plays by itself, or the walk ends (a tap empties the queue).
+    else if (ask?.A.choices && quiet()) { if (ask.picked) ask.heard.add(ask.picked); const c = ask.queue.shift(); if (c) playChoice(c); else { player.playing = false; renderSteps(); } }
     else if (ask?.A.choices && ask.picked) { ask.heard.add(ask.picked); ask.step.say = 'Anywhere else?'; show(ask.at, true); }
     else if (i + 1 < player.steps.length) show(i + 1, true);
     else { player.playing = false; renderSteps(); } };
@@ -800,27 +802,30 @@ function stepsFor(n, choice) {
   if (n.walk) { const [x, mode] = String(choice ?? '').split('|'); return n.walk(x || null, mode || 'off'); }
   return n.steps();
 }
-// The overview plays once; then "Where are you going?"; then only the picked alternative. Picking another plays
-// just that one, and the overview never replays. Owner, 2026-11-29: a notice's chips are "To <stop>" alone, each the
-// way there; no getting-on side and no "Somewhere else". Outages keep their detours and "Stairs are fine".
-let ask = null; // { at, choices, heard:Set, picked, mode }
+// Owner, 2026-11-29: the overview plays once, never again. A notice's chips are "To <stop>" alone, with no question:
+// left alone the walk plays each in turn and ends after the last; a tap plays only that one and stops. An elevator
+// keeps "Do you need an elevator?"; its step-free detours then play the same way as a notice's stops.
+let ask = null; // { at, choices, heard:Set, picked, mode, queue }
+// A side with no question plays its chips by itself.
+const quiet = () => Boolean(ask?.A.choices) && !ask.A.question(ask.mode);
 // A chip's short station name: "125 St", "116 St", "Bedford Park Blvd" (owner, 2026-11-29).
 const short = (name) => { const b = name.replace(/\s*\([^)]*\)/g, '').trim(); return b.length > 12 && b.includes('-') ? b.split(/[-\u2013]/)[0].trim() : b; };
 function askFor(n) {
   if (n.kind === 'elev') {
     const e = elevator(period); const keys = Object.keys(e.J);
     const all = stepsFor(n, keys[0]);
-    // First: does the rider need an elevator? Stairs riders hear that nothing changes; step-free riders pick where they go.
+    // First: does the rider need an elevator? Stairs riders hear that nothing changes; step-free riders hear each
+    // detour in turn, or only the one they tap.
     return { overview: all.slice(0, 1), choices: (mode) => mode === 'sf'
-      ? [...keys.map((k) => ({ key: k, label: e.J[k].label, steps: () => stepsFor(n, k).slice(2) })), { key: 'stairs', label: 'Stairs are fine', steps: () => [all[1]] }]
+      ? keys.map((k) => ({ key: k, label: e.J[k].label, steps: () => stepsFor(n, k).slice(2) }))
       : [{ key: 'sf', label: 'I need step-free', flip: 'sf' }, { key: 'stairs', label: 'Stairs are fine', steps: () => [all[1]] }],
-      question: (mode) => mode === 'sf' ? 'Where are you going, step-free?' : 'Do you need an elevator?', start: 'need' };
+      question: (mode) => mode === 'sf' ? null : 'Do you need an elevator?', start: 'need' };
   }
   if (n.walk && n.stops?.length) {
     const overview = n.walk(null, 'off');
     return { overview, choices: (mode) => [
       ...n.stops.map((id) => ({ key: `${id}|off`, label: `To ${short(nm(id))}`, steps: () => n.walk(id, 'off').slice(1, 4) })),
-    ], question: () => 'Where are you going?', start: 'off' };
+    ], question: () => null, start: 'off' };
   }
   return { overview: n.steps ? n.steps() : stepsFor(n), choices: null };
 }
@@ -828,17 +833,18 @@ function openNotice(n) {
   view = { kind: 'notice', n };
   document.getElementById('sheet').classList.add('small');
   const A = askFor(n);
-  ask = { n, A, mode: A.start ?? 'off', heard: new Set(), picked: null };
+  ask = { n, A, mode: A.start ?? 'off', heard: new Set(), picked: null, queue: [] };
   const last = A.overview[A.overview.length - 1] ?? {};
-  ask.step = { ask: true, say: A.question ? A.question(ask.mode) : 'Where are you going?', fit: last.fit, skip: last.skip, sides: last.sides, lanes: last.lanes, near: last.near, zoom: last.zoom, entrances: last.entrances };
-  player.steps = A.choices ? [...A.overview, ask.step] : [...A.overview];
+  ask.step = { ask: true, say: A.question ? A.question(ask.mode) : '', fit: last.fit, skip: last.skip, sides: last.sides, lanes: last.lanes, near: last.near, zoom: last.zoom, entrances: last.entrances };
+  if (quiet()) ask.queue = A.choices(ask.mode).filter((c) => c.steps);
+  player.steps = A.choices && !quiet() ? [...A.overview, ask.step] : [...A.overview];
   ask.at = A.overview.length;
   body.innerHTML = `
     <div class="hd"><button class="icon-btn" id="back" aria-label="Back to notices">${I.back}</button><h3>${n.kind === 'live' ? '<span class="tag live">Live</span>' : ''}${n.title}<small>${n.sub}</small></h3><button class="icon-btn" id="info" aria-label="The MTA's words" aria-expanded="false">${I.info}</button></div>
     <div class="mta" id="mta" hidden>${(MTA_WORDS[n.id] ?? '').replace(/</g, '&lt;')}</div>
     <div class="bars" id="bars"></div>
     <div class="say" id="say"></div>
-    <div class="chips ask" id="chips" role="group" aria-label="Where are you going"></div>
+    <div class="chips ask" id="chips" role="group" aria-label="Stops"></div>
     <div class="player"><button class="icon-btn" id="prev" aria-label="Previous step">${I.prev}</button><button class="icon-btn" id="nx" aria-label="Next step">${I.next}</button></div>`;
   document.getElementById('back').onclick = renderList;
   document.getElementById('info').onclick = (e) => { const m = document.getElementById('mta'); m.hidden = !m.hidden; e.currentTarget.setAttribute('aria-expanded', String(!m.hidden)); };
@@ -846,11 +852,23 @@ function openNotice(n) {
   document.getElementById('nx').onclick = () => show(Math.min(player.steps.length - 1, player.i + 1), false);
   player.playing = true; show(0, true);
 }
-function pickChoice(c) {
-  if (c.flip) { ask.mode = c.flip; ask.picked = null; ask.step.say = ask.A.question(ask.mode); player.steps = [...ask.A.overview, ask.step]; show(ask.at, true); return; }
+/** Plays one chip's steps after the overview, which is never said again. */
+function playChoice(c) {
   ask.picked = c.key;
-  player.steps = [...ask.A.overview, ask.step, ...c.steps()];
-  player.playing = true; show(ask.at + 1, true);
+  const q = quiet();
+  player.steps = [...ask.A.overview, ...(q ? [] : [ask.step]), ...c.steps()];
+  player.playing = true; show(ask.at + (q ? 0 : 1), true);
+}
+function pickChoice(c) {
+  if (c.flip) {
+    ask.mode = c.flip; ask.picked = null;
+    // Step-free: no question, each detour in turn.
+    if (quiet()) { ask.queue = ask.A.choices(ask.mode).filter((x) => x.steps); const f = ask.queue.shift(); if (f) playChoice(f); return; }
+    ask.step.say = ask.A.question(ask.mode); player.steps = [...ask.A.overview, ask.step]; show(ask.at, true); return;
+  }
+  // A tap plays only this one, then stops.
+  ask.queue = [];
+  playChoice(c);
 }
 function renderSteps() {
   const say = document.getElementById('say'); if (!say) return;

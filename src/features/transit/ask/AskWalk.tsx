@@ -5,7 +5,7 @@ import { useStepClips } from "@/lib/voice/clips";
 import { useVoicePrefs } from "@/lib/voice/voicePrefs";
 import { say } from "@/lib/voice/say";
 import { useNoticeLines } from "../noticeLang";
-import { ASK_QUESTIONS, askItem, askReducer, askStart, askTotal, type AskItem } from "./askSequence";
+import { ASK_QUESTIONS, askItem, askReducer, askStart, askTotal, type AskItem, type AskRun } from "./askSequence";
 
 /** A line the walk shows and says. Any other fields (the step's map) come back through `onStep`. */
 export interface AskLine { text: string; say: string }
@@ -20,18 +20,32 @@ export type AskChip<S extends AskLine> = {
   translate?: boolean;
 } & ({ steps: S[]; side?: undefined } | { side: string; steps?: undefined });
 /**
- * One question and its chips. `question` is in English; the player translates it. `again: null` skips "Anywhere
- * else?" after a chip plays and offers only the chips not heard yet (an escalator's "Going in", then "Coming out").
+ * One question and its chips. `question` is in English; the player translates it and waits for a tap. With no
+ * `question` the side asks nothing: its chips stay up and play in turn by themselves, until a tap plays only one (a
+ * notice's "To 125 St", "To 116 St"; the step-free detours). `again: null` skips "Anywhere else?" after a chip plays
+ * and offers only the chips not heard yet (an escalator's "Going in", then "Coming out").
  */
-export interface AskSide<S extends AskLine> { key: string; question: string; chips: AskChip<S>[]; again?: null }
+export interface AskSide<S extends AskLine> { key: string; question?: string; chips: AskChip<S>[]; again?: null }
 /**
  * One walk that asks (`docs/design/notice-ask-preview.html`): `overview` plays once, then the first side's question
- * with its chips. With no sides (or no chips) the overview is the whole walk.
+ * with its chips, or its chips in turn. With no sides (or no chips) the overview is the whole walk.
  */
 export interface AskPlan<S extends AskLine> {
   overview: S[];
   sides: AskSide<S>[];
 }
+
+/**
+ * A walk named by its words: the questions, each chip and every line. The line panel rebuilds its notices on every
+ * live refresh (every 30 s), so an unchanged walk arrives as a new object; this tells it apart from another walk.
+ */
+export function askPlanKey<S extends AskLine>(plan: AskPlan<S>): string {
+  return JSON.stringify([plan.overview.map((s) => s.text), plan.sides.map((x) => [x.key, x.question, x.again === null, x.chips.map((c) => [c.key, c.label, c.side ?? null, (c.steps ?? []).map((s) => s.text)])])]);
+}
+
+/** A side that asks nothing, as the chips the walk plays by itself; undefined for a side that asks. */
+const runOf = <S extends AskLine>(side: AskSide<S> | undefined): AskRun[] | undefined =>
+  side && side.question === undefined ? side.chips.flatMap((c) => (c.steps?.length ? [{ key: c.key, steps: c.steps.length }] : [])) : undefined;
 
 const WORDS = [ASK_QUESTIONS.again, "Previous step", "Next step", "The MTA's words"] as const;
 /** More chips than this go on one row that swipes, so the sheet stays short. */
@@ -59,7 +73,13 @@ export interface AskWalkProps<S extends AskLine> {
  * button. The voice follows "Speak answers" in Settings; with it off the steps move on paced for reading.
  * Shared by service notices and elevator outages.
  */
-export function AskWalk<S extends AskLine>({ plan, auto, name, mta, onStep, onPick }: AskWalkProps<S>) {
+export function AskWalk<S extends AskLine>({ plan: given, auto, name, mta, onStep, onPick }: AskWalkProps<S>) {
+  // The overview plays once per opening (owner, 2026-11-29): the same walk handed over again keeps the one already
+  // open, so nothing below sees a change and nothing starts over.
+  const walk = useMemo(() => askPlanKey(given), [given]);
+  const steady = useRef({ walk, plan: given });
+  if (steady.current.walk !== walk) steady.current = { walk, plan: given };
+  const plan = steady.current.plan;
   const lang = useAppLang();
   const muted = !useVoicePrefs().speak;
   const sides = useMemo(() => plan.sides.filter((x) => x.chips.length), [plan]);
@@ -76,13 +96,14 @@ export function AskWalk<S extends AskLine>({ plan, auto, name, mta, onStep, onPi
     return m;
   }, [plan, chipsAll]);
   const labels = useMemo(() => chipsAll.filter((c) => c.translate !== false).map((c) => c.label), [chipsAll]);
-  const words = useMemo(() => [...flat.map((s) => s.text), ...sides.map((x) => x.question), ...labels, ...WORDS], [flat, sides, labels]);
+  const words = useMemo(() => [...flat.map((s) => s.text), ...sides.map((x) => x.question ?? ""), ...labels, ...WORDS], [flat, sides, labels]);
   const said = useNoticeLines(words, lang);
   const spokenEnglish = lang === "en" || said.failed;
   const qAt = flat.length, lAt = qAt + sides.length, wAt = lAt + labels.length;
   const t = (k: (typeof WORDS)[number]) => said.lines[wAt + WORDS.indexOf(k)] ?? k;
   const questionOf = (side: string, again: boolean) => {
     const i = Math.max(0, sides.findIndex((x) => x.key === side));
+    if (sides[i]?.question === undefined) return "";
     if (again) return sides[i]?.again === null ? "" : t(ASK_QUESTIONS.again);
     return said.lines[qAt + i] ?? sides[i]?.question ?? "";
   };
@@ -95,21 +116,22 @@ export function AskWalk<S extends AskLine>({ plan, auto, name, mta, onStep, onPi
   // What the voice says: each step, then each question, then "Anywhere else?".
   const sayings = useMemo(() => [
     ...flat.map((s, i) => (spokenEnglish ? s.say : said.lines[i] ?? s.text)),
-    ...sides.map((x, i) => said.lines[qAt + i] ?? x.question),
+    ...sides.map((x, i) => (x.question === undefined ? "" : said.lines[qAt + i] ?? x.question)),
     said.lines[wAt] ?? ASK_QUESTIONS.again,
   ], [flat, sides, said.lines, spokenEnglish, qAt, wAt]);
   const clips = useStepClips(sayings, spokenEnglish ? "en" : lang);
   const ready = said.ready && clips.ready;
 
   const first = sides[0]?.key ?? "";
+  const run = useMemo(() => runOf(sides[0]), [sides]);
   const [s, send] = useReducer(askReducer, undefined, () => askStart(plan.overview.length, asks, false, first));
   // A new plan (another notice) starts again; a tap starts it reading once its words are ready.
   const started = useRef<object | null>(null);
   useEffect(() => {
     if (!ready || started.current === plan) return;
     started.current = plan;
-    send({ type: "open", overview: plan.overview.length, asks, play: auto, side: first });
-  }, [ready, plan, asks, auto, first]);
+    send({ type: "open", overview: plan.overview.length, asks, play: auto, side: first, walk, ...(run ? { run } : {}) });
+  }, [ready, plan, asks, auto, first, walk, run]);
 
   const side = sides.find((x) => x.key === s.side) ?? sides[0];
   // A side that is not asked again offers only what has not been heard ("Coming out" after "Going in").
@@ -163,18 +185,21 @@ export function AskWalk<S extends AskLine>({ plan, auto, name, mta, onStep, onPi
       {said.failed ? <p className="text-[12px] text-[#a5b4cb]">Could not translate this notice, so it is in English.</p> : null}
       <p data-testid={`${name}-say`} aria-live="polite" className="min-h-11 text-[16px] font-medium leading-[1.4]">{line}</p>
       {asks && item.kind !== "overview" ? (
-        <div role="group" data-testid={`${name}-ask`} aria-label={questionOf(s.side, s.again) || questionOf(s.side, false)}
+        <div role="group" data-testid={`${name}-ask`} aria-label={questionOf(s.side, s.again) || questionOf(s.side, false) || undefined}
           className={`flex gap-1.5 ${chipCount > ROW ? "flex-nowrap overflow-x-auto overflow-y-hidden pb-0.5 [scrollbar-width:none]" : "flex-wrap"}`}>
           {chips.map((c) => {
             if (c.side !== undefined) {
               const to = c.side;
-              return <button key={c.key} type="button" onClick={() => send({ type: "side", to })} className={`${chip} ${plain}`}>{labelOf.get(c)}</button>;
+              const toRun = runOf(sides.find((x) => x.key === to));
+              return <button key={c.key} type="button" onClick={() => send({ type: "side", to, ...(toRun ? { run: toRun } : {}) })} className={`${chip} ${plain}`}>{labelOf.get(c)}</button>;
             }
             const on = c.key === s.picked;
             const heard = s.heard.includes(c.key) && !on;
             const n = c.steps.length;
+            // Anything else left to pick once this plays, on a side that asks? Without, the walk ends after it.
+            const more = chips.some((o) => o.key !== c.key && !(side?.again === null && s.heard.includes(o.key)));
             return (
-              <button key={c.key} type="button" aria-pressed={on} data-heard={heard || undefined} onClick={() => (onPick?.(c.key, c.steps) ? send({ type: "stop" }) : send({ type: "pick", key: c.key, steps: n }))}
+              <button key={c.key} type="button" aria-pressed={on} data-heard={heard || undefined} onClick={() => (onPick?.(c.key, c.steps) ? send({ type: "stop" }) : send({ type: "pick", key: c.key, steps: n, more }))}
                 className={`${chip} ${on ? "border-[#60a5fa] bg-[rgba(37,99,235,0.24)] text-white" : heard ? "border-[rgba(148,163,184,0.22)] text-[#94a3b8]" : plain}`}>
                 {labelOf.get(c)}
               </button>
