@@ -74,6 +74,29 @@ Blocked/uncertain:
 Next:
 - Wait for the owner's final list, then open one pull request
 
+### 2026-11-29 07:15:06 UTC — agent:claude-code/49eafa85-0865-4394-a41e-dc905b4c6d7f
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/49eafa85-0865-4394-a41e-dc905b4c6d7f","blocked":[],"changed":["none"],"completed":["Pull request 322 is open with auto-merge: today-only overview with the MTA's tips once, To <stop> chips only, no Somewhere else, the shuttle following the MTA's plan, and directions read from the rider's stop"],"decisions":["no new decisions"],"evidence":["Live feed 2026-11-29: skip notices 77 of 79 correct (48 before), shuttle 8 of 14 complete; type check, lint, size and unit tests (2506) pass"],"next_action":"Let pull request 322 merge; then the E's Jamaica Center-bound skip and the 7's 74 St chip","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0112","timestamp":"2026-11-29T07:15:06Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"8fd2905f56c05ce5531a05bcba6873fd95d4b6dbcd843c8d05c7bd9d1f2bf24e","request_id":"36e955e2f96d49e3b9b1780cfe34138f","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0112"} -->
+
+Completed:
+- Pull request 322 is open with auto-merge: today-only overview with the MTA's tips once, To <stop> chips only, no Somewhere else, the shuttle following the MTA's plan, and directions read from the rider's stop
+
+Evidence:
+- Live feed 2026-11-29: skip notices 77 of 79 correct (48 before), shuttle 8 of 14 complete; type check, lint, size and unit tests (2506) pass
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let pull request 322 merge; then the E's Jamaica Center-bound skip and the 7's 74 St chip
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
