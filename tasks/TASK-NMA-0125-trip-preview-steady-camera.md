@@ -151,3 +151,26 @@ Next:
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
+
+### 2026-11-29 20:55:42 UTC — claude-code/cfaabc26
+
+<!-- continuity:checkpoint {"agent":"claude-code/cfaabc26","blocked":[],"changed":["tripOptions.ts, TripRoutes.tsx, TripPreview.tsx, AgentOverlay.tsx, DESIGN_RULES.md, e2e, .size-limit.json"],"completed":["Trip sheet opens on route options and steps; preview only from Preview; DESIGN_RULES updated; all-JS budget raised"],"decisions":["no new decisions"],"evidence":["Unit tests (200) pass; responsive -g trip 21 passed at four sizes; task-screens, trip-hybrid, trip-bus, trip-pace pass locally"],"next_action":"Let #329 merge, then #330","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0125","timestamp":"2026-11-29T20:55:42Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"ac7973aeaff405ce8cee7fa73d5c3ce595328d4f32e9c1a96ab1adc93a801bab","request_id":"a1186c8056694e1abc93fec3d69d44b9","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0125"} -->
+
+Completed:
+- Trip sheet opens on route options and steps; preview only from Preview; DESIGN_RULES updated; all-JS budget raised
+
+Evidence:
+- Unit tests (200) pass; responsive -g trip 21 passed at four sizes; task-screens, trip-hybrid, trip-bus, trip-pace pass locally
+
+Decisions:
+- no new decisions
+
+Changed:
+- tripOptions.ts, TripRoutes.tsx, TripPreview.tsx, AgentOverlay.tsx, DESIGN_RULES.md, e2e, .size-limit.json
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let #329 merge, then #330
