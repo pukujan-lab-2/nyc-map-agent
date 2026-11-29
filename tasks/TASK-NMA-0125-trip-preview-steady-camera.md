@@ -79,6 +79,52 @@ Blocked/uncertain:
 Next:
 - Let #329 merge, then #330
 
+### 2026-11-29 22:07:03 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Rebased #329 onto main after #328 merged; kept both In flight entries; raised the all-JS budget to 1349.5 kB (measured 1349.26 kB with main's restroom work)"],"decisions":["no new decisions"],"evidence":["Typecheck and lint clean; 196 agent unit tests pass; pnpm size passes"],"next_action":"Let #329 merge, then #330","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0125","timestamp":"2026-11-29T22:07:03Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"f37f89281ec1960d565c28fc35899d9543f3ba089deb1e93d5eb2abff1798b79","request_id":"c588f32d978a4327a56b94a4cce08274","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0125"} -->
+
+Completed:
+- Rebased #329 onto main after #328 merged; kept both In flight entries; raised the all-JS budget to 1349.5 kB (measured 1349.26 kB with main's restroom work)
+
+Evidence:
+- Typecheck and lint clean; 196 agent unit tests pass; pnpm size passes
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let #329 merge, then #330
+
+### 2026-11-29 22:07:16 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Rebased #329 onto main after #328 merged; kept both In flight entries; raised the all-JS budget to 1349.5 kB (measured 1349.26 kB with main's restroom work)"],"decisions":["no new decisions"],"evidence":["Typecheck and lint clean; 196 agent unit tests pass; pnpm size passes"],"next_action":"Let #329 merge, then #330","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0125","timestamp":"2026-11-29T22:07:16Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"f37f89281ec1960d565c28fc35899d9543f3ba089deb1e93d5eb2abff1798b79","request_id":"704050d04b934e2186ebf7c0d38ae5e1","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0125"} -->
+
+Completed:
+- Rebased #329 onto main after #328 merged; kept both In flight entries; raised the all-JS budget to 1349.5 kB (measured 1349.26 kB with main's restroom work)
+
+Evidence:
+- Typecheck and lint clean; 196 agent unit tests pass; pnpm size passes
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let #329 merge, then #330
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
