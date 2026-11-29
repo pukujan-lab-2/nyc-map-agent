@@ -887,10 +887,10 @@ for (const size of ONE_PLACE_SIZES) {
       await expect(walk.getByTestId("notice-say")).toHaveText(/^Downtown 2 trains skip/);
       await expectLayout(page);
       await expect(walk).toHaveAttribute("data-ask", "true", { timeout: slow(15_000) });
-      await expect(walk.getByTestId("notice-ask").getByRole("button", { name: "Christopher Street-Stonewall" })).toBeVisible();
+      await expect(walk.getByTestId("notice-ask").getByRole("button")).toHaveText(["To Christopher St", "To Houston St"]);
       await expectLayout(page);
-      await walk.getByRole("button", { name: "Leaving from one of these" }).click();
-      await expect(walk.getByTestId("notice-say")).toHaveText("Which stop are you leaving from?");
+      await walk.getByRole("button", { name: "To Christopher St" }).click();
+      await expect(walk.getByTestId("notice-say")).toHaveText(/^Getting off at Christopher Street-Stonewall/);
       await walk.getByRole("button", { name: "The MTA's words" }).click();
       await expect(walk.getByTestId("notice-mta")).toBeVisible();
       await walk.getByRole("button", { name: "The MTA's words" }).scrollIntoViewIfNeeded();
@@ -909,7 +909,7 @@ for (const size of ONE_PLACE_SIZES) {
       const walk = station.getByTestId("skip-walk");
       await expect(walk.getByTestId("notice-say")).toHaveText(/^Downtown 2 trains skip Christopher Street-Stonewall and Houston Street\./);
       await expect(walk.getByTestId("notice-walk")).toHaveAttribute("data-ask", "true", { timeout: slow(15_000) });
-      await expect(walk.getByTestId("notice-ask").getByRole("button").first()).toHaveText("Christopher Street-Stonewall");
+      await expect(walk.getByTestId("notice-ask").getByRole("button").first()).toHaveText("To Christopher St");
       await expectLayout(page);
     });
 

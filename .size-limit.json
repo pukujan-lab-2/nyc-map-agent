@@ -77,7 +77,7 @@
   {
     "name": "feature: notice diagram (lazy, opens with the first notice; reads the notice's facts on the phone; names each step's pre-made clip)",
     "path": ".size-build/assets/NoticeDiagram-*.js",
-    "limit": "20.01 kB"
+    "limit": "21 kB"
   },
   {
     "name": "feature: notice map layers (lazy, loads with the first notice: tracks, signposts, train, buses, walks, entrances)",
@@ -136,7 +136,7 @@
       "!.size-build/assets/StationWalkScene-*.js",
       "!.size-build/assets/livekit-client.esm-*.js"
     ],
-    "limit": "1343.8 kB"
+    "limit": "1344.4 kB"
   },
   {
     "name": "feature: outage walk (lazy, opens with an elevator or escalator outage; reads the MTA's detour and names each entrance's corner)",

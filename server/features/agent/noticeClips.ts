@@ -14,7 +14,7 @@
  */
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
-import { noticeWalk } from "../../../src/features/transit/noticeWalk";
+import { noticeAsk, noticeWalk } from "../../../src/features/transit/noticeWalk";
 import { outageGroups, outageWalkLines } from "../../../src/features/transit/outageWalk";
 import { ASK_QUESTIONS } from "../../../src/features/transit/ask/askSequence";
 import type { Outage } from "../../../src/features/transit/hooks";
@@ -55,7 +55,11 @@ export function walkLines(a: Notice, sys: StaticSystem, lang: string): string[] 
     const w = noticeWalk(alert, sys, route, null);
     add(w.steps);
     for (const stop of w.stops) for (const mode of ["off", "on"] as const) add(noticeWalk(alert, sys, route, { stop, mode }).steps);
-    if (w.stops.length) add([ASK_QUESTIONS.where, ASK_QUESTIONS.from, ASK_QUESTIONS.again].map((say) => ({ say })));
+    // The ask flow's own lines: its overview (with the MTA's tips) and each stop's way there alone.
+    const ask = noticeAsk(alert, sys, route);
+    add(ask.overview);
+    for (const stop of ask.stops) add(ask.alternative(stop, "off"));
+    if (w.stops.length) add([ASK_QUESTIONS.where, ASK_QUESTIONS.again].map((say) => ({ say })));
   }
   return [...out];
 }
