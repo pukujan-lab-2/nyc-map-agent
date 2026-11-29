@@ -189,6 +189,29 @@ Blocked/uncertain:
 Next:
 - let pull request 320 merge, then delete the scratch clone
 
+### 2026-11-29 20:29:58 UTC — agent:claude-code/94ef3e28-8d0f-4048-93f6-0adc43bf4845
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/94ef3e28-8d0f-4048-93f6-0adc43bf4845","blocked":[],"changed":["src/features/restrooms/RestroomOverlay.tsx, arrival.ts, src/components/RestroomPhoto.tsx, src/lib/geo/mapsLink.ts, server/features/place-toilets/photo.ts"],"completed":["Restroom arrival within 25 m of the restroom itself (phone or Street view camera), Street view faces the building, store photo from Google Places or a facing Mapillary shot, Google Maps links by name and address"],"decisions":["no new decisions"],"evidence":["unit tests for arrival distance, facing, links, photo pick and fetch pass; 41 restroom browser cases pass at four sizes"],"evidence_class":"observed","next_action":"let pull request 328 merge, then try a Street view walk to Joju and a real one","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0080","timestamp":"2026-11-29T20:29:58Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"35318bedbec9c784bef4ab043761627a995980e40278867f785ed41a934fe08d","request_id":"ed2941c3be8f4c3ead282facf7ddcb95","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0080"} -->
+
+Completed:
+- Restroom arrival within 25 m of the restroom itself (phone or Street view camera), Street view faces the building, store photo from Google Places or a facing Mapillary shot, Google Maps links by name and address
+
+Evidence:
+- unit tests for arrival distance, facing, links, photo pick and fetch pass; 41 restroom browser cases pass at four sizes
+
+Decisions:
+- no new decisions
+
+Changed:
+- src/features/restrooms/RestroomOverlay.tsx, arrival.ts, src/components/RestroomPhoto.tsx, src/lib/geo/mapsLink.ts, server/features/place-toilets/photo.ts
+
+Blocked/uncertain:
+- none
+
+Next:
+- let pull request 328 merge, then try a Street view walk to Joju and a real one
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
