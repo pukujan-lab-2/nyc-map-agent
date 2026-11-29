@@ -305,6 +305,7 @@ function skipFeed(id = "lmm:planned_work:e2e", description = "For service to the
 // no question; a tap plays only that stop and stops.
 for (const size of SIZES) {
   test(`a skip notice reads its overview once, plays each stop in turn, and a tap plays only that stop at ${size.width}×${size.height}`, async ({ page }) => {
+    test.slow(); // each stop now plays getting off, getting on and the nearby stations
     await page.setViewportSize({ width: size.width, height: size.height });
     await silentVoice(page, "all");
     const { panel, sheet } = await openNotice(page, skipFeed(), "2", "skips");
@@ -443,7 +444,10 @@ for (const size of SIZES) {
     await expect(walk).not.toHaveAttribute("data-playing", "true", { timeout: slow(30_000) });
     const after = (await saidLines(page)).slice(before - 1).join(" ");
     expect(after).toContain("Take the free shuttle bus from Grand Concourse at Bedford Park Boulevard.");
-    expect(after).not.toMatch(/shuttle bus from Jerome Avenue at Bainbridge Avenue|170th Street/);
+    // Getting off at Woodlawn rides the shuttle from Bedford Park Blvd; only getting on there boards at Bainbridge Av.
+    const off = after.split("Getting on at Woodlawn")[0];
+    expect(off).not.toMatch(/shuttle bus from Jerome Avenue at Bainbridge Avenue|170th Street/);
+    expect(after).toContain("Getting on at Woodlawn: take the free shuttle bus from Jerome Avenue at Bainbridge Avenue.");
     await expect(ask.getByRole("button", { name: "Woodlawn" })).toHaveAttribute("aria-pressed", "true");
     // A shuttle chip leaves the station, but it stays on this map: no trip player, played or tapped.
     await expect(page.getByRole("region", { name: "Trip preview" })).toHaveCount(0);
@@ -590,8 +594,9 @@ for (const size of SIZES) {
     const line = walk.getByTestId("notice-say");
     // The overview, then the chips with no question: going to 34 St-Penn Station, tapped, takes the train, then the bus.
     const chip34 = walk.getByTestId("notice-ask").getByRole("button", { name: "34 St", exact: true });
+    // The chips are up from the first second (owner, 2026-11-29); the overview is said first all the same.
     await expect(chip34).toBeVisible({ timeout: slow(15_000) });
-    expect(await saidLines(page)).toEqual(expect.arrayContaining([expect.stringMatching(/^No 2 trains between Times Square, 42nd Street and 14th Street/)]));
+    await expect.poll(() => saidLines(page), { timeout: slow(15_000) }).toEqual(expect.arrayContaining([expect.stringMatching(/^No 2 trains between Times Square, 42nd Street and 14th Street/)]));
     await chip34.click();
     await expect(line).toHaveText("Take the free shuttle bus from 7 Avenue at 42 Street.", { timeout: slow(10_000) });
     // The map marks that corner at Times Sq-42 St (the walk's own shuttle stop).

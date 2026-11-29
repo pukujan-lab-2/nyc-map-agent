@@ -113,7 +113,7 @@ export const PATTERNS = {
   "advice.busToAt": "Take the {bus} bus from {corner} to {to}.",
   "advice.shuttle": "Take the free shuttle bus.",
   "advice.shuttleAt": "Take the free shuttle bus from {corner}.",
-  "transfer.at": "You can change between {trains} at {stations}.",
+  "transfer.at": "You can change between {trains} trains at {stations}.",
   "transfer.turn": "At {stations}, you can switch between uptown and downtown {line} trains.",
   "transfer.turnOmny": "At {stations}, you can switch between uptown and downtown {line} trains by going out and back in. With OMNY, that's free once you've hit the weekly fare cap.",
   "transfer.any": "You can change trains at {stations}.",

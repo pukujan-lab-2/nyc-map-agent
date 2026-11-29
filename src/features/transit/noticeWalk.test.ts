@@ -210,6 +210,8 @@ describe("notice walks over every saved notice (plan step 3)", () => {
       const ask = noticeAsk(w, sys, "1");
       expect(ask.overview.map((x) => x.text)).toEqual([
         "Downtown 1 trains skip 125 Street, 116 Street-Columbia University, Cathedral Parkway (110 Street) and 103 Street. Uptown 1 trains still stop there. If you aren't getting on or off at one of these stops, nothing changes for you.",
+        // Several stops: where to change is said once here, not after every stop.
+        "You can change trains at 137 Street-City College.",
         "When: December 4 to 7, December 11 to 14, and December 18 to 21, Friday 11:45 PM to Monday 5:00 AM.",
       ]);
       expect(chips(ask)).toEqual(["125 St", "116 St", "Cathedral Pkwy", "103 St"]);
@@ -316,6 +318,8 @@ describe("the 4's Bronx shuttle notice (alert 36214)", () => {
       "4 trains run only between Brooklyn and 161 Street-Yankee Stadium.",
       "Free shuttle buses run only between Bedford Park Boulevard and Woodlawn, stopping at Mosholu Parkway and Bedford Park Boulevard-Lehman College.",
       "Between 161 Street-Yankee Stadium and Bedford Park Boulevard-Lehman College, use the nearby D stations instead.",
+      "You can change between 4 and D trains at 161 Street-Yankee Stadium.",
+      "You can change between the trains and the shuttle bus at Bedford Park Boulevard.",
       "When: December 4 to 7 and December 11 to 14, Friday 9:30 PM to Monday 5:00 AM.",
     ]);
   });

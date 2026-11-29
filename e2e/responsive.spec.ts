@@ -929,10 +929,10 @@ for (const size of ONE_PLACE_SIZES) {
       await expect(walk.getByTestId("notice-say")).toHaveText(/^Downtown 2 trains skip/);
       await expectLayout(page);
       // No question: the chips come up and the first plays by itself.
-      await expect(walk.getByRole("button", { name: "To Christopher St" })).toHaveAttribute("aria-pressed", "true", { timeout: slow(15_000) });
-      await expect(walk.getByTestId("notice-ask").getByRole("button")).toHaveText(["To Christopher St", "To Houston St"]);
+      await expect(walk.getByRole("button", { name: "Christopher St" })).toHaveAttribute("aria-pressed", "true", { timeout: slow(15_000) });
+      await expect(walk.getByTestId("notice-ask").getByRole("button")).toHaveText(["Christopher St", "Houston St"]);
       await expectLayout(page);
-      await walk.getByRole("button", { name: "To Christopher St" }).click();
+      await walk.getByRole("button", { name: "Christopher St" }).click();
       await expect(walk.getByTestId("notice-say")).toHaveText(/^Getting off at Christopher Street-Stonewall/);
       await walk.getByRole("button", { name: "The MTA's words" }).click();
       await expect(walk.getByTestId("notice-mta")).toBeVisible();
@@ -951,8 +951,9 @@ for (const size of ONE_PLACE_SIZES) {
       await station.getByTestId("station-skip").first().click();
       const walk = station.getByTestId("skip-walk");
       await expect(walk.getByTestId("notice-say")).toHaveText(/^Downtown 2 trains skip Christopher Street-Stonewall and Houston Street\./);
-      await expect(walk.getByTestId("notice-ask").getByRole("button").first()).toHaveText("To Christopher St", { timeout: slow(15_000) });
-      await expect(walk.getByTestId("notice-ask").getByRole("button").first()).toHaveAttribute("aria-pressed", "true");
+      await expect(walk.getByTestId("notice-ask").getByRole("button").first()).toHaveText("Christopher St", { timeout: slow(15_000) });
+      // The chips are up from the start; the station's own plays once the overview has been said.
+      await expect(walk.getByTestId("notice-ask").getByRole("button").first()).toHaveAttribute("aria-pressed", "true", { timeout: slow(20_000) });
       await expectLayout(page);
     });
 

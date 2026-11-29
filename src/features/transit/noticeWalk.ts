@@ -964,10 +964,13 @@ export function noticeAsk(a: TransitAlert & { facts?: NoticeFacts }, sys: Static
     if (!off.length && !on.length) return [];
     // Getting on repeats getting off when the stop is closed both ways ("no trains stop there"): said once.
     const same = on.length === off.length && on.every((x, k) => x.text.replace(/^Getting on/, "Getting off") === off[k].text);
-    return [...off, ...(same ? [] : on), ...(sys ? nearbyWalk(sys, p.nearby, stop) : []), ...p.transfers];
+    // Where to change trains belongs to the one stop's part; with several stops it is said once, in the overview,
+    // rather than after every stop.
+    return [...off, ...(same ? [] : on), ...(sys ? nearbyWalk(sys, p.nearby, stop) : []), ...(one ? p.transfers : [])];
   };
+  const one = p.stops.length === 1;
   if (!p.stops.length) return { stops: [], overview: [...p.lead, ...p.rider, ...p.others, ...(p.when ? [p.when] : [])], alternative, part, read: p.read };
-  return { stops: p.stops, overview: [...p.lead, ...p.others, ...p.tips, ...(p.when ? [p.when] : [])], alternative, part, read: p.read };
+  return { stops: p.stops, overview: [...p.lead, ...p.others, ...p.tips, ...(one ? [] : p.transfers), ...(p.when ? [p.when] : [])], alternative, part, read: p.read };
 }
 
 /** The walk in its parts: the notice's own change, the rider's steps (the advice when no stop is picked), notes, when. */
