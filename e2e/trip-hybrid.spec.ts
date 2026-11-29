@@ -170,15 +170,31 @@ for (const size of SIZES) {
     await expect.poll(() => pitch(page), { timeout: slow(10_000) }).toBeGreaterThan(STREET);
     await expectLayout(page);
     // The Bx1: 3D behind the bus, once it has left the stop.
-    await preview.getByLabel("Next step").click();
+    // The bus leg's start and end on the progress bar, read once the step counter says the step has
+    // changed (the bar itself keeps moving while the preview plays).
     const seek = preview.getByLabel("Preview progress");
-    const from = Number(await seek.inputValue());
-    await preview.getByLabel("Next step").click();
-    const to = Number(await seek.inputValue());
-    await preview.getByLabel("Previous step").click();
-    await seek.fill(String(Math.round(from + (to - from) * 0.85)));
-    await expect.poll(() => pitch(page), { timeout: slow(10_000) }).toBeLessThan(THREE_D[1]);
-    await expect.poll(() => pitch(page), { timeout: slow(10_000) }).toBeGreaterThan(THREE_D[0]);
+    await details.click();
+    const stepTo = async (label: "Next step" | "Previous step", n: number) => {
+      await preview.getByLabel(label).click();
+      await expect(page.getByTestId("trip-step")).toHaveText(new RegExp(`^${n} / 4$`));
+      return Number(await seek.inputValue());
+    };
+    const from = await stepTo("Next step", 2);
+    const to = await stepTo("Next step", 3);
+    await stepTo("Previous step", 2);
+    await details.click();
+    // A short bus ride lasts a few seconds at 2×, so a slow poll can land on the walk after it. Watch every
+    // frame from the seek on, and look for the 3D view while the bus runs.
+    const seen = page.evaluate(() => new Promise<number[]>((done) => {
+      const map = (window as unknown as { __map?: TestMap }).__map;
+      const out: number[] = [];
+      const t0 = performance.now();
+      const tick = () => { out.push(map?.getPitch() ?? -1); if (performance.now() - t0 < 4000) requestAnimationFrame(tick); else done(out); };
+      requestAnimationFrame(tick);
+    }));
+    await seek.fill(String(Math.round(from + (to - from) * 0.6)));
+    const got = await seen;
+    expect(got.some((p) => p > THREE_D[0] && p < THREE_D[1])).toBe(true);
     await expectLayout(page);
     // The walk to the elevator at Tremont Av: Street again.
     await preview.getByLabel("Next step").click();
