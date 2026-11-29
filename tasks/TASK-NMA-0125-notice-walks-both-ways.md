@@ -97,6 +97,29 @@ Blocked/uncertain:
 Next:
 - Let pull request 332 merge on green CI, then listen to the 42 St trip on a phone for the walk line.
 
+### 2026-11-29 22:05:05 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":["server/features/transit/outagePlaces.ts, server/app.ts, server/features/transit/outagePlaces.test.ts, scripts/outage-walk-dump.ts, .size-limit.json"],"completed":["CI's module-boundary, lint and size checks failed; the corner lookup is now handed in by server/app.ts, the test's untyped matcher is two plain checks, and the notice walk's size budgets reflect its new code."],"decisions":["no new decisions"],"evidence":["depcruise reports no violations; eslint clean on the changed files; 134 transit server tests pass; the live wording check finds no station-part or our-data lines."],"evidence_class":"observed","next_action":"Let pull request 332 merge on green CI and deploy, then listen to the 42 St trip on a phone.","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0125","timestamp":"2026-11-29T22:05:05Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"6c1e6cfb5204700da68d120a0efa9a08d911d2397c24b0b7eec2abb941c298ad","request_id":"cc48104d9ee84316848f17129beb6320","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0125"} -->
+
+Completed:
+- CI's module-boundary, lint and size checks failed; the corner lookup is now handed in by server/app.ts, the test's untyped matcher is two plain checks, and the notice walk's size budgets reflect its new code.
+
+Evidence:
+- depcruise reports no violations; eslint clean on the changed files; 134 transit server tests pass; the live wording check finds no station-part or our-data lines.
+
+Decisions:
+- no new decisions
+
+Changed:
+- server/features/transit/outagePlaces.ts, server/app.ts, server/features/transit/outagePlaces.test.ts, scripts/outage-walk-dump.ts, .size-limit.json
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let pull request 332 merge on green CI and deploy, then listen to the 42 St trip on a phone.
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
