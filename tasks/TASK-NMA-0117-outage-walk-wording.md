@@ -148,6 +148,29 @@ Blocked/uncertain:
 Next:
 - Report the live counts in PR 321 and turn auto-merge back on.
 
+### 2026-11-29 07:21:00 UTC — agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686","blocked":[],"changed":["outageWalk.ts, outageWalk.test.ts"],"completed":["Smith-9 Sts' fallback no longer speaks of our data: No other entrance (exit) is listed for this station."],"decisions":["no new decisions"],"evidence":["26 tests in outageWalk.test.ts pass with the new sentences; lint passes."],"evidence_class":"observed","next_action":"Let 321 merge when CI passes.","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0117","timestamp":"2026-11-29T07:21:00Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"ab3e8b422041a9e1797f2ad0e5cea23d3bd3f7e1577112b8c86c6cbed0e1d7e3","request_id":"dd1487c8cad9444a9b2e28a1f052ba10","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0117"} -->
+
+Completed:
+- Smith-9 Sts' fallback no longer speaks of our data: No other entrance (exit) is listed for this station.
+
+Evidence:
+- 26 tests in outageWalk.test.ts pass with the new sentences; lint passes.
+
+Decisions:
+- no new decisions
+
+Changed:
+- outageWalk.ts, outageWalk.test.ts
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let 321 merge when CI passes.
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
