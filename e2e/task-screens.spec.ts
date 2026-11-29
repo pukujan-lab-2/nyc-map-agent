@@ -7,6 +7,9 @@ import { slow } from "./slow";
 /** The trip card shows only where to, where you are and the bar; the rest opens from "Trip details". */
 async function tripDetails(page: import("@playwright/test").Page) {
   const b = page.getByRole("button", { name: "Trip details", exact: true });
+  // Before Preview the routes, steps and the rest are already in view (owner, 2026-11-29).
+  await page.getByRole("region", { name: "Trip preview" }).waitFor();
+  if (!(await b.count())) return;
   if ((await b.getAttribute("aria-expanded")) === "false") await b.click();
 }
 
@@ -18,7 +21,7 @@ async function ask(page: Page, text: string) {
 }
 
 for (const width of [390, 1280]) {
-  test(`trip preview keeps chat clear at ${width}px and plays by itself`, async ({ page }) => {
+  test(`trip preview keeps chat clear at ${width}px and plays only from Preview`, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
     await mockNetwork(page);
     await page.route("**/api/agent", (r) => r.fulfill({ contentType: "application/x-ndjson", body: stream([
@@ -30,11 +33,17 @@ for (const width of [390, 1280]) {
     await ask(page, "Plan a trip from Union Square to Grand Central");
     const preview = page.getByRole("region", { name: "Trip preview" });
     await expect(preview).toBeVisible({ timeout: slow(10_000) });
-    // No Play, Pause or voice button: the walk plays by itself, with back and next arrows (owner, 2026-11-28).
-    await expect(preview.getByLabel("Play preview", { exact: true })).toHaveCount(0);
+    // First the trip as Google's directions: Go, Preview and the steps; nothing plays by itself (owner, 2026-11-29).
+    await expect(preview.getByTestId("trip-go")).toBeVisible();
+    await expect(preview.getByTestId("trip-steps")).toBeVisible();
+    await page.waitForTimeout(1500);
+    await expect(preview.getByLabel("Next step")).toHaveCount(0);
+    await expect(preview.getByLabel("Preview progress")).toHaveCount(0);
+    // Preview starts it: back and next arrows, no Play, Pause or voice button (owner, 2026-11-28).
+    await preview.getByRole("button", { name: "Preview", exact: true }).click();
     await expect(preview.getByLabel("Pause preview")).toHaveCount(0);
     await expect(preview.getByLabel("Next step")).toBeVisible();
-    // The card's first view is three things: where to, where you are now, and the bar (owner, 2026-11-12).
+    // The playing card's first view: where to, where you are now, and the bar with its speed (owner, 2026-11-12).
     await expect(preview.getByRole("button", { name: "Use this route", exact: true })).toHaveCount(0);
     await expect(preview.getByLabel("Preview progress")).toBeVisible();
     await expect(page.getByTestId("trip-caption")).not.toBeEmpty();
@@ -171,8 +180,7 @@ for (const width of [390, 1280]) {
     await page.route("**/routed-foot/route/**", (r) => r.fulfill({ json: { code: "Ok", routes: [{ distance: 450, duration: 360, geometry: { type: "LineString", coordinates: coords }, legs: [{ steps: coords.map((location, i) => ({ distance: 150, name: "W 42 St", maneuver: { location, type: i === 2 ? "arrive" : "depart", bearing_after: 30 } })) }] }] } }));
     await page.goto("/");
     await ask(page, "Walk from 7 Av to Times Square");
-    await tripDetails(page);
-    await page.getByRole("button", { name: "Use this route", exact: true }).click();
+    await page.getByTestId("trip-go").click();
     await expect(page.getByRole("region", { name: "Walking guidance", exact: true })).toBeVisible();
     // The tray: time and distance left, the next landmark as a hint with its photo, and End.
     const tray = page.getByTestId("walk-tray");

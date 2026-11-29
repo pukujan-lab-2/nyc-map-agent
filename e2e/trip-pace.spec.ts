@@ -70,6 +70,7 @@ for (const { name, trip } of trips) {
     await page.getByLabel("Ask the assistant").fill(`To ${trip.destination.label}`);
     await page.getByRole("button", { name: "Send", exact: true }).click();
     const preview = page.getByRole("region", { name: "Trip preview" });
+    await preview.getByRole("button", { name: "Preview", exact: true }).click();
     await expect(preview.getByLabel("Next step")).toBeVisible();
     // The step count sits with the details.
     await page.getByRole("button", { name: "Trip details", exact: true }).click();
@@ -112,6 +113,7 @@ test("the ride's camera holds still over the line while the train moves", async 
   await page.getByLabel("Ask the assistant").fill(`To ${trip.destination.label}`);
   await page.getByRole("button", { name: "Send", exact: true }).click();
   const preview = page.getByRole("region", { name: "Trip preview" });
+  await preview.getByRole("button", { name: "Preview", exact: true }).click();
   await expect(preview.getByLabel("Next step")).toBeVisible();
   // 2×: the ride lasts about two minutes, plenty to watch one stretch of it.
   await preview.getByRole("button", { name: "2×", exact: true }).click();
