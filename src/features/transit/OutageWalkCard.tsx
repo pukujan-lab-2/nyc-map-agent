@@ -10,7 +10,7 @@ import { noticeTrip, playNoticeTrip, type NoticeTripOpts } from "./noticeTrip";
 function sidesOf(root: OutageAsk): AskSide<OutageStep>[] {
   const out: AskSide<OutageStep>[] = [];
   const visit = (a: OutageAsk, key: string) => {
-    const side: AskSide<OutageStep> = { key, question: a.say.text, chips: [] };
+    const side: AskSide<OutageStep> = { key, question: a.say.text, chips: [], ...(a.again === null ? { again: null } : {}) };
     out.push(side);
     for (const c of a.choices) {
       if (c.ask) { side.chips.push({ key: c.key, label: c.label, side: `ask:${c.key}` }); visit(c.ask, `ask:${c.key}`); }
@@ -31,7 +31,7 @@ function startOf(steps: OutageStep[]): NoticeTripOpts["start"] {
  * An elevator or escalator outage, opened from the line panel (plan step 6, `docs/PLAN-notice-walks.md`), as a walk
  * that asks (`docs/design/notice-ask-preview.html`): what is out and where, once; then "Do you need an elevator?"
  * ("Stairs are fine" says nothing changes; "I need step-free" asks "Where are you going, step-free?" with the MTA's
- * detours), or for an escalator "Where are you going?". Each chip plays only its own way while the map flies to
+ * detours), or for an escalator "Going in or coming out?". Each chip plays only its own way while the map flies to
  * each part of it. The MTA's own words sit behind (i).
  */
 export default function OutageWalkCard({ outages, sys, auto }: { outages: Outage[]; sys: StaticSystem | undefined; auto: boolean }) {

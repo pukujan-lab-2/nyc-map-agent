@@ -19,8 +19,11 @@ export type AskChip<S extends AskLine> = {
   /** False for a station's name, which stays as it is in every language. */
   translate?: boolean;
 } & ({ steps: S[]; side?: undefined } | { side: string; steps?: undefined });
-/** One question and its chips. `question` is in English; the player translates it. */
-export interface AskSide<S extends AskLine> { key: string; question: string; chips: AskChip<S>[] }
+/**
+ * One question and its chips. `question` is in English; the player translates it. `again: null` skips "Anywhere
+ * else?" after a chip plays and offers only the chips not heard yet (an escalator's "Going in", then "Coming out").
+ */
+export interface AskSide<S extends AskLine> { key: string; question: string; chips: AskChip<S>[]; again?: null }
 /**
  * One walk that asks (`docs/design/notice-ask-preview.html`): `overview` plays once, then the first side's question
  * with its chips. With no sides (or no chips) the overview is the whole walk.
@@ -79,8 +82,8 @@ export function AskWalk<S extends AskLine>({ plan, auto, name, mta, onStep, onPi
   const qAt = flat.length, lAt = qAt + sides.length, wAt = lAt + labels.length;
   const t = (k: (typeof WORDS)[number]) => said.lines[wAt + WORDS.indexOf(k)] ?? k;
   const questionOf = (side: string, again: boolean) => {
-    if (again) return t(ASK_QUESTIONS.again);
     const i = Math.max(0, sides.findIndex((x) => x.key === side));
+    if (again) return sides[i]?.again === null ? "" : t(ASK_QUESTIONS.again);
     return said.lines[qAt + i] ?? sides[i]?.question ?? "";
   };
   const labelOf = useMemo(() => {
@@ -109,7 +112,8 @@ export function AskWalk<S extends AskLine>({ plan, auto, name, mta, onStep, onPi
   }, [ready, plan, asks, auto, first]);
 
   const side = sides.find((x) => x.key === s.side) ?? sides[0];
-  const chips = side?.chips ?? [];
+  // A side that is not asked again offers only what has not been heard ("Coming out" after "Going in").
+  const chips = (side?.chips ?? []).filter((c) => !(side?.again === null && s.again && s.heard.includes(c.key)));
   const picked = chips.find((c) => c.key === s.picked && c.steps) ?? null;
   const item = askItem(s);
   const flatIndex = item.kind === "overview" ? item.i : item.kind === "alt" && picked ? offset.get(picked)! + item.i : null;
@@ -126,6 +130,8 @@ export function AskWalk<S extends AskLine>({ plan, auto, name, mta, onStep, onPi
   // Say the step, then move on: spoken, once the voice ends and it has been up a moment; muted, paced for reading.
   useEffect(() => {
     if (!s.playing || !ready || sayIndex === null) return;
+    // Nothing to say (a side not asked again): the chips are already up.
+    if (item.kind === "ask" && !line) { send({ type: "ended" }); return; }
     let spoke = muted, dwelt = false, alive = true;
     const next = () => { if (alive && spoke && dwelt) send({ type: "ended" }); };
     const timer = setTimeout(() => { dwelt = true; next(); }, muted ? 1500 + line.length * 45 : 900);
@@ -157,7 +163,7 @@ export function AskWalk<S extends AskLine>({ plan, auto, name, mta, onStep, onPi
       {said.failed ? <p className="text-[12px] text-[#a5b4cb]">Could not translate this notice, so it is in English.</p> : null}
       <p data-testid={`${name}-say`} aria-live="polite" className="min-h-11 text-[16px] font-medium leading-[1.4]">{line}</p>
       {asks && item.kind !== "overview" ? (
-        <div role="group" data-testid={`${name}-ask`} aria-label={questionOf(s.side, s.again)}
+        <div role="group" data-testid={`${name}-ask`} aria-label={questionOf(s.side, s.again) || questionOf(s.side, false)}
           className={`flex gap-1.5 ${chipCount > ROW ? "flex-nowrap overflow-x-auto overflow-y-hidden pb-0.5 [scrollbar-width:none]" : "flex-wrap"}`}>
           {chips.map((c) => {
             if (c.side !== undefined) {
