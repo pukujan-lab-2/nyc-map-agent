@@ -55,10 +55,10 @@ export function walkLines(a: Notice, sys: StaticSystem, lang: string): string[] 
     const w = noticeWalk(alert, sys, route, null);
     add(w.steps);
     for (const stop of w.stops) for (const mode of ["off", "on"] as const) add(noticeWalk(alert, sys, route, { stop, mode }).steps);
-    // The ask flow's own lines: its overview (with the MTA's tips) and each stop's way there alone.
+    // The ask flow's own lines: its overview (with the MTA's tips) and each stop's part (off, on, nearby, transfers).
     const ask = noticeAsk(alert, sys, route);
     add(ask.overview);
-    for (const stop of ask.stops) add(ask.alternative(stop, "off"));
+    for (const stop of ask.stops) add(ask.part(stop));
   }
   return [...out];
 }

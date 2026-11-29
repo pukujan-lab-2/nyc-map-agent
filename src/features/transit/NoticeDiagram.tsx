@@ -10,32 +10,35 @@ import { noticeTrip, playNoticeTrip } from "./noticeTrip";
 /**
  * An open service notice, as a walk that asks (owner approved `docs/design/notice-ask-preview.html`, 2026-11-29):
  * it reads itself out, today's change, who it leaves alone, the MTA's general tips and when, once, while the map
- * flies to what each step names. Then, with no question, a "To 125 St" chip per stop the notice affects: untouched,
- * the walk plays each stop's own way there in turn, on this map, and ends after the last; a tap plays only that stop
- * and stops (owner, 2026-11-29). The MTA's own words sit behind (i). `stop` puts that station's chip first when the
+ * flies to what each step names. A "125 St" chip per stop the notice affects is up from the start: untouched, the
+ * walk plays each stop's part in turn (getting off there, getting on there, the nearby stations), on this map, and
+ * ends after the last; a tap, any time, plays only that stop and stops (owner, 2026-11-29). The MTA's own words sit behind (i). `stop` puts that station's chip first when the
  * walk opens from it.
  */
 export default function NoticeDiagram({ alert, sys, route, auto, stop }: { alert: TransitAlert; sys: StaticSystem | undefined; route: string; auto: boolean; stop?: string }) {
   const diagram = useMemo(() => alertDiagram(alert, sys, route), [alert, sys, route]);
   const mta = useMemo(() => mtaWords(alert), [alert]);
+  const ask = useMemo(() => noticeAsk(alert, sys, route), [alert, sys, route]);
   const plan = useMemo<AskPlan<WalkStep>>(() => {
-    const ask = noticeAsk(alert, sys, route);
     const name = (id: string) => chipName(String(sys?.stations.features.find((f) => f.properties.id === id)?.properties.name ?? id));
     const order = stop && ask.stops.includes(stop) ? [stop, ...ask.stops.filter((x) => x !== stop)] : ask.stops;
-    // Only where the rider is going (owner, 2026-11-29): no getting-on side, no "Somewhere else".
-    const to: AskChip<WalkStep>[] = order.map((id) => ({ key: `${id}|off`, label: `To ${name(id)}`, translate: false, steps: ask.alternative(id, "off") })).filter((c) => c.steps.length);
+    // One chip a stop, named by the stop alone: it plays getting off there, then getting on there, then the nearby
+    // stations (owner, 2026-11-29: no getting-off or getting-on buttons, no "Somewhere else").
+    const to: AskChip<WalkStep>[] = order.map((id) => ({ key: id, label: name(id), translate: false, steps: ask.part(id) })).filter((c) => c.steps.length);
     // Nothing to ask (no stop has steps of its own): the whole walk, the MTA's advice too.
     if (!to.length) return { overview: ask.stops.length ? noticeWalk(alert, sys, route, null).steps : ask.overview, sides: [] };
     // No question (owner, 2026-11-29): the chips stay up and play in turn by themselves; a tap plays only that one.
     return { overview: ask.overview, sides: [{ key: "to", chips: to }] };
-  }, [alert, sys, route, stop]);
+  }, [ask, alert, sys, route, stop]);
   // A chip whose own steps leave the station (a shuttle bus) plays as a trip, in 3D and Street; one that stays on
   // the line keeps this walk (owner, 2026-11-28). A chip's steps are its own way only, so advice never sends it there.
-  const onPick = useCallback((key: string, steps: WalkStep[]) => {
-    if (!sys || !noticeTrip(steps, sys)) return false;
-    void playNoticeTrip(steps, sys, { id: `notice:${alert.id}:${key}` });
+  const onPick = useCallback((key: string) => {
+    // Only the stop's own way decides: the nearby stations a part ends with are a walk, but not the way to go.
+    const own = ask.alternative(key, "off");
+    if (!sys || !noticeTrip(own, sys)) return false;
+    void playNoticeTrip(own, sys, { id: `notice:${alert.id}:${key}` });
     return true;
-  }, [sys, alert.id]);
+  }, [sys, alert.id, ask]);
   // A shuttle notice: the bus's line and every stop stay on the map while the notice is open.
   const corners = useMemo(() => new Map((diagram?.rows ?? []).flatMap((r) => (!isGap(r) && r.corners ? [[r.id, r.corners] as const] : []))), [diagram]);
   useEffect(() => {

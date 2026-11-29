@@ -5,6 +5,7 @@ import { alertGeometry, noticeSkips } from "./alertFocus";
 import { alertTrouble, byRank, RANK, type Trouble } from "./noticeRank";
 import type { Outage, TransitAlert } from "./hooks";
 import { stationOf, type StaticSystem } from "./model";
+import { outageWhere } from "./outageWalk";
 
 /**
  * One line's notices for the line panel (#370): the MTA alerts the app already
@@ -114,7 +115,7 @@ function outageRows(list: Outage[], dated: boolean): string[] {
     const [a, b] = o.serving.split(/ to /);
     const back = list.find((x) => !used.has(x.id) && x.equipment === o.equipment && b && x.serving === `${b} to ${a}`);
     if (back) used.add(back.id);
-    const where = back ? `${o.serving}, both ways` : o.serving || o.equipment;
+    const where = back ? `${outageWhere(o, true)}, both ways` : o.serving ? outageWhere(o) : o.equipment;
     const until = dated && o.back ? ` · until ${backDay(o.back)}` : "";
     rows.push(`• ${mixed ? `${o.equipment}: ` : ""}${where}${until}`);
   }
@@ -128,8 +129,8 @@ function outageNotice(list: Outage[], sys: StaticSystem): LineNotice | null {
   const st = list.flatMap((x) => x.stops).map((s) => byId.get(stationOf("subway", s))).find(Boolean);
   const stations = st ? [{ id: String(st.properties.id), name: String(st.properties.name), coord: st.geometry.coordinates as [number, number], label: list.some((x) => x.equipment === "Elevator") ? "No elevator" : `No ${o.equipment.toLowerCase()}` }] : [];
   if (list.length === 1) {
-    const where = o.serving ? `${o.serving}` : o.equipment;
-    const until = o.back ? ` · until ${o.back}` : "";
+    const where = o.serving ? outageWhere(o) : o.equipment;
+    const until = o.back ? ` · until ${backDay(o.back)}` : "";
     return {
       id: `outage:${o.id}`,
       rank: RANK.outage,

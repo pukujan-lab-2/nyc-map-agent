@@ -352,6 +352,10 @@ export type Outage = {
   id: string; station: string; routes: string[]; stops: string[]; equipment: "Elevator" | "Escalator"; serving: string; reason: string; since: string; back: string; ada: "yes" | "no" | "not-ada"; alternative: string;
   /** The window in epoch seconds (to 0 = no return time given), and whether it is a planned outage not started yet. Optional for older cached payloads. */
   from?: number; to?: number; upcoming?: boolean;
+  /** An inside elevator's street elevators above it, by the end they share (server/features/transit/outages.ts). */
+  above?: Array<{ id: string; serving: string; via: string }>;
+  /** Where the broken street elevator stands, each street elevator above an inside one (by id), and the station's other street elevators still working. */
+  at?: [number, number]; aboveAt?: Record<string, [number, number]>; ways?: Array<{ id: string; serving: string; place: string; at?: [number, number] }>;
 };
 type AlertsBody = { at: number; alerts: TransitAlert[]; outages: Outage[] };
 /** Service alerts and outages, carried in the batched live request (same poll as live rail). */
