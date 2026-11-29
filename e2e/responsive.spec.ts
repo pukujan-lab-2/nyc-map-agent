@@ -99,6 +99,14 @@ async function mockStatenIslandMall(page: Page, plan = false) {
 
 const PLACES = { fulton: HERE, queens: QUEENS, "mall-outside": SI_OUTSIDE, "mall-inside": SI_INSIDE, "mall-plan": SI_OUTSIDE } as const;
 
+/** Taps a restroom row (the first, or the one with this name) to open its card. */
+async function openRestroomCard(page: Page, name?: string) {
+  const rows = page.getByTestId("restroom-row");
+  const row = name ? rows.filter({ hasText: name }) : rows.first();
+  await row.getByRole("button").first().click();
+  await expect(page.getByTestId("restroom-place")).toBeVisible();
+}
+
 /** Home with your location shared near Fulton St (or at one of the malls above), then the Restroom button. */
 async function openRestroomPick(page: Page, at: keyof typeof PLACES = "fulton") {
   await page.context().grantPermissions(["geolocation"]);
@@ -273,8 +281,15 @@ for (const size of SIZES) {
       // Three hours from now: after 9 pm that is past midnight, and the time carries the day ("until Sun 12:22 AM").
       await expect(pick.getByText(/^Open now · until (?:[A-Z][a-z]{2} )?\d/).first()).toBeVisible();
       await expect(pick.getByText("Free, confirmed 2 days ago")).toBeVisible();
-      await expect(pick.getByRole("button", { name: "Walk me there" })).toBeEnabled();
-      await expect(pick.getByRole("button", { name: "Preview in Street view" })).toBeEnabled();
+      // Each row has its own round walk button (owner, 2026-11-29); no shared buttons under the list.
+      for (const name of ["Dey St Café", "Fulton Center"]) {
+        const go = pick.getByRole("button", { name: `Walk to ${name}` });
+        await expect(go).toBeEnabled();
+        const box = await go.boundingBox();
+        expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(44);
+      }
+      await expect(pick.getByRole("button", { name: "Walk me there" })).toHaveCount(0);
+      await expect(pick.getByRole("button", { name: "Preview in Street view" })).toHaveCount(0);
       await mapSettled(page);
       await expectLayout(page, { focus: [CAFE.lon, CAFE.lat] });
     });
@@ -286,7 +301,8 @@ for (const size of SIZES) {
       await expect(pick.getByTestId("restroom-heading")).toHaveText("No hours for the nearest ones");
       await expect(pick.getByText("Nothing nearby is open now")).toHaveCount(0);
       await expect(pick.getByTestId("restroom-row")).toHaveCount(4);
-      await expect(pick.getByText("No hours listed")).toHaveCount(3);
+      // The heading says it once; the rows do not repeat it (owner, 2026-11-29).
+      await expect(pick.getByText("No hours listed")).toHaveCount(0);
       await expect(pick.getByText("Hours may have changed")).toHaveCount(1);
       await expectLayout(page);
     });
@@ -296,16 +312,19 @@ for (const size of SIZES) {
       await openRestroomPick(page, "mall-outside");
       const pick = page.getByTestId("restroom-pick");
       await expect(pick.getByTestId("restroom-floor")).toHaveText("Inside Staten Island Mall, Level 2, near the food court");
-      await expect(pick.getByTestId("restroom-floor-ask")).toHaveCount(0);
+      await openRestroomCard(page);
+      const card = page.getByTestId("restroom-place");
+      await expect(card.getByTestId("restroom-floor-ask")).toHaveCount(0);
       // OpenStreetMap has no plan for this building, so there is no floor map to offer.
-      await expect(pick.getByTestId("restroom-floor-map")).toHaveCount(0);
+      await expect(card.getByTestId("restroom-floor-map")).toHaveCount(0);
       await mapSettled(page);
       await expectLayout(page, { focus: [SI_RESTROOM.lon, SI_RESTROOM.lat] });
     });
 
     test("the floor question, only inside a mall", async ({ page }) => {
       await openRestroomPick(page, "mall-inside");
-      const pick = page.getByTestId("restroom-pick");
+      await openRestroomCard(page);
+      const pick = page.getByTestId("restroom-place");
       const ask = pick.getByTestId("restroom-floor-ask");
       await expect(ask.getByText("Which floor are you on?")).toBeVisible();
       await expectLayout(page);
@@ -318,6 +337,7 @@ for (const size of SIZES) {
     // Only where OpenStreetMap maps the building room by room (docs/restroom-indoor-coverage.md).
     test("the floor map", async ({ page }) => {
       await openRestroomPick(page, "mall-plan");
+      await openRestroomCard(page);
       const map = page.getByTestId("restroom-floor-map");
       await map.getByRole("button", { name: "Floor map" }).click();
       const floors = map.getByRole("group", { name: "Floor" });
@@ -343,7 +363,7 @@ for (const size of SIZES) {
 
     test("the floor step at the entrance", async ({ page }) => {
       await openRestroomPick(page, "mall-outside");
-      await page.getByRole("button", { name: "Walk me there" }).click();
+      await page.getByRole("button", { name: /^Walk to / }).first().click();
       await page.context().setGeolocation({ latitude: SI_RESTROOM.lat, longitude: SI_RESTROOM.lon, accuracy: 8 });
       const arrival = page.getByTestId("restroom-arrival");
       await expect(arrival.getByTestId("restroom-floor-step")).toContainText("Go up one level to Level 2");
@@ -356,19 +376,41 @@ for (const size of SIZES) {
       await page.getByRole("button", { name: "All restrooms nearby" }).click();
       const rows = page.getByTestId("restroom-row");
       await expect(rows).toHaveCount(4);
-      // Closed last, greyed and not pickable.
+      // Closed last, greyed, with no walk button.
       await expect(rows.last()).toContainText("Battery Park");
-      await expect(rows.last()).toBeDisabled();
-      // Tapping an open one picks it.
-      await rows.filter({ hasText: "Fulton Center" }).click();
-      await expect(rows.filter({ hasText: "Fulton Center" })).toHaveAttribute("aria-pressed", "true");
+      await expect(page.getByRole("button", { name: "Walk to Battery Park" })).toHaveCount(0);
+      for (const name of ["Dey St Café", "Fulton Center", "Pearl St Deli"]) await expect(page.getByRole("button", { name: `Walk to ${name}` })).toBeVisible();
+      await mapSettled(page);
+      await expectLayout(page);
+    });
+
+    // Tapping a row opens that restroom's card as the sheet's next view; Back returns to the list (owner, 2026-11-29).
+    test("a restroom card", async ({ page }) => {
+      await openRestroomPick(page);
+      await page.getByRole("button", { name: "All restrooms nearby" }).click();
+      await openRestroomCard(page, "Fulton Center");
+      const card = page.getByTestId("restroom-place");
+      await expect(card.getByText("Public · free")).toBeVisible();
+      // Neither label wraps, even at 320 px: each button stays one line tall.
+      for (const name of ["Walk me there", "Preview in Street view"]) {
+        const b = card.getByRole("button", { name });
+        await expect(b).toBeEnabled();
+        expect((await b.boundingBox())?.height ?? 99).toBeLessThanOrEqual(48);
+      }
       await mapSettled(page);
       await expectLayout(page, { focus: [FULTON.lon, FULTON.lat] });
+      await page.getByRole("button", { name: "Back" }).click();
+      await expect(page.getByTestId("restroom-pick")).toBeVisible();
+      await expect(page.getByTestId("restroom-row")).toHaveCount(4);
+      await openRestroomCard(page, "Dey St Café");
+      await expect(page.getByTestId("restroom-place").getByText("May be customers only")).toBeVisible();
+      await mapSettled(page);
+      await expectLayout(page, { focus: [CAFE.lon, CAFE.lat] });
     });
 
     test("the arrival question", async ({ page }) => {
       await openRestroomPick(page);
-      await page.getByRole("button", { name: "Walk me there" }).click();
+      await page.getByRole("button", { name: "Walk to Dey St Café" }).click();
       await page.context().setGeolocation({ latitude: CAFE.lat, longitude: CAFE.lon, accuracy: 8 });
       const arrival = page.getByTestId("restroom-arrival");
       await expect(arrival.getByText("Was the restroom available to use?")).toBeVisible();

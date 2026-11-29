@@ -1,5 +1,5 @@
 import type { BusinessKind } from "@/lib/map/restroomIcons";
-import type { OpenState } from "@/lib/openHours";
+import { hoursLabel, type OpenState } from "@/lib/openHours";
 import type { RestroomFloor } from "@/lib/restroomFloor";
 
 /**
@@ -77,4 +77,14 @@ export function estimateMinutes(straightMetres: number): number {
 export function accessLine(o: RestroomOption): string {
   if (o.business) return "May be customers only";
   return o.fee === true ? "Public · fee" : "Public · free";
+}
+
+/**
+ * The hours line on a list row: "Open now · until 7 PM", "Closed · opens 8 AM",
+ * "Hours may have changed", or nothing when no hours are listed at all, which the
+ * heading already says once for the whole list (owner, 2026-11-29).
+ */
+export function rowHoursLine(o: Pick<RestroomOption, "open">, now: Date): string | null {
+  if (o.open.status === "unknown" && o.open.reason === "missing") return null;
+  return hoursLabel(o.open, now);
 }
