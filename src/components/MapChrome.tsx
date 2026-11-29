@@ -5,6 +5,7 @@ import { useFlag } from "@/lib/flags";
 import { sharedCoords, startSharing, useSharedLocation } from "@/lib/geo/sharedLocation";
 import { nextYouCamera, setYouCamera, useYouCamera } from "@/lib/geo/youCamera";
 import { onMapInstance } from "@/lib/map/mapInstance";
+import { BY_HAND, sendWalkFollow, useWalkFollow } from "@/lib/map/walkFollow";
 import { setOpenMenu, useOpenMenu } from "@/lib/sheet/sheet";
 import { setFollowMode, stopFollowing, useFollowMode, useFollowed, usePreviewing, type FollowMode } from "@/lib/transit/follow";
 import { useSelectedLine } from "@/lib/transit/selectedLine";
@@ -149,7 +150,8 @@ function MapStyleSheet({ onClose, follow, preview }: { onClose: () => void; foll
 const ZOOM_MIN = 9;
 const ZOOM_MAX = 20;
 function ZoomPair({ map }: { map: MapLibreMap | null }) {
-  const step = (d: number) => { if (map) map.easeTo({ zoom: Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, map.getZoom() + d)), duration: 250 }); };
+  // A hand on the map, like a pinch: on a walk it pauses following until Re-center.
+  const step = (d: number) => { if (map) map.easeTo({ zoom: Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, map.getZoom() + d)), duration: 250 }, BY_HAND); };
   return (
     <div data-testid="zoom-buttons" className={`${PAIR} absolute bottom-[44px] right-4 z-40 max-sm:hidden`}>
       <button type="button" aria-label="Zoom in" className={`${PAIR_BTN} text-[22px] font-semibold text-[#f1f5f9]`} onClick={() => step(1)}>+</button>
@@ -191,6 +193,16 @@ function LocateButton() {
   );
 }
 
+/** On a walk you panned away from: Re-center stands where Locate does and goes back to following you. */
+function RecenterButton() {
+  return (
+    <button type="button" aria-label="Re-center" data-testid="recenter-button" onClick={() => sendWalkFollow({ type: "recenter" })}
+      className={`${PAIR_BTN} bg-[#2563eb] !text-white`}>
+      <TurnIcon />
+    </button>
+  );
+}
+
 function Compass({ map, bearing, style }: { map: MapLibreMap; bearing: number; style?: React.CSSProperties }) {
   return (
     <button type="button" aria-label={`Compass, bearing ${Math.round(bearing)} degrees. Reset north and flat`} data-testid="compass"
@@ -205,6 +217,7 @@ function Compass({ map, bearing, style }: { map: MapLibreMap; bearing: number; s
 
 export function MapChrome() {
   const { map, bearing, pitch } = useCamera();
+  const walkPaused = useWalkFollow().kind === "paused";
   const line = useSelectedLine();
   const followed = useFollowed();
   // A trip preview rides its marker with the same follow cameras, so the map style offers them too.
@@ -257,7 +270,7 @@ export function MapChrome() {
             <MapIcon className="h-[22px] w-[22px]" strokeWidth={2} aria-hidden />
           </button>
           <span className="h-px bg-[#263449]" aria-hidden />
-          <LocateButton />
+          {walkPaused ? <RecenterButton /> : <LocateButton />}
         </div>
         {rotated && map ? <Compass map={map} bearing={bearing} /> : null}
       </div>
