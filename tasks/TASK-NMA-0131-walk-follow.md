@@ -79,6 +79,29 @@ Blocked/uncertain:
 Next:
 - Open the pull request with auto-merge armed and let CI run
 
+### 2026-11-29 22:10:28 UTC — agent:claude-code/ab72443d-36a4-416d-83f5-519c594e9127
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/ab72443d-36a4-416d-83f5-519c594e9127","blocked":[],"changed":["none"],"completed":["Rebased onto main and budgeted the size check at the measured size: all JS 1,349,114 bytes (budget 1,349.2 kB, +778 B from walk follow), the outage walk 15,539 bytes (15.54 kB, +11 B of shared code)."],"decisions":["no new decisions"],"evidence":["size-limit passes locally on the rebased branch; main measured 1,348,336 and 15,528 bytes the same way; map, geo, compass and components unit tests pass."],"evidence_class":"observed","next_action":"Let CI run on #333 with auto-merge armed","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0131","timestamp":"2026-11-29T22:10:28Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"20df8ac6fb6d188734daf2f3d04883ec93f21da6c6392f3cd5e617689abe8c1e","request_id":"25fcfd9ac41247708ba8dc0648f7e4d7","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0131"} -->
+
+Completed:
+- Rebased onto main and budgeted the size check at the measured size: all JS 1,349,114 bytes (budget 1,349.2 kB, +778 B from walk follow), the outage walk 15,539 bytes (15.54 kB, +11 B of shared code).
+
+Evidence:
+- size-limit passes locally on the rebased branch; main measured 1,348,336 and 15,528 bytes the same way; map, geo, compass and components unit tests pass.
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let CI run on #333 with auto-merge armed
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
