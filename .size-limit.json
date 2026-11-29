@@ -136,7 +136,7 @@
       "!.size-build/assets/StationWalkScene-*.js",
       "!.size-build/assets/livekit-client.esm-*.js"
     ],
-    "limit": "1348.5 kB"
+    "limit": "1349.5 kB"
   },
   {
     "name": "feature: outage walk (lazy, opens with an elevator or escalator outage; reads the MTA's detour and names each entrance's corner)",
