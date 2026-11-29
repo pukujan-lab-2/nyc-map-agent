@@ -20,6 +20,8 @@ interface Building {
   floors: number | null;
   /** Outer rings, lon/lat. */
   rings: Array<Array<[number, number]>>;
+  /** Floors with an indoor plan in OpenStreetMap (rooms, corridors, areas), set by {@link buildPlans}. */
+  planLevels?: number[];
 }
 
 interface FoodCourt {
@@ -41,8 +43,10 @@ export const FloorSchema = z
     near: z.string().nullable().openapi({ example: "the food court" }),
     building: z
       .object({
+        id: z.string().openapi({ example: "osm:way/246241924" }),
         name: z.string().nullable(),
         levels: z.array(z.number()).openapi({ description: "Every floor the building has, as OpenStreetMap levels" }),
+        plan: z.boolean().openapi({ description: "OpenStreetMap has an indoor plan for it: GET /api/v1/indoor-plan?building=<id>" }),
         outline: z.array(z.tuple([z.number(), z.number()])).openapi({ description: "Outer outline, lon/lat; the phone checks whether the rider is inside it" }),
       })
       .nullable()
@@ -107,7 +111,7 @@ function thin(ring: Array<[number, number]>): Array<[number, number]> {
 
 /** The levels a building has: 0 up to building:levels − 1, plus any floor a restroom in it is on. */
 function buildingLevels(b: Building, extra: number | null): number[] {
-  const set = new Set<number>();
+  const set = new Set<number>(b.planLevels ?? []);
   if (b.floors && b.floors > 0) for (let i = 0; i < b.floors; i++) set.add(i);
   if (extra !== null) set.add(extra);
   return [...set].sort((x, y) => x - y);
@@ -154,7 +158,7 @@ export function floorOf(
     label,
     inside,
     near,
-    building: host && outline ? { name: host.name, levels, outline } : null,
+    building: host && outline ? { id: host.id, name: host.name, levels, outline, plan: (host.planLevels?.length ?? 0) > 0 } : null,
   };
 }
 
@@ -227,3 +231,104 @@ export function parseIndoor(json: unknown): IndoorContext {
   }
   return { buildings, foodCourts };
 }
+
+// ---- Indoor plans: rooms, corridors and areas, by floor ------------------------
+
+/** Every mapped room, corridor and open area in NYC; buildings keep the ones inside them. */
+export const INDOOR_PLAN_QUERY = `[out:json][timeout:300];
+area["wikidata"="Q60"]->.nyc;
+nwr["indoor"~"^(room|corridor|area)$"](area.nyc);
+out tags geom;`;
+
+/** A building needs at least this many mapped rooms, corridors or areas to get a plan: fewer is a sketch, not a floor plan. */
+export const MIN_PLAN_FEATURES = 20;
+
+interface PlanFeature {
+  kind: "room" | "corridor" | "area";
+  level: number;
+  name: string | null;
+  /** A restroom (amenity=toilets), drawn so the rider can see it on the plan. */
+  toilets: boolean;
+  ring: Array<[number, number]>;
+}
+
+export interface IndoorPlan {
+  building: { id: string; name: string | null };
+  levels: number[];
+  features: PlanFeature[];
+}
+
+/** Overpass's answer to {@link INDOOR_PLAN_QUERY}: closed outlines on one whole level. Anything else is left out, never guessed. */
+export function parsePlanFeatures(json: unknown): PlanFeature[] {
+  const { elements } = Response.parse(json);
+  const out: PlanFeature[] = [];
+  for (const e of elements) {
+    const kind = e.tags.indoor;
+    if (kind !== "room" && kind !== "corridor" && kind !== "area") continue;
+    const level = singleLevel(e.tags.level);
+    if (level === null) continue;
+    const rings = e.type === "way" ? [toRing(e.geometry)] : e.type === "relation" ? outerRings(e.members ?? []) : [];
+    for (const ring of rings) {
+      if (ring.length < 4) continue;
+      out.push({ kind, level, name: e.tags.name ?? e.tags.ref ?? null, toilets: e.tags.amenity === "toilets", ring });
+    }
+  }
+  return out;
+}
+
+const centroid = (ring: Array<[number, number]>): [number, number] => {
+  const pts = ring.slice(0, -1);
+  return [pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length];
+};
+
+/**
+ * Each building's plan: the indoor features whose middle is inside it (the
+ * smallest building wins, as for restrooms). A building gets a plan only with
+ * {@link MIN_PLAN_FEATURES} or more; its floors are marked on `buildings`
+ * so restroom floors can say a plan exists.
+ */
+export function buildPlans(buildings: Building[], features: PlanFeature[]): IndoorPlan[] {
+  const byBuilding = new Map<string, PlanFeature[]>();
+  for (const f of features) {
+    const c = centroid(f.ring);
+    let host: Building | null = null;
+    let hostArea = Infinity;
+    for (const b of buildings) {
+      for (const ring of b.rings) {
+        if (!inRing(c, ring)) continue;
+        const a = ringArea(ring);
+        if (a < hostArea) {
+          host = b;
+          hostArea = a;
+        }
+      }
+    }
+    if (host) byBuilding.set(host.id, [...(byBuilding.get(host.id) ?? []), f]);
+  }
+  const plans: IndoorPlan[] = [];
+  for (const b of buildings) {
+    const fs = byBuilding.get(b.id) ?? [];
+    if (fs.length < MIN_PLAN_FEATURES) continue;
+    const levels = [...new Set(fs.map((f) => f.level))].sort((x, y) => x - y);
+    b.planLevels = levels;
+    plans.push({ building: { id: b.id, name: b.name }, levels, features: fs.map((f) => ({ ...f, ring: f.ring.map(([x, y]) => [Math.round(x * 1e6) / 1e6, Math.round(y * 1e6) / 1e6] as [number, number]) })) });
+  }
+  return plans;
+}
+
+export const IndoorPlanResponse = z
+  .object({
+    type: z.literal("FeatureCollection"),
+    building: z.object({ id: z.string(), name: z.string().nullable() }),
+    levels: z.array(z.number()).openapi({ description: "The floors the plan covers, as OpenStreetMap levels (0 is the street floor)" }),
+    fetchedAt: z.string().nullable(),
+    features: z.array(
+      z.object({
+        type: z.literal("Feature"),
+        geometry: z.object({ type: z.literal("Polygon"), coordinates: z.array(z.array(z.tuple([z.number(), z.number()]))) }),
+        properties: z.object({ kind: z.enum(["room", "corridor", "area"]), level: z.number(), name: z.string().nullable(), toilets: z.boolean() }),
+      }),
+    ),
+  })
+  .openapi("IndoorPlanResponse");
+export type IndoorPlanResponse = z.infer<typeof IndoorPlanResponse>;
