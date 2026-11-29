@@ -125,6 +125,29 @@ Blocked/uncertain:
 Next:
 - Check e2e, unit suite and size, report the live counts in PR 321, then turn auto-merge back on.
 
+### 2026-11-29 07:18:05 UTC — agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686","blocked":[],"changed":[".size-limit.json"],"completed":["The live-feed rules are in, rebased onto main, with the outage walk's size budget raised for them."],"decisions":["no new decisions"],"evidence":["Locally the 11 outage e2e cases pass at every size, the unit suite passes (2647 tests) and the size check passes."],"evidence_class":"observed","next_action":"Report the live counts in PR 321 and turn auto-merge back on.","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0117","timestamp":"2026-11-29T07:18:05Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"e618d69af94fc65c18716c583c633ab2d73efa008b7e2f73ebc091b30e62c13c","request_id":"ba249117eb9048e3b869d8fcf2a5a542","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0117"} -->
+
+Completed:
+- The live-feed rules are in, rebased onto main, with the outage walk's size budget raised for them.
+
+Evidence:
+- Locally the 11 outage e2e cases pass at every size, the unit suite passes (2647 tests) and the size check passes.
+
+Decisions:
+- no new decisions
+
+Changed:
+- .size-limit.json
+
+Blocked/uncertain:
+- none
+
+Next:
+- Report the live counts in PR 321 and turn auto-merge back on.
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
