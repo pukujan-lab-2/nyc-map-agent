@@ -80,8 +80,16 @@ const SI_MALL: Array<[number, number]> = [[-74.168, 40.579], [-74.162, 40.579], 
 const SI_RESTROOM = { lon: -74.16579, lat: 40.58086 };
 const SI_OUTSIDE = { latitude: 40.5775, longitude: -74.169 };
 const SI_INSIDE = { latitude: 40.58, longitude: -74.167 };
-async function mockStatenIslandMall(page: Page) {
-  const floor = { level: 1, label: "Level 2", inside: "Staten Island Mall", near: "the food court", building: { name: "Staten Island Mall", levels: [0, 1], outline: SI_MALL } };
+/** Two floors of rooms, OpenStreetMap's shape for a mall it maps room by room. */
+const room = (level: number, x: number, toilets = false) => ({
+  type: "Feature", geometry: { type: "Polygon", coordinates: [[[x, 40.5805], [x + 0.0004, 40.5805], [x + 0.0004, 40.5812], [x, 40.5812], [x, 40.5805]]] },
+  properties: { kind: "room", level, name: toilets ? "Restrooms" : null, toilets },
+});
+const SI_PLAN = { type: "FeatureCollection", building: { id: "osm:way/246241924", name: null }, levels: [0, 1], fetchedAt: null,
+  features: [0, 1].flatMap((level) => [-74.1672, -74.1666, -74.1660].map((x, i) => room(level, x, level === 1 && i === 1))) };
+async function mockStatenIslandMall(page: Page, plan = false) {
+  const floor = { level: 1, label: "Level 2", inside: "Staten Island Mall", near: "the food court", building: { id: "osm:way/246241924", name: "Staten Island Mall", levels: [0, 1], outline: SI_MALL, plan } };
+  await page.route("**/api/v1/indoor-plan**", (r) => (plan ? r.fulfill({ json: SI_PLAN }) : r.fulfill({ status: 404, json: { error: "no_plan" } })));
   await page.route("**/api/restrooms", (r) => r.fulfill({ json: { type: "FeatureCollection", sources: [], features: [
     restroomFeature("osm:way/904169921", "Public toilet", SI_RESTROOM.lon, SI_RESTROOM.lat, OPEN_UNTIL, { source: "openstreetmap", floor }),
   ] } }));
@@ -89,7 +97,7 @@ async function mockStatenIslandMall(page: Page) {
   await page.route("**/api/v1/restroom-answers**", (r) => (r.request().method() === "POST" ? r.fulfill({ status: 204 }) : r.fulfill({ json: { answers: {} } })));
 }
 
-const PLACES = { fulton: HERE, queens: QUEENS, "mall-outside": SI_OUTSIDE, "mall-inside": SI_INSIDE } as const;
+const PLACES = { fulton: HERE, queens: QUEENS, "mall-outside": SI_OUTSIDE, "mall-inside": SI_INSIDE, "mall-plan": SI_OUTSIDE } as const;
 
 /** Home with your location shared near Fulton St (or at one of the malls above), then the Restroom button. */
 async function openRestroomPick(page: Page, at: keyof typeof PLACES = "fulton") {
@@ -97,7 +105,7 @@ async function openRestroomPick(page: Page, at: keyof typeof PLACES = "fulton") 
   await page.context().setGeolocation({ ...PLACES[at], accuracy: 8 });
   await mockNetwork(page);
   if (at === "queens") await mockQueensCenter(page);
-  else if (at.startsWith("mall")) await mockStatenIslandMall(page);
+  else if (at.startsWith("mall")) await mockStatenIslandMall(page, at === "mall-plan");
   else await mockRestrooms(page);
   await page.goto("/");
   await expect(page.locator("canvas.maplibregl-canvas").first()).toBeVisible();
@@ -288,6 +296,8 @@ for (const size of SIZES) {
       const pick = page.getByTestId("restroom-pick");
       await expect(pick.getByTestId("restroom-floor")).toHaveText("Inside Staten Island Mall, Level 2, near the food court");
       await expect(pick.getByTestId("restroom-floor-ask")).toHaveCount(0);
+      // OpenStreetMap has no plan for this building, so there is no floor map to offer.
+      await expect(pick.getByTestId("restroom-floor-map")).toHaveCount(0);
       await mapSettled(page);
       await expectLayout(page, { focus: [SI_RESTROOM.lon, SI_RESTROOM.lat] });
     });
@@ -302,6 +312,32 @@ for (const size of SIZES) {
       await expect(pick.getByTestId("restroom-floor-step")).toContainText("Go up one level to Level 2");
       await expect(pick.getByTestId("restroom-floor-step")).toContainText("Near the food court");
       await expectLayout(page);
+    });
+
+    // Only where OpenStreetMap maps the building room by room (docs/restroom-indoor-coverage.md).
+    test("the floor map", async ({ page }) => {
+      await openRestroomPick(page, "mall-plan");
+      const map = page.getByTestId("restroom-floor-map");
+      await map.getByRole("button", { name: "Floor map" }).click();
+      const floors = map.getByRole("group", { name: "Floor" });
+      await expect(floors.getByRole("button", { name: "Level 2" })).toHaveAttribute("aria-pressed", "true");
+      await mapSettled(page);
+      // Level 2's three rooms are on the map, and only Level 2's.
+      const drawn = () => page.evaluate(() => {
+        type Src = { serialize(): { data?: { features?: Array<{ properties: { level: number } }> } } };
+        const m = (window as unknown as { __map?: { getSource(id: string): Src | undefined } }).__map;
+        return [...new Set((m?.getSource("restroom-indoor")?.serialize().data?.features ?? []).map((f) => f.properties.level))];
+      });
+      await expect.poll(drawn).toEqual([1]);
+      if (process.env.CAPTURE_OUT) await page.screenshot({ path: `${process.env.CAPTURE_OUT}-${size.width}.png` });
+      await expectLayout(page, { focus: [SI_RESTROOM.lon, SI_RESTROOM.lat] });
+      await floors.getByRole("button", { name: "Level 1" }).click();
+      await expect(floors.getByRole("button", { name: "Level 1" })).toHaveAttribute("aria-pressed", "true");
+      await expect.poll(drawn).toEqual([0]);
+      await expectLayout(page);
+      // Tapped again, it goes away.
+      await map.getByRole("button", { name: "Floor map" }).click();
+      await expect(floors).toHaveCount(0);
     });
 
     test("the floor step at the entrance", async ({ page }) => {

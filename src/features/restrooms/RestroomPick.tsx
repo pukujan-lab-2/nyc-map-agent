@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Check, ChevronDown, ChevronUp, Footprints, LocateFixed, PersonStanding } from "lucide-react";
+import { Check, ChevronDown, ChevronUp, Footprints, LocateFixed, Map as MapIcon, PersonStanding } from "lucide-react";
 import { fetchWalkingRoute, type LngLat } from "@/lib/api/routing";
 import { Button } from "@/components/ui/button";
 import { startSharing, useSharedLocation } from "@/lib/geo/sharedLocation";
@@ -13,6 +13,7 @@ import { answerLine, loadAnswers, loadOptions, type AnswerSummary } from "./data
 import { hoursLabel } from "@/lib/openHours";
 import { floorLine, floorStep, levelName, shouldAskFloor } from "@/lib/restroomFloor";
 import { accessLine, listOrder, pickable, pickHeading, pickRestroom, type RestroomOption } from "./pick";
+import { loadPlan, planBounds, showPlanOnMap, type IndoorPlan } from "./indoorLayer";
 import { clearPickOnMap, showPickOnMap } from "./pickLayer";
 import { RestroomKindIcon } from "./RestroomKindIcon";
 
@@ -64,6 +65,8 @@ export function RestroomPick() {
   const [all, setAll] = useState(false);
   // The rider's floor, only when they answered "Which floor are you on?"; kept in this sheet, never stored.
   const [myLevel, setMyLevel] = useState<{ id: string; level: number } | null>(null);
+  // The floor map: only where OpenStreetMap has the building's plan; the restroom's floor first.
+  const [plan, setPlan] = useState<{ id: string; plan: IndoorPlan | null; level: number | null } | null>(null);
   const now = useMemo(() => new Date(), [options]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The tap is the gesture that may show the browser's location prompt. Another part of the app may
@@ -124,11 +127,33 @@ export function RestroomPick() {
     if (here && picked && m) frameRestrooms(m, [[here.lon, here.lat], [picked.lon, picked.lat]]);
   }, [here, pickedId]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Closing the sheet takes the walk and the icons away.
+  // Closing the sheet takes the walk, the icons and any floor plan away.
   useEffect(() => () => {
     const m = getMapInstance();
-    if (m) clearPickOnMap(m);
+    if (m) {
+      clearPickOnMap(m);
+      showPlanOnMap(m, null, null);
+    }
   }, []);
+
+  const building = picked?.floor?.building?.plan ? picked.floor.building : null;
+  const planShown = plan && plan.id === building?.id ? plan : null;
+  useEffect(() => {
+    const m = getMapInstance();
+    if (m) showPlanOnMap(m, planShown?.plan ?? null, planShown?.level ?? null);
+  }, [planShown?.plan, planShown?.level]);
+  const toggleFloorMap = () => {
+    if (!building || !picked) return;
+    if (planShown) return setPlan(null);
+    const first = picked.floor?.level ?? null;
+    setPlan({ id: building.id, plan: null, level: first });
+    void loadPlan(building.id).then((p) => {
+      setPlan((cur) => (cur?.id === building.id ? { ...cur, plan: p, level: p && cur.level !== null && p.levels.includes(cur.level) ? cur.level : (p?.levels[0] ?? null) } : cur));
+      const m = getMapInstance();
+      const box = p ? planBounds(p) : [];
+      if (m && box.length) frameRestrooms(m, box);
+    });
+  };
 
   const walk = () => {
     if (!here || !picked) return;
@@ -191,6 +216,23 @@ export function RestroomPick() {
             </div>
           </div>
         )
+      ) : null}
+      {building ? (
+        <div className="flex flex-col gap-1.5" data-testid="restroom-floor-map">
+          <Button type="button" variant="secondary" className="h-10 gap-1.5 rounded-full text-sm" aria-pressed={Boolean(planShown)} onClick={toggleFloorMap}>
+            <MapIcon className="h-4 w-4" aria-hidden="true" />
+            Floor map
+          </Button>
+          {planShown?.plan ? (
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Floor">
+              {planShown.plan.levels.map((l) => (
+                <Button key={l} type="button" variant={l === planShown.level ? "default" : "secondary"} aria-pressed={l === planShown.level} className="h-9 rounded-full px-3.5 text-sm" onClick={() => setPlan({ ...planShown, level: l })}>
+                  {levelName(l)}
+                </Button>
+              ))}
+            </div>
+          ) : null}
+        </div>
       ) : null}
       <div className="grid grid-cols-2 gap-2">
         <Button type="button" className="h-11 gap-1.5 rounded-full text-sm" disabled={!picked} onClick={walk}>

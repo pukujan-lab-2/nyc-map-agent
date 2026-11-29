@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { floorLine, floorProp, floorStep, levelName, shouldAskFloor, type RestroomFloor } from "./restroomFloor";
 
 const OUTLINE: Array<[number, number]> = [[-74.168, 40.579], [-74.162, 40.579], [-74.162, 40.584], [-74.168, 40.584], [-74.168, 40.579]];
-const MALL: RestroomFloor = { level: 1, label: "Level 2", inside: "Staten Island Mall", near: "the food court", building: { name: "Staten Island Mall", levels: [0, 1], outline: OUTLINE } };
+const MALL: RestroomFloor = { level: 1, label: "Level 2", inside: "Staten Island Mall", near: "the food court", building: { id: "osm:way/246241924", name: "Staten Island Mall", levels: [0, 1], outline: OUTLINE, plan: true } };
 
 describe("floorLine", () => {
   it("says the floor and the landmark", () => {
@@ -50,6 +50,8 @@ describe("floorProp", () => {
     expect(floorProp(JSON.stringify(MALL))).toEqual(MALL);
     expect(floorProp({ level: "1", label: 3 })).toEqual({ level: null, label: null, inside: null, near: null, building: null });
     expect(floorProp("not json")).toBeNull();
+    // A plan needs the building's id to fetch it.
+    expect(floorProp({ ...MALL, building: { ...MALL.building, id: null } })?.building?.plan).toBe(false);
     expect(floorProp(null)).toBeNull();
   });
 });

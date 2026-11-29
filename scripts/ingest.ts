@@ -26,7 +26,8 @@ import { collectEvents, upsertEvents } from "../server/features/events/ingest";
 import { fetchGoogleHours, placesToRefresh, saveGoogleHours, type GoogleHours } from "../server/features/place-toilets/google";
 import { collectPlaceToilets, replacePlaceToilets } from "../server/features/place-toilets/ingest";
 import { collectOsmToilets, replaceOsmToilets } from "../server/features/restrooms/osm";
-import { INDOOR_QUERY, parseIndoor, type IndoorContext } from "../server/lib/indoorFloor";
+import { buildPlans, INDOOR_PLAN_QUERY, INDOOR_QUERY, parseIndoor, parsePlanFeatures, type IndoorContext, type IndoorPlan } from "../server/lib/indoorFloor";
+import { savePlans } from "../server/features/restrooms/indoorPlan";
 import { loadEnv } from "./env";
 
 const SOCRATA = "https://data.cityofnewyork.us/resource";
@@ -38,17 +39,26 @@ const BATCH = 5_000;
  * restroom floors (server/lib/indoorFloor.ts). A failed read leaves floors to
  * each restroom's own tags rather than failing the restroom refresh.
  */
-let indoor: Promise<IndoorContext> | null = null;
-function indoorContext(post: (url: string, body: URLSearchParams) => Promise<unknown>): Promise<IndoorContext> {
-  indoor ??= post("https://overpass-api.de/api/interpreter", new URLSearchParams({ data: INDOOR_QUERY }))
-    .then((json) => {
+let indoor: Promise<IndoorContext & { plans: IndoorPlan[] }> | null = null;
+function indoorContext(post: (url: string, body: URLSearchParams) => Promise<unknown>): Promise<IndoorContext & { plans: IndoorPlan[] }> {
+  const overpass = "https://overpass-api.de/api/interpreter";
+  indoor ??= post(overpass, new URLSearchParams({ data: INDOOR_QUERY }))
+    .then(async (json) => {
       const ctx = parseIndoor(json);
-      console.log(`indoor: ${ctx.buildings.length} malls and department stores, ${ctx.foodCourts.length} food courts`);
-      return ctx;
+      // Rooms by floor; without them floors still work, there is just no plan to draw.
+      const plans = await post(overpass, new URLSearchParams({ data: INDOOR_PLAN_QUERY }))
+        .then((j) => buildPlans(ctx.buildings, parsePlanFeatures(j)))
+        .catch((err: unknown) => {
+          console.error(`indoor plans: unavailable (${err instanceof Error ? err.message : String(err)})`);
+          return [];
+        });
+      console.log(`indoor: ${ctx.buildings.length} malls and department stores, ${ctx.foodCourts.length} food courts, ${plans.length} with an indoor plan`);
+      for (const p of plans) console.log(`indoor plan: ${p.building.name ?? p.building.id}, levels ${p.levels.join(" ")}, ${p.features.length} rooms, corridors and areas`);
+      return { ...ctx, plans };
     })
     .catch((err: unknown) => {
       console.error(`indoor: unavailable, floors come from each restroom's own tags (${err instanceof Error ? err.message : String(err)})`);
-      return { buildings: [], foodCourts: [] };
+      return { buildings: [], foodCourts: [], plans: [] };
     });
   return indoor;
 }
@@ -367,6 +377,28 @@ async function main() {
     } catch (err) {
       failed++;
       console.error(`events: FAILED ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  if (!only.length || only.includes("indoor-plans")) {
+    const started = new Date().toISOString();
+    try {
+      const post = async (url: string, body: URLSearchParams): Promise<unknown> => {
+        for (let attempt = 0; ; attempt++) {
+          const res = await fetch(url, { method: "POST", body, headers: { "User-Agent": "nyc-map-agent nightly ingest (nyc.design-bakery.com)" } });
+          if (res.ok) return res.json();
+          if (attempt >= 3 || (res.status < 500 && res.status !== 429)) throw new Error(`${new URL(url).host} ${res.status}`);
+          await new Promise((r) => setTimeout(r, 5000 * 2 ** attempt));
+        }
+      };
+      const { plans } = await indoorContext(post);
+      await savePlans(plans, (sql, params) => octoQuery(sql, params));
+      await octoQuery(
+        "INSERT INTO core.ingest_runs (source_id, started_at, finished_at, rows, status) VALUES ('indoor-plans', $1, now(), $2, 'ok')",
+        [started, plans.length],
+      );
+    } catch (err) {
+      failed++;
+      console.error(`indoor-plans: FAILED ${err instanceof Error ? err.message : String(err)}`);
     }
   }
   if (!only.length || only.includes("place-toilets")) {
