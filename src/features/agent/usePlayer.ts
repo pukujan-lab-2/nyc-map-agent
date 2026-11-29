@@ -11,10 +11,10 @@ import { approachBearing } from "@/lib/map/walk";
 import { getStreetXray, setStreetXray } from "@/lib/transit/streetXray";
 import { setXray as setStationXray } from "@/lib/transit/stationXray";
 import { along, buildTimeline, calloutInfoAt, cumulative, depthAt, moveAt, poseAt, waitAt, wallSeconds, type InsideWalk, type Segment } from "./flythrough";
-import { blendCam, EYE_BLEND_S, eyeRig, hybridView, type Cam } from "./tripCamera";
+import { blendCam, EYE_BLEND_S, eyeRig, hybridView, RIDE_GLIDE_S, rideFrame, rideHeading, rideWindowAt, rideWindows, type Cam, type RideWindow } from "./tripCamera";
 import { initialPlayback, isActive, playback, type Playback } from "./playback";
 import type { PlaybackSpeed, Trip } from "./schema";
-import { setMarker, setPreviewDim, setTripBus, setXray } from "./tripLayer";
+import { setMarker, setPreviewDim, setRideStops, setTripBus, setXray } from "./tripLayer";
 import { boardingAt } from "./busBoarding";
 import { walkLine, walkPlace } from "./walkPlace";
 import { dollhouseLeg } from "./dollhouseLeg";
@@ -198,8 +198,15 @@ export function usePlayer(onCallout?: (text: string) => void) {
   const rafId = useRef(0);
   /** The follow camera last drawn, and the steadied heading and zoom it rides with. */
   const camMode = useRef<FollowMode>("map");
-  /** Whether the last frame was drawn through the rider's eyes, so the next leg frames the map once. */
-  const camKind = useRef<"eye" | "board" | "other">("other");
+  /** What the last frame drew: the rider's eyes, the bus stop, the still view over a ride, or anything else; the next view eases from it. */
+  const camKind = useRef<"eye" | "board" | "ride" | "other">("other");
+  /**
+   * The Auto view's still camera over a ride (owner, 2026-11-29): the ride, its stretches, the one on screen,
+   * the pose it eases from and for how long so far, and whether it has settled (then the map is left alone).
+   */
+  const rideCam = useRef<{ seg: Segment; windows: RideWindow[]; heading: number; win: number; to: Cam; from: Cam | null; t: number; glide: number; settled: boolean } | null>(null);
+  /** How many of the ride's stops were behind the train when they were last drawn, so they are redrawn only as one is passed. */
+  const stopsDrawn = useRef<{ seg: Segment | null; passed: number }>({ seg: null, passed: -1 });
   /** Whether the trip's bus is on the map, so other legs take it away once and not every frame. */
   const busShown = useRef(false);
   const heading = useRef<{ bearing: number; streak: number } | null>(null);
@@ -340,6 +347,9 @@ export function usePlayer(onCallout?: (text: string) => void) {
     setPreviewDim(map, false);
     setMarker(map, null);
     setTripBus(map, null);
+    setRideStops(map, null);
+    stopsDrawn.current = { seg: null, passed: -1 };
+    rideCam.current = null;
     busShown.current = false;
     publishFollowPos(null);
     setPreviewMini(null);
@@ -532,8 +542,8 @@ export function usePlayer(onCallout?: (text: string) => void) {
         if (hybrid && !reduced) rise.current = { from: camNow(map), t: 0 };
         leaveEye(map);
       }
-      // Off the stop with the bus: ease from the held view at the stop to riding behind the bus.
-      else if (hybrid && !reduced && !board && camKind.current === "board") rise.current = { from: camNow(map), t: 0 };
+      // Off the stop with the bus, or off the train: ease from the held view to the 3D camera.
+      else if (hybrid && !reduced && !board && (camKind.current === "board" || camKind.current === "ride")) rise.current = { from: camNow(map), t: 0 };
       if (eyeLeg || !hybrid) rise.current = null;
       if (eyeLeg) {
         // On foot the preview sees through the rider's eyes, from the start until the train and from
@@ -558,6 +568,29 @@ export function usePlayer(onCallout?: (text: string) => void) {
       } else if (board && hybrid) {
         // Hold on the stop, looking up the road the bus comes along, until it has left with the rider.
         if (camKind.current !== "board") map.easeTo({ center: seg.coords[0], zoom: 18.2, pitch: 58, bearing: board.heading, duration: reduced ? 0 : 900 });
+        rise.current = null;
+      } else if (hybrid && seg.kind === "ride") {
+        // Auto on a train or bus: up over the line, tilted a little, and still while the marker moves along it
+        // and the stops tick past, a few at a time on a long ride (owner, 2026-11-29: a camera low on the tracks
+        // raced kilometres in seconds). The way in is a 1.5 s glide, each new stretch a 2.5 s one.
+        let rc = rideCam.current;
+        if (!rc || rc.seg !== seg || camKind.current !== "ride") rc = rideCam.current = { seg, windows: rideWindows(seg), heading: rideHeading(seg), win: -1, to: camNow(map), from: null, t: 0, glide: EYE_BLEND_S, settled: false };
+        const win = rideWindowAt(rc.windows, fm);
+        if (win !== rc.win) {
+          const box = map.getContainer(), pad = map.getPadding();
+          // A view picked mid-ride, or a seek while paused (the loop only runs a moment then), goes straight there.
+          rc.from = reduced || settling ? null : camNow(map);
+          // Into the ride from the walk or the stairs in 1.5 s; on to the next stretch more slowly, as that is a pan.
+          rc.glide = rc.win < 0 ? EYE_BLEND_S : RIDE_GLIDE_S;
+          rc.to = rideFrame(seg, rc.windows[win], rc.heading, box.clientWidth - (pad.left ?? 0) - (pad.right ?? 0), box.clientHeight - (pad.top ?? 0) - (pad.bottom ?? 0));
+          rc.win = win;
+          rc.t = 0;
+          rc.settled = false;
+        }
+        rc.t += dt;
+        if (rc.from && rc.t < rc.glide) map.jumpTo(blendCam(rc.from, rc.to, rc.t / rc.glide));
+        // Settled, the map is left alone: a pinch or a drag mid-ride stays until the next stretch.
+        else if (!rc.settled) { map.jumpTo(rc.to); rc.settled = true; }
         rise.current = null;
       } else if (mode !== "map") {
         // A view picked from Change view: the camera rides the marker, leg after leg, until you pick Map.
@@ -589,7 +622,14 @@ export function usePlayer(onCallout?: (text: string) => void) {
         if (view.canvas) view.canvas.style.display = eyeLeg && depth < INSIDE_M ? "" : "none";
       }
       camMode.current = mode;
-      camKind.current = eyeLeg ? "eye" : board && hybrid ? "board" : "other";
+      camKind.current = eyeLeg ? "eye" : board && hybrid ? "board" : hybrid && seg.kind === "ride" ? "ride" : "other";
+      // The ride's stops, named on the map; the ones behind the train fade as it passes them.
+      const stops = seg.kind === "ride" ? seg.stops ?? [] : [];
+      const passed = stops.filter((x) => x.f <= fm).length;
+      if (stopsDrawn.current.seg !== (stops.length ? seg : null) || stopsDrawn.current.passed !== passed) {
+        stopsDrawn.current = { seg: stops.length ? seg : null, passed };
+        setRideStops(map, stops.length ? stops.map((x) => ({ at: x.at, name: inLang(x.name), passed: x.f <= fm })) : null, seg.route);
+      }
       // The bus: coming up to the stop, then carrying the rider along the route.
       if (bus) setTripBus(map, { at: board ? board.bus : mark, heading: board ? board.heading : pose.bearing, color: seg.color ?? BUS_BLUE });
       else if (busShown.current) setTripBus(map, null);

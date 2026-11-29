@@ -1,6 +1,7 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { blendCam, eyeRig, hybridView, LOOK_AHEAD_M, type Cam } from "./tripCamera";
-import { buildTimeline, depthAt, moveAt, waitAt, wallSeconds, type Segment } from "./flythrough";
+import { blendCam, EYE_BLEND_S, eyeRig, hybridView, LOOK_AHEAD_M, RIDE_PITCH, RIDE_WINDOW_M, RIDE_WINDOW_STOPS, rideFrame, rideHeading, rideWindowAt, rideWindows, type Cam } from "./tripCamera";
+import { along, buildTimeline, depthAt, moveAt, waitAt, wallSeconds, type Segment } from "./flythrough";
 import { withStairs, type StationInside } from "./stationStairs";
 import type { LngLatTuple, Trip } from "./schema";
 
@@ -177,5 +178,105 @@ describe("withStairs", () => {
     expect(up.depths![0]).toBe(-10);
     expect(up.depths!.at(-1)).toBe(0);
     expect(up.coords.at(-1)).toEqual(exitAt);
+  });
+});
+
+describe("the ride's still camera (owner, 2026-11-29: \"simulation too fast\")", () => {
+  // Elmhurst Hospital to Luna Park on the F, as the live planner gave it: a walk, 46 minutes and 34 stops on the train, a walk.
+  const elmhurst = JSON.parse(readFileSync(new URL("../../../e2e/fixtures/agent-trip-elmhurst-coney.json", import.meta.url), "utf8")) as Trip;
+  const t = buildTimeline(elmhurst);
+  const ride = t.find((s) => s.kind === "ride")!;
+  const total = (segs: Segment[], speed: number) => segs.reduce((a, s) => a + wallSeconds(s, speed), 0);
+  const len = (s: Segment) => {
+    let m = 0;
+    for (let i = 1; i < s.coords.length; i++) m += Math.hypot((s.coords[i][0] - s.coords[i - 1][0]) * 84_300, (s.coords[i][1] - s.coords[i - 1][1]) * 111_320);
+    return m;
+  };
+
+  it("keeps each stop's place and name on the ride", () => {
+    expect(ride.stops).toHaveLength(34);
+    expect(ride.stops![0].name).toBe("21 St-Queensbridge");
+    const fs = ride.stops!.map((x) => x.f);
+    expect(fs).toEqual([...fs].sort((a, b) => a - b));
+  });
+
+  it("plays the whole trip in about 60 to 90 s at the default speed, the ride a second or less a stop", () => {
+    expect(wallSeconds(ride, 10)).toBeCloseTo(28);
+    // Before (2026-11-29) the ride took 10 s: 3.4 stops a second.
+    expect(ride.stops!.length / wallSeconds(ride, 10)).toBeLessThan(1.3);
+    // The station's stairs and walk add 6 to 60 s in the app; without them the rest is 56 s.
+    expect(total(t, 10)).toBeGreaterThanOrEqual(50);
+    expect(total(t, 10)).toBeLessThanOrEqual(90);
+    // Walks keep their pace: 12 s each at 10x.
+    expect(wallSeconds(t[0], 10)).toBe(12);
+    expect(wallSeconds(t.at(-1)!, 10)).toBe(12);
+  });
+
+  it("shows a short ride in one still view", () => {
+    const short = seg({ kind: "ride", coords: [P(0, 0), P(0, 2500)], stops: [{ f: 0.5, at: P(0, 1250), name: "Mid" }] });
+    expect(rideWindows(short)).toEqual([{ f0: 0, f1: 1 }]);
+  });
+
+  it("shows a long ride a few stops at a time, end to end, with no gaps", () => {
+    const w = rideWindows(ride);
+    expect(w.length).toBeGreaterThanOrEqual(4);
+    expect(w.length).toBeLessThanOrEqual(8);
+    expect(w[0].f0).toBe(0);
+    expect(w.at(-1)!.f1).toBe(1);
+    for (let i = 1; i < w.length; i++) expect(w[i].f0).toBe(w[i - 1].f1);
+    const m = len(ride);
+    for (const x of w) {
+      const inside = ride.stops!.filter((s) => s.f > x.f0 && s.f <= x.f1).length;
+      expect(inside).toBeLessThanOrEqual(RIDE_WINDOW_STOPS + 2);
+      expect((x.f1 - x.f0) * m).toBeLessThanOrEqual(RIDE_WINDOW_M * 1.6);
+    }
+  });
+
+  it("holds the camera still within a stretch, so it moves only a few times in the whole ride", () => {
+    const w = rideWindows(ride);
+    let moves = 0;
+    for (let f = 0, last = rideWindowAt(w, 0); f <= 1; f += 0.001) {
+      const now = rideWindowAt(w, f);
+      if (now !== last) moves++;
+      last = now;
+    }
+    expect(moves).toBe(w.length - 1);
+  });
+
+  it("frames a stretch from above, tilted a little and turned so the train runs up the screen", () => {
+    const w = rideWindows(ride);
+    const heading = rideHeading(ride);
+    // Queens to Coney Island runs south-west.
+    expect(heading).toBeGreaterThan(180);
+    expect(heading).toBeLessThan(270);
+    for (const x of w) {
+      const cam = rideFrame(ride, x, heading, 390, 520);
+      expect(cam.pitch).toBe(RIDE_PITCH);
+      expect(cam.pitch).toBeLessThan(50);
+      expect(cam.bearing).toBe(heading);
+      // High enough that kilometres of line fit; nothing like the low chase camera's z17.
+      expect(cam.zoom).toBeGreaterThanOrEqual(11);
+      expect(cam.zoom).toBeLessThanOrEqual(15.5);
+      // The stretch's middle is near the view's middle.
+      const mid = along(ride.coords, (x.f0 + x.f1) / 2);
+      expect(Math.hypot((mid[0] - cam.center[0]) * 84_300, (mid[1] - cam.center[1]) * 111_320)).toBeLessThan(RIDE_WINDOW_M);
+    }
+    // A bigger clear area fits the same stretch closer in.
+    expect(rideFrame(ride, w[0], heading, 900, 700).zoom).toBeGreaterThan(rideFrame(ride, w[0], heading, 320, 300).zoom);
+  });
+
+  it("eases between a ride and a walk over 1.5 s, never a cut", () => {
+    expect(EYE_BLEND_S).toBe(1.5);
+    const a: Cam = { center: P(0, 0), zoom: 22, pitch: 85, bearing: 10, elevation: 0 };
+    const b: Cam = { center: P(3000, 3000), zoom: 13, pitch: RIDE_PITCH, bearing: 220, elevation: 0 };
+    // Frame to frame at 60 fps the pose moves a little at a time; the bearing turns the short way.
+    let prev = blendCam(a, b, 0);
+    for (let i = 1; i <= 90; i++) {
+      const c = blendCam(a, b, i / 90);
+      expect(Math.abs(c.zoom - prev.zoom)).toBeLessThan(0.2);
+      expect(Math.abs(((c.bearing - prev.bearing + 540) % 360) - 180)).toBeLessThan(4);
+      prev = c;
+    }
+    expect(prev.bearing).toBeCloseTo(220);
   });
 });

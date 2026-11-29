@@ -22,7 +22,7 @@
   {
     "name": "feature: agent (lazy overlay)",
     "path": ".size-build/assets/AgentOverlay-*.js",
-    "limit": "36.76 kB"
+    "limit": "37.9 kB"
   },
   {
     "name": "feature: city3d (lazy)",
@@ -141,6 +141,6 @@
   {
     "name": "feature: outage walk (lazy, opens with an elevator or escalator outage; reads the MTA's detour and names each entrance's corner)",
     "path": ".size-build/assets/OutageWalkCard-*.js",
-    "limit": "15.53 kB"
+    "limit": "15.56 kB"
   }
 ]
