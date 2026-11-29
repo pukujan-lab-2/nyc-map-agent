@@ -54,6 +54,29 @@ Starting revision, material inputs/configuration, runtime, exact command or prom
 
 No checkpoints yet.
 
+### 2026-11-29 17:47:11 UTC — notice-ask-session
+
+<!-- continuity:checkpoint {"agent":"notice-ask-session","blocked":[],"changed":["src/features/transit/ask, NoticeDiagram.tsx, OutageWalkCard.tsx (one line), noticeClips.ts, e2e specs, docs/design/notice-ask-preview.html, .size-limit.json"],"completed":["The shared ask player says the overview once per opening and plays a notice's stop chips in turn with no question; a tap plays only one. Merged with main after #323"],"decisions":["no new decisions"],"evidence":["askSequence unit tests (11), all unit tests (2516), transit unit tests after the merge (302), muted line-notices and notice-map e2e on the merged build, size budgets pass"],"next_action":"Let pull request 324 merge, then walk a skip notice and the 125 St escalator on a phone past a live refresh","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0118","timestamp":"2026-11-29T17:47:11Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"6cff285c45d1368650a1baeb9d8bbd04830a419f36318e74569f57fdfcdf67fb","request_id":"09f9234e1be2499c9fe6f0d0be39ba83","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0118"} -->
+
+Completed:
+- The shared ask player says the overview once per opening and plays a notice's stop chips in turn with no question; a tap plays only one. Merged with main after #323
+
+Evidence:
+- askSequence unit tests (11), all unit tests (2516), transit unit tests after the merge (302), muted line-notices and notice-map e2e on the merged build, size budgets pass
+
+Decisions:
+- no new decisions
+
+Changed:
+- src/features/transit/ask, NoticeDiagram.tsx, OutageWalkCard.tsx (one line), noticeClips.ts, e2e specs, docs/design/notice-ask-preview.html, .size-limit.json
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let pull request 324 merge, then walk a skip notice and the 125 St escalator on a phone past a live refresh
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
