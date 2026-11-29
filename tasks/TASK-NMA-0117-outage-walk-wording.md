@@ -56,6 +56,29 @@ Starting revision, material inputs/configuration, runtime, exact command or prom
 
 No checkpoints yet.
 
+### 2026-11-29 06:53:06 UTC — agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/b525f1c1-5adf-4746-8520-2cc2f4859686","blocked":[],"changed":["outageWalk.ts, OutageWalkCard.tsx, AskWalk.tsx (one opt-in field), tests, e2e spec, CURRENT.md"],"completed":["The outage walks now read as the owner reviewed them: From-to detour labels with no lead-in, Going in or coming out for escalators, no unsure line, names in full."],"decisions":["no new decisions"],"evidence":["50 tests in outageWalk, noticeClips and the ask player pass, asserting the exact 161 St and 125 St sentences and labels; lint and type checks pass."],"evidence_class":"observed","next_action":"Check the outage e2e cases, unit suite and size, then open the pull request with auto-merge.","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0117","timestamp":"2026-11-29T06:53:06Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"bce662ee757b43131d68db55f1610066cf8582f1bd11d058815a3d97315b7067","request_id":"18f6ab321c7a41388b613f5bd500de6c","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0117"} -->
+
+Completed:
+- The outage walks now read as the owner reviewed them: From-to detour labels with no lead-in, Going in or coming out for escalators, no unsure line, names in full.
+
+Evidence:
+- 50 tests in outageWalk, noticeClips and the ask player pass, asserting the exact 161 St and 125 St sentences and labels; lint and type checks pass.
+
+Decisions:
+- no new decisions
+
+Changed:
+- outageWalk.ts, OutageWalkCard.tsx, AskWalk.tsx (one opt-in field), tests, e2e spec, CURRENT.md
+
+Blocked/uncertain:
+- none
+
+Next:
+- Check the outage e2e cases, unit suite and size, then open the pull request with auto-merge.
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
