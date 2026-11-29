@@ -1,5 +1,6 @@
-import { Accessibility, ArrowRight, Footprints } from "lucide-react";
-import { Fragment } from "react";
+import { Accessibility, ArrowRight, ChevronDown, ExternalLink, Footprints } from "lucide-react";
+import { Fragment, useState } from "react";
+import { appleMapsUrl, googleMapsUrl } from "./openInMaps";
 import { RouteBullet } from "./TripSummary";
 import type { Leg, Trip, TripCore } from "./schema";
 import { routeOptions, tripSteps } from "./tripOptions";
@@ -12,6 +13,7 @@ import { routeOptions, tripSteps } from "./tripOptions";
 export function TripRoutes({ trip, onPick, onLeg }: { trip: Trip; onPick?: (t: TripCore) => void; onLeg?: (l: Leg) => void }) {
   const options = routeOptions(trip);
   const steps = tripSteps(trip);
+  const [openIn, setOpenIn] = useState(false);
   return <div className="flex flex-col gap-3">
     {options.length > 1 ? <div role="radiogroup" aria-label="Routes" data-testid="trip-routes" className="flex flex-col gap-1.5">
       {options.map((o) => {
@@ -57,5 +59,16 @@ export function TripRoutes({ trip, onPick, onLeg }: { trip: Trip; onPick?: (t: T
         </button>
       </li>)}
     </ol>
+    {/* The same trip in another maps app (owner, 2026-11-29): one small control that opens a short list, never two big buttons. */}
+    <div className="flex flex-col items-start gap-1" data-testid="trip-open-in">
+      <button type="button" aria-expanded={openIn} onClick={() => setOpenIn((o) => !o)}
+        className="inline-flex h-8 items-center gap-1 rounded-full px-2.5 text-[13px] font-semibold text-slate-200 hover:bg-slate-800/60">
+        <ExternalLink size={14} aria-hidden />Open in…<ChevronDown size={14} className={`transition-transform ${openIn ? "rotate-180" : ""}`} aria-hidden />
+      </button>
+      {openIn ? <div role="menu" aria-label="Open in" className="flex flex-col rounded-[12px] border border-slate-500/30 p-1">
+        <a role="menuitem" href={googleMapsUrl(trip)} target="_blank" rel="noopener noreferrer" className="flex h-9 items-center rounded-[8px] px-3 text-[13px] text-slate-100 hover:bg-slate-800/60">Google Maps</a>
+        <a role="menuitem" href={appleMapsUrl(trip)} target="_blank" rel="noopener noreferrer" className="flex h-9 items-center rounded-[8px] px-3 text-[13px] text-slate-100 hover:bg-slate-800/60">Apple Maps</a>
+      </div> : null}
+    </div>
   </div>;
 }

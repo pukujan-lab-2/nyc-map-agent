@@ -497,6 +497,13 @@ for (const size of SIZES) {
       await expect(preview.getByTestId("trip-steps")).toBeVisible();
       await page.waitForTimeout(900);
       await expectLayout(page);
+      // The same trip in Google Maps or Apple Maps, by transit, behind one small control (owner, 2026-11-29).
+      const openIn = preview.getByTestId("trip-open-in");
+      await openIn.getByRole("button", { name: "Open in…" }).click();
+      await expect(openIn.getByRole("menuitem", { name: "Google Maps" })).toHaveAttribute("href", /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&origin=.+&destination=.+&travelmode=transit$/);
+      await expect(openIn.getByRole("menuitem", { name: "Apple Maps" })).toHaveAttribute("href", /^https:\/\/maps\.apple\.com\/\?saddr=.+&daddr=.+&dirflg=r$/);
+      await openIn.scrollIntoViewIfNeeded();
+      await expectLayout(page);
     });
 
     // The classic preview bar (agentHome off): its play, skip and close buttons kept shrinking to 17 px beside a long step.
