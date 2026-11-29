@@ -11,7 +11,7 @@ import { usePanel } from "@/lib/store/PanelContext";
 import { setWalkTarget } from "./arrival";
 import { answerLine, loadAnswers, loadOptions, type AnswerSummary } from "./data";
 import { hoursLabel } from "@/lib/openHours";
-import { accessLine, listOrder, pickable, pickRestroom, type RestroomOption } from "./pick";
+import { accessLine, listOrder, pickable, pickHeading, pickRestroom, type RestroomOption } from "./pick";
 import { clearPickOnMap, showPickOnMap } from "./pickLayer";
 import { RestroomKindIcon } from "./RestroomKindIcon";
 
@@ -94,6 +94,7 @@ export function RestroomPick() {
   }, [here]);
 
   const { closest, free } = useMemo(() => pickRestroom(options), [options]);
+  const heading = useMemo(() => pickHeading(options), [options]);
   const picked = options.find((o) => o.id === pickedId) ?? null;
   const shown = all ? listOrder(options) : [closest, free].filter((o): o is RestroomOption => o !== null);
 
@@ -153,7 +154,7 @@ export function RestroomPick() {
 
   return (
     <div className="flex flex-col gap-2" data-testid="restroom-pick">
-      {!closest ? <p className="px-1 text-sm font-semibold text-foreground">Nothing nearby is open now</p> : null}
+      {heading ? <p className="px-1 text-sm font-semibold text-foreground" data-testid="restroom-heading">{heading}</p> : null}
       <div className="flex flex-col gap-0.5" role="group" aria-label={all ? "All restrooms nearby" : "Closest open restroom"}>
         {shown.map((o) => (
           <Row

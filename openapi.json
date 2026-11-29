@@ -680,6 +680,49 @@
             ],
             "description": "When we last fetched it from OpenStreetMap (ISO)"
           },
+          "hoursSource": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "openstreetmap",
+              "google",
+              null
+            ],
+            "description": "Whose hours `open` was worked out from; null when neither has any"
+          },
+          "google": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "placeId": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "hours": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Google's own weekday lines (\"Monday: 10:00 AM – 9:30 PM\"), one per line"
+              },
+              "fetchedAt": {
+                "type": "string",
+                "description": "When we asked Google (ISO); open now is hidden once this is over 7 days old"
+              }
+            },
+            "required": [
+              "placeId",
+              "hours",
+              "fetchedAt"
+            ],
+            "description": "Google Places hours, kept apart from OpenStreetMap's; null when Google was not asked or matched nothing"
+          },
           "open": {
             "$ref": "#/components/schemas/OpenState"
           }
@@ -702,6 +745,8 @@
           "brandWikidata",
           "checkDate",
           "fetchedAt",
+          "hoursSource",
+          "google",
           "open"
         ]
       },

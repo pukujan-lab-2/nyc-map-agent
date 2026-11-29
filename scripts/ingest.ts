@@ -13,12 +13,17 @@
  *
  *   pnpm ingest                 all sources
  *   pnpm ingest noise trees     only these ids
+ *
+ * google-hours (business restroom hours from Google Places, kept apart in
+ * core.place_toilet_google) runs after place-toilets and only with
+ * GOOGLE_PLACES_KEY set; GOOGLE_PLACES_MAX caps the searches per run (200).
  */
 import { BLOCK_GRID_DEG, FINE_GRID_DEG } from "../src/lib/geo/blocks";
 import { representativePoint } from "../src/lib/datasets/fetchSource";
 import { SOURCES, type GeometrySource, type GridSource, type SourceConfig } from "../src/lib/datasets/registry";
 import { octoQuery } from "../api/_lib/octo";
 import { collectEvents, upsertEvents } from "../server/features/events/ingest";
+import { fetchGoogleHours, placesToRefresh, saveGoogleHours, type GoogleHours } from "../server/features/place-toilets/google";
 import { collectPlaceToilets, replacePlaceToilets } from "../server/features/place-toilets/ingest";
 import { collectOsmToilets, replaceOsmToilets } from "../server/features/restrooms/osm";
 import { loadEnv } from "./env";
@@ -365,6 +370,49 @@ async function main() {
     } catch (err) {
       failed++;
       console.error(`place-toilets: FAILED ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  if (!only.length || only.includes("google-hours")) {
+    const started = new Date().toISOString();
+    const key = process.env.GOOGLE_PLACES_KEY?.trim();
+    if (!key) console.log("google-hours: skipped (GOOGLE_PLACES_KEY is not set)");
+    else {
+      try {
+        const query = (sql: string, params?: unknown[]) => octoQuery(sql, params);
+        const max = Number(process.env.GOOGLE_PLACES_MAX ?? 200);
+        const places = await placesToRefresh(query, Number.isFinite(max) && max > 0 ? max : 200);
+        const post = async (url: string, headers: Record<string, string>, body: unknown): Promise<unknown> => {
+          for (let attempt = 0; ; attempt++) {
+            const res = await fetch(url, { method: "POST", headers, body: JSON.stringify(body) });
+            if (res.ok) return res.json();
+            if (attempt >= 2 || (res.status < 500 && res.status !== 429)) throw new Error(`google places ${res.status}`);
+            await new Promise((r) => setTimeout(r, 2000 * 2 ** attempt));
+          }
+        };
+        // A refused search stops the run, but what was already fetched is kept.
+        const rows: GoogleHours[] = [];
+        let stopped: Error | null = null;
+        for (const p of places) {
+          try {
+            rows.push(await fetchGoogleHours(p, key, post));
+          } catch (err) {
+            stopped = err instanceof Error ? err : new Error(String(err));
+            break;
+          }
+        }
+        await saveGoogleHours(rows, query);
+        if (stopped) throw stopped;
+        const matched = rows.filter((r) => r.placeId).length;
+        const withHours = rows.filter((r) => r.openingHours).length;
+        console.log(`google-hours: ${rows.length} asked, ${matched} matched, ${withHours} with hours`);
+        await octoQuery(
+          "INSERT INTO core.ingest_runs (source_id, started_at, finished_at, rows, status) VALUES ('google-hours', $1, now(), $2, 'ok')",
+          [started, rows.length],
+        );
+      } catch (err) {
+        failed++;
+        console.error(`google-hours: FAILED ${err instanceof Error ? err.message : String(err)}`);
+      }
     }
   }
   if (!only.length || only.includes("osm-toilets")) {

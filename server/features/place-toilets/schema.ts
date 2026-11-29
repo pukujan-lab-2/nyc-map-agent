@@ -39,13 +39,22 @@ export const PlaceToilet = z
     brandWikidata: z.string().nullable().openapi({ description: "brand:wikidata; the storefront logo comes from /api/v1/storefronts/logo?qid=" }),
     checkDate: z.string().nullable().openapi({ description: "OSM check_date:opening_hours or check_date: when a mapper last confirmed it" }),
     fetchedAt: z.string().nullable().openapi({ description: "When we last fetched it from OpenStreetMap (ISO)" }),
+    hoursSource: z.enum(["openstreetmap", "google"]).nullable().openapi({ description: "Whose hours `open` was worked out from; null when neither has any" }),
+    google: z
+      .object({
+        placeId: z.string().nullable(),
+        hours: z.string().nullable().openapi({ description: "Google's own weekday lines (\"Monday: 10:00 AM – 9:30 PM\"), one per line" }),
+        fetchedAt: z.string().openapi({ description: "When we asked Google (ISO); open now is hidden once this is over 7 days old" }),
+      })
+      .nullable()
+      .openapi({ description: "Google Places hours, kept apart from OpenStreetMap's; null when Google was not asked or matched nothing" }),
     open: OpenStateSchema,
   })
   .openapi("PlaceToilet");
 export type PlaceToilet = z.infer<typeof PlaceToilet>;
 
 /** A place as the nightly ingest stores it: everything but what is worked out at request time. */
-export interface StoredPlaceToilet extends Omit<PlaceToilet, "fetchedAt" | "open"> {
+export interface StoredPlaceToilet extends Omit<PlaceToilet, "fetchedAt" | "open" | "hoursSource" | "google"> {
   lon: number;
   lat: number;
 }

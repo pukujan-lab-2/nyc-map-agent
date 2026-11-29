@@ -32,9 +32,13 @@ export function clockLabel(iso: string, now: Date): string {
   return DATE.format(d) === DATE.format(now) ? t : `${DAY.format(d)} ${t}`;
 }
 
-/** "Open until 7 PM", "Open 24 hours", "Closed · opens 8 AM", "Hours may have changed". */
+/**
+ * "Open now · until 9 PM", "Open now · 24 hours", "Closed · opens 10 AM";
+ * "No hours listed" when no source has hours, and "Hours may have changed"
+ * when our copy is old or unreadable. Never open without known hours.
+ */
 export function hoursLabel(s: OpenState, now: Date): string {
-  if (s.status === "open") return s.until ? `Open until ${clockLabel(s.until, now)}` : "Open 24 hours";
+  if (s.status === "open") return s.until ? `Open now · until ${clockLabel(s.until, now)}` : "Open now · 24 hours";
   if (s.status === "closed") return s.opensAt ? `Closed · opens ${clockLabel(s.opensAt, now)}` : "Closed";
-  return "Hours may have changed";
+  return s.reason === "missing" ? "No hours listed" : "Hours may have changed";
 }
