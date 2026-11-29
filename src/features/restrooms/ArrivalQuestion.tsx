@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { floorStep } from "@/lib/restroomFloor";
 import { usePanel } from "@/lib/store/PanelContext";
 import { sendAnswer, type Answer } from "./data";
 import type { RestroomOption } from "./pick";
@@ -22,7 +23,7 @@ const PROBLEMS: Array<[NonNullable<Answer["problem"]>, string]> = [
  * Yes asks up to three quick questions, No asks what happened; every one can
  * be skipped. The answer goes once, anonymously, with the restroom id.
  */
-export function ArrivalQuestion({ restroom }: { restroom: Pick<RestroomOption, "id" | "business"> }) {
+export function ArrivalQuestion({ restroom }: { restroom: Pick<RestroomOption, "id" | "business" | "floor"> }) {
   const { closePanel } = usePanel();
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [step, setStep] = useState(0);
@@ -49,9 +50,17 @@ export function ArrivalQuestion({ restroom }: { restroom: Pick<RestroomOption, "
     setStep(step + 1);
   };
 
+  // A walk ends at the building, so the floor comes first: "Go up one level to Level 2".
+  const goTo = floorStep(restroom.floor);
   if (!answer) {
     return (
       <div className="flex flex-col gap-3" data-testid="restroom-arrival">
+        {goTo ? (
+          <div className="rounded-xl bg-primary/10 px-3 py-2.5" data-testid="restroom-floor-step">
+            <p className="text-base font-semibold text-foreground">{goTo}</p>
+            {restroom.floor?.near ? <p className="text-sm text-muted-foreground">Near {restroom.floor.near}</p> : null}
+          </div>
+        ) : null}
         <p className="text-base font-semibold text-foreground">Was the restroom available to use?</p>
         <div className="grid grid-cols-2 gap-2">
           <Button type="button" className="h-12 rounded-full text-base" onClick={() => setAnswer({ restroomId: restroom.id, available: true })}>Yes</Button>

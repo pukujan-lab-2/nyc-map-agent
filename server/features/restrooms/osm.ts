@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { floorOf, type Floor, type IndoorContext } from "../../lib/indoorFloor";
 
 /**
  * Second restroom source: OpenStreetMap public toilets (amenity=toilets in
@@ -46,6 +47,8 @@ export interface OsmToilet {
   fetchedAt?: string | null;
   lon: number;
   lat: number;
+  /** Its floor and what it is inside or near (server/lib/indoorFloor.ts); null when OSM says nothing. */
+  floor?: Floor | null;
 }
 
 /** Access values kept. private, no and customers (and anything else) are dropped. */
@@ -83,12 +86,12 @@ export function fromOsmToilet(e: OverpassElement): OsmToilet | null {
 type PostForm = (url: string, body: URLSearchParams) => Promise<unknown>;
 type Query = (sql: string, params?: unknown[]) => Promise<unknown>;
 
-export async function collectOsmToilets(post: PostForm): Promise<{ toilets: OsmToilet[]; elements: number }> {
+export async function collectOsmToilets(post: PostForm, indoor: IndoorContext = { buildings: [], foodCourts: [] }): Promise<{ toilets: OsmToilet[]; elements: number }> {
   const { elements } = OverpassResponse.parse(await post(OVERPASS_URL, new URLSearchParams({ data: OVERPASS_QUERY })));
   const byId = new Map<string, OsmToilet>();
   for (const e of elements) {
     const p = fromOsmToilet(e);
-    if (p) byId.set(p.id, p);
+    if (p) byId.set(p.id, { ...p, floor: floorOf(p, e.tags, indoor) });
   }
   return { toilets: [...byId.values()], elements: elements.length };
 }
@@ -99,10 +102,10 @@ export async function replaceOsmToilets(toilets: OsmToilet[], query: Query): Pro
   await query("DELETE FROM core.osm_toilets");
   for (let i = 0; i < toilets.length; i += 2000) {
     await query(
-      `INSERT INTO core.osm_toilets (id, name, access, fee, wheelchair, opening_hours, changing_table, unisex, operator, url, edited_at, lon, lat, refreshed_at)
-       SELECT id, name, access, fee, wheelchair, "openingHours", "changingTable", unisex, operator, url, "editedAt", lon, lat, now()
+      `INSERT INTO core.osm_toilets (id, name, access, fee, wheelchair, opening_hours, changing_table, unisex, operator, url, edited_at, lon, lat, floor, refreshed_at)
+       SELECT id, name, access, fee, wheelchair, "openingHours", "changingTable", unisex, operator, url, "editedAt", lon, lat, floor, now()
        FROM jsonb_to_recordset($1::jsonb) AS x(id text, name text, access text, fee boolean, wheelchair text, "openingHours" text,
-         "changingTable" boolean, unisex boolean, operator text, url text, "editedAt" timestamptz, lon float8, lat float8)
+         "changingTable" boolean, unisex boolean, operator text, url text, "editedAt" timestamptz, lon float8, lat float8, floor jsonb)
        ON CONFLICT (id) DO NOTHING`,
       [JSON.stringify(toilets.slice(i, i + 2000))],
     );

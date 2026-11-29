@@ -101,6 +101,7 @@ function fromCity(c: CityRestroom, o: OsmToilet | undefined, now: Date): Restroo
     osmUrl: o?.url ?? null,
     filledFromOsm: filled,
     fetchedAt: c.fetched_at ?? null,
+    floor: o?.floor ?? null,
     // City hours are free text; hours filled from OSM are OSM syntax, which the converter passes through.
     open: cityOpenState(hours, c.status, { now, fetchedAt: c.fetched_at ?? null }),
   };
@@ -124,6 +125,7 @@ function fromOsm(o: OsmToilet, now: Date): Restroom {
     osmUrl: o.url,
     filledFromOsm: [],
     fetchedAt: o.fetchedAt ?? null,
+    floor: o.floor ?? null,
     open: openState(o.openingHours, { now, fetchedAt: o.fetchedAt ?? null }),
   };
 }

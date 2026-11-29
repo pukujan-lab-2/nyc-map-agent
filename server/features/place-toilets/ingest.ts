@@ -1,3 +1,4 @@
+import { floorOf, type IndoorContext } from "../../lib/indoorFloor";
 import { fromOsm } from "./normalize";
 import { OverpassResponse, type StoredPlaceToilet } from "./schema";
 
@@ -18,12 +19,12 @@ out center tags;`;
 type PostForm = (url: string, body: URLSearchParams) => Promise<unknown>;
 type Query = (sql: string, params?: unknown[]) => Promise<unknown>;
 
-export async function collectPlaceToilets(post: PostForm): Promise<{ places: StoredPlaceToilet[]; elements: number }> {
+export async function collectPlaceToilets(post: PostForm, indoor: IndoorContext = { buildings: [], foodCourts: [] }): Promise<{ places: StoredPlaceToilet[]; elements: number }> {
   const { elements } = OverpassResponse.parse(await post(OVERPASS_URL, new URLSearchParams({ data: OVERPASS_QUERY })));
   const byId = new Map<string, StoredPlaceToilet>();
   for (const e of elements) {
     const p = fromOsm(e);
-    if (p) byId.set(p.id, p);
+    if (p) byId.set(p.id, { ...p, floor: floorOf({ lon: p.lon, lat: p.lat, selfId: p.id }, e.tags, indoor) });
   }
   return { places: [...byId.values()], elements: elements.length };
 }
@@ -35,12 +36,12 @@ export async function replacePlaceToilets(places: StoredPlaceToilet[], query: Qu
   for (let i = 0; i < places.length; i += 2000) {
     await query(
       `INSERT INTO core.place_toilets (id, name, kind, access, access_tagged, wheelchair, changing_table, fee, lon, lat, source, url,
-         opening_hours, phone, website, address, brand_wikidata, check_date, refreshed_at)
+         opening_hours, phone, website, address, brand_wikidata, check_date, floor, refreshed_at)
        SELECT id, name, kind, access, "accessTagged", wheelchair, "changingTable", fee, lon, lat, source, url,
-         "openingHours", phone, website, address, "brandWikidata", "checkDate", now()
+         "openingHours", phone, website, address, "brandWikidata", "checkDate", floor, now()
        FROM jsonb_to_recordset($1::jsonb) AS x(id text, name text, kind text, access text, "accessTagged" boolean, wheelchair boolean,
          "changingTable" boolean, fee boolean, lon float8, lat float8, source text, url text,
-         "openingHours" text, phone text, website text, address text, "brandWikidata" text, "checkDate" text)
+         "openingHours" text, phone text, website text, address text, "brandWikidata" text, "checkDate" text, floor jsonb)
        ON CONFLICT (id) DO NOTHING`,
       [JSON.stringify(places.slice(i, i + 2000))],
     );

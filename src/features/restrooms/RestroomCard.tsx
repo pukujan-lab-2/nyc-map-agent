@@ -8,6 +8,7 @@ import { useDataView } from "@/lib/store/DataViewContext";
 import type { RestroomInfo } from "./layers";
 import { RestroomPhoto } from "@/components/RestroomPhoto";
 import { hoursLabel, stateAt } from "@/lib/openHours";
+import { floorLine } from "@/lib/restroomFloor";
 import { restroomRows, restroomSourceLine } from "./source";
 
 /** A clicked public restroom's details, shown in the map panel. */
@@ -45,6 +46,7 @@ export function RestroomDetails({ restroom, distanceLabel }: { restroom: Restroo
         {restroom.open !== undefined ? <span className={open.status === "open" ? "rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-900" : "rounded-full bg-stone-200 px-2 py-0.5 text-stone-800"}>{hoursLabel(open, new Date())}</span> : null}
         <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-900">{restroom.fee === true ? "Public · fee" : "Public · free"}</span>
       </div>
+      {floorLine(restroom.floor) ? <p className="mb-1 text-xs font-medium text-foreground" data-testid="restroom-floor">{floorLine(restroom.floor)}</p> : null}
       {distanceLabel ? <p className="mb-2 text-xs text-foreground">{distanceLabel}</p> : null}
       <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
         {rows

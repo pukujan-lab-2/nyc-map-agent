@@ -6872,6 +6872,31 @@ export interface components {
             /** @enum {string} */
             type: "FeatureCollection";
         };
+        /** @description Its floor and what it is inside or near, from OpenStreetMap; null when unknown */
+        Floor: {
+            /** @description Set only for a building with more than one floor */
+            building: {
+                /** @description Every floor the building has, as OpenStreetMap levels */
+                levels: number[];
+                name: string | null;
+                /** @description Outer outline, lon/lat; the phone checks whether the rider is inside it */
+                outline: [
+                    number,
+                    number
+                ][];
+            } | null;
+            /**
+             * @description The named mall or department store it is inside
+             * @example Macy's
+             */
+            inside: string | null;
+            /** @example Level 2 */
+            label: string | null;
+            /** @description OpenStreetMap level: 0 is the street floor, 1 the floor above (US Level 2), -1 below */
+            level: number | null;
+            /** @example the food court */
+            near: string | null;
+        } | null;
         Json: {
             [key: string]: unknown;
         };
@@ -6906,6 +6931,7 @@ export interface components {
             fee: boolean | null;
             /** @description When we last fetched it from OpenStreetMap (ISO) */
             fetchedAt: string | null;
+            floor: components["schemas"]["Floor"] & unknown;
             /** @description Google Places hours, kept apart from OpenStreetMap's; null when Google was not asked or matched nothing */
             google: {
                 /** @description When we asked Google (ISO); open now is hidden once this is over 7 days old */
@@ -6962,6 +6988,7 @@ export interface components {
             fetchedAt: string | null;
             /** @description City fields that were empty and were filled from the matched OSM toilet */
             filledFromOsm: string[];
+            floor: components["schemas"]["Floor"];
             hours: string | null;
             /** @example osm:node/322546340 */
             id: string;

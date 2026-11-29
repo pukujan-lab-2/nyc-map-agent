@@ -11,6 +11,7 @@ import { usePanel } from "@/lib/store/PanelContext";
 import { setWalkTarget } from "./arrival";
 import { answerLine, loadAnswers, loadOptions, type AnswerSummary } from "./data";
 import { hoursLabel } from "@/lib/openHours";
+import { floorLine, floorStep, levelName, shouldAskFloor } from "@/lib/restroomFloor";
 import { accessLine, listOrder, pickable, pickHeading, pickRestroom, type RestroomOption } from "./pick";
 import { clearPickOnMap, showPickOnMap } from "./pickLayer";
 import { RestroomKindIcon } from "./RestroomKindIcon";
@@ -20,6 +21,7 @@ type Phase = "locating" | "loading" | "ready" | "noLocation";
 function Row({ o, tag, picked, answer, onPick, now }: { o: RestroomOption; tag?: string; picked: boolean; answer?: AnswerSummary; onPick: () => void; now: Date }) {
   const can = pickable(o);
   const said = answerLine(answer, now);
+  const where = floorLine(o.floor, { business: o.business ? o.name : undefined });
   return (
     <button
       type="button"
@@ -33,6 +35,7 @@ function Row({ o, tag, picked, answer, onPick, now }: { o: RestroomOption; tag?:
       <span className="min-w-0 flex-1 text-sm leading-snug">
         {tag ? <span className="block text-xs font-bold text-primary">{tag}</span> : null}
         <span className="block truncate font-semibold text-foreground">{o.name}</span>
+        {where ? <span className="block text-xs text-foreground" data-testid="restroom-floor">{where}</span> : null}
         <span className="block text-xs text-muted-foreground">{accessLine(o)}</span>
         <span className="block text-xs text-muted-foreground">{hoursLabel(o.open, now)}</span>
         {said ? <span className={`block text-xs ${said.warn ? "font-semibold text-amber-600 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"}`}>{said.text}</span> : null}
@@ -59,6 +62,8 @@ export function RestroomPick() {
   const [answers, setAnswers] = useState<Record<string, AnswerSummary>>({});
   const [pickedId, setPickedId] = useState<string | null>(null);
   const [all, setAll] = useState(false);
+  // The rider's floor, only when they answered "Which floor are you on?"; kept in this sheet, never stored.
+  const [myLevel, setMyLevel] = useState<{ id: string; level: number } | null>(null);
   const now = useMemo(() => new Date(), [options]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // The tap is the gesture that may show the browser's location prompt. Another part of the app may
@@ -168,6 +173,25 @@ export function RestroomPick() {
           />
         ))}
       </div>
+      {picked && shouldAskFloor(picked.floor, here) ? (
+        myLevel?.id === picked.id ? (
+          <div className="rounded-xl bg-primary/10 px-3 py-2.5" data-testid="restroom-floor-step">
+            <p className="text-base font-semibold text-foreground">{floorStep(picked.floor, myLevel.level) ?? "It's on your floor"}</p>
+            {picked.floor?.near ? <p className="text-sm text-muted-foreground">Near {picked.floor.near}</p> : null}
+          </div>
+        ) : (
+          <div className="flex flex-col gap-1.5" data-testid="restroom-floor-ask">
+            <p className="px-1 text-sm font-semibold text-foreground">Which floor are you on?</p>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Which floor are you on?">
+              {picked.floor?.building?.levels.map((l) => (
+                <Button key={l} type="button" variant="secondary" className="h-9 rounded-full px-3.5 text-sm" onClick={() => setMyLevel({ id: picked.id, level: l })}>
+                  {levelName(l)}
+                </Button>
+              ))}
+            </div>
+          </div>
+        )
+      ) : null}
       <div className="grid grid-cols-2 gap-2">
         <Button type="button" className="h-11 gap-1.5 rounded-full text-sm" disabled={!picked} onClick={walk}>
           <Footprints className="h-4 w-4" aria-hidden="true" />
