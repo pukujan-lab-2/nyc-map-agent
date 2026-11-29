@@ -120,6 +120,29 @@ Blocked/uncertain:
 Next:
 - Let pull request 332 merge on green CI and deploy, then listen to the 42 St trip on a phone.
 
+### 2026-11-29 22:45:48 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":["checkpoints/CURRENT.md"],"completed":["Main merged in again (#330, the trip preview change) with the CURRENT.md conflict resolved; a handed-over walk still starts the trip at once."],"decisions":["no new decisions"],"evidence":["Type check clean after the merge; every CI check passed on the previous head."],"evidence_class":"observed","next_action":"Let pull request 332 merge on green CI and deploy, then listen to the 42 St trip on a phone.","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0125","timestamp":"2026-11-29T22:45:48Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"a0f5532436d092d15e3479674c878b636a39af73f401e4b9296a520aed6011fd","request_id":"1a7679c1588148a7ace6c455f9d014cc","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0125"} -->
+
+Completed:
+- Main merged in again (#330, the trip preview change) with the CURRENT.md conflict resolved; a handed-over walk still starts the trip at once.
+
+Evidence:
+- Type check clean after the merge; every CI check passed on the previous head.
+
+Decisions:
+- no new decisions
+
+Changed:
+- checkpoints/CURRENT.md
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let pull request 332 merge on green CI and deploy, then listen to the 42 St trip on a phone.
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
