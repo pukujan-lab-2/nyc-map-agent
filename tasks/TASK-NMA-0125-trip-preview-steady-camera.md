@@ -125,6 +125,29 @@ Blocked/uncertain:
 Next:
 - Let #329 merge, then #330
 
+### 2026-11-29 21:00:29 UTC — claude-code/cfaabc26
+
+<!-- continuity:checkpoint {"agent":"claude-code/cfaabc26","blocked":[],"changed":["openInMaps.ts, TripRoutes.tsx, responsive.spec.ts, .size-limit.json"],"completed":["Open in Google Maps or Apple Maps behind one control under the trip's steps"],"decisions":["no new decisions"],"evidence":["openInMaps.test.ts (3) pass; responsive 'route options and steps' passes at four sizes with the menu open"],"next_action":"Let #329 merge, then #330","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0125","timestamp":"2026-11-29T21:00:29Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"ad65d6472c267641219a41015fea08a938bf25f180098ceb2b3200d4a25cc5dc","request_id":"491c763774154cd8bad8881d4b32edd3","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0125"} -->
+
+Completed:
+- Open in Google Maps or Apple Maps behind one control under the trip's steps
+
+Evidence:
+- openInMaps.test.ts (3) pass; responsive 'route options and steps' passes at four sizes with the menu open
+
+Decisions:
+- no new decisions
+
+Changed:
+- openInMaps.ts, TripRoutes.tsx, responsive.spec.ts, .size-limit.json
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let #329 merge, then #330
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
