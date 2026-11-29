@@ -79,7 +79,7 @@ test("escalators out at one station are one card, and the Lines list counts what
   await card.scrollIntoViewIfNeeded();
   await card.click();
   // Opened, the card is a walk: what is out, then where the rider is going.
-  await expect(page.getByTestId("notice-sheet").getByTestId("outage-say")).toContainText("Two escalators are out at 34 St-Penn Station.", { timeout: slow(15_000) });
+  await expect(page.getByTestId("notice-sheet").getByTestId("outage-say")).toContainText("Two escalators are out at 34 Street-Penn Station.", { timeout: slow(15_000) });
 });
 
 // A notice opens as a walk that asks (owner approved docs/design/notice-ask-preview.html, 2026-11-28): in a smaller
@@ -151,7 +151,7 @@ for (const size of SIZES) {
     const line = walk.getByTestId("outage-say");
     const ask = walk.getByTestId("outage-ask");
     // What is broken and where, said by itself on the tap, and the map in close on the broken elevator.
-    await expect(line).toContainText("Two elevators are out at 161 St-Yankee Stadium. The street elevator, at the northeast corner of 161 St and River Av,");
+    await expect(line).toContainText("Two elevators are out at 161 Street-Yankee Stadium. The street elevator, at the northeast corner of 161 Street and River Avenue,");
     await expect.poll(async () => (await saidLines(page)).join(" ")).toContain("Two elevators are out at 161st Street, Yankee Stadium.");
     const zoom = () => page.evaluate(() => (window as unknown as { __map: { getZoom(): number } }).__map.getZoom());
     await expect.poll(zoom, { timeout: slow(5_000) }).toBeGreaterThan(14);
@@ -166,11 +166,10 @@ for (const size of SIZES) {
     await ask.getByRole("button", { name: "Stairs are fine" }).click();
     await expect(line).toHaveText("If you can use the stairs, nothing changes for you.");
     await endLinesUntil(page, async () => (await line.textContent()) === "Anywhere else?");
-    // Step-free: the MTA's detours as chips.
+    // Step-free: the MTA's detours as chips, each named by where it starts (owner, 2026-11-29), and no stairs again.
     await ask.getByRole("button", { name: "I need step-free" }).click();
     await expect(line).toHaveText("Where are you going, step-free?");
-    await expect(ask.getByRole("button", { name: "To the B or D" })).toBeVisible();
-    await expect(ask.getByRole("button", { name: "Stairs are fine" })).toHaveAttribute("data-heard", "true");
+    await expect(ask.getByRole("button")).toHaveText(["From the street to the B or D", "From the 4 to the street", "From the street to the 4", "From the street to Manhattan"]);
     await expectLayout(page);
     expect((await saidLines(page)).filter((t) => /^Two elevators are out/.test(t))).toHaveLength(1);
     // The MTA's own words sit behind (i).
@@ -179,7 +178,7 @@ for (const size of SIZES) {
     await walk.getByRole("button", { name: "The MTA's words" }).click();
     // Heading for the B or D leaves the station, so it plays as a trip (owner, 2026-11-28): Street out to the Bx1,
     // 3D behind the bus, Street to the elevator at Tremont Av. The trip sheet starts by itself.
-    await ask.getByRole("button", { name: "To the B or D" }).click();
+    await ask.getByRole("button", { name: "From the street to the B or D" }).click();
     const preview = page.getByRole("region", { name: "Trip preview" });
     await expect(preview.getByLabel("Next step")).toBeVisible({ timeout: slow(10_000) });
     await expect(preview).toContainText("To Tremont Av");
@@ -187,7 +186,8 @@ for (const size of SIZES) {
   });
 }
 
-// An escalator out at 125 St on the 1 (2026-11-28): what is out, then "Where are you going?", then the other ways.
+// An escalator out at 125 St on the 1 (2026-11-28): what is out, then "Going in or coming out?", then that way;
+// after it, only the other way is offered, with nothing more said (owner, 2026-11-29).
 const ESC = JSON.parse(readFileSync(new URL("../src/features/transit/escalatorWalk.fixtures.json", import.meta.url), "utf8")) as { current: Array<Record<string, string>>; equipment: Array<Record<string, string>> };
 for (const size of SIZES) {
   test(`an escalator outage names the other ways in and out by corner at ${size.width}×${size.height}`, async ({ page }) => {
@@ -198,18 +198,25 @@ for (const size of SIZES) {
     const { sheet } = await openNotice(page, body, "1", "Escalator out at 125 St");
     const walk = sheet.getByTestId("outage-walk");
     const line = walk.getByTestId("outage-say");
-    await expect(line).toContainText("The escalator from the southwest corner of 125 St and Broadway to the mezzanine at 125 St is out.");
+    await expect(line).toHaveText("The escalator from the southwest corner of 125 Street and Broadway to the mezzanine at 125 Street is out. It should be back on December 21.");
     await expect.poll(async () => (await saidLines(page)).join(" ")).toContain("The escalator from the southwest corner of 125th Street and Broadway");
     const zoom = () => page.evaluate(() => (window as unknown as { __map: { getZoom(): number } }).__map.getZoom());
     await expect.poll(zoom, { timeout: slow(5_000) }).toBeGreaterThan(14);
     await expectLayout(page);
     await endLinesUntil(page, async () => (await walk.getAttribute("data-ask")) === "true");
-    await expect(line).toHaveText("Where are you going?");
-    await walk.getByTestId("outage-ask").getByRole("button", { name: "Into the station" }).click();
-    await expect(line).toHaveText("Use the escalator at the northwest corner of West 125 St and Old Broadway.");
-    await endLinesUntil(page, async () => (await line.textContent()) === "Or the stairs at West 125 St and Broadway.");
-    await endLinesUntil(page, async () => (await line.textContent()) === "Anywhere else?");
+    await expect(line).toHaveText("Going in or coming out?");
+    const ask = walk.getByTestId("outage-ask");
+    await expect(ask.getByRole("button")).toHaveText(["Going in", "Coming out"]);
+    await ask.getByRole("button", { name: "Going in" }).click();
+    await expect(line).toHaveText("Use the escalator at the northwest corner of West 125 Street and Old Broadway.");
+    await endLinesUntil(page, async () => (await line.textContent()) === "Or the stairs at West 125 Street and Broadway.");
+    // Then only "Coming out" is offered, and nothing is said.
+    await endLinesUntil(page, async () => (await ask.getByRole("button").count()) === 1);
+    await expect(ask.getByRole("button")).toHaveText(["Coming out"]);
+    expect(await saidLines(page)).not.toContain("Anywhere else?");
     await expectLayout(page);
+    await ask.getByRole("button", { name: "Coming out" }).click();
+    await expect(line).toHaveText("Leave by the escalator at the northwest corner of West 125 Street and Old Broadway.");
   });
 }
 

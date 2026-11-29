@@ -9,6 +9,7 @@
  * ahead (server/features/agent/noticeClips.ts).
  */
 import { metres } from "@/lib/map/mapRead";
+import { formatStationName } from "@/lib/streetName";
 import { lineOf } from "@/lib/transit/selectedLine";
 import CORNERS from "./entranceCorners.json";
 import { elevatorWalk, mtaCorner, type Journey, type Leg, type StationRef } from "./elevatorWalk";
@@ -40,7 +41,8 @@ export type OutageStep = Step & { say: string };
  * question ("I need step-free" asks "Where are you going, step-free?").
  */
 interface OutageChoice { key: string; label: string; steps?: OutageStep[]; trip?: TripLeg[]; ask?: OutageAsk }
-export interface OutageAsk { say: OutageStep; choices: OutageChoice[] }
+/** `again`: what is asked once a picked way has played; null offers the others with nothing said ("Going in", then "Coming out"). */
+export interface OutageAsk { say: OutageStep; choices: OutageChoice[]; again?: null }
 interface OutageWalk {
   /** Played first: what is out and where, and who it does not touch. */
   overview: OutageStep[];
@@ -143,6 +145,14 @@ function destOf(j: Journey): string | null {
   if (lines?.length) return `the ${or([...new Set(lines)])}`;
   if (g) return g.replace(/^the\s+/i, "");
   return null;
+}
+/** Where a detour starts, for its chip: "the street", "the 4" (riding in on it), "the platform". */
+function fromOf(j: Journey): string {
+  if (j.start === "train") {
+    const ride = j.legs.find((l): l is Extract<Leg, { kind: "ride" }> => l.kind === "ride" && l.lines.length > 0);
+    return ride ? `the ${lineWords(ride.lines)}` : "the train";
+  }
+  return j.start === "platform" ? "the platform" : j.start === "mezzanine" ? "the mezzanine" : "the street";
 }
 const START: Record<string, string> = { street: "From the street", train: "On the train", platform: "From the platform", mezzanine: "From the mezzanine" };
 
@@ -307,7 +317,8 @@ function journeySteps(j: Journey, own: string | null, streetOut: boolean, dest: 
   return out;
 }
 
-const toStep = (s: Step): OutageStep => ({ text: s.text, say: spoken(s.text), map: s.map, ...(s.entrance ? { entrance: s.entrance } : {}), ...(s.legs ? { legs: s.legs } : {}) });
+/** Names and streets in full, as the notice walks write them ("161 Street-Yankee Stadium", "River Avenue"). */
+const toStep = (s: Step): OutageStep => ({ text: formatStationName(s.text), say: spoken(formatStationName(s.text)), map: s.map, ...(s.entrance ? { entrance: s.entrance } : {}), ...(s.legs ? { legs: s.legs } : {}) });
 const merge = (maps: StepMap[]): StepMap => ({
   stations: [...new Set(maps.flatMap((m) => m.stations))],
   lines: [...new Set(maps.flatMap((m) => m.lines))],
@@ -362,13 +373,16 @@ function escalatorWalk(list: Outage[], sys: StaticSystem, nowS: number, liftOut:
     for (const e of esc) if (!corners[`${e.at[0]},${e.at[1]}`]?.corner || corners[`${e.at[0]},${e.at[1]}`]?.corner === c.corner) maybe.add(e.index);
   }
   const many = list.length > 1;
-  let intro = many ? `${NUMBER[list.length] ?? list.length} escalators are out at ${station}.` : "";
+  // Station names as the notice walks say them ("125 Street").
+  const name = formatStationName(station);
+  let intro = many ? `${NUMBER[list.length] ?? list.length} escalators are out at ${name}.` : "";
   for (const o of list) {
     const when = backWhen(o.to, nowS);
-    intro += ` ${many ? "The one" : "The escalator"} ${escalatorWords(o)}${many ? "" : ` at ${station}`} ${many ? "should be back" : "is out."}${many ? ` ${when || "when the MTA says"}.` : when ? ` It should be back ${when}.` : ""}`;
+    intro += ` ${many ? "The one" : "The escalator"} ${escalatorWords(o)}${many ? "" : ` at ${name}`} ${many ? "should be back" : "is out."}${many ? ` ${when || "when the MTA says"}.` : when ? ` It should be back ${when}.` : ""}`;
   }
   intro = intro.replace(" should be back when the MTA says.", " has no return time yet.").trim();
-  if (unpinned) intro += " Our data can't tell which escalator entrance it is, so only the ways in that are surely working are named.";
+  // Not knowing which entrance it is, the ways below are only those that surely work; riders need not hear why.
+  void unpinned;
   const street = list.some(isStreet);
   const stationMap: StepMap = { stations: own ? [own] : [], lines: [], entrances: broken.map((e) => ({ station: own ?? "", ...e })) };
   if (!street) {
@@ -403,7 +417,7 @@ function escalatorWalk(list: Outage[], sys: StaticSystem, nowS: number, liftOut:
       return { text: `${verb} ${words}.`, map: { ...stationMap, entrances: [...(stationMap.entrances ?? []), { station: own ?? "", id: String(index), at, state: "use" }] }, entrance: { id: String(index), at, state: "use" } };
     });
     if (!steps.length) steps.push({ text: key === "in" ? "Our data has no other way in at this station." : "Our data has no other way out at this station.", map: stationMap });
-    return { key, label: key === "in" ? "Into the station" : "Out to the street", steps: steps.map(toStep) };
+    return { key, label: key === "in" ? "Going in" : "Coming out", steps: steps.map(toStep) };
   };
   return { intro, broken, choices: [choice("in"), choice("out")], inside: null, own };
 }
@@ -418,7 +432,8 @@ export function outageWalk(list: Outage[], sys: StaticSystem, nowS = Date.now() 
     const e = escalatorWalk(escalators, sys, nowS, false);
     const map: StepMap = { stations: e.own ? [e.own] : [], lines: [], entrances: e.broken.map((b) => ({ station: e.own ?? "", ...b })) };
     const overview = [toStep({ text: e.intro, map, entrance: e.broken[0] }), ...(e.inside ? [toStep(e.inside)] : [])];
-    const a = e.choices.length ? { say: toStep({ text: "Where are you going?", map }), choices: e.choices } : null;
+    // "Going in or coming out?"; once one has played, the other is offered with nothing more said.
+    const a = e.choices.length ? { say: toStep({ text: "Going in or coming out?", map }), choices: e.choices, again: null } : null;
     return { overview, ask: a, again: toStep({ text: "Anywhere else?", map }), whole: merge([...overview.map((s) => s.map), ...e.choices.flatMap(stepsOf).map((s) => s.map)]) };
   }
   const own = ownStation(elevators, sys);
@@ -436,11 +451,16 @@ export function outageWalk(list: Outage[], sys: StaticSystem, nowS = Date.now() 
       if (!had || (fromStreet && !had.street)) byDest.set(dest, { key: `${o.id}:${i}`, j, street: fromStreet });
     });
   }
-  // The street first, Manhattan by rail last, the trains between in the MTA's order (as the prototype lists them).
-  const rank = (d: string) => (d === "the street" ? 0 : d === "Manhattan" ? 2 : 1);
-  const journeys = [...byDest.entries()].sort(([x], [y]) => rank(x) - rank(y)).map(([dest, v]) => {
+  // In the owner's order (2026-11-29): the MTA's first way to a train, then out to the street, then the other
+  // trains, Manhattan by rail last.
+  const order = [...byDest.keys()];
+  const firstTrain = order.find((d) => d !== "the street" && d !== "Manhattan");
+  const rank = (d: string) => (d === firstTrain ? 0 : d === "the street" ? 1 : d === "Manhattan" ? 3 : 2);
+  const journeys = [...byDest.entries()].sort(([x], [y]) => rank(x) - rank(y) || order.indexOf(x) - order.indexOf(y)).map(([dest, v]) => {
     const to = Object.values(START).includes(dest) ? null : dest;
-    return { ...v, dest: to, label: to ? `To ${to}` : dest };
+    // Each detour starts somewhere of its own: the rider picks the one that fits ("From the 4 to the street").
+    const from = fromOf(v.j);
+    return { ...v, dest: to, label: to ? `From ${from} to ${to}` : `From ${from}` };
   });
 
   // Step one: what is broken and where, and when it should be back.
@@ -477,7 +497,6 @@ export function outageWalk(list: Outage[], sys: StaticSystem, nowS = Date.now() 
   // The prototype's two questions: "Do you need an elevator?", then, for step-free riders, where they are going.
   const stairsStep = toStep({ text: "If you can use the stairs, nothing changes for you.", map: { ...broken, entrances: [...(broken.entrances ?? []), ...stairs] }, entrance: brokenEnt[0] });
   const stairsFine: OutageChoice = { key: "stairs", label: "Stairs are fine", steps: [stairsStep] };
-  const lead: Step = { text: "If you need an elevator, here is the MTA's step-free way around it.", map: broken, entrance: brokenEnt[0] };
   // Where a detour starts: the street elevator's own corner, or the station for one that starts on a train.
   const startOf = (j: Journey): TripPlace => {
     const c = walks.find(({ w }) => w.where === "street")?.w.corner;
@@ -485,11 +504,11 @@ export function outageWalk(list: Outage[], sys: StaticSystem, nowS = Date.now() 
     return j.start === "street" && c ? { name: `the ${COMPASS[c.corner]} corner of ${street(c.streets[0])} and ${street(c.streets[1] ?? "")}`, ...(own ? { station: own } : {}), ...(e ? { entrance: { id: e.id, at: e.at } } : {}) } : { name: station, ...(own ? { station: own } : {}) };
   };
   const ways: OutageChoice[] = journeys.map((x) => {
-    const steps = [lead, ...journeySteps(x.j, own, streetOut, x.dest, startOf(x.j))].map(toStep);
+    const steps = journeySteps(x.j, own, streetOut, x.dest, startOf(x.j)).map(toStep);
     return { key: x.key, label: x.label, steps, trip: steps.flatMap((st) => st.legs ?? []) };
   });
   const stepFree: OutageChoice = ways.length
-    ? { key: "step-free", label: "I need step-free", ask: { say: toStep({ text: "Where are you going, step-free?", map: broken }), choices: [...ways, stairsFine] } }
+    ? { key: "step-free", label: "I need step-free", ask: { say: toStep({ text: "Where are you going, step-free?", map: broken }), choices: ways } }
     : { key: "step-free", label: "I need step-free", steps: [toStep({ text: "The MTA gives no step-free way around it.", map: broken })] };
   const shown = [toStep({ text: intro, map: broken, entrance: brokenEnt[0] })];
   return {
