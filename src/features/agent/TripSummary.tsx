@@ -30,7 +30,7 @@ const fmt = (local: string) => local.slice(11, 16);
 const mins = (a: string, b: string) => Math.round((Date.parse(`${b}:00Z`) - Date.parse(`${a}:00Z`)) / 60000);
 
 /** Route bullet: round for subway, rounded-rect for bus/rail/ferry; GTFS colour when known. */
-function RouteBullet({ route, mode, color }: { route: string; mode?: string; color?: string }) {
+export function RouteBullet({ route, mode, color }: { route: string; mode?: string; color?: string }) {
   const round = !mode || mode === "subway";
   if (mode === "ferry") {
     return (

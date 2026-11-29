@@ -322,11 +322,12 @@ export default function AgentOverlay() {
   };
 
   /** A tapped trip step: frame that stretch and mark where to board and get off. */
-  const showLeg = (l: Leg) => {
+  const showLeg = (l: Leg, keepPreview = false) => {
     const f = legFocus(l);
     const m = getMapInstance();
     if (!f || !m) return;
-    handoffCamera();
+    // From the trip sheet's steps the trip stays loaded, so its sheet stays up.
+    handoffCamera(keepPreview);
     showPoints(m, f.marks.map((x) => ({ at: x.at, name: x.name })), "#2563eb");
     const wide = window.innerWidth >= 640;
     m.fitBounds(f.bounds, { padding: framePadding(m, wide ? { top: 100, bottom: 120, left: 460, right: 100 } : { top: 110, bottom: Math.round(window.innerHeight * 0.55), left: 40, right: 40 }), maxZoom: 17, pitch: 0, bearing: 0, duration: 800 });
@@ -381,7 +382,8 @@ export default function AgentOverlay() {
   // A notice's alternative that leaves the station plays here as a trip, in the Auto view (src/lib/store/tripWalk.ts).
   // It takes the screen as a trip from the agent does; closing it leaves the map where the walk ended.
   const playWalk = useRef<(t: Trip) => void>(() => {});
-  playWalk.current = (t: Trip) => { clearMapTask(); handoffCamera(); revealTripBuses(t); setTrip(t); const m = getMapInstance(); if (m) showTrip(m, t); setChatOpen(false); player.load(t, prefSpeed); };
+  // The rider asked to play this walk, so it starts at once; a planned trip waits for its Preview button.
+  playWalk.current = (t: Trip) => { clearMapTask(); handoffCamera(); revealTripBuses(t); setTrip(t); const m = getMapInstance(); if (m) showTrip(m, t); setChatOpen(false); player.start(t, prefSpeed); };
   useEffect(() => onTripWalk((w) => playWalk.current(tripFromWalk(w))), []);
 
   // Answer buttons (#371): each draws what a tool returned, then gets out of the map's way on a phone.
@@ -1050,6 +1052,10 @@ export default function AgentOverlay() {
         {trip && player.state.active && !answerOpen && !stationHelpVisible && !lost && !(panelUp && !panelContent.id.startsWith("agent:trip:")) ? <Suspense fallback={null}><TripPreview
           trip={trip} state={player.state} speed={player.state.speed}
           onPlay={player.play} onSpeed={(s) => { setPrefSpeed(s); player.setSpeed(s); }}
+          onPick={(alt) => { const m = getMapInstance(); if (m) clearPoints(m); chooseTrip(selectAlternative(trip, alt)); }}
+          onLeg={(l) => showLeg(l, true)}
+          // Out of the preview, back to the routes and steps: the camera eases back to the trip as it was.
+          onEndPreview={() => { player.stop(); player.load(trip, player.state.speed); }}
           onBack={player.back} onNext={player.skip}
           onSeek={player.seek}
           onAlert={(route) => setSelectedLine(route)}

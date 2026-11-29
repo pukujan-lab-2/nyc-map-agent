@@ -7,6 +7,9 @@ import { slow } from "./slow";
 /** The trip card shows only where to, where you are and the bar; the rest opens from "Trip details". */
 async function tripDetails(page: import("@playwright/test").Page) {
   const b = page.getByRole("button", { name: "Trip details", exact: true });
+  // Before Preview the routes, steps and the rest are already in view (owner, 2026-11-29).
+  await page.getByRole("region", { name: "Trip preview" }).waitFor();
+  if (!(await b.count())) return;
   if ((await b.getAttribute("aria-expanded")) === "false") await b.click();
 }
 
@@ -445,7 +448,61 @@ for (const size of SIZES) {
         { type: "text", text: "Take this route." },
       ]);
       await ask(page, "Plan a trip from Union Square to Grand Central");
-      await expect(page.getByRole("region", { name: "Trip preview" })).toBeVisible();
+      const preview = page.getByRole("region", { name: "Trip preview" });
+      await expect(preview).toBeVisible();
+      // Go and Preview first, then the steps; nothing plays until Preview (owner, 2026-11-29).
+      await expect(preview.getByTestId("trip-go")).toBeVisible();
+      await expect(preview.getByTestId("trip-steps")).toBeVisible();
+      await expectLayout(page);
+      await preview.getByRole("button", { name: "Preview", exact: true }).click();
+      // The speed sits beside the bar in the folded tray, four buttons on one row, none wrapped (owner, 2026-11-29).
+      const speeds = preview.getByTestId("trip-speed").getByRole("button");
+      await expect(speeds).toHaveCount(4);
+      await expect(preview.getByRole("button", { name: "10×", exact: true })).toHaveAttribute("aria-pressed", "true");
+      const boxes = await Promise.all((await speeds.all()).map((b) => b.boundingBox()));
+      const bar = await preview.getByLabel("Preview progress").boundingBox();
+      for (const box of boxes) {
+        expect(box!.height).toBeLessThan(40);
+        expect(Math.abs(box!.y - boxes[0]!.y)).toBeLessThan(2);
+        // On the bar's row.
+        expect(Math.abs(box!.y + box!.height / 2 - (bar!.y + bar!.height / 2))).toBeLessThan(8);
+      }
+      await expectLayout(page);
+    });
+
+    // Google Maps' transit directions (owner, 2026-11-29): Elmhurst to Coney Island, the F or the R then the Q.
+    test("a trip's route options and steps", async ({ page }) => {
+      const options = JSON.parse(readFileSync(new URL("./fixtures/agent-trip-elmhurst-coney.json", import.meta.url), "utf8")) as Record<string, unknown>;
+      await open(page, [
+        { type: "command", command: { type: "showRoute", trip: options } },
+        { type: "command", command: { type: "openPanel", trip: options } },
+        { type: "text", text: "Take the F." },
+      ]);
+      await ask(page, "Elmhurst Hospital to Luna Park by subway");
+      const preview = page.getByRole("region", { name: "Trip preview" });
+      const rows = preview.getByTestId("trip-route");
+      await expect(rows).toHaveCount(2);
+      await expect(rows.nth(0)).toHaveAttribute("aria-checked", "true");
+      await expect(rows.nth(0)).toContainText("Fastest");
+      await expect(rows.nth(1)).toContainText("Change at 57 St-7 Av");
+      await expect(preview.getByTestId("trip-steps")).toContainText("Board the F at Jackson Hts-Roosevelt Av");
+      await expectLayout(page);
+      // Another route: picked, its steps, and nothing plays.
+      await rows.nth(1).click();
+      await expect(rows.nth(1)).toHaveAttribute("aria-checked", "true");
+      await expect(preview.getByTestId("trip-steps")).toContainText("Change to the Q at 57 St-7 Av");
+      await expect(preview.getByLabel("Next step")).toHaveCount(0);
+      // A step shows itself on the map, and the sheet stays.
+      await preview.getByTestId("trip-step-row").filter({ hasText: "Change to the Q" }).click();
+      await expect(preview.getByTestId("trip-steps")).toBeVisible();
+      await page.waitForTimeout(900);
+      await expectLayout(page);
+      // The same trip in Google Maps or Apple Maps, by transit, behind one small control (owner, 2026-11-29).
+      const openIn = preview.getByTestId("trip-open-in");
+      await openIn.getByRole("button", { name: "Open in…" }).click();
+      await expect(openIn.getByRole("menuitem", { name: "Google Maps" })).toHaveAttribute("href", /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&origin=.+&destination=.+&travelmode=transit$/);
+      await expect(openIn.getByRole("menuitem", { name: "Apple Maps" })).toHaveAttribute("href", /^https:\/\/maps\.apple\.com\/\?saddr=.+&daddr=.+&dirflg=r$/);
+      await openIn.scrollIntoViewIfNeeded();
       await expectLayout(page);
     });
 
@@ -496,8 +553,7 @@ for (const size of SIZES) {
       const walk = (trip.legs as { kind: string; coords?: number[][] }[])[0].coords!;
       await page.route("**/routed-foot/route/**", (r) => r.fulfill({ json: { code: "Ok", routes: [{ distance: 105, duration: 90, geometry: { type: "LineString", coordinates: walk }, legs: [{ steps: walk.map((location, i) => ({ distance: 50, name: "E 14 St", maneuver: { location, type: i === walk.length - 1 ? "arrive" : "depart", bearing_after: 30 } })) }] }] } }));
       await ask(page, "Plan a trip from Union Square to Grand Central");
-      await tripDetails(page);
-      await page.getByRole("button", { name: "Use this route", exact: true }).click();
+      await page.getByTestId("trip-go").click();
       await expect(page.getByRole("region", { name: "Walking guidance", exact: true })).toBeVisible();
       const next = page.getByTestId("walk-next");
       await expect(next).toContainText("Then the 4 train");
@@ -518,7 +574,8 @@ for (const size of SIZES) {
       ]);
       await ask(page, "Plan a trip from Union Square to Grand Central");
       const preview = page.getByRole("region", { name: "Trip preview" });
-      // It plays by itself (owner, 2026-11-28); the bar still drags like a video's (owner, 2026-11-12).
+      // It plays from Preview (owner, 2026-11-29); the bar still drags like a video's (owner, 2026-11-12).
+      await preview.getByRole("button", { name: "Preview", exact: true }).click();
       await expect(preview.getByLabel("Next step")).toBeVisible();
       const seek = preview.getByLabel("Preview progress");
       await seek.fill("150");
