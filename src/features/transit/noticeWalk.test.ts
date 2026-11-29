@@ -137,7 +137,7 @@ describe("notice walks over every saved notice (plan step 3)", () => {
       expect(ask.overview.map((x) => x.text)).toEqual([
         "Downtown 1 trains skip 125 Street. Uptown 1 trains still stop there. If you aren't getting on or off at 125 Street, nothing changes for you.",
         "Use 137 Street-City College or 116 Street-Columbia University instead.",
-        "Take the M125 bus to 125 Street on the A, B, C and D. The notice does not say where it stops.",
+        "Take the M125 bus to 125 Street on the A, B, C and D.",
         "When: All times, until 1st Quarter 2027.",
       ]);
       expect(chips(ask)).toEqual(["To 125 St"]);
@@ -172,6 +172,24 @@ describe("notice walks over every saved notice (plan step 3)", () => {
         expect(own, `${x.id}: ${c.kind} on the ${c.line}, ${c.period}`).toBe(true);
       }
     });
+    // Owner, 2026-11-29: no sentence talks about the notice itself or our data ("The notice does not say where it
+    // stops"); when something isn't known, it is left out.
+    it("no sentence of any walk in the saved feed talks about the notice or our data", () => {
+      const meta = /\b(?:the|this) notice\b|\bnotice (?:names|does|says|gives)\b|\b(?:is|are) listed\b|\bnot listed\b|\bour data\b/i;
+      for (const text of Object.values(PATTERNS)) expect(text, text).not.toMatch(meta);
+      const found: string[] = [];
+      let said = 0;
+      for (const x of alerts) for (const r of x.routes.filter((l) => sys.stopM[l])) {
+        const whole = noticeWalk(x, sys, r, null);
+        const ask = noticeAsk(x, sys, r);
+        const lines = [...whole.steps, ...ask.overview, ...ask.stops.flatMap((id) => ask.alternative(id, "off")),
+          ...whole.stops.flatMap((stop) => (["off", "on"] as const).flatMap((mode) => noticeWalk(x, sys, r, { stop, mode }).steps))];
+        said += lines.length;
+        for (const l of lines) if (meta.test(l.text)) found.push(`${x.id}: ${l.text}`);
+      }
+      expect(said).toBeGreaterThan(1000);
+      expect(found).toEqual([]);
+    });
     it("the December weekends (alert 35318): four To chips, each riding past to 96 St and back", () => {
       const w = alerts.find((x) => x.id === "lmm:planned_work:35318")!;
       const ask = noticeAsk(w, sys, "1");
@@ -203,7 +221,7 @@ describe("notice walks over every saved notice (plan step 3)", () => {
         "Take an uptown 1 back 1 stop and get off at 125 Street.",
       ]);
       expect(w.steps[3].map.ride).toEqual({ line: "1", from: "117", to: "116", toward: "uptown" });
-      expect(t).toContain("Take the M125 bus to 125 Street on the A, B, C and D. The notice does not say where it stops.");
+      expect(t).toContain("Take the M125 bus to 125 Street on the A, B, C and D.");
       expect(t.some((x) => /^Take to\b/.test(x))).toBe(false);
     });
     it("getting on at 125 St rides uptown to 168 St and comes back downtown", () => {
