@@ -54,12 +54,14 @@ test("street level mini map points to the nearest restroom and the card offers d
   await page.getByTestId("view-switcher").getByRole("button", { name: "Street", exact: true }).click();
   const chip = page.getByTestId("minimap-nearest-restroom");
   await expect(chip).toBeVisible({ timeout: slow(20_000) });
-  await expect(chip).toHaveAttribute("aria-label", /^Nearest restroom, \d+ m /);
+  await expect(chip).toHaveAttribute("aria-label", /^Nearest restroom, Bryant Park, \d+ m /);
   await expect(chip).toContainText(" m");
   await chip.click();
   await expect(page.getByText("Bryant Park").first()).toBeVisible();
-  // The card links to the spot on Google Maps; with no street photo near it, no picture shows.
-  await expect(page.getByRole("link", { name: "Open in Google Maps" })).toHaveAttribute("href", "https://www.google.com/maps/search/?api=1&query=40.703800,-73.933500");
+  // The card links to the place on Google Maps by its name, never bare coordinates (owner, 2026-11-29);
+  // with no street photo facing it, no picture shows.
+  const maps = new URL((await page.getByRole("link", { name: "Open in Google Maps" }).getAttribute("href")) ?? "");
+  expect(maps.searchParams.get("query")).toBe("Bryant Park near 40.703800,-73.933500");
   await expect(page.getByTestId("restroom-photo").locator("img")).toHaveCount(0);
   // The card meets the bar. The older desktop street bar and walk pad sit under the search row there,
   // a known overlap in that layout, so they are left out of this check.

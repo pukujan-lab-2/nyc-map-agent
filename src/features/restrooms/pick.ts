@@ -26,6 +26,8 @@ export interface RestroomOption {
   website: string | null;
   /** Walking minutes from the rider (routed when the router answers, else estimated). */
   minutes: number;
+  /** Google's place id for a business the ingest matched, for its photo and its own Google Maps page. */
+  googlePlaceId?: string | null;
   /** Its floor and landmark, when OpenStreetMap (or Google's located-in) says; absent or null when unknown. */
   floor?: RestroomFloor | null;
 }

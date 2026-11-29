@@ -1,14 +1,27 @@
 import { describe, expect, it } from "vitest";
-import { ARRIVE_M, hasArrived } from "./arrival";
+import { ARRIVE_M, bearingTo, hasArrived } from "./arrival";
 import { answerLine, nearbyOptions } from "./data";
 
 describe("hasArrived", () => {
-  it("arrives within a few metres, allowing for the fix's own error up to 30 m", () => {
-    expect(hasArrived(ARRIVE_M, null)).toBe(true);
-    expect(hasArrived(60, 10)).toBe(false);
-    expect(hasArrived(60, 30)).toBe(true);
-    // A very rough fix does not count as being there.
+  it("arrives only within about 25 m of the restroom itself", () => {
+    expect(ARRIVE_M).toBe(25);
+    expect(hasArrived(25, null)).toBe(true);
+    expect(hasArrived(26, null)).toBe(false);
+    // Joju, 2026-11-29: the street view said Arrived with the restroom chip at 310 m.
+    expect(hasArrived(310, 8)).toBe(false);
+  });
+  it("lets the fix's own error count for at most 10 m", () => {
+    expect(hasArrived(33, 8)).toBe(true);
+    expect(hasArrived(40, 30)).toBe(false);
     expect(hasArrived(120, 500)).toBe(false);
+  });
+});
+
+describe("bearingTo", () => {
+  it("faces the restroom: north is 0, east 90", () => {
+    expect(Math.round(bearingTo({ lon: -73.88, lat: 40.74 }, { lon: -73.88, lat: 40.741 }))).toBe(0);
+    expect(Math.round(bearingTo({ lon: -73.88, lat: 40.74 }, { lon: -73.879, lat: 40.74 }))).toBe(90);
+    expect(Math.round(bearingTo({ lon: -73.88, lat: 40.74 }, { lon: -73.881, lat: 40.74 }))).toBe(270);
   });
 });
 

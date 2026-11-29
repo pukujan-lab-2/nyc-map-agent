@@ -1,32 +1,23 @@
-import { useSyncExternalStore } from "react";
-import type { RestroomOption } from "./pick";
-
 /**
- * The restroom a Walk me there is heading to, kept on the phone only, so the
- * arrival question knows which restroom it asks about. Cleared on arrival or
- * when the walk ends somewhere else.
+ * When a walk has arrived at its restroom (#249): within {@link ARRIVE_M} of
+ * the restroom itself, never just the end of the route, which the router
+ * leaves on the street and can be a block away. The target lives in
+ * src/lib/store/restroomWalk.ts so the street-view mini map can point to it.
  */
-let target: RestroomOption | null = null;
-const listeners = new Set<() => void>();
+export { setRestroomWalk as setWalkTarget, useRestroomWalk as useWalkTarget } from "@/lib/store/restroomWalk";
 
-export function setWalkTarget(next: RestroomOption | null): void {
-  target = next;
-  for (const l of listeners) l();
-}
-
-export function useWalkTarget(): RestroomOption | null {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => target,
-  );
-}
-
-/** Within this many metres of the restroom (less the fix's own error, up to 30 m) the walk has arrived. */
-export const ARRIVE_M = 35;
+/** Within this many metres of the restroom the walk has arrived (owner, 2026-11-29: "about 25 m"). */
+export const ARRIVE_M = 25;
+/** A location fix's own error counts for at most this much. */
+const SLACK_M = 10;
 
 export function hasArrived(distanceM: number, accuracyM: number | null): boolean {
-  return distanceM - Math.min(Math.max(accuracyM ?? 0, 0), 30) <= ARRIVE_M;
+  return distanceM - Math.min(Math.max(accuracyM ?? 0, 0), SLACK_M) <= ARRIVE_M;
+}
+
+/** Degrees clockwise from north, from `from` to `to`: where to face the restroom's building. */
+export function bearingTo(from: { lon: number; lat: number }, to: { lon: number; lat: number }): number {
+  const k = Math.cos(((from.lat + to.lat) / 2) * (Math.PI / 180));
+  const deg = (Math.atan2((to.lon - from.lon) * k, to.lat - from.lat) * 180) / Math.PI;
+  return (deg + 360) % 360;
 }

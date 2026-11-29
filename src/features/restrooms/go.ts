@@ -29,6 +29,8 @@ export function useRestroomGo(): { walk: (o: RestroomOption, here: LngLat) => vo
   );
   const preview = useCallback(
     (o: RestroomOption, here: LngLat) => {
+      // The preview arrives too: Street view turns to the building and the card shows the store.
+      setWalkTarget({ ...o, preview: true });
       closePanel();
       beginRestroomTrip(here, { lon: o.lon, lat: o.lat });
     },

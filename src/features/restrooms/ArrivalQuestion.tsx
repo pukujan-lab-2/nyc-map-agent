@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { RestroomPhoto } from "@/components/RestroomPhoto";
+import type { RestroomWalkTarget } from "@/lib/store/restroomWalk";
 import { floorStep } from "@/lib/restroomFloor";
 import { usePanel } from "@/lib/store/PanelContext";
 import { sendAnswer, type Answer } from "./data";
-import type { RestroomOption } from "./pick";
 
 type Key = "paid" | "customersOnly" | "codeNeeded";
 const YES_QUESTIONS: Array<[Key, string]> = [
@@ -23,7 +24,7 @@ const PROBLEMS: Array<[NonNullable<Answer["problem"]>, string]> = [
  * Yes asks up to three quick questions, No asks what happened; every one can
  * be skipped. The answer goes once, anonymously, with the restroom id.
  */
-export function ArrivalQuestion({ restroom }: { restroom: Pick<RestroomOption, "id" | "business" | "floor"> }) {
+export function ArrivalQuestion({ restroom, onSite = true }: { restroom: RestroomWalkTarget; onSite?: boolean }) {
   const { closePanel } = usePanel();
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [step, setStep] = useState(0);
@@ -55,6 +56,8 @@ export function ArrivalQuestion({ restroom }: { restroom: Pick<RestroomOption, "
   if (!answer) {
     return (
       <div className="flex flex-col gap-3" data-testid="restroom-arrival">
+        {/* What the store looks like, so the rider knows the door in front of them. */}
+        <RestroomPhoto lon={restroom.lon} lat={restroom.lat} name={restroom.name} address={restroom.address} placeId={restroom.googlePlaceId} photoId={restroom.business && restroom.googlePlaceId ? restroom.id : null} />
         {goTo ? (
           <div className="rounded-xl bg-primary/10 px-3 py-2.5" data-testid="restroom-floor-step">
             <p className="text-base font-semibold text-foreground">{goTo}</p>
@@ -63,8 +66,8 @@ export function ArrivalQuestion({ restroom }: { restroom: Pick<RestroomOption, "
         ) : null}
         <p className="text-base font-semibold text-foreground">Was the restroom available to use?</p>
         <div className="grid grid-cols-2 gap-2">
-          <Button type="button" className="h-12 rounded-full text-base" onClick={() => setAnswer({ restroomId: restroom.id, available: true })}>Yes</Button>
-          <Button type="button" variant="secondary" className="h-12 rounded-full text-base" onClick={() => setAnswer({ restroomId: restroom.id, available: false })}>No</Button>
+          <Button type="button" className="h-12 rounded-full text-base" onClick={() => setAnswer({ restroomId: restroom.id, available: true, onSite })}>Yes</Button>
+          <Button type="button" variant="secondary" className="h-12 rounded-full text-base" onClick={() => setAnswer({ restroomId: restroom.id, available: false, onSite })}>No</Button>
         </div>
       </div>
     );
