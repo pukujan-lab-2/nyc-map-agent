@@ -18,12 +18,12 @@ const TREMONT_LIFT: [number, number] = [-73.90547, 40.84974];
 const D11 = sys.stations.features.find((f) => f.properties.id === "D11")!.geometry.coordinates as [number, number];
 
 describe("161 St elevator outage, step-free to the B or D", () => {
-  const steps = journey("To the B or D");
+  const steps = journey("From the street to the B or D");
 
   it("walks from the street to the bus, rides it to Tremont Av, walks to the elevator and goes down", () => {
     const t = noticeTrip(steps, sys, { start: { at: STREET, label: "161 St and River Av" } })!;
     expect(t.legs.map((l) => (l.kind === "ride" ? `${l.mode} ${l.route}` : l.kind))).toEqual(["walk", "bus Bx1", "walk", "enter"]);
-    expect(t.legs[0].label).toMatch(/^Step-free from the street to the B or D: .* Walk east along 161 St to Grand Concourse\. Walk to the Bx1 stop\.$/);
+    expect(t.legs[0].label).toMatch(/^Step-free from the street to the B or D: .* Walk east along 161 Street to Grand Concourse\. Walk to the Bx1 stop\.$/);
     const into = t.legs[3];
     expect(into.kind === "enter" && [into.station.name, into.portal.lon, into.portal.lat, into.portal.elevatorOnly]).toEqual(["Tremont Av", ...TREMONT_LIFT, true]);
     expect(t.destination).toEqual({ label: "Tremont Av", at: TREMONT_LIFT });
@@ -51,7 +51,7 @@ describe("161 St elevator outage, step-free to the B or D", () => {
 
 describe("161 St elevator outage, from the 4 platform to the street", () => {
   it("rides the 4 to 170 St, leaves by its elevator, then takes the bus back", () => {
-    const t = noticeTrip(journey("To the street"), sys)!;
+    const t = noticeTrip(journey("From the 4 to the street"), sys)!;
     expect(t.legs.map((l) => (l.kind === "ride" ? `${l.mode} ${l.route}` : l.kind))).toEqual(["subway 4", "exit", "walk", "bus Bx1"]);
     const out = t.legs[1];
     expect(out.kind === "exit" && [out.station.name, out.portal.elevatorOnly]).toEqual(["170 St", true]);
