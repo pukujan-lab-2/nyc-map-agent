@@ -35,6 +35,8 @@ import { pickProfile } from "./features/agent/providers";
 import { seeSign } from "./features/agent/seeSign";
 import { setBusStopFinder } from "./features/agent/busStops";
 import * as transit from "./features/transit/routes";
+import { setCornerFinder } from "./features/transit/outagePlaces";
+import { findCorner } from "./features/agent/corner";
 import * as transitSegments from "./features/transit/segments";
 import * as transitLive from "./features/transit/live";
 import * as transitBusSegments from "./features/transit/busSegments";
@@ -61,6 +63,9 @@ export const noticeDeps: NoticeDeps = {
   model: () => agent.defaultModel(undefined, undefined, pickProfile(undefined)),
   translate: (lang, lines, opts) => translateLines(lang, lines, opts),
 };
+
+// Elevator outages are placed on the map by the city's street corner table, which the agent feature owns.
+setCornerFinder(findCorner);
 
 const routes: Array<[string, Handler]> = [
   ["/api/aggregate", aggregate],

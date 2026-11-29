@@ -10,11 +10,13 @@ import { readFileSync } from "node:fs";
 import { outageGroups, outageWalk, type OutageAsk } from "../src/features/transit/outageWalk";
 import type { StaticSystem } from "../src/features/transit/model";
 import { slimOutages } from "../server/features/transit/outages";
-import { stationNear } from "../server/features/transit/outagePlaces";
+import { setCornerFinder, stationNear } from "../server/features/transit/outagePlaces";
+import { findCorner } from "../server/features/agent/corner";
 
 const FEED = "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2F";
 const feed = async (n: string) => (await (await fetch(`${FEED}${n}.json`, { signal: AbortSignal.timeout(30_000) })).json()) as Record<string, string>[];
 const [cur, eq] = await Promise.all([feed("nyct_ene"), feed("nyct_ene_equipments")]);
+setCornerFinder(findCorner);
 const sys = JSON.parse(readFileSync("public/transit/subway.json", "utf8")) as StaticSystem;
 const outages = slimOutages(cur, eq, [], stationNear).filter((o, i, all) => all.findIndex((x) => x.id === o.id) === i);
 const only = process.argv.includes("--grep") ? process.argv[process.argv.indexOf("--grep") + 1] : null;

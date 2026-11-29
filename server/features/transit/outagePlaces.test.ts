@@ -1,7 +1,10 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { slimOutages } from "./outages";
-import { placeOf, stationNear } from "./outagePlaces";
+import { findCorner } from "../agent/corner";
+import { placeOf, setCornerFinder, stationNear } from "./outagePlaces";
+
+setCornerFinder(findCorner);
 
 // Every elevator and escalator out on 2026-11-29, and the MTA's equipment list that day.
 const live = JSON.parse(readFileSync(new URL("../../../src/features/transit/outageWalk.live.fixtures.json", import.meta.url), "utf8")) as { current: Array<Record<string, string>>; equipment: Array<Record<string, string>> };
@@ -11,7 +14,8 @@ describe("where an elevator outage's street places are (42 St-Port Authority, 20
   const pa = slimOutages(live.current, live.equipment, [], stationNear).find((o) => o.id === "EL290X")!;
 
   it("ties the broken inside elevator to the street elevator above it by the level they share", () => {
-    expect(pa.above).toEqual([{ id: "EL291X", serving: expect.stringMatching(/^8th Ave & 44 St entrance \(SW corner\)/), via: "intermediate landing" }]);
+    expect(pa.above?.map((a) => [a.id, a.via])).toEqual([["EL291X", "intermediate landing"]]);
+    expect(pa.above?.[0].serving).toMatch(/^8th Ave & 44 St entrance \(SW corner\)/);
     // A plain "mezzanine" is the whole complex's: Times Sq's street elevators are not above this one.
     expect(pa.above!.map((a) => a.id)).not.toContain("EL280X");
   });
