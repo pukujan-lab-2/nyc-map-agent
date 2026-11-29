@@ -56,6 +56,29 @@ Starting revision, material inputs/configuration, runtime, exact command or prom
 
 No checkpoints yet.
 
+### 2026-11-29 20:45:17 UTC — agent:claude-code/ab72443d-36a4-416d-83f5-519c594e9127
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/ab72443d-36a4-416d-83f5-519c594e9127","blocked":[],"changed":["none"],"completed":["Walk me there follows the rider: route overview for 2 s, then z18, tilted 40 degrees and turned their way; a hand pauses and Re-center resumes; End returns to the flat map; the dot's cone takes compass, then GPS course, then route."],"decisions":["no new decisions"],"evidence":["12 new unit tests and 1,050 in lib, components, liveview and restrooms pass; the new walking expectLayout case passes at 320x568, 375x667, 390x844 and 1280x800; 32 walking, exit-answer and walk-related browser specs pass; boundaries clean."],"evidence_class":"observed","next_action":"Open the pull request with auto-merge armed and let CI run","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0131","timestamp":"2026-11-29T20:45:17Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"e16b6c6624477671d48d59c49e0c3e5c36a5504a42423d30bc14526d5ed1d406","request_id":"7d9b3a19aebd4d91a78f3358016353d1","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0131"} -->
+
+Completed:
+- Walk me there follows the rider: route overview for 2 s, then z18, tilted 40 degrees and turned their way; a hand pauses and Re-center resumes; End returns to the flat map; the dot's cone takes compass, then GPS course, then route.
+
+Evidence:
+- 12 new unit tests and 1,050 in lib, components, liveview and restrooms pass; the new walking expectLayout case passes at 320x568, 375x667, 390x844 and 1280x800; 32 walking, exit-answer and walk-related browser specs pass; boundaries clean.
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Open the pull request with auto-merge armed and let CI run
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
