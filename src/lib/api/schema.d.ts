@@ -1343,6 +1343,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/place-toilets/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What a business with a restroom looks like: its first Google Places photo and the author to credit; 404 when there is no Google key, match or photo (alias of /api/v1/place-toilets/photo)
+         * @deprecated
+         */
+        get: {
+            parameters: {
+                query: {
+                    id: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlacePhoto"];
+                    };
+                };
+                /** @description Invalid query */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description No photo for this place */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Upstream (Octo / R2) error */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/recordings": {
         parameters: {
             query?: never;
@@ -4552,6 +4620,71 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/place-toilets/photo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** What a business with a restroom looks like: its first Google Places photo and the author to credit; 404 when there is no Google key, match or photo */
+        get: {
+            parameters: {
+                query: {
+                    id: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlacePhoto"];
+                    };
+                };
+                /** @description Invalid query */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description No photo for this place */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Upstream (Octo / R2) error */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/recordings": {
         parameters: {
             query?: never;
@@ -7062,6 +7195,15 @@ export interface components {
             /** @description When open: when it closes (ISO); null when open around the clock */
             until: string | null;
         };
+        PlacePhoto: {
+            /** @description Who took the photo, shown beside it as Google requires */
+            author: string | null;
+            authorUrl: string | null;
+            /** @enum {string} */
+            source: "google";
+            /** @description A short-lived image address from Google; fetch it, do not store it */
+            url: string;
+        };
         PlaceToilet: {
             /**
              * @description anyone = toilets:access yes|permissive|public; customers = customers or untagged
@@ -7161,6 +7303,8 @@ export interface components {
             /** @description Needed a code or key */
             codeNeeded?: boolean | null;
             customersOnly?: boolean | null;
+            /** @description false when the walk arrived only in Street view, so the phone was not at the restroom; such answers are kept but never shown. Default true. */
+            onSite?: boolean;
             /** @description Had to pay or buy something */
             paid?: boolean | null;
             /**

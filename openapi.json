@@ -614,6 +614,40 @@
           "features"
         ]
       },
+      "PlacePhoto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "A short-lived image address from Google; fetch it, do not store it"
+          },
+          "author": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Who took the photo, shown beside it as Google requires"
+          },
+          "authorUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "google"
+            ]
+          }
+        },
+        "required": [
+          "url",
+          "author",
+          "authorUrl",
+          "source"
+        ]
+      },
       "PlaceToiletsResponse": {
         "type": "object",
         "properties": {
@@ -1209,6 +1243,10 @@
               null
             ],
             "description": "After No: what happened"
+          },
+          "onSite": {
+            "type": "boolean",
+            "description": "false when the walk arrived only in Street view, so the phone was not at the restroom; such answers are kept but never shown. Default true."
           }
         },
         "required": [
@@ -6885,6 +6923,127 @@
           },
           "400": {
             "description": "Invalid query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream (Octo / R2) error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/place-toilets/photo": {
+      "get": {
+        "summary": "What a business with a restroom looks like: its first Google Places photo and the author to credit; 404 when there is no Google key, match or photo",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 160,
+              "pattern": "^osm:(node|way|relation)\\/\\d+$",
+              "example": "osm:node/5102246388"
+            },
+            "required": true,
+            "name": "id",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacePhoto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No photo for this place",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream (Octo / R2) error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/place-toilets/photo": {
+      "get": {
+        "summary": "What a business with a restroom looks like: its first Google Places photo and the author to credit; 404 when there is no Google key, match or photo (alias of /api/v1/place-toilets/photo)",
+        "deprecated": true,
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 160,
+              "pattern": "^osm:(node|way|relation)\\/\\d+$",
+              "example": "osm:node/5102246388"
+            },
+            "required": true,
+            "name": "id",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlacePhoto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No photo for this place",
             "content": {
               "application/json": {
                 "schema": {

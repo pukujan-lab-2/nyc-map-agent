@@ -22,6 +22,7 @@ import { AccuracyResponse as HealthAccuracyResponse, CoverageResponse as HealthC
 import { Query as HealthBusSpeedsQuery, Response_ as HealthBusSpeedsResponse } from "./features/transit/busSpeeds";
 import { EventsResponse, Query as EventsQuery } from "./features/events/schema";
 import { PlaceToiletsResponse } from "./features/place-toilets/schema";
+import { PhotoQuery as PlacePhotoQuery, PlacePhoto } from "./features/place-toilets/photo";
 import { IndoorPlanQuery } from "./features/restrooms/indoorPlan";
 import { IndoorPlanResponse } from "./lib/indoorFloor";
 import { RestroomsResponse } from "./features/restrooms/schema";
@@ -460,6 +461,17 @@ export const ROUTES = {
     summary: "NYC pop-up events, street fairs, markets, outdoor shows, Parks events and event closures (GeoJSON), refreshed nightly",
     request: { query: EventsQuery },
     responses: { 200: { description: "OK", content: { "application/json": { schema: EventsResponse } } }, ...errors },
+  }),
+  "/api/place-toilets/photo": createRoute({
+    method: "get",
+    path: "/api/place-toilets/photo",
+    summary: "What a business with a restroom looks like: its first Google Places photo and the author to credit; 404 when there is no Google key, match or photo",
+    request: { query: PlacePhotoQuery },
+    responses: {
+      200: { description: "OK", content: { "application/json": { schema: PlacePhoto } } },
+      404: { description: "No photo for this place", content: { "application/json": { schema: ApiError } } },
+      ...errors,
+    },
   }),
   "/api/place-toilets": createRoute({
     method: "get",

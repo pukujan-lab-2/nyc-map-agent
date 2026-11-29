@@ -38,9 +38,12 @@ async function mockRestrooms(page: Page) {
     restroomFeature("nyc:Battery Park", "Battery Park", -74.0135, 40.7065, CLOSED),
   ] } }));
   await page.route("**/api/v1/place-toilets", (r) => r.fulfill({ json: { type: "FeatureCollection", features: [
-    { type: "Feature", id: CAFE.id, geometry: { type: "Point", coordinates: [CAFE.lon, CAFE.lat] }, properties: { id: CAFE.id, name: "Dey St Café", kind: "cafe", access: "customers", accessTagged: false, wheelchair: null, changingTable: null, fee: null, source: "openstreetmap", url: "https://www.openstreetmap.org/node/101", openingHours: "Mo-Su 07:00-19:00", phone: null, website: null, address: "10 Dey St", brandWikidata: null, checkDate: null, fetchedAt: null, open: OPEN_UNTIL } },
+    { type: "Feature", id: CAFE.id, geometry: { type: "Point", coordinates: [CAFE.lon, CAFE.lat] }, properties: { id: CAFE.id, name: "Dey St Café", kind: "cafe", access: "customers", accessTagged: false, wheelchair: null, changingTable: null, fee: null, source: "openstreetmap", url: "https://www.openstreetmap.org/node/101", openingHours: "Mo-Su 07:00-19:00", phone: null, website: null, address: "10 Dey St", brandWikidata: null, checkDate: null, fetchedAt: null, open: OPEN_UNTIL, google: { placeId: "ChIJdeyst", hours: null, fetchedAt: new Date().toISOString() } } },
     { type: "Feature", id: "osm:node/102", geometry: { type: "Point", coordinates: [-74.0068, 40.7098] }, properties: { id: "osm:node/102", name: "Pearl St Deli", kind: "restaurant", access: "customers", accessTagged: false, wheelchair: null, changingTable: null, fee: null, source: "openstreetmap", url: "https://www.openstreetmap.org/node/102", openingHours: "24/7", phone: null, website: null, address: null, brandWikidata: null, checkDate: null, fetchedAt: null, open: { status: "open", until: null, opensAt: null, reason: null } } },
   ] } }));
+  // Google's photo of the café (the server's Places lookup), and the image itself.
+  await page.route("**/api/v1/place-toilets/photo**", (r) => r.fulfill({ json: { url: "https://lh3.googleusercontent.com/p/dey-st-cafe", author: "Ana", authorUrl: null, source: "google" } }));
+  await page.route("https://lh3.googleusercontent.com/**", (r) => r.fulfill({ contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64") }));
   await page.route("**/api/v1/restroom-answers**", (r) => (r.request().method() === "POST" ? r.fulfill({ status: 204 }) : r.fulfill({ json: { answers: { "nyc:Fulton Center": { confirmedAt: new Date(Date.now() - 2.5 * 86_400_000).toISOString(), free: true, recentNo: 0, warn: false, problem: null } } } })));
 }
 
@@ -403,7 +406,13 @@ for (const size of SIZES) {
       await expect(page.getByTestId("restroom-pick")).toBeVisible();
       await expect(page.getByTestId("restroom-row")).toHaveCount(4);
       await openRestroomCard(page, "Dey St Café");
-      await expect(page.getByTestId("restroom-place").getByText("May be customers only")).toBeVisible();
+      const cafe = page.getByTestId("restroom-place");
+      await expect(cafe.getByText("May be customers only")).toBeVisible();
+      // What the store looks like (Google's photo, credited), and its own Google Maps page, not its coordinates (owner, 2026-11-29).
+      await expect(cafe.getByTestId("restroom-store-photo").getByText("Ana · Google")).toBeVisible();
+      const link = new URL((await cafe.getByTestId("restroom-google-maps").getAttribute("href")) ?? "");
+      expect(link.searchParams.get("query")).toBe("Dey St Café, 10 Dey St");
+      expect(link.searchParams.get("query_place_id")).toBe("ChIJdeyst");
       await mapSettled(page);
       await expectLayout(page, { focus: [CAFE.lon, CAFE.lat] });
     });
@@ -411,16 +420,21 @@ for (const size of SIZES) {
     test("the arrival question", async ({ page }) => {
       await openRestroomPick(page);
       await page.getByRole("button", { name: "Walk to Dey St Café" }).click();
-      await page.context().setGeolocation({ latitude: CAFE.lat, longitude: CAFE.lon, accuracy: 8 });
       const arrival = page.getByTestId("restroom-arrival");
+      // About 40 m short is not there yet (owner, 2026-11-29: "Arrived" came early); about 25 m is.
+      await page.context().setGeolocation({ latitude: CAFE.lat - 0.00036, longitude: CAFE.lon, accuracy: 5 });
+      await page.waitForTimeout(1500);
+      await expect(arrival).toHaveCount(0);
+      await page.context().setGeolocation({ latitude: CAFE.lat, longitude: CAFE.lon, accuracy: 8 });
       await expect(arrival.getByText("Was the restroom available to use?")).toBeVisible();
+      await expect(arrival.getByTestId("restroom-store-photo")).toBeVisible();
       await expectLayout(page);
       await arrival.getByRole("button", { name: "Yes", exact: true }).click();
       await expect(arrival.getByText("Did you have to pay or buy something?")).toBeVisible();
       await expectLayout(page);
       const sent = page.waitForRequest((r) => r.url().includes("/api/v1/restroom-answers") && r.method() === "POST");
       for (let i = 0; i < 3; i++) await arrival.getByRole("button", { name: "Skip" }).click();
-      expect((await sent).postDataJSON()).toMatchObject({ restroomId: CAFE.id, available: true });
+      expect((await sent).postDataJSON()).toMatchObject({ restroomId: CAFE.id, available: true, onSite: true });
       await expect(arrival.getByText("Thanks")).toBeVisible();
     });
 

@@ -145,7 +145,7 @@ export function RestroomPlace({ option: o, here, answer }: { option: RestroomOpt
           ) : null}
         </div>
       ) : null}
-      <RestroomPhoto lon={o.lon} lat={o.lat} name={o.name} />
+      <RestroomPhoto lon={o.lon} lat={o.lat} name={o.name} address={o.address} placeId={o.googlePlaceId} photoId={o.business && o.googlePlaceId ? o.id : null} />
     </div>
   );
 }
