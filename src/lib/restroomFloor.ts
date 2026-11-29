@@ -13,7 +13,8 @@ export interface RestroomFloor {
   label: string | null;
   inside: string | null;
   near: string | null;
-  building: { name: string | null; levels: number[]; outline: Array<[number, number]> } | null;
+  /** Set only for a building with more than one floor; `plan` when OpenStreetMap has its indoor plan. */
+  building: { id: string; name: string | null; levels: number[]; outline: Array<[number, number]>; plan: boolean } | null;
 }
 
 /** The floor object from a GeoJSON property; MapLibre hands rendered features' objects back as JSON text. */
@@ -35,7 +36,7 @@ export function floorProp(v: unknown): RestroomFloor | null {
     label: str(f.label),
     inside: str(f.inside),
     near: str(f.near),
-    building: b ? { name: str(b.name), levels: b.levels.filter((n) => typeof n === "number"), outline: b.outline } : null,
+    building: b ? { id: str(b.id) ?? "", name: str(b.name), levels: b.levels.filter((n) => typeof n === "number"), outline: b.outline, plan: b.plan === true && Boolean(str(b.id)) } : null,
   };
 }
 

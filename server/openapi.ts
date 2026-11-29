@@ -22,6 +22,8 @@ import { AccuracyResponse as HealthAccuracyResponse, CoverageResponse as HealthC
 import { Query as HealthBusSpeedsQuery, Response_ as HealthBusSpeedsResponse } from "./features/transit/busSpeeds";
 import { EventsResponse, Query as EventsQuery } from "./features/events/schema";
 import { PlaceToiletsResponse } from "./features/place-toilets/schema";
+import { IndoorPlanQuery } from "./features/restrooms/indoorPlan";
+import { IndoorPlanResponse } from "./lib/indoorFloor";
 import { RestroomsResponse } from "./features/restrooms/schema";
 import { AnswerBody as RestroomAnswerBody, SummaryQuery as RestroomAnswerQuery, SummaryResponse as RestroomAnswerSummaries } from "./features/restrooms/answers";
 
@@ -347,6 +349,13 @@ export const ROUTES = {
     path: "/api/restrooms",
     summary: "Public restrooms GeoJSON: NYC Open Data merged with OpenStreetMap public toilets (ODbL); places within ~40 m are one record, each with its source and asOf",
     responses: { 200: { description: "OK", content: { "application/json": { schema: RestroomsResponse } } }, ...errors },
+  }),
+  "/api/indoor-plan": createRoute({
+    method: "get",
+    path: "/api/indoor-plan",
+    summary: "One mall's or department store's indoor plan from OpenStreetMap (ODbL): rooms, corridors and areas by floor; 404 where OpenStreetMap has none",
+    request: { query: IndoorPlanQuery },
+    responses: { 200: { description: "OK", content: { "application/json": { schema: IndoorPlanResponse } } }, ...errors },
   }),
   "/api/restroom-answers": createRoute({
     method: "get",

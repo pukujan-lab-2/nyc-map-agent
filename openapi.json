@@ -293,6 +293,10 @@
               "null"
             ],
             "properties": {
+              "id": {
+                "type": "string",
+                "example": "osm:way/246241924"
+              },
               "name": {
                 "type": [
                   "string",
@@ -305,6 +309,10 @@
                   "type": "number"
                 },
                 "description": "Every floor the building has, as OpenStreetMap levels"
+              },
+              "plan": {
+                "type": "boolean",
+                "description": "OpenStreetMap has an indoor plan for it: GET /api/v1/indoor-plan?building=<id>"
               },
               "outline": {
                 "type": "array",
@@ -323,8 +331,10 @@
               }
             },
             "required": [
+              "id",
               "name",
               "levels",
+              "plan",
               "outline"
             ],
             "description": "Set only for a building with more than one floor"
@@ -850,6 +860,137 @@
           "google",
           "floor",
           "open"
+        ]
+      },
+      "IndoorPlanResponse": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "FeatureCollection"
+            ]
+          },
+          "building": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ]
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "description": "The floors the plan covers, as OpenStreetMap levels (0 is the street floor)"
+          },
+          "fetchedAt": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "Feature"
+                  ]
+                },
+                "geometry": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "Polygon"
+                      ]
+                    },
+                    "coordinates": {
+                      "type": "array",
+                      "items": {
+                        "type": "array",
+                        "items": {
+                          "type": "array",
+                          "prefixItems": [
+                            {
+                              "type": "number"
+                            },
+                            {
+                              "type": "number"
+                            }
+                          ]
+                        }
+                      }
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "coordinates"
+                  ]
+                },
+                "properties": {
+                  "type": "object",
+                  "properties": {
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "room",
+                        "corridor",
+                        "area"
+                      ]
+                    },
+                    "level": {
+                      "type": "number"
+                    },
+                    "name": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "toilets": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "kind",
+                    "level",
+                    "name",
+                    "toilets"
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "geometry",
+                "properties"
+              ]
+            }
+          }
+        },
+        "required": [
+          "type",
+          "building",
+          "levels",
+          "fetchedAt",
+          "features"
         ]
       },
       "AgentRateLimited": {
@@ -6813,6 +6954,105 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PlaceToiletsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream (Octo / R2) error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/indoor-plan": {
+      "get": {
+        "summary": "One mall's or department store's indoor plan from OpenStreetMap (ODbL): rooms, corridors and areas by floor; 404 where OpenStreetMap has none",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^osm:(way|relation)\\/\\d+$",
+              "example": "osm:way/246241924"
+            },
+            "required": true,
+            "name": "building",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndoorPlanResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream (Octo / R2) error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/indoor-plan": {
+      "get": {
+        "summary": "One mall's or department store's indoor plan from OpenStreetMap (ODbL): rooms, corridors and areas by floor; 404 where OpenStreetMap has none (alias of /api/v1/indoor-plan)",
+        "deprecated": true,
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "pattern": "^osm:(way|relation)\\/\\d+$",
+              "example": "osm:way/246241924"
+            },
+            "required": true,
+            "name": "building",
+            "in": "query"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndoorPlanResponse"
                 }
               }
             }

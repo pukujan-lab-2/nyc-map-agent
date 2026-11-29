@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { floorOf, levelLabel, parseIndoor, singleLevel, type IndoorContext } from "./indoorFloor";
+import { buildPlans, floorOf, levelLabel, MIN_PLAN_FEATURES, parseIndoor, parsePlanFeatures, singleLevel, type IndoorContext } from "./indoorFloor";
 
 const box = (x0: number, y0: number, x1: number, y1: number): Array<[number, number]> => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]];
 
@@ -83,5 +83,41 @@ describe("parseIndoor", () => {
     expect(ctx.buildings.map((b) => [b.id, b.name, b.floors, b.rings.length])).toEqual([["osm:way/1", "A", 2, 1], ["osm:relation/9", "B", null, 1]]);
     expect(ctx.buildings[1].rings[0]).toHaveLength(5);
     expect(ctx.foodCourts).toEqual([{ lon: 0.5, lat: 0.5, level: 1 }]);
+  });
+});
+
+describe("indoor plans", () => {
+  const room = (level: string, x: number, extra: Record<string, string> = {}) => ({
+    type: "way" as const, id: Math.round(x * 1e6), tags: { indoor: "room", level, ...extra },
+    geometry: box(x, 40.58, x + 0.0001, 40.5801).map(([lon, lat]) => ({ lon, lat })),
+  });
+  const rooms = (n: number, level: string) => Array.from({ length: n }, (_, i) => room(level, -74.1670 + i * 0.0002));
+
+  it("keeps closed outlines on one whole level, and never guesses a level", () => {
+    const fs = parsePlanFeatures({ elements: [room("1", -74.167, { amenity: "toilets", name: "Restrooms" }), room("0;1", -74.166), room("", -74.165), { type: "node", id: 1, lat: 0, lon: 0, tags: { indoor: "room", level: "0" } }] });
+    expect(fs).toHaveLength(1);
+    expect(fs[0]).toMatchObject({ kind: "room", level: 1, name: "Restrooms", toilets: true });
+  });
+
+  it("gives a plan only to a building with enough mapped rooms, and marks its floors", () => {
+    const ctx = parseIndoor({ elements: [] });
+    const buildings = [
+      { id: "osm:way/1", name: null, floors: 2, rings: [box(-74.168, 40.579, -74.162, 40.584)] },
+      { id: "osm:way/2", name: "Queens Center", floors: 2, rings: [box(-73.871, 40.733, -73.868, 40.736)] },
+    ];
+    const features = parsePlanFeatures({ elements: [...rooms(12, "0"), ...rooms(12, "1")] });
+    const plans = buildPlans(buildings, features);
+    expect(plans.map((p) => [p.building.id, p.levels, p.features.length])).toEqual([["osm:way/1", [0, 1], 24]]);
+    expect(buildings[0]).toMatchObject({ planLevels: [0, 1] });
+    expect(buildings[1]).not.toHaveProperty("planLevels");
+    expect(ctx.buildings).toEqual([]);
+    // A restroom there now says the building has a plan.
+    const f = floorOf({ lon: -74.165, lat: 40.5805 }, { level: "1" }, { buildings, foodCourts: [] });
+    expect(f?.building).toMatchObject({ id: "osm:way/1", plan: true, levels: [0, 1] });
+  });
+
+  it("gives no plan below the bar", () => {
+    const buildings = [{ id: "osm:way/1", name: null, floors: 2, rings: [box(-74.168, 40.579, -74.162, 40.584)] }];
+    expect(buildPlans(buildings, parsePlanFeatures({ elements: rooms(MIN_PLAN_FEATURES - 1, "0") }))).toEqual([]);
   });
 });
