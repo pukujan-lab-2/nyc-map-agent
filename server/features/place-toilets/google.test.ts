@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { openState } from "../../lib/openingHours";
 import { fetchGoogleHours, googleHoursToOsm, matchPlace, searchRequest, type GPlace } from "./google";
-import { placeOpen } from "./routes";
+import { placeFloor, placeOpen } from "./routes";
 
 const p = (day: number, open: [number, number], close: [number, number], date?: [number, number, number]) => ({
   open: { day, hour: open[0], minute: open[1], ...(date ? { date: { year: date[0], month: date[1], day: date[2] } } : {}) },
@@ -117,5 +117,37 @@ describe("placeOpen", () => {
   });
   it("is unknown, missing, when neither has hours", () => {
     expect(placeOpen({ opening_hours: null, refreshed_at: fresh, google_hours: null, google_fetched_at: null }, now)).toMatchObject({ hoursSource: null, open: { status: "unknown", reason: "missing" } });
+  });
+});
+
+describe("Google's located in", () => {
+  const place = { id: "osm:node/7", name: "Sephora", lon: -73.8696, lat: 40.7346 };
+  it("names the mall a store is in, asking Google once per mall", async () => {
+    const calls: string[] = [];
+    const post = (url: string, _headers: Record<string, string>, body?: unknown) => {
+      calls.push(body === undefined ? `GET ${url}` : `POST ${url}`);
+      if (body === undefined) return Promise.resolve({ displayName: { text: "Queens Center" } });
+      return Promise.resolve({ places: [{ id: "g7", displayName: { text: "Sephora" }, location: { latitude: 40.7346, longitude: -73.8696 }, containingPlaces: [{ id: "mall1" }] }] });
+    };
+    const names = new Map<string, string | null>();
+    const a = await fetchGoogleHours(place, "plain", post, new Date(), {}, names);
+    const b = await fetchGoogleHours({ ...place, id: "osm:node/8" }, "plain", post, new Date(), {}, names);
+    expect([a.locatedIn, b.locatedIn]).toEqual(["Queens Center", "Queens Center"]);
+    expect(calls.filter((c) => c.startsWith("GET"))).toEqual(["GET https://places.googleapis.com/v1/places/mall1"]);
+  });
+});
+
+describe("placeFloor", () => {
+  const osm = { level: 1, label: "Level 2", inside: null, near: null, building: null };
+  it("keeps OpenStreetMap's floor and fills only what it is inside from Google", () => {
+    expect(placeFloor({ floor: osm, google_located_in: "Queens Center" })).toEqual({ ...osm, inside: "Queens Center" });
+    expect(placeFloor({ floor: { ...osm, inside: "Macy's" }, google_located_in: "Queens Center" })?.inside).toBe("Macy's");
+  });
+  it("reads a jsonb column sent back as text", () => {
+    expect(placeFloor({ floor: JSON.stringify(osm), google_located_in: null })).toEqual(osm);
+  });
+  it("has no floor from Google alone, only the building", () => {
+    expect(placeFloor({ floor: null, google_located_in: "Queens Center" })).toEqual({ level: null, label: null, inside: "Queens Center", near: null, building: null });
+    expect(placeFloor({ floor: null, google_located_in: null })).toBeNull();
   });
 });

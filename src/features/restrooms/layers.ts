@@ -1,4 +1,5 @@
 import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
+import { floorProp, type RestroomFloor } from "@/lib/restroomFloor";
 import { PUBLIC_ICON, publicRestroomIcon } from "@/lib/map/restroomIcons";
 import type { OpenState } from "@/lib/openHours";
 import { eyeOrCenter } from "@/lib/map/streetPick";
@@ -40,6 +41,8 @@ export interface RestroomInfo {
   filledFromOsm?: string[];
   /** Open now, worked out by the server in New York time. */
   open?: OpenState | null;
+  /** Its floor and landmark (server/lib/indoorFloor.ts); null when unknown. */
+  floor?: RestroomFloor | null;
 }
 
 const RESTROOM_ATTRIBUTION = "NYC Open Data (Public Restrooms), © OpenStreetMap contributors";
@@ -208,6 +211,7 @@ export function restroomInfo(f: GeoJSON.Feature): RestroomInfo | null {
     unisex: b("unisex"),
     filledFromOsm: stringList(p.filledFromOsm),
     open: openProp(p.open),
+    floor: floorProp(p.floor),
   };
 }
 

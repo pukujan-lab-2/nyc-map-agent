@@ -3,6 +3,7 @@ import { DirectionsFromHere } from "@/components/DirectionsFromHere";
 import { Button } from "@/components/ui/button";
 import { formatDate } from "@/lib/format";
 import { hoursLabel, stateAt } from "@/lib/openHours";
+import { floorLine, floorProp } from "@/lib/restroomFloor";
 import { CUSTOMERS_LINE, KIND_LABEL, type PlaceToiletProps } from "./data";
 
 /** Only http(s) links leave the app. */
@@ -27,6 +28,7 @@ export function PlaceToiletSheet({ place, lon, lat }: { place: PlaceToiletProps;
   const open = stateAt(place.open, new Date());
   const site = safeUrl(place.website);
   const tel = place.phone ? place.phone.split(/[;,]/)[0].replace(/[^\d+]/g, "") : null;
+  const where = floorLine(floorProp(place.floor), { business: place.name });
   const google = place.hoursSource === "google" ? (place.google ?? null) : null;
   const extras = [place.changingTable ? "Changing table" : null, place.fee === true ? "Fee" : null].filter(Boolean);
   return (
@@ -40,6 +42,7 @@ export function PlaceToiletSheet({ place, lon, lat }: { place: PlaceToiletProps;
           <Accessibility className="h-4 w-4 text-foreground" role="img" aria-label="Wheelchair accessible toilet" />
         ) : null}
       </div>
+      {where ? <div className="font-medium text-foreground" data-testid="restroom-floor">{where}</div> : null}
       {place.address ? <div className="text-foreground">{place.address}</div> : null}
       {google?.hours ? (
         <div className="whitespace-pre-line text-muted-foreground">{google.hours}</div>

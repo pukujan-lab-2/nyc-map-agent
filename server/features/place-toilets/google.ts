@@ -14,7 +14,8 @@ import { isWorkingKey, octoOrigin } from "../../../api/_lib/octo";
  * key for a local run.
  */
 const SEARCH_URL = "https://places.googleapis.com/v1/places:searchText";
-const FIELDS = ["places.id", "places.displayName", "places.location", "places.regularOpeningHours", "places.currentOpeningHours"].join(",");
+const FIELDS = ["places.id", "places.displayName", "places.location", "places.regularOpeningHours", "places.currentOpeningHours", "places.containingPlaces"].join(",");
+const DETAILS_URL = "https://places.googleapis.com/v1/places/";
 /** A match further than this from the OpenStreetMap point is some other place. */
 const MATCH_M = 150;
 
@@ -28,7 +29,7 @@ interface GPeriod {
   open: GPoint;
   close?: GPoint;
 }
-export interface GHours {
+interface GHours {
   periods?: GPeriod[];
   weekdayDescriptions?: string[];
 }
@@ -38,6 +39,8 @@ export interface GPlace {
   location?: { latitude: number; longitude: number };
   regularOpeningHours?: GHours;
   currentOpeningHours?: GHours;
+  /** The places this one is located in (a mall for a store), as ids only. */
+  containingPlaces?: Array<{ id?: string; name?: string }>;
 }
 
 export interface GoogleHours {
@@ -45,6 +48,8 @@ export interface GoogleHours {
   placeId: string | null;
   openingHours: string | null;
   weekdayText: string | null;
+  /** Google's "located in": the name of the place it is inside, such as a mall. */
+  locatedIn: string | null;
   fetchedAt: string;
 }
 
@@ -137,13 +142,35 @@ function nyToday(now: Date): { year: number; month: number; day: number } {
   return { year, month, day };
 }
 
-type Post = (url: string, headers: Record<string, string>, body: unknown) => Promise<unknown>;
+/** A POST with `body`, a GET without. */
+type Post = (url: string, headers: Record<string, string>, body?: unknown) => Promise<unknown>;
 
-/** Where one search goes and its headers: the vault proxy for a working key, else Google with the key. */
-export function searchRequest(key: string, env: Record<string, string | undefined> = process.env): { url: string; headers: Record<string, string> } {
-  const base = { "content-type": "application/json", "x-goog-fieldmask": FIELDS };
-  if (isWorkingKey(key)) return { url: `${octoOrigin(env)}/api/vault/proxy`, headers: { ...base, "x-goog-api-key": key, "x-octo-target": SEARCH_URL } };
-  return { url: SEARCH_URL, headers: { ...base, "x-goog-api-key": key } };
+/** Where one request goes and its headers: the vault proxy for a working key, else Google with the key. */
+export function searchRequest(
+  key: string,
+  env: Record<string, string | undefined> = process.env,
+  target = SEARCH_URL,
+  fields = FIELDS,
+): { url: string; headers: Record<string, string> } {
+  const base = { "content-type": "application/json", "x-goog-fieldmask": fields };
+  if (isWorkingKey(key)) return { url: `${octoOrigin(env)}/api/vault/proxy`, headers: { ...base, "x-goog-api-key": key, "x-octo-target": target } };
+  return { url: target, headers: { ...base, "x-goog-api-key": key } };
+}
+
+/** The name of the place another is located in; one Place Details call per mall, remembered in `names`. */
+async function containingName(hit: GPlace, key: string, post: Post, env: Record<string, string | undefined>, names: Map<string, string | null>): Promise<string | null> {
+  const id = hit.containingPlaces?.[0]?.id;
+  if (!id) return null;
+  if (!names.has(id)) {
+    try {
+      const { url, headers } = searchRequest(key, env, `${DETAILS_URL}${encodeURIComponent(id)}`, "displayName");
+      const res = (await post(url, headers)) as { displayName?: { text?: string } } | null;
+      names.set(id, res?.displayName?.text ?? null);
+    } catch {
+      names.set(id, null);
+    }
+  }
+  return names.get(id) ?? null;
 }
 
 /** Google's hours for one place; a row with no place id when nothing nearby matched, so it is not asked again for a week. */
@@ -153,6 +180,7 @@ export async function fetchGoogleHours(
   post: Post,
   now = new Date(),
   env: Record<string, string | undefined> = process.env,
+  names = new Map<string, string | null>(),
 ): Promise<GoogleHours> {
   const { url, headers } = searchRequest(key, env);
   const body = {
@@ -163,13 +191,14 @@ export async function fetchGoogleHours(
   const res = (await post(url, headers, body)) as { places?: GPlace[] } | null;
   const hit = matchPlace(place.name, place.lon, place.lat, res?.places ?? []);
   const fetchedAt = now.toISOString();
-  if (!hit) return { id: place.id, placeId: null, openingHours: null, weekdayText: null, fetchedAt };
+  if (!hit) return { id: place.id, placeId: null, openingHours: null, weekdayText: null, locatedIn: null, fetchedAt };
   const lines = (hit.currentOpeningHours ?? hit.regularOpeningHours)?.weekdayDescriptions;
   return {
     id: place.id,
     placeId: hit.id,
     openingHours: googleHoursToOsm(hit, nyToday(now)),
     weekdayText: lines?.length ? lines.join("\n") : null,
+    locatedIn: await containingName(hit, key, post, env, names),
     fetchedAt,
   };
 }
@@ -200,11 +229,11 @@ export async function placesToRefresh(query: Query, limit: number): Promise<Arra
 export async function saveGoogleHours(rows: GoogleHours[], query: Query): Promise<void> {
   if (rows.length) {
     await query(
-      `INSERT INTO core.place_toilet_google (id, place_id, opening_hours, weekday_text, fetched_at)
-       SELECT id, "placeId", "openingHours", "weekdayText", "fetchedAt"::timestamptz
-       FROM jsonb_to_recordset($1::jsonb) AS x(id text, "placeId" text, "openingHours" text, "weekdayText" text, "fetchedAt" text)
+      `INSERT INTO core.place_toilet_google (id, place_id, opening_hours, weekday_text, located_in, fetched_at)
+       SELECT id, "placeId", "openingHours", "weekdayText", "locatedIn", "fetchedAt"::timestamptz
+       FROM jsonb_to_recordset($1::jsonb) AS x(id text, "placeId" text, "openingHours" text, "weekdayText" text, "locatedIn" text, "fetchedAt" text)
        ON CONFLICT (id) DO UPDATE SET place_id = EXCLUDED.place_id, opening_hours = EXCLUDED.opening_hours,
-         weekday_text = EXCLUDED.weekday_text, fetched_at = EXCLUDED.fetched_at`,
+         weekday_text = EXCLUDED.weekday_text, located_in = EXCLUDED.located_in, fetched_at = EXCLUDED.fetched_at`,
       [JSON.stringify(rows)],
     );
   }

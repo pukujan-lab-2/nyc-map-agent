@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { FloorSchema } from "../../lib/indoorFloor";
 import { OpenStateSchema } from "../../lib/openStateSchema";
 
 /**
@@ -48,13 +49,15 @@ export const PlaceToilet = z
       })
       .nullable()
       .openapi({ description: "Google Places hours, kept apart from OpenStreetMap's; null when Google was not asked or matched nothing" }),
+    floor: FloorSchema.nullable().openapi({ description: "Its floor and what it is inside or near (OpenStreetMap, or Google's located-in); null when unknown" }),
     open: OpenStateSchema,
   })
   .openapi("PlaceToilet");
 export type PlaceToilet = z.infer<typeof PlaceToilet>;
 
 /** A place as the nightly ingest stores it: everything but what is worked out at request time. */
-export interface StoredPlaceToilet extends Omit<PlaceToilet, "fetchedAt" | "open" | "hoursSource" | "google"> {
+export interface StoredPlaceToilet extends Omit<PlaceToilet, "fetchedAt" | "open" | "hoursSource" | "google" | "floor"> {
+  floor?: PlaceToilet["floor"];
   lon: number;
   lat: number;
 }

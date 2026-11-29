@@ -1,5 +1,6 @@
 import type { BusinessKind } from "@/lib/map/restroomIcons";
 import type { OpenState } from "@/lib/openHours";
+import type { RestroomFloor } from "@/lib/restroomFloor";
 
 /**
  * The restroom pick (#249): the closest open restroom by walking time, public
@@ -25,6 +26,8 @@ export interface RestroomOption {
   website: string | null;
   /** Walking minutes from the rider (routed when the router answers, else estimated). */
   minutes: number;
+  /** Its floor and landmark, when OpenStreetMap (or Google's located-in) says; absent or null when unknown. */
+  floor?: RestroomFloor | null;
 }
 
 export const FREE_EXTRA_MIN = 5;

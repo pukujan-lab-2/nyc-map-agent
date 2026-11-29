@@ -1,5 +1,6 @@
 import { octoQuery } from "../../../api/_lib/octo";
 import { fail, json } from "../../../api/_lib/http";
+import type { Floor } from "../../lib/indoorFloor";
 import { openState } from "../../lib/openingHours";
 import type { PlaceToiletsResponse } from "./schema";
 
@@ -39,6 +40,27 @@ interface Row {
   google_hours: string | null;
   google_text: string | null;
   google_fetched_at: string | Date | null;
+  google_located_in: string | null;
+  floor: Floor | string | null;
+}
+
+/**
+ * OpenStreetMap's floor for the place; where OpenStreetMap does not say what
+ * it is inside, Google's "located in" (a mall) fills that one field.
+ */
+export function placeFloor(r: Pick<Row, "floor" | "google_located_in">): Floor | null {
+  let osm: Floor | null = null;
+  if (r.floor && typeof r.floor === "object") osm = r.floor;
+  else if (typeof r.floor === "string") {
+    try {
+      osm = JSON.parse(r.floor) as Floor;
+    } catch {
+      osm = null;
+    }
+  }
+  const google = r.google_located_in?.trim() || null;
+  if (osm) return osm.inside || !google ? osm : { ...osm, inside: google };
+  return google ? { level: null, label: null, inside: google, near: null, building: null } : null;
 }
 
 const iso = (v: string | Date | null): string | null => {
@@ -60,8 +82,9 @@ export async function GET(): Promise<Response> {
   try {
     const { rows } = await octoQuery<Row>(
       `SELECT p.id, p.name, p.kind, p.access, p.access_tagged, p.wheelchair, p.changing_table, p.fee, p.lon, p.lat, p.url,
-              p.opening_hours, p.phone, p.website, p.address, p.brand_wikidata, p.check_date, p.refreshed_at,
-              g.place_id AS google_place_id, g.opening_hours AS google_hours, g.weekday_text AS google_text, g.fetched_at AS google_fetched_at
+              p.opening_hours, p.phone, p.website, p.address, p.brand_wikidata, p.check_date, p.refreshed_at, p.floor,
+              g.place_id AS google_place_id, g.opening_hours AS google_hours, g.weekday_text AS google_text, g.fetched_at AS google_fetched_at,
+              g.located_in AS google_located_in
        FROM core.place_toilets p LEFT JOIN core.place_toilet_google g ON g.id = p.id
        ORDER BY p.id`,
       [],
@@ -98,6 +121,7 @@ export async function GET(): Promise<Response> {
             fetchedAt,
             hoursSource,
             google: googleAt && r.google_place_id ? { placeId: r.google_place_id, hours: r.google_text ?? null, fetchedAt: googleAt } : null,
+            floor: placeFloor(r),
             open,
           },
         };

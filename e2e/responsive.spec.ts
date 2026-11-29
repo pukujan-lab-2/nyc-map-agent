@@ -72,12 +72,32 @@ async function mockQueensCenter(page: Page) {
   await page.route("**/api/v1/restroom-answers**", (r) => r.fulfill({ json: { answers: {} } }));
 }
 
-/** Home with your location shared near Fulton St (or at Queens Center), then the Restroom button. */
-async function openRestroomPick(page: Page, at: "fulton" | "queens" = "fulton") {
+/**
+ * Staten Island Mall, which OpenStreetMap maps floor by floor: a public
+ * restroom on Level 2 by the food court, in a two-floor building (#249).
+ */
+const SI_MALL: Array<[number, number]> = [[-74.168, 40.579], [-74.162, 40.579], [-74.162, 40.584], [-74.168, 40.584], [-74.168, 40.579]];
+const SI_RESTROOM = { lon: -74.16579, lat: 40.58086 };
+const SI_OUTSIDE = { latitude: 40.5775, longitude: -74.169 };
+const SI_INSIDE = { latitude: 40.58, longitude: -74.167 };
+async function mockStatenIslandMall(page: Page) {
+  const floor = { level: 1, label: "Level 2", inside: "Staten Island Mall", near: "the food court", building: { name: "Staten Island Mall", levels: [0, 1], outline: SI_MALL } };
+  await page.route("**/api/restrooms", (r) => r.fulfill({ json: { type: "FeatureCollection", sources: [], features: [
+    restroomFeature("osm:way/904169921", "Public toilet", SI_RESTROOM.lon, SI_RESTROOM.lat, OPEN_UNTIL, { source: "openstreetmap", floor }),
+  ] } }));
+  await page.route("**/api/v1/place-toilets", (r) => r.fulfill({ json: { type: "FeatureCollection", features: [] } }));
+  await page.route("**/api/v1/restroom-answers**", (r) => (r.request().method() === "POST" ? r.fulfill({ status: 204 }) : r.fulfill({ json: { answers: {} } })));
+}
+
+const PLACES = { fulton: HERE, queens: QUEENS, "mall-outside": SI_OUTSIDE, "mall-inside": SI_INSIDE } as const;
+
+/** Home with your location shared near Fulton St (or at one of the malls above), then the Restroom button. */
+async function openRestroomPick(page: Page, at: keyof typeof PLACES = "fulton") {
   await page.context().grantPermissions(["geolocation"]);
-  await page.context().setGeolocation({ ...(at === "queens" ? QUEENS : HERE), accuracy: 8 });
+  await page.context().setGeolocation({ ...PLACES[at], accuracy: 8 });
   await mockNetwork(page);
   if (at === "queens") await mockQueensCenter(page);
+  else if (at.startsWith("mall")) await mockStatenIslandMall(page);
   else await mockRestrooms(page);
   await page.goto("/");
   await expect(page.locator("canvas.maplibregl-canvas").first()).toBeVisible();
@@ -259,6 +279,38 @@ for (const size of SIZES) {
       await expect(pick.getByTestId("restroom-row")).toHaveCount(4);
       await expect(pick.getByText("No hours listed")).toHaveCount(3);
       await expect(pick.getByText("Hours may have changed")).toHaveCount(1);
+      await expectLayout(page);
+    });
+
+    // A restroom's floor and landmark, never the rider's floor unless they are inside (#249).
+    test("a restroom on another floor", async ({ page }) => {
+      await openRestroomPick(page, "mall-outside");
+      const pick = page.getByTestId("restroom-pick");
+      await expect(pick.getByTestId("restroom-floor")).toHaveText("Inside Staten Island Mall, Level 2, near the food court");
+      await expect(pick.getByTestId("restroom-floor-ask")).toHaveCount(0);
+      await mapSettled(page);
+      await expectLayout(page, { focus: [SI_RESTROOM.lon, SI_RESTROOM.lat] });
+    });
+
+    test("the floor question, only inside a mall", async ({ page }) => {
+      await openRestroomPick(page, "mall-inside");
+      const pick = page.getByTestId("restroom-pick");
+      const ask = pick.getByTestId("restroom-floor-ask");
+      await expect(ask.getByText("Which floor are you on?")).toBeVisible();
+      await expectLayout(page);
+      await ask.getByRole("button", { name: "Level 1" }).click();
+      await expect(pick.getByTestId("restroom-floor-step")).toContainText("Go up one level to Level 2");
+      await expect(pick.getByTestId("restroom-floor-step")).toContainText("Near the food court");
+      await expectLayout(page);
+    });
+
+    test("the floor step at the entrance", async ({ page }) => {
+      await openRestroomPick(page, "mall-outside");
+      await page.getByRole("button", { name: "Walk me there" }).click();
+      await page.context().setGeolocation({ latitude: SI_RESTROOM.lat, longitude: SI_RESTROOM.lon, accuracy: 8 });
+      const arrival = page.getByTestId("restroom-arrival");
+      await expect(arrival.getByTestId("restroom-floor-step")).toContainText("Go up one level to Level 2");
+      await expect(arrival.getByText("Was the restroom available to use?")).toBeVisible();
       await expectLayout(page);
     });
 
