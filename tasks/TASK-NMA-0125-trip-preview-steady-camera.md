@@ -56,6 +56,29 @@ Starting revision, material inputs/configuration, runtime, exact command or prom
 
 No checkpoints yet.
 
+### 2026-11-29 20:54:41 UTC — claude-code/cfaabc26
+
+<!-- continuity:checkpoint {"agent":"claude-code/cfaabc26","blocked":[],"changed":["flythrough.ts, tripCamera.ts, usePlayer.ts, tripLayer.ts, TripPreview.tsx, .size-limit.json, e2e"],"completed":["Still ride camera, ride pacing by stops, speed on the tray; size budgets raised for it"],"decisions":["no new decisions"],"evidence":["Unit tests in src/features/agent pass; responsive 'a trip card' passes at four sizes; TRIP_PACE before/after in #329"],"next_action":"Let #329 merge, then #330","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0125","timestamp":"2026-11-29T20:54:41Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"c548ad99620496cfcfc1edeb811b71c3f2f3443c4e03c09bdb006151289c80b8","request_id":"46db09868fdc444ca2278c4f74be83de","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0125"} -->
+
+Completed:
+- Still ride camera, ride pacing by stops, speed on the tray; size budgets raised for it
+
+Evidence:
+- Unit tests in src/features/agent pass; responsive 'a trip card' passes at four sizes; TRIP_PACE before/after in #329
+
+Decisions:
+- no new decisions
+
+Changed:
+- flythrough.ts, tripCamera.ts, usePlayer.ts, tripLayer.ts, TripPreview.tsx, .size-limit.json, e2e
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let #329 merge, then #330
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
