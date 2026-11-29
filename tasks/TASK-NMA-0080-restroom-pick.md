@@ -212,6 +212,29 @@ Blocked/uncertain:
 Next:
 - let pull request 328 merge, then try a Street view walk to Joju and a real one
 
+### 2026-11-29 20:50:59 UTC — agent:claude-code/94ef3e28-8d0f-4048-93f6-0adc43bf4845
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/94ef3e28-8d0f-4048-93f6-0adc43bf4845","blocked":[],"changed":["src/lib/map/defaultRestroom.ts, src/components/StreetMiniMap.tsx, e2e/minimap.spec.ts"],"completed":["The street-view chip points to the closest open restroom of any kind outside a walk, so at Joju it is Joju; Joju's point checked against its OSM node"],"decisions":["no new decisions"],"evidence":["defaultRestroom unit tests including the Joju case pass; minimap and restroom browser specs pass"],"evidence_class":"observed","next_action":"let pull request 328 merge, then try a Street view walk to Joju and a real one","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0080","timestamp":"2026-11-29T20:50:59Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"c6a0111a24609cf2c755ac5f7155bc9546c01c21496b5fcb19fee77a67def420","request_id":"64c643e4c08f4490a9534a375e011883","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0080"} -->
+
+Completed:
+- The street-view chip points to the closest open restroom of any kind outside a walk, so at Joju it is Joju; Joju's point checked against its OSM node
+
+Evidence:
+- defaultRestroom unit tests including the Joju case pass; minimap and restroom browser specs pass
+
+Decisions:
+- no new decisions
+
+Changed:
+- src/lib/map/defaultRestroom.ts, src/components/StreetMiniMap.tsx, e2e/minimap.spec.ts
+
+Blocked/uncertain:
+- none
+
+Next:
+- let pull request 328 merge, then try a Street view walk to Joju and a real one
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
