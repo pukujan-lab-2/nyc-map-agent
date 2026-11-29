@@ -51,9 +51,10 @@
 ## Restrooms
 - The app's job is to say where the nearest open restrooms are and when they are open, and let the person choose (owner, 2026-11-27).
 - Tapping Restroom picks the closest open restroom, public or business, and draws the route. When that one is a business, the closest public one is offered under it, but only if it is open and at most 5 minutes further.
-- "All restrooms nearby" lists the rest. Open ones can be picked; closed ones show when they open.
+- "All restrooms nearby" lists the rest. Open ones can be walked to; closed ones show when they open.
 - A business restroom carries one plain warning, "may be customers only". On the map and in the list, public restrooms are a green restroom icon and businesses show their own kind (a cup for a café) or their brand logo, with a small restroom badge.
-- Each pick has Walk me there and Preview in Street view, which plays the walk at street level first.
+- Every row, the pick's and the full list's, has Google Maps' round walk button on the right, beside the minutes; it starts walking guidance at once (owner, 2026-11-29). Tapping the row opens that restroom's card in the sheet, with Back to the list: its hours, the warning, the photo, Walk me there, and Preview in Street view, which plays the walk at street level first. No shared buttons sit under the list, and no button label wraps, even at 320 px.
+- A row shows its hours only when there are some; when none nearby have hours, the heading says so once.
 - On arrival the app asks one question, "Was the restroom available to use?", then up to three questions anyone can skip (had to pay or buy something, customers only, needed a code). Answers are anonymous and dated, and recent ones show on the card.
 - Hours are worked out in New York time when someone asks. Hours we have not checked recently say "Hours may have changed" instead of "Open now".
 - Weather is shown in street view, not only described.

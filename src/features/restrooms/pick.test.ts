@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accessLine, listOrder, pickable, pickHeading, pickRestroom, type RestroomOption } from "./pick";
+import { accessLine, listOrder, pickable, pickHeading, pickRestroom, rowHoursLine, type RestroomOption } from "./pick";
 import { clockLabel, hoursLabel, stateAt, type OpenState } from "@/lib/openHours";
 
 const OPEN: OpenState = { status: "open", until: null, opensAt: null, reason: null };
@@ -85,5 +85,17 @@ describe("pickHeading", () => {
   });
   it("says none is known to be open when some are closed and the rest unknown", () => {
     expect(pickHeading([r("a", 1, { open: CLOSED }), r("b", 4, { open: UNKNOWN })])).toBe("None nearby is known to be open");
+  });
+});
+
+describe("rowHoursLine", () => {
+  const now = new Date("2026-11-28T18:00:00Z");
+  it("leaves out No hours listed, which the heading says once for the list", () => {
+    expect(rowHoursLine({ open: { status: "unknown", until: null, opensAt: null, reason: "missing" } }, now)).toBeNull();
+  });
+  it("keeps open, closed and stale hours", () => {
+    expect(rowHoursLine({ open: { status: "open", until: "2026-11-29T00:00:00Z", opensAt: null, reason: null } }, now)).toMatch(/^Open now · until 7 PM$/);
+    expect(rowHoursLine({ open: { status: "closed", until: null, opensAt: "2026-11-29T13:00:00Z", reason: null } }, now)).toMatch(/^Closed · opens/);
+    expect(rowHoursLine({ open: { status: "unknown", until: null, opensAt: null, reason: "stale" } }, now)).toBe("Hours may have changed");
   });
 });

@@ -7,10 +7,9 @@ import { onRestroomPick } from "@/lib/store/restroomPick";
 import { hasArrived, setWalkTarget, useWalkTarget } from "./arrival";
 import { ArrivalQuestion } from "./ArrivalQuestion";
 import { metresBetween } from "./layers";
-import { RestroomPick } from "./RestroomPick";
+import { pickPanel } from "./RestroomPick";
 
-/** Panel ids this overlay opens (the module's panel prefix is "restroom:"). */
-const PICK_PANEL = "restroom:pick";
+/** Panel ids this overlay opens (the module's panel prefix is "restroom:"); the pick is "restroom:pick". */
 const arrivalPanel = (id: string) => `restroom:arrived:${id}`;
 
 /**
@@ -28,7 +27,7 @@ export default function RestroomOverlay() {
   const wasFollowing = useRef(false);
 
   useEffect(
-    () => onRestroomPick(() => showPanel({ id: PICK_PANEL, title: "Restroom", subtitle: "Open now, nearest first", snap: "half", details: <RestroomPick /> })),
+    () => onRestroomPick(() => showPanel(pickPanel())),
     [showPanel],
   );
 
