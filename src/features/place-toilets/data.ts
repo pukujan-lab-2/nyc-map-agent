@@ -1,5 +1,6 @@
 import { api } from "@/lib/api/client";
 import type { OpenState } from "@/lib/openHours";
+import type { RestroomFloor } from "@/lib/restroomFloor";
 
 /** One place as /api/v1/place-toilets serves it (server/features/place-toilets/schema.ts). */
 export interface PlaceToiletProps {
@@ -20,6 +21,12 @@ export interface PlaceToiletProps {
   brandWikidata?: string | null;
   checkDate?: string | null;
   fetchedAt?: string | null;
+  /** Whose hours `open` came from; Google fills in where OpenStreetMap has none. */
+  hoursSource?: "openstreetmap" | "google" | null;
+  /** Google Places' hours, kept apart from OpenStreetMap's, with when we asked. */
+  google?: { placeId: string | null; hours: string | null; fetchedAt: string } | null;
+  /** Its floor and what it is inside or near; null when unknown. */
+  floor?: RestroomFloor | null;
   /** Open now, worked out by the server in New York time (server/lib/openingHours.ts). */
   open?: OpenState;
 }

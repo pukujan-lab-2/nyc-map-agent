@@ -39,7 +39,11 @@ export type Toward = string | null;
 /** A line and the direction it runs in, as an instruction names it ("a Manhattan-bound [F]"). Line null = any train. */
 export type LineDir = { line: string | null; toward: Toward };
 
-type Base = { line: string; toward: Toward; note?: true };
+/**
+ * `note`: the change came from a note, a footnote or a schedule reminder. `period`: the note's own dates, as the MTA
+ * wrote them ("Dec 4 - 7, Dec 11 - 14, and Dec 18 - 21, Fri 11:45 PM to Mon 5:00 AM"), when they differ from the notice's.
+ */
+type Base = { line: string; toward: Toward; note?: true; period?: string };
 
 export type Change =
   /** Trains pass these stations without stopping. `some`: only some trains skip ("some Coney Island-bound [F]…"). */
@@ -305,6 +309,9 @@ function nameList(s: string): Array<{ name: string; lines: string[] }> {
   return s.replace(/\.\s*$/, "").split(/,\s*(?:and\/or\s+|and\s+|or\s+)?|\s+(?:and\/or|and|or)\s+/)
     .map(cleanName).filter((x) => x.name && x.name.length < 50 && /^[A-Z0-9]/.test(x.name) && !BOROUGH.test(x.name) && !/^(?:these|this|trains?)\b/i.test(x.name));
 }
+
+/** Dates at the end of a sentence (", Dec 4 - 7, Dec 11 - 14, and Dec 18 - 21, Fri 11:45 PM to Mon 5:00 AM."), which `tidy` drops. */
+const NOTE_DATES = /,?\s+((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d[^.]*?)\.?$/;
 
 /** Strip the clause tails that do not change the facts. */
 const tidy = (s: string) => s.replace(ICONS, " ").replace(/\s+/g, " ").trim()
@@ -634,6 +641,14 @@ function action(st: State, adv: Advice, rest: string) {
     adv.transfer = { lines: transferLines(st, m[3]), at: [] };
     return;
   }
+  // "take the [1] 116 St-Columbia University and transfer to an uptown train", "take an uptown [1] 168 St-Washington
+  // Hts and transfer to a downtown train": the station right after the bullet, with no "to".
+  if ((m = /^take ((?:(?:the|an?|uptown|downtown|[\w.' ]+?-bound)\s+)*(?:\[[A-Z0-9]{1,3}\]\s*(?:or\s+)?)+)(?:trains?\s+)?([A-Z0-9][^[]*?) and transfer to (.+)$/i.exec(r))) {
+    const take = lineDirs(m[1], st.alert.routes);
+    adv.take = { lines: take, to: refs(st, m[2], take.flatMap((d) => (d.line ? [d.line] : []))) };
+    adv.transfer = { lines: transferLines(st, m[3]), at: [] };
+    return;
+  }
   // "take the [J] via transfer at the Delancey St-Essex St [F] station", "take a Coney Island-bound [F] via transfer
   // to/from the Jamaica-bound [F] at Jay St-MetroTech or W 4 St-Wash Sq", "take the [7] via transfer at Queensboro Plaza and/or Times Sq-42 St"
   if ((m = /^take (.+?) via transfer (?:to\/from (.+?) )?at (.+)$/i.exec(r))) {
@@ -880,7 +895,14 @@ export function noticeFacts(alert: SlimAlert, idx: StationIndex): NoticeFacts {
         for (const c of st.head) if (c.kind === "platform") c.stations = stations;
         continue;
       }
-      if (busSentence(st, body) || transferSentence(st, s.replace(/^Or,?\s+t/, "T")) || adviceSentence(st, body) || changeSentence(st, body, note)) continue;
+      if (busSentence(st, body) || transferSentence(st, s.replace(/^Or,?\s+t/, "T")) || adviceSentence(st, body)) continue;
+      const made = facts.changes.length;
+      if (changeSentence(st, body, note)) {
+        // A note with its own dates ("Note: Downtown [1] skips 125 St, …, Dec 4 - 7, …") is for those dates, not the notice's.
+        const period = note ? NOTE_DATES.exec(body.replace(/\s+/g, " "))?.[1] : undefined;
+        if (period) for (const c of facts.changes.slice(made)) if (c.note) c.period = period.trim();
+        continue;
+      }
       // Notes that restate the headline's direction or the stations it skips are not guidance of their own.
       facts.leftover.push(tidy(s));
     }

@@ -50,12 +50,55 @@ async function mapSettled(page: Page) {
   await page.waitForFunction(() => !(window as unknown as { __map?: { isMoving(): boolean } }).__map?.isMoving(), null, { timeout: 15_000 });
 }
 
-/** Home with your location shared near Fulton St, then the Restroom button. */
-async function openRestroomPick(page: Page) {
+/**
+ * Queens Center, as the owner found it on 2026-11-28: three stores and a
+ * playground, none with hours we know (#249).
+ */
+const QUEENS = { latitude: 40.7343, longitude: -73.8702 };
+const NO_HOURS = { status: "unknown", until: null, opensAt: null, reason: "missing" };
+async function mockQueensCenter(page: Page) {
+  const store = (id: string, name: string, lon: number, lat: number) => ({
+    type: "Feature", id, geometry: { type: "Point", coordinates: [lon, lat] },
+    properties: { id, name, kind: "shop", access: "customers", accessTagged: false, wheelchair: null, changingTable: null, fee: null, source: "openstreetmap", url: "https://www.openstreetmap.org/", openingHours: null, phone: null, website: null, address: null, brandWikidata: null, checkDate: null, fetchedAt: null, hoursSource: null, google: null, open: NO_HOURS },
+  });
+  await page.route("**/api/restrooms", (r) => r.fulfill({ json: { type: "FeatureCollection", sources: [], features: [
+    restroomFeature("nyc:Newtown Playground", "Newtown Playground", -73.8745, 40.7362, { ...NO_HOURS, reason: "unclear" }, { hours: "8am-4pm, Open later seasonally" }),
+  ] } }));
+  await page.route("**/api/v1/place-toilets", (r) => r.fulfill({ json: { type: "FeatureCollection", features: [
+    store("osm:way/280494567", "Queens Center", -73.8695786, 40.7346304),
+    store("osm:way/664473521", "JCPenney", -73.8677833, 40.7349517),
+    store("osm:way/664473522", "Macy's", -73.8713563, 40.7345818),
+  ] } }));
+  await page.route("**/api/v1/restroom-answers**", (r) => r.fulfill({ json: { answers: {} } }));
+}
+
+/**
+ * Staten Island Mall, which OpenStreetMap maps floor by floor: a public
+ * restroom on Level 2 by the food court, in a two-floor building (#249).
+ */
+const SI_MALL: Array<[number, number]> = [[-74.168, 40.579], [-74.162, 40.579], [-74.162, 40.584], [-74.168, 40.584], [-74.168, 40.579]];
+const SI_RESTROOM = { lon: -74.16579, lat: 40.58086 };
+const SI_OUTSIDE = { latitude: 40.5775, longitude: -74.169 };
+const SI_INSIDE = { latitude: 40.58, longitude: -74.167 };
+async function mockStatenIslandMall(page: Page) {
+  const floor = { level: 1, label: "Level 2", inside: "Staten Island Mall", near: "the food court", building: { name: "Staten Island Mall", levels: [0, 1], outline: SI_MALL } };
+  await page.route("**/api/restrooms", (r) => r.fulfill({ json: { type: "FeatureCollection", sources: [], features: [
+    restroomFeature("osm:way/904169921", "Public toilet", SI_RESTROOM.lon, SI_RESTROOM.lat, OPEN_UNTIL, { source: "openstreetmap", floor }),
+  ] } }));
+  await page.route("**/api/v1/place-toilets", (r) => r.fulfill({ json: { type: "FeatureCollection", features: [] } }));
+  await page.route("**/api/v1/restroom-answers**", (r) => (r.request().method() === "POST" ? r.fulfill({ status: 204 }) : r.fulfill({ json: { answers: {} } })));
+}
+
+const PLACES = { fulton: HERE, queens: QUEENS, "mall-outside": SI_OUTSIDE, "mall-inside": SI_INSIDE } as const;
+
+/** Home with your location shared near Fulton St (or at one of the malls above), then the Restroom button. */
+async function openRestroomPick(page: Page, at: keyof typeof PLACES = "fulton") {
   await page.context().grantPermissions(["geolocation"]);
-  await page.context().setGeolocation({ ...HERE, accuracy: 8 });
+  await page.context().setGeolocation({ ...PLACES[at], accuracy: 8 });
   await mockNetwork(page);
-  await mockRestrooms(page);
+  if (at === "queens") await mockQueensCenter(page);
+  else if (at.startsWith("mall")) await mockStatenIslandMall(page);
+  else await mockRestrooms(page);
   await page.goto("/");
   await expect(page.locator("canvas.maplibregl-canvas").first()).toBeVisible();
   await page.getByRole("button", { name: "Restroom", exact: true }).click();
@@ -219,11 +262,56 @@ for (const size of SIZES) {
       await expect(pick.getByText("Dey St Café")).toBeVisible();
       await expect(pick.getByText("May be customers only")).toBeVisible();
       await expect(pick.getByText(/^Free, \d+ min further$/)).toBeVisible();
+      await expect(pick.getByText(/^Open now · until \d/).first()).toBeVisible();
       await expect(pick.getByText("Free, confirmed 2 days ago")).toBeVisible();
       await expect(pick.getByRole("button", { name: "Walk me there" })).toBeEnabled();
       await expect(pick.getByRole("button", { name: "Preview in Street view" })).toBeEnabled();
       await mapSettled(page);
       await expectLayout(page, { focus: [CAFE.lon, CAFE.lat] });
+    });
+
+    // Owner at Queens Center, 2026-11-28: unknown hours were headed "Nothing nearby is open now" (#249).
+    test("a restroom pick where no hours are known", async ({ page }) => {
+      await openRestroomPick(page, "queens");
+      const pick = page.getByTestId("restroom-pick");
+      await expect(pick.getByTestId("restroom-heading")).toHaveText("No hours for the nearest ones");
+      await expect(pick.getByText("Nothing nearby is open now")).toHaveCount(0);
+      await expect(pick.getByTestId("restroom-row")).toHaveCount(4);
+      await expect(pick.getByText("No hours listed")).toHaveCount(3);
+      await expect(pick.getByText("Hours may have changed")).toHaveCount(1);
+      await expectLayout(page);
+    });
+
+    // A restroom's floor and landmark, never the rider's floor unless they are inside (#249).
+    test("a restroom on another floor", async ({ page }) => {
+      await openRestroomPick(page, "mall-outside");
+      const pick = page.getByTestId("restroom-pick");
+      await expect(pick.getByTestId("restroom-floor")).toHaveText("Inside Staten Island Mall, Level 2, near the food court");
+      await expect(pick.getByTestId("restroom-floor-ask")).toHaveCount(0);
+      await mapSettled(page);
+      await expectLayout(page, { focus: [SI_RESTROOM.lon, SI_RESTROOM.lat] });
+    });
+
+    test("the floor question, only inside a mall", async ({ page }) => {
+      await openRestroomPick(page, "mall-inside");
+      const pick = page.getByTestId("restroom-pick");
+      const ask = pick.getByTestId("restroom-floor-ask");
+      await expect(ask.getByText("Which floor are you on?")).toBeVisible();
+      await expectLayout(page);
+      await ask.getByRole("button", { name: "Level 1" }).click();
+      await expect(pick.getByTestId("restroom-floor-step")).toContainText("Go up one level to Level 2");
+      await expect(pick.getByTestId("restroom-floor-step")).toContainText("Near the food court");
+      await expectLayout(page);
+    });
+
+    test("the floor step at the entrance", async ({ page }) => {
+      await openRestroomPick(page, "mall-outside");
+      await page.getByRole("button", { name: "Walk me there" }).click();
+      await page.context().setGeolocation({ latitude: SI_RESTROOM.lat, longitude: SI_RESTROOM.lon, accuracy: 8 });
+      const arrival = page.getByTestId("restroom-arrival");
+      await expect(arrival.getByTestId("restroom-floor-step")).toContainText("Go up one level to Level 2");
+      await expect(arrival.getByText("Was the restroom available to use?")).toBeVisible();
+      await expectLayout(page);
     });
 
     test("the full restroom list", async ({ page }) => {
@@ -748,8 +836,9 @@ for (const size of ONE_PLACE_SIZES) {
       }
     });
 
-    // Plan step 3 (docs/PLAN-notice-walks.md): a notice asks for the rider's stop and trip, then walks that case alone.
-    test("a notice walk with the rider's stop and trip", async ({ page }) => {
+    // The approved ask flow (docs/design/notice-ask-preview.html): the notice opens in its own smaller sheet, reads
+    // its overview, then asks where you are going with a chip per skipped stop.
+    test("a notice walk asks where you are going", async ({ page }) => {
       await openWithSkip(page);
       await page.getByRole("button", { name: "My train" }).click({ timeout: slow(15_000) });
       await page.getByRole("button", { name: /^7 Avenue Express/ }).first().click({ timeout: slow(15_000) });
@@ -757,18 +846,21 @@ for (const size of ONE_PLACE_SIZES) {
       const notice = panel.locator("[data-notice]", { hasText: "skips" });
       await notice.scrollIntoViewIfNeeded();
       await notice.click();
-      const walk = panel.getByTestId("notice-walk");
-      await expect(walk.getByTestId("notice-trip")).toBeVisible();
-      await expect(walk.getByTestId("notice-step").nth(1)).toHaveText(/^Getting off at Christopher Street-Stonewall/);
+      const walk = page.getByTestId("notice-sheet").getByTestId("notice-walk");
+      await expect(walk.getByTestId("notice-say")).toHaveText(/^Downtown 2 trains skip/);
       await expectLayout(page);
-      await walk.getByRole("button", { name: "Getting on at Christopher Street-Stonewall" }).click();
+      await expect(walk).toHaveAttribute("data-ask", "true", { timeout: slow(15_000) });
+      await expect(walk.getByTestId("notice-ask").getByRole("button", { name: "Christopher Street-Stonewall" })).toBeVisible();
+      await expectLayout(page);
+      await walk.getByRole("button", { name: "Leaving from one of these" }).click();
+      await expect(walk.getByTestId("notice-say")).toHaveText("Which stop are you leaving from?");
       await walk.getByRole("button", { name: "The MTA's words" }).click();
       await expect(walk.getByTestId("notice-mta")).toBeVisible();
       await walk.getByRole("button", { name: "The MTA's words" }).scrollIntoViewIfNeeded();
       await expectLayout(page);
     });
 
-    // Owner, 2026-11-27: the "Skipped" card was horrible; a skipped station opens its notice walk, that station picked.
+    // Owner, 2026-11-27: the "Skipped" card was horrible; a skipped station opens its notice walk, that station first.
     test("a skipped station opens its notice walk", async ({ page }) => {
       await openWithSkip(page);
       await page.waitForFunction(() => typeof (window as unknown as { __openStation?: unknown }).__openStation === "function", null, { timeout: slow(15_000) });
@@ -778,8 +870,9 @@ for (const size of ONE_PLACE_SIZES) {
       if (size.width < 640) await station.getByTestId("sheet-grip").click();
       await station.getByTestId("station-skip").first().click();
       const walk = station.getByTestId("skip-walk");
-      await expect(walk.getByTestId("notice-step").first()).toHaveText(/^Downtown 2 trains skip Christopher Street-Stonewall and Houston Street\./);
-      await expect(walk.getByRole("button", { name: "Christopher Street-Stonewall", exact: true })).toHaveAttribute("aria-pressed", "true");
+      await expect(walk.getByTestId("notice-say")).toHaveText(/^Downtown 2 trains skip Christopher Street-Stonewall and Houston Street\./);
+      await expect(walk.getByTestId("notice-walk")).toHaveAttribute("data-ask", "true", { timeout: slow(15_000) });
+      await expect(walk.getByTestId("notice-ask").getByRole("button").first()).toHaveText("Christopher Street-Stonewall");
       await expectLayout(page);
     });
 

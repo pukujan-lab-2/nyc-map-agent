@@ -10,6 +10,11 @@ export interface StepMap {
   stations: string[];
   /** Lines the step names ("7", "E", "GS"), drawn in their colour. */
   lines: string[];
+  /**
+   * Stations to frame close while the step is said (one skipped station, so its name can be read). Without it the
+   * map frames everything the step draws.
+   */
+  focus?: string[];
   /** The rider's own stop, when they picked one. */
   you?: string;
   /**

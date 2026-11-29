@@ -1,4 +1,5 @@
 import { z } from "@hono/zod-openapi";
+import { FloorSchema } from "../../lib/indoorFloor";
 import { OpenStateSchema } from "../../lib/openStateSchema";
 
 /**
@@ -27,6 +28,7 @@ export const Restroom = z
     osmUrl: z.string().nullable(),
     filledFromOsm: z.array(z.string()).openapi({ description: "City fields that were empty and were filled from the matched OSM toilet" }),
     fetchedAt: z.string().nullable().openapi({ description: "When we last fetched the record from its source (ISO); over 30 days old reads as Hours may have changed" }),
+    floor: FloorSchema.nullable().openapi({ description: "Its floor and what it is inside or near, from OpenStreetMap; null when unknown" }),
     open: OpenStateSchema,
   })
   .openapi("Restroom");

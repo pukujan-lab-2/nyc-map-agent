@@ -160,3 +160,18 @@ describe("stepMapFrom", () => {
     expect(String(props(fx.busStops)[0].label)).toContain("Broadway at 238 Street");
   });
 });
+
+describe("a step that looks close at one station", () => {
+  // Owner, 2026-11-28: "125 St skipped" is said while the map sits on 125 St, then the walk zooms back out.
+  it("frames that station alone and still draws the stretch", () => {
+    const stretch: StepMap = { stations: ["115", "116", "117"], lines: ["1"], tracks: [{ line: "1", from: "115", to: "117", toward: "downtown", skip: ["116"] }] };
+    const wide = noticeMapFeatures(stretch, sys, { color });
+    const close = noticeMapFeatures({ ...stretch, focus: ["116"] }, sys, { color });
+    const at = sys.stations.features.find((f) => f.properties.id === "116")!.geometry.coordinates as [number, number];
+    expect(close.bounds).toEqual([at, at]);
+    expect(close.tracks.features.length).toBe(wide.tracks.features.length);
+    const [[w0, s0], [e0, n0]] = wide.bounds!;
+    expect(n0 - s0).toBeGreaterThan(0.005);
+    expect(e0 - w0).toBeGreaterThanOrEqual(0);
+  });
+});

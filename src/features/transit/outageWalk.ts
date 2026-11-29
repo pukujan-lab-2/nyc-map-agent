@@ -34,13 +34,13 @@ export type TripLeg =
   | { kind: "elevator"; station: string; entrance: { id: string; at: Pos } | null; way: "in" | "out" };
 type Step = { text: string; map: StepMap; entrance?: Entrance; legs?: TripLeg[] };
 /** One step: what the panel shows, what the voice says, the map, and the entrance it points to (3D and Street view use it). */
-type OutageStep = Step & { say: string };
+export type OutageStep = Step & { say: string };
 /**
  * One answer the rider can pick: either the steps it plays (and, for a detour, its whole trip as legs) or a next
  * question ("I need step-free" asks "Where are you going, step-free?").
  */
 interface OutageChoice { key: string; label: string; steps?: OutageStep[]; trip?: TripLeg[]; ask?: OutageAsk }
-interface OutageAsk { say: OutageStep; choices: OutageChoice[] }
+export interface OutageAsk { say: OutageStep; choices: OutageChoice[] }
 interface OutageWalk {
   /** Played first: what is out and where, and who it does not touch. */
   overview: OutageStep[];
