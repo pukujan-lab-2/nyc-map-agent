@@ -238,7 +238,7 @@ const onFoot = (seg: Segment) => seg.kind === "walk" || seg.kind === "descend" |
 const RIDE_S_PER_STOP = 0.8;
 const RIDE_MIN_S = 6;
 const RIDE_MAX_S = 32;
-export function rideMoveSeconds(stops: number, realS: number): number {
+function rideMoveSeconds(stops: number, realS: number): number {
   const s = stops > 0 ? (stops + 1) * RIDE_S_PER_STOP : realS / 90;
   return Math.min(RIDE_MAX_S, Math.max(RIDE_MIN_S, s));
 }
