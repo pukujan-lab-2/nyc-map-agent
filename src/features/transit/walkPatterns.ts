@@ -109,7 +109,6 @@ export const PATTERNS = {
 
   // When it applies. A note's own dates go before its change.
   when: "When: {period}.",
-  "note.period": "{period}:",
   // A notice our rules could not read: its own headline.
   "mta.headline": "{text}",
 } as const;

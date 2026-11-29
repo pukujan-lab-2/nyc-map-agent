@@ -731,19 +731,6 @@ function whenStep(sys: StaticSystem, facts: NoticeFacts, lead: StepMap | undefin
   return s.show(...(lead?.stations ?? [])).done();
 }
 
-/** A note's change with the note's own dates first: "December 4 to 7, …, Friday 11:45 PM to Monday 5:00 AM: Downtown 1 trains skip …". */
-function datedStep(sys: StaticSystem, lead: WalkStep, period: string): WalkStep {
-  const words = periodWords(period).replace(/,? and (?=[A-Z][a-z]+ \d)/g, " and ");
-  const s = new Step(sys);
-  s.say("note.period", { period: words });
-  // The change itself, without "nothing changes for you" (that is for today's walk).
-  s.parts.push(lead.parts[0]);
-  s.named = { ...lead.named };
-  s.map = lead.map;
-  return s.done();
-}
-
-
 /** MTA icons and bullets as words, for a headline read as it is. */
 function cleanAlertText(s: string): string {
   return s.replace(/\[shuttle bus icon\]/gi, "shuttle").replace(/\[[a-z][\w ]*icon\]/gi, "").replace(/\](?=\[)/g, "], ")
@@ -833,8 +820,10 @@ function walkParts(a: TransitAlert & { facts?: NoticeFacts }, sys: StaticSystem 
     for (const adv of facts.advice) if (adv.take || adv.transfer || adv.nearby || adv.buses) rider.push(...adviceSteps(sys, adv, facts, e, null));
     rider.push(...transferSteps(sys, facts));
   }
-  // Notes about the same work on other lines, said after the rider's own steps; a note with its own dates is said with them.
-  const others = notes.map(({ c, group }) => (c.period ? datedStep(sys, leadStep(sys, effectOf(sys, c, c.line, informed), c, group), c.period) : leadStep(sys, effectOf(sys, c, c.line, informed), c, group)));
+  // Notes about the same work on other lines, said after the rider's own steps. A note with its own dates is not
+  // today's: the MTA lists those dates as their own notice under the time buttons (alert 35124's December weekends
+  // are alert 35318), so it is never said inside this one (owner, 2026-11-29).
+  const others = notes.filter(({ c }) => !c.period).map(({ c, group }) => leadStep(sys, effectOf(sys, c, c.line, informed), c, group));
   // The end: the whole stretch again, after each step's close look.
   const when = whenStep(sys, facts, lead[0]?.map);
   return { stops, lead, rider, others, when, read: true };

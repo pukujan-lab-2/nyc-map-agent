@@ -122,14 +122,16 @@ describe("notice walks over every saved notice (plan step 3)", () => {
   });
 
   // Owner, 2026-11-28, on the live "Downtown 1 skips 125 St" (alert 35124): the walk listed the note's four weekend
-  // stops, never said how to reach 125 St, and showed the whole stretch at once.
+  // stops, never said how to reach 125 St, and showed the whole stretch at once. Owner, 2026-11-29: the note's
+  // December weekends have nothing to do with today, so the walk leaves them out.
   describe("Downtown 1 skips 125 St, with a note for some weekends (alert 35124)", () => {
     const a = () => alerts.find((x) => x.id === "lmm:planned_work:35124")!;
     // The approved ask flow (docs/design/notice-ask-preview.html): the overview once, then only the picked stop.
-    it("as a walk that asks: the overview says what changed, the note and when, and no stop's steps", () => {
+    it("as a walk that asks: the overview says today's skip and when, and no stop's steps", () => {
       const ask = noticeAsk(a(), sys, "1");
+      // Only today's skipped stop is a chip: 125 St.
       expect(ask.stops).toEqual(["116"]);
-      expect(ask.overview.map((x) => x.parts[0].key)).toEqual(["lead.skip", "note.period", "when"]);
+      expect(ask.overview.map((x) => x.parts[0].key)).toEqual(["lead.skip", "when"]);
       expect(ask.overview[0].text).toMatch(/^Downtown 1 trains skip 125 Street\./);
       expect(ask.overview.at(-1)!.text).toBe("When: All times, until 1st Quarter 2027.");
       expect(ask.overview.some((x) => /Stay on|Board an/.test(x.text))).toBe(false);
@@ -143,14 +145,32 @@ describe("notice walks over every saved notice (plan step 3)", () => {
       expect(on[0]).toMatch(/^Getting on at 125 Street toward downtown: .*Board an uptown 1 and ride 4 stops to 168 Street-Washington Heights\.$/);
       expect(ask.alternative("999", "off")).toEqual([]);
     });
-    it("walks today's skip, and says the note's four stops under the note's own dates", () => {
+    it("walks today's skip only: nothing from the note's December weekends", () => {
       const w = noticeWalk(a(), sys, "1", null);
       expect(w.stops).toEqual(["116"]);
       expect(w.steps[0].text).toBe("Downtown 1 trains skip 125 Street. Uptown 1 trains still stop there. If you aren't getting on or off at 125 Street, nothing changes for you.");
       expect(w.steps[0].map.tracks?.[0]).toMatchObject({ line: "1", from: "115", to: "117", skip: ["116"] });
-      const note = w.steps.find((x) => x.parts[0].key === "note.period")!;
-      expect(note.text).toBe("December 4 to 7, December 11 to 14 and December 18 to 21, Friday 11:45 PM to Monday 5:00 AM: Downtown 1 trains skip 125 Street, 116 Street-Columbia University, Cathedral Parkway (110 Street) and 103 Street.");
+      expect(w.steps.some((x) => /December|Cathedral Parkway|103 Street/.test(x.text))).toBe(false);
+      for (const mode of ["off", "on"] as const) expect(texts(noticeWalk(a(), sys, "1", { stop: "116", mode })).some((x) => /December/.test(x))).toBe(false);
       expect(w.steps.at(-1)!.text).toBe("When: All times, until 1st Quarter 2027.");
+    });
+    // Every note with its own dates in the saved feed (9 of them) has a notice of its own for those dates on the same
+    // line, so leaving them out of the notice they are written in loses nothing.
+    it("every dated note in the saved feed is also a notice of its own", () => {
+      const ids = (c: object) => ((c as { stations?: Array<{ id: string | null }> }).stations ?? []).flatMap((x) => (x.id ? [x.id] : []));
+      const all = alerts.map((x) => ({ x, f: factsOf(x, sys) }));
+      const dated = all.flatMap(({ x, f }) => f.changes.filter((c) => c.note && c.period).map((c) => ({ x, c })));
+      expect(dated.length).toBe(9);
+      for (const { x, c } of dated) {
+        const own = all.some((o) => o.x.id !== x.id && o.f.changes.some((d) => !d.note && d.kind === c.kind && d.line === c.line && ids(c).every((id) => ids(d).includes(id))));
+        expect(own, `${x.id}: ${c.kind} on the ${c.line}, ${c.period}`).toBe(true);
+      }
+    });
+    it("the December weekends are a notice of their own (alert 35318), so nothing is lost", () => {
+      const weekends = alerts.find((x) => x.id === "lmm:planned_work:35318")!;
+      expect(weekends.routes).toContain("1");
+      const w = noticeWalk(weekends, sys, "1", null);
+      expect(w.steps[0].text).toMatch(/^Downtown 1 trains skip 125 Street, 116 Street-Columbia University, Cathedral Parkway \(110 Street\) and 103 Street\./);
     });
     // The preview's skip walk (docs/design/notice-walks-preview.html), with the stations the MTA names.
     it("getting off at 125 St rides past to 116 St and comes back uptown", () => {

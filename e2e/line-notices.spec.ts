@@ -275,6 +275,31 @@ for (const size of SIZES) {
   });
 }
 
+// Owner, 2026-11-29, on the live "Downtown 1 skips 125 St" (alert 35124, all times until 1st Quarter 2027): its walk read
+// the note's December weekends, which have nothing to do with today. Those weekends are their own notice (35318).
+test("a notice's walk says only today's change, not the dates in its note", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await silentVoice(page, "none");
+  const body = JSON.parse(liveNow()) as { alerts: { alerts: unknown[] } };
+  body.alerts.alerts.push({
+    id: "lmm:planned_work:e2e-35124", kind: "planned", type: "Planned - Stops Skipped", reroute: true, agency: "MTASBWY", routes: ["1"], stops: ["116S"],
+    text: "Downtown [1] skips 125 St", period: "All times, until 1st Quarter 2027",
+    description: "Use nearby 137 St-City College or 116 St-Columbia University stations.\n\nAdditional travel alternatives:\nFor service to this station, take the [1] 116 St-Columbia University and transfer to an uptown train.\n\nFor service from this station, take an uptown [1] 168 St-Washington Hts and transfer to a downtown train.\n\nNote: Downtown [1] skips 125 St, 116 St-Columbia University, Cathedral Pkwy (110 St) and 103 St, Dec 4 - 7, Dec 11 - 14, and Dec 18 - 21, Fri 11:45 PM to Mon 5:00 AM.\n\nWhat's happening?\nWe're making station improvements",
+    changes: [{ alertId: "lmm:planned_work:e2e-35124", route: "1", kind: "skip", names: ["125 St"], toward: "Downtown", notice: "Skipped Downtown-bound" }], skipNames: ["125 St"],
+  });
+  const { sheet } = await openNotice(page, body, "1", "skips 125 St");
+  const walk = sheet.getByTestId("notice-walk");
+  await expect(walk.getByTestId("notice-say")).toHaveText(/^Downtown 1 trains skip 125 Street\. Uptown 1 trains still stop there\./);
+  await expect(walk).toHaveAttribute("data-ask", "true", { timeout: slow(15_000) });
+  // The overview was today's skip and when: nothing about December, or the note's other stops.
+  const said = (await saidLines(page)).join(" ");
+  expect(said).toMatch(/^Downtown 1 trains skip 125th Street\./);
+  expect(said).not.toMatch(/December|Cathedral Parkway|103rd Street/);
+  // The chips are today's skipped stop alone.
+  await expect(walk.getByTestId("notice-ask").getByRole("button")).toHaveText(["125 Street", "Leaving from one of these", "Somewhere else"]);
+  await expectLayout(page);
+});
+
 test("Somewhere else starts a trip in the Ask box with the notice named", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await silentVoice(page, "none");
