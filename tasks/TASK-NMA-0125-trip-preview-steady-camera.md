@@ -194,6 +194,29 @@ Blocked/uncertain:
 Next:
 - Let #329 merge (closes #326)
 
+### 2026-11-29 23:09:18 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["#329 now only records that #330 shipped the trip work, and closes #326"],"decisions":["no new decisions"],"evidence":["Diff is checkpoint files only"],"next_action":"Let #329 merge; then plan trips with Leave now, Depart at and Arrive by","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0125","timestamp":"2026-11-29T23:09:18Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"59eaaa8c38c4e3a67ad8bbdfd8cf7c3481617484ea4dbe02b4ee1443921c9092","request_id":"b09497e4fcd04ff4853e7ba1abbe8886","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0125"} -->
+
+Completed:
+- #329 now only records that #330 shipped the trip work, and closes #326
+
+Evidence:
+- Diff is checkpoint files only
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let #329 merge; then plan trips with Leave now, Depart at and Arrive by
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
