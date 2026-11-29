@@ -116,6 +116,7 @@ function plainLevel(w: string): string {
 const levelWords = (part: string) => plainLevel(rawLevelWords(part));
 
 function rawLevelWords(part: string): string {
+  if (/^\s*(?:the\s+)?street\.?\s*$/i.test(part)) return "the street";
   // "42 St (between Park Ave & Lexington Ave)" is the street, said as it is; "mezzanine (Sutphin Blvd & Archer Ave)" is the mezzanine.
   if (isStreetEnd(part) && !mtaCorner(part)) return street(part.replace(/\.$/, "").replace(/\s*&\s*/g, " and "));
   const t = part.replace(/\s+for\s+.*$/i, "").replace(/\s*\([^)]*\)/g, "").replace(/\.$/, "").trim();
@@ -619,6 +620,28 @@ export function outageWalk(list: Outage[], sys: StaticSystem, nowS = Date.now() 
     again: toStep({ text: "Anywhere else?", map: broken }),
     whole: merge([...shown.map((x) => x.map), stairsStep.map, ...stepFree.map((x) => x.map)]),
   };
+}
+
+/**
+ * Where one elevator or escalator is, in a few rider words, for the notice's subtitle and the station card (owner,
+ * 2026-11-29: "intermediate landing to mezzanine" means nothing to a rider). "Southwest corner of 8 Av and 44 St";
+ * an inside elevator under a street one says that corner and the trains it reaches; another inside one says its levels.
+ */
+export function outageWhere(o: Outage, both = false): string {
+  // An up and down pair: one row, between its two ends.
+  if (both) {
+    const [a, b] = o.serving.replace(/\.$/, "").split(/\s+to\s+/i);
+    const end = (p: string) => (mtaCorner(p) ? cornerWords(mtaCorner(p)!) : levelWords(p));
+    if (b) return `Between ${end(a)} and ${end(b)}`;
+  }
+  if (o.equipment === "Escalator") return cap(escalatorWords(o).replace(/^from /, "From "));
+  const up = o.above?.find((x) => mtaCorner(x.serving));
+  const lines = linesOf(o.serving);
+  if (up) return `${cap(cornerWords(mtaCorner(up.serving)!))}, down to the ${lines.length ? `${and(lines)} ` : ""}trains`;
+  const c = mtaCorner(o.serving);
+  if (c && c.streets.length >= 2) return cap(cornerWords(c));
+  const [from, to] = o.serving.replace(/\.$/, "").split(/\s+to\s+/i);
+  return to ? `Between ${levelWords(from)} and ${levelWords(to)}` : cap(levelWords(o.serving));
 }
 
 /** "A/C/E" in "for A/C/E service in both directions": the lines an elevator is for. */

@@ -83,7 +83,7 @@ export function noticeTrip(steps: NoticeTripStep[], sys: StaticSystem, opts: Not
     const s = station(here.id), p = door(here.id, toward, named);
     if (!s || !p) return;
     // A step's own words are said as they are; with none, "Leave … by the elevator".
-    legs.push({ kind: "exit", station: s, portal: p, label: label || `Leave ${s.name}${p.elevatorOnly ? " by the elevator" : ""}` });
+    legs.push({ kind: "exit", station: s, portal: p, label: label.replace(/\.$/, "") || `Leave ${s.name}${p.elevatorOnly ? " by the elevator" : ""}` });
     here = { kind: "street", at: [p.lon, p.lat] };
   };
   /** From the street into a station, by the entrance named or the one nearest where the rider is. */
