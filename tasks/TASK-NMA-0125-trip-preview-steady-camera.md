@@ -17,25 +17,30 @@ The owner previewed Elmhurst to Coney Island on the F and said the simulation wa
 
 ## Allowed files
 
-- define bounded paths before implementation.
+- `src/features/agent/flythrough.ts`, `tripCamera.ts`, `usePlayer.ts`, `tripLayer.ts`, `TripPreview.tsx` and their tests; `e2e/trip-pace.spec.ts`, `e2e/responsive.spec.ts`, `e2e/fixtures/agent-trip-elmhurst-coney.json`.
 
 ## Human outcome
 
-Describe what becomes easier, safer, clearer, or possible when this task is complete.
+A rider previewing a long train trip can watch the train move along the line and read each stop's name, and can slow the preview from the tray.
 
 ## Scope and boundaries
 
-- In scope:
-- Out of scope:
-- Dependencies/uncertainty:
+- In scope: the Auto view's camera on rides, ride pacing, the ease between ride and walk, the speed buttons.
+- Out of scope: walk and station walk pacing, views picked from Change view, the basemap and 3D layers.
+- Dependencies/uncertainty: none.
 
 ## Acceptance criteria
 
-- [ ] state observable, task-specific outcomes.
+- [x] A ride plays under a still, slightly tilted view over the line, a few stops at a time on a long ride, the stops named on the map
+- [x] Walks and station walks keep their view and pace
+- [x] Ride to walk and back eases over 1.5 s
+- [x] The speed buttons are on the tray's bar row, one row at 320 px
+- [x] Elmhurst to Coney Island plays in 60 to 90 s at the default speed (84 s in the browser)
 
 ## Evidence and sources
 
-Link repository state at a revision and cite external factual claims directly. Record commands and results for claims that need verification.
+- `TRIP_PACE=1 pnpm e2e trip-pace` at 1280x800, before and after (numbers in the pull request).
+- Unit tests in `agent.test.ts` and `tripCamera.test.ts`; `responsive.spec.ts` "a trip card" at four sizes.
 
 ## Reproduction details (only when needed)
 
