@@ -53,6 +53,29 @@ Starting revision, material inputs/configuration, runtime, exact command or prom
 
 No checkpoints yet.
 
+### 2026-11-29 18:36:06 UTC — notice-ask-session
+
+<!-- continuity:checkpoint {"agent":"notice-ask-session","blocked":[],"changed":["walkPatterns.ts, noticeWalk.test.ts, scripts/notice-ask-coverage.ts, .size-limit.json"],"completed":["Seven notice walk patterns no longer talk about the notice; the live-feed check finds 0 such lines (64 before)"],"decisions":["no new decisions"],"evidence":["notice-ask-coverage on the 2026-11-29 18:15 UTC feed, unit tests (720), muted line-notices and notice-map e2e (55 of 55), size budgets pass"],"next_action":"Let pull request 325 merge","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0124","timestamp":"2026-11-29T18:36:06Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"1a97ccf6c643c32f2538fd9a8ef67f72c95f41d4bff20afabeed22ed62b805aa","request_id":"b4a09214f9ac40a7aa1d2b78a6609357","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0124"} -->
+
+Completed:
+- Seven notice walk patterns no longer talk about the notice; the live-feed check finds 0 such lines (64 before)
+
+Evidence:
+- notice-ask-coverage on the 2026-11-29 18:15 UTC feed, unit tests (720), muted line-notices and notice-map e2e (55 of 55), size budgets pass
+
+Decisions:
+- no new decisions
+
+Changed:
+- walkPatterns.ts, noticeWalk.test.ts, scripts/notice-ask-coverage.ts, .size-limit.json
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let pull request 325 merge
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
