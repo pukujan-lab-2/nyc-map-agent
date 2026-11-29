@@ -6,9 +6,11 @@ Older state: [`history/2026-11.md`](history/2026-11.md) and earlier months in `h
 
 ## Current projection
 
-*Updated 2026-11-28. Read this first; it says where the work stands so a new agent does not have to rebuild that from branches and pull requests.*
+*Updated 2026-11-29. Read this first; it says where the work stands so a new agent does not have to rebuild that from branches and pull requests.*
 
 ## In flight
+
+**Street view drew every road at half its width, so a 50 ft Broadway in Elmhurst looked one lane wide with concrete out to the buildings (owner, 2026-11-29; #331, branch `fix/331-street-widths`).** `src/lib/map/basemap.ts` turned metres into pixels with the 256 px tile figure; MapLibre's world is 512 px wide at zoom 0. With the 512 px figure, and widths now picked by road class and one-way flag from the city's kerb-to-kerb data, Broadway is drawn 15 m (real 15.2 m, was 8 m) and a one-way side street 9 m (real 9.1 m, was 5.5 m). Before and after frames are in `docs/design/street-widths/`. Next: let it merge and look at Broadway and Dongan Avenue on the live site. Per-street widths would need the city's centreline widths in a tile layer; the map tiles carry no lane count.
 
 **Notice walks said "The notice does not say where it stops" and similar lines about the notice itself (owner, 2026-11-29; #208, task NMA-0124, branch `fix/notice-no-meta-lines`).** The owner's rule: no sentence talks about the notice or our data, and what isn't known is left out. Seven sentence patterns lose that clause, so the 1's 125 St skip now reads "Take the M125 bus to 125 Street on the A, B, C and D." The live-feed check found 64 such lines across today's notices and finds none now. A unit test checks every walk in the saved feed. The overview-once fix before this one is on main (#324). Next: let it merge. The outage walks still say "no elevator entrance is listed"; that text belongs to the elevator session.
 

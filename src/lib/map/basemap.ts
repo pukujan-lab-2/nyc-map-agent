@@ -120,24 +120,68 @@ export function applyAtmosphere(map: MapLibreMap, street = false): void {
  * are re-sized in ground metres and painted asphalt, casings become kerbs
  * and sidewalks, and the bare ground becomes concrete.
  *
- * [layer pattern, kerb-to-kerb carriageway, sidewalk on each side]. Widths
- * follow NYC's standard rights-of-way (DOT Street Design Manual): a 60 ft
- * side street is ~34 ft (11 m) of roadway with ~13 ft (4 m) sidewalks, a
- * 100 ft avenue ~70 ft (20 m) with 15 ft (5 m) sidewalks, so the paving reaches the building line instead
- * of leaving bare ground between a narrow road and the facades. Street trees
- * (tree census points) stand ~0.6 m inside the kerb and stay on the sidewalk.
- * Highways, ramps, alleys and park paths have no sidewalk, only a kerb strip.
+ * The tiles carry a road's class and whether it is one-way, but no lane count
+ * or width, so each class has a kerb-to-kerb roadway and a sidewalk per side
+ * for two-way and one-way streets. The roadways are typical widths from the
+ * city's street centreline (CSCL, kerb to kerb) and the sidewalks are its
+ * mapped right-of-way minus that roadway (Digital City Map), for example:
+ * Broadway in Elmhurst 50 ft (15.2 m) of road in 80 ft, so 4.6 m sidewalks;
+ * Lexington Avenue 56 ft (17.1 m) in 75 ft, so 2.9 m; 8th Avenue 68 ft
+ * (20.7 m) in 100 ft; a one-way side street 30 ft (9.1 m) in 50 to 60 ft. Where a street has houses set back behind front yards, a wider
+ * sidewalk would pave the yards, so each sidewalk is the narrower common case.
+ * Street trees (tree census points) stand ~0.6 m inside the kerb and stay on
+ * the sidewalk. Highways, ramps, alleys and park paths have no sidewalk, only
+ * a kerb strip.
  */
-const ROAD_WIDTH_M: Array<[RegExp, number, number]> = [
-  [/motorway(?!_link)/, 24, 1],
-  [/trunk_primary/, 20, 5],
-  [/secondary_tertiary/, 16, 4.5],
-  [/link/, 8, 0.5],
-  [/minor/, 11, 3.75],
-  [/^bridge_street/, 11, 3.75],
-  [/service_track/, 6, 0.5],
-  [/path_pedestrian/, 3, 0.3],
-];
+type StreetWidth = { road: number; sidewalk: number };
+const STREET_WIDTH_M: Record<string, { two: StreetWidth; one: StreetWidth }> = {
+  // OSM draws a divided highway as two one-way ways, one per carriageway: each gets half the road.
+  motorway: { two: { road: 24, sidewalk: 1 }, one: { road: 12, sidewalk: 1 } },
+  // A one-way trunk is one side of a divided parkway or boulevard (three lanes).
+  trunk: { two: { road: 21, sidewalk: 4.5 }, one: { road: 11, sidewalk: 2 } },
+  // Two-way: 70 ft, four travel lanes and two parking lanes. One-way: a Manhattan avenue, 68 ft.
+  primary: { two: { road: 21, sidewalk: 4.5 }, one: { road: 20, sidewalk: 4.5 } },
+  // Two-way: Broadway in Elmhurst, 50 ft. One-way: the Manhattan avenues the tiles call secondary,
+  // between Lexington (56 ft in 75 ft) and 8th Avenue (68 ft in 100 ft); paving fits Lexington's.
+  secondary: { two: { road: 15, sidewalk: 4.5 }, one: { road: 18, sidewalk: 2.4 } },
+  // Two-way: 40 ft, two travel and two parking lanes. One-way: 35 ft.
+  tertiary: { two: { road: 12, sidewalk: 3 }, one: { road: 10.5, sidewalk: 3 } },
+  // Two-way: 36 ft (Whitney Avenue is 34 to 40). One-way: 30 ft, one travel and two parking lanes.
+  // Sidewalks: 10 ft, a 30 ft road in a 50 ft street; wider streets show concrete ground beyond.
+  minor: { two: { road: 11, sidewalk: 3 }, one: { road: 9, sidewalk: 3 } },
+  service: { two: { road: 6, sidewalk: 0.5 }, one: { road: 4, sidewalk: 0.5 } },
+  track: { two: { road: 4, sidewalk: 0.5 }, one: { road: 4, sidewalk: 0.5 } },
+  path: { two: { road: 3, sidewalk: 0.3 }, one: { road: 3, sidewalk: 0.3 } },
+  pedestrian: { two: { road: 6, sidewalk: 0.3 }, one: { road: 6, sidewalk: 0.3 } },
+};
+/** A ramp (motorway or other link): one lane and shoulders, whatever class it joins. */
+const RAMP_WIDTH_M: StreetWidth = { road: 6, sidewalk: 0.5 };
+/** The Liberty line layers repainted in metres; every other road layer keeps its style. */
+const STREET_LAYER = /motorway|trunk_primary|secondary_tertiary|link|minor|^bridge_street|service_track|path_pedestrian/;
+
+/** Roadway and sidewalk for a road feature's class, `oneway` (1 or -1) and `ramp` tags. */
+export function streetWidth(cls: string, oneway = 0, ramp = 0): StreetWidth {
+  if (ramp === 1) return RAMP_WIDTH_M;
+  const row = STREET_WIDTH_M[cls] ?? STREET_WIDTH_M.minor;
+  return Math.abs(oneway) === 1 ? row.one : row.two;
+}
+
+/** `streetWidth` as a MapLibre expression: the roadway, or the paving out to the building side when `paved`. */
+function streetWidthExpression(paved: boolean): ExpressionSpecification {
+  const metres = (w: StreetWidth) => (paved ? w.road + 2 * w.sidewalk : w.road);
+  const oneway = ["==", ["abs", ["to-number", ["get", "oneway"], 0]], 1] as ExpressionSpecification;
+  const byClass = Object.entries(STREET_WIDTH_M).flatMap(([cls, { two, one }]) => [
+    cls,
+    metres(one) === metres(two) ? metres(two) : (["case", oneway, metres(one), metres(two)] as ExpressionSpecification),
+  ]);
+  const minor = STREET_WIDTH_M.minor;
+  return [
+    "case",
+    ["==", ["to-number", ["get", "ramp"], 0], 1],
+    metres(RAMP_WIDTH_M),
+    ["match", ["get", "class"], ...byClass, ["case", oneway, metres(minor.one), metres(minor.two)]],
+  ] as unknown as ExpressionSpecification;
+}
 /**
  * At eye level, decks a three.js layer lifts off the ground (overpasses.ts,
  * motorway and trunk) or the city tiles draw high (OSM layer 2 and up) are
@@ -148,8 +192,12 @@ const RAISED_BRIDGE: ExpressionSpecification = [
   ["in", ["get", "class"], ["literal", ["motorway", "trunk"]]],
   [">=", ["to-number", ["get", "layer"], 1], 2],
 ];
-/** Metres per pixel at zoom 0 at NYC's latitude (40.7°). */
-const M_PER_PX_Z0 = 118_700;
+/**
+ * Metres per CSS pixel at zoom 0 at NYC's latitude (40.7°). MapLibre's world
+ * is 512 px wide at zoom 0 (not 256 like raster tiles): 78 271.5 m × cos 40.7°.
+ * Using the 256 px figure drew every street at half its width.
+ */
+export const M_PER_PX_Z0 = 78_271.517 * Math.cos((40.7 * Math.PI) / 180);
 const STREET_COLORS = {
   ground: "#b9b5ad",
   asphalt: "#4b4e54",
@@ -162,11 +210,6 @@ function metresWidth(m: number | ExpressionSpecification): unknown {
   // Exponential base 2 in zoom = constant ground width.
   const at = (z: number) => (typeof m === "number" ? (m * 2 ** z) / M_PER_PX_Z0 : ["*", m, 2 ** z / M_PER_PX_Z0]);
   return ["interpolate", ["exponential", 2], ["zoom"], 15, at(15), 24, at(24)];
-}
-
-/** OSM draws a divided highway as two one-way ways, one per carriageway: each gets half the road. */
-function carriageway(width: number): ExpressionSpecification {
-  return ["case", ["==", ["abs", ["to-number", ["get", "oneway"], 0]], 1], width / 2, width];
 }
 
 const saved = new WeakMap<MapLibreMap, Map<string, unknown>>();
@@ -220,16 +263,12 @@ export function applyStreetPalette(map: MapLibreMap, street: boolean): void {
     // Tunnels run under the street; drawn on the ground they are a pale stripe.
     if (layer.type === "line" && /^tunnel_/.test(id)) setPaint(map, id, "line-opacity", 0, street);
     if (layer.type !== "line" || !/^(road|bridge)_/.test(id) || /rail/.test(id)) continue;
-    const match = ROAD_WIDTH_M.find(([re]) => re.test(id));
-    if (!match) continue;
-    const [, width, sidewalk] = match;
+    if (!STREET_LAYER.test(id)) continue;
     const casing = id.endsWith("_casing");
     const pedestrian = /path_pedestrian/.test(id);
     if (casing) setPaint(map, id, "line-pattern", map.hasImage(CONCRETE) ? CONCRETE : undefined, street);
     setPaint(map, id, "line-color", casing ? STREET_COLORS.sidewalk : pedestrian ? STREET_COLORS.path : STREET_COLORS.asphalt, street);
-    const road = /motorway(?!_link)/.test(id) ? carriageway(width) : width;
-    const paved = typeof road === "number" ? (casing ? road + 2 * sidewalk : road) : (casing ? ["+", road, 2 * sidewalk] as ExpressionSpecification : road);
-    setPaint(map, id, "line-width", metresWidth(paved), street);
+    setPaint(map, id, "line-width", metresWidth(streetWidthExpression(casing)), street);
     if (!pedestrian) setPaint(map, id, "line-dasharray", undefined, street);
     if (/^bridge_/.test(id)) setPaint(map, id, "line-opacity", ["case", RAISED_BRIDGE, 0, 1], street);
   }
