@@ -8,7 +8,7 @@ import { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { compress } from "hono/compress";
 import { apiRateLimit } from "./lib/apiRateLimit";
-import { AGENT_ROUTE, FINISH_ROUTE, LIVE_STATE_ROUTE, LIVE_WATCH_ROUTE, PART_ROUTE, RESTROOM_ANSWER_ROUTE, SEE_SIGN_ROUTE, START_ROUTE, STT_ROUTE, TRANSLATE_ROUTE, TTS_CLIP_ROUTE, TTS_ROUTE, TTS_VOICE_ROUTE, VOICE_TOKEN_ROUTE, API_INFO, ROUTES, legacyAlias, toV1, toV1Route } from "./openapi";
+import { AGENT_ROUTE, FINISH_ROUTE, PLAN_ROUTE, LIVE_STATE_ROUTE, LIVE_WATCH_ROUTE, PART_ROUTE, RESTROOM_ANSWER_ROUTE, SEE_SIGN_ROUTE, START_ROUTE, STT_ROUTE, TRANSLATE_ROUTE, TTS_CLIP_ROUTE, TTS_ROUTE, TTS_VOICE_ROUTE, VOICE_TOKEN_ROUTE, API_INFO, ROUTES, legacyAlias, toV1, toV1Route } from "./openapi";
 import * as aggregate from "../api/aggregate";
 import * as area from "../api/area/[block]";
 import * as areas from "../api/areas";
@@ -31,10 +31,13 @@ import { speak, startVoiceKeeper } from "./features/agent/tts";
 import { getClip, getVoice, startNoticeClips } from "./features/agent/noticeClips";
 import { voiceToken } from "./features/agent/voiceToken";
 import { translate, translateLines } from "./features/agent/translate";
+import { planDirect } from "./features/agent/planDirect";
 import { pickProfile } from "./features/agent/providers";
 import { seeSign } from "./features/agent/seeSign";
 import { setBusStopFinder } from "./features/agent/busStops";
 import * as transit from "./features/transit/routes";
+import { setCornerFinder } from "./features/transit/outagePlaces";
+import { findCorner } from "./features/agent/corner";
 import * as transitSegments from "./features/transit/segments";
 import * as transitLive from "./features/transit/live";
 import * as transitBusSegments from "./features/transit/busSegments";
@@ -61,6 +64,9 @@ export const noticeDeps: NoticeDeps = {
   model: () => agent.defaultModel(undefined, undefined, pickProfile(undefined)),
   translate: (lang, lines, opts) => translateLines(lang, lines, opts),
 };
+
+// Elevator outages are placed on the map by the city's street corner table, which the agent feature owns.
+setCornerFinder(findCorner);
 
 const routes: Array<[string, Handler]> = [
   ["/api/aggregate", aggregate],
@@ -178,6 +184,13 @@ const translateHandler = async (c: Context) => {
 };
 app.openapi(toV1Route(TRANSLATE_ROUTE), translateHandler as never);
 app.openapi(legacyAlias(TRANSLATE_ROUTE), translateHandler as never);
+// A trip planned from the trip sheet's time control or the Plan trip form, without the chat. The validator has read the body.
+const planHandler = async (c: Context) => {
+  const body: unknown = await c.req.json().catch(() => null);
+  return planDirect(new Request(c.req.url, { method: "POST", headers: c.req.raw.headers, body: JSON.stringify(body), signal: c.req.raw.signal }));
+};
+app.openapi(toV1Route(PLAN_ROUTE), planHandler as never);
+app.openapi(legacyAlias(PLAN_ROUTE), planHandler as never);
 const seeSignHandler = async (c: Context) => {
   const body: unknown = await c.req.json().catch(() => null);
   return seeSign(new Request(c.req.url, { method: "POST", headers: c.req.raw.headers, body: JSON.stringify(body), signal: c.req.raw.signal }));

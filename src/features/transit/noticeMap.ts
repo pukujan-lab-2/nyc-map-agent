@@ -267,7 +267,7 @@ export function noticeMapFeatures(
 
   const walks: Line[] = [];
   for (const w of map.walk ?? []) {
-    const a = keep(at(w.from)), b = keep(at(w.to));
+    const a = keep(w.path?.[0] ?? at(w.from)), b = keep(w.path?.[1] ?? at(w.to));
     if (a && b) walks.push(ln([a, b], { from: w.from, to: w.to }));
   }
 

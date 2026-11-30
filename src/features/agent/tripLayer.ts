@@ -8,6 +8,8 @@ const SRC = "agent-trip";
 const MARKER = "agent-marker";
 /** The trip's own bus, a box on the road: pulling in to the stop, then carrying the rider. */
 const VEHICLE = "agent-vehicle";
+/** The stops of the ride on screen, named, the ones passed faded (owner, 2026-11-29). */
+const RIDE_STOPS = "agent-ride-stops";
 
 /** Official MTA bullet colours (mta.info brand guide), by route id. */
 const ROUTE_COLOR: Record<string, string> = {
@@ -21,6 +23,7 @@ function ensure(map: MapLibreMap): void {
   map.addSource(SRC, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   map.addSource(MARKER, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   map.addSource(VEHICLE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  map.addSource(RIDE_STOPS, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   map.addLayer({ id: "agent-walk", type: "line", source: SRC, filter: ["==", ["get", "kind"], "walk"], paint: { "line-color": "#2563eb", "line-width": 4, "line-dasharray": [1, 1.5] } });
   map.addLayer({ id: "agent-drive", type: "line", source: SRC, filter: ["==", ["get", "kind"], "drive"], paint: { "line-color": "#2563eb", "line-width": 6, "line-opacity": 0.85 } });
   map.addLayer({ id: "agent-ride", type: "line", source: SRC, filter: ["==", ["get", "kind"], "ride"], paint: { "line-color": ["get", "color"], "line-width": 6 } });
@@ -28,6 +31,8 @@ function ensure(map: MapLibreMap): void {
   // Where to change trains and stations the trip's lines skip, labelled on the route (#418).
   map.addLayer({ id: "agent-note", type: "circle", source: SRC, filter: ["has", "note"], paint: { "circle-radius": 8, "circle-color": ["match", ["get", "note"], "skip", "#d4183d", "#ffffff"], "circle-stroke-color": ["match", ["get", "note"], "skip", "#ffffff", "#111827"], "circle-stroke-width": 3 } });
   map.addLayer({ id: "agent-note-label", type: "symbol", source: SRC, filter: ["has", "note"], layout: { "text-field": ["get", "label"], "text-font": ["Noto Sans Bold"], "text-size": 12, "text-anchor": "left", "text-offset": [1.1, 0], "text-max-width": 14, "text-optional": true }, paint: { "text-color": "#111827", "text-halo-color": "#ffffff", "text-halo-width": 1.8 } });
+  map.addLayer({ id: `${RIDE_STOPS}-dot`, type: "circle", source: RIDE_STOPS, paint: { "circle-radius": 5, "circle-color": "#ffffff", "circle-stroke-color": ["get", "color"], "circle-stroke-width": 3, "circle-opacity": ["case", ["get", "passed"], 0.45, 1], "circle-stroke-opacity": ["case", ["get", "passed"], 0.45, 1] } });
+  map.addLayer({ id: `${RIDE_STOPS}-label`, type: "symbol", source: RIDE_STOPS, layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Bold"], "text-size": 12, "text-anchor": "left", "text-offset": [0.9, 0], "text-max-width": 12, "text-optional": true }, paint: { "text-color": "#111827", "text-halo-color": "#ffffff", "text-halo-width": 1.8, "text-opacity": ["case", ["get", "passed"], 0.5, 1] } });
   map.addLayer({ id: VEHICLE, type: "fill-extrusion", source: VEHICLE, paint: { "fill-extrusion-color": ["get", "color"], "fill-extrusion-height": 3.2, "fill-extrusion-base": 0.35, "fill-extrusion-opacity": 0.95 } });
   map.addLayer({ id: "agent-marker", type: "circle", source: MARKER, paint: { "circle-radius": 8, "circle-color": ["coalesce", ["get", "color"], "#2563eb"], "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 } });
 }
@@ -77,6 +82,16 @@ export function setMarker(map: MapLibreMap, at: LngLatTuple | null, route?: stri
   void (map.getSource(MARKER) as GeoJSONSource).setData({
     type: "FeatureCollection",
     features: at ? [{ type: "Feature", properties: { color: route ? ROUTE_COLOR[route] ?? null : null }, geometry: { type: "Point", coordinates: at } }] : [],
+  });
+}
+
+/** Name a ride's stops on the map, those behind the train faded; null takes them away. */
+export function setRideStops(map: MapLibreMap, stops: Array<{ at: LngLatTuple; name: string; passed: boolean }> | null, route?: string): void {
+  ensure(map);
+  const color = route ? routeColor(route) : "#808183";
+  void (map.getSource(RIDE_STOPS) as GeoJSONSource).setData({
+    type: "FeatureCollection",
+    features: (stops ?? []).map((x) => ({ type: "Feature", properties: { name: x.name, passed: x.passed, color }, geometry: { type: "Point", coordinates: x.at } })),
   });
 }
 

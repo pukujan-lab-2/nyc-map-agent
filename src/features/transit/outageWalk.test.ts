@@ -13,8 +13,9 @@ const NOON = Date.UTC(2026, 10, 27, 17) / 1000;
 const at = (station: string) => today.filter((o) => o.station === station);
 const yankee = at("161 St-Yankee Stadium");
 const walk = (list = yankee) => outageWalk(list, sys, NOON)!;
-/** "I need step-free", then "Where are you going, step-free?": the way with this label. */
-const choice = (label: string, list = yankee) => walk(list).ask!.choices[0].ask!.choices.find((c) => c.label === label)!;
+/** "I need step-free" plays every detour in a row (owner, 2026-11-29); one detour is the steps of one part, by how it opens. */
+const stepFreeSteps = (list = yankee) => walk(list).ask!.choices.find((c) => c.key === "step-free")!.steps!;
+const part = (opens: RegExp, list = yankee) => { const all = stepFreeSteps(list); const first = all.find((x) => opens.test(x.text))!; return all.filter((x) => x.part === first.part); };
 const stairsStep = (list = yankee) => walk(list).ask!.choices[1].steps![0];
 
 // The prototype's walk (docs/design/notice-walks-preview.html, both elevators out), with our data's corners.
@@ -35,49 +36,46 @@ describe("161 St-Yankee Stadium, as the owner approved it (2026-11-29)", () => {
     expect(s.map.entrances?.filter((e) => e.state === "use").length).toBeGreaterThan(0);
   });
 
-  it("step-free riders pick a detour by where it starts and where it goes, with no stairs offered again", () => {
-    const sf = walk().ask!.choices[0].ask!;
-    expect(sf.say.text).toBe("Where are you going, step-free?");
-    expect(sf.choices.map((c) => c.label)).toEqual(["From the street to the B or D", "From the 4 to the street", "From the street to the 4", "From the street to Manhattan"]);
+  it("step-free riders hear every detour in a row, each opening with going in, coming out or changing trains", () => {
+    const heads = stepFreeSteps().filter((x, k, all) => k === 0 || all[k - 1].part !== x.part).map((x) => x.text.split(":")[0]);
+    expect(heads).toEqual(["Going in, for the B or D", "Or, going in, for the 4", "Or, going in, for the 4", "Coming out", "Changing to the B or D", "Heading to Manhattan"]);
   });
 
-  it("plays each detour straight after it is picked, with no lead-in line", () => {
-    expect(choice("From the street to the B or D").steps!.map((s) => s.text)).toEqual([
-      "Step-free from the street to the B or D: the street elevator is out, so you can't get down to the trains here. Walk east along 161 Street to Grand Concourse.",
+  it("says each detour in rider words, never the station's parts or what our data lacks", () => {
+    expect(part(/^Going in, for the B or D:/).map((x) => x.text)).toEqual([
+      "Going in, for the B or D: walk east along 161 Street to Grand Concourse.",
       "Take a Riverdale-bound Bx1 or a Kingsbridge Heights-bound Bx2 to Tremont Avenue, where the B and D stop. There, use the elevator at East Tremont Avenue and Grand Concourse.",
     ]);
-    expect(choice("From the 4 to the street").steps!.map((s) => s.text)).toEqual([
-      "Step-free from the 4 platform to the street: ride a Woodlawn-bound 4 to 170 Street and leave the station by the elevator at the southeast corner of Jerome Avenue and East 170 Street.",
+    expect(part(/^Coming out:/).map((x) => x.text)).toEqual([
+      "Coming out: ride a Woodlawn-bound 4 train to 170 Street and leave the station by the elevator at the southeast corner of Jerome Avenue and East 170 Street.",
       "Walk east to Grand Concourse and take a Mott Haven-bound Bx1 or Bx2 to Grand Concourse and East 161 Street.",
     ]);
-    expect(choice("From the street to the 4").steps!.map((s) => s.text)).toEqual([
-      "Step-free from the street to the 4: the street elevator is out, so you can't get down to the trains here. Walk east along 161 Street to Grand Concourse.",
-      "Take a Riverdale-bound Bx1 or a Kingsbridge Heights-bound Bx2 to 170 Street. Get off for 170 Street, Fordham Road or Mosholu Parkway, where the 4 stops. At 170 Street, use the elevator at the southeast corner of Jerome Avenue and East 170 Street. At Fordham Road, use the elevator at the southeast corner of Jerome Avenue and East Fordham Road. No elevator entrance is listed at Mosholu Parkway.",
-    ]);
-    expect(choice("From the street to Manhattan").steps!.map((s) => s.text)).toEqual([
-      "Heading to Manhattan from the street: the street elevator is out, so you can't get down to the trains here. With a Reduced-Fare card, Metro-North is a step-free way instead. Walk south on River Avenue to 157 Street, then west to the Yankees-East 153 Street station.",
+    expect(part(/^Heading to Manhattan:/).map((x) => x.text)).toEqual([
+      "Heading to Manhattan: With a Reduced-Fare card, Metro-North is a step-free way instead. Walk south on River Avenue to 157 Street, then west to the Yankees-East 153 Street station.",
       "Show your Reduced-Fare card to the conductor and ride a Grand Central-bound train at no extra cost.",
-      "Change at 125 Street or Grand Central-42 Street for the subway. There is more than one 125 Street, so the map can't show which.",
+      "Change at 125 Street or Grand Central-42 Street for the subway.",
     ]);
+    for (const x of stepFreeSteps()) expect(x.text).not.toMatch(/mezzanine|landing|no elevator entrance|not on the (?:subway )?map|more than one|street elevator is out/i);
   });
 
   it("gives each detour its trip as legs, for the 3D and Street trip player", () => {
-    expect(choice("From the street to the B or D").trip).toEqual([
-      { kind: "walk", from: { name: "the northeast corner of 161 St and River Av", station: "D11", entrance: { id: "883", at: [-73.92564, 40.828] } }, to: { name: "Grand Concourse" } },
+    expect(part(/^Going in, for the B or D:/).flatMap((x) => x.legs ?? [])).toEqual([
+      { kind: "walk", from: { name: "161 Street-Yankee Stadium", station: "D11", entrance: { id: "", at: [-73.92564, 40.828] } }, to: { name: "Grand Concourse" } },
       { kind: "bus", routes: [{ route: "Bx1", toward: "Riverdale-bound" }, { route: "Bx2", toward: "Kingsbridge Heights-bound" }], board: { name: "Grand Concourse" }, alight: [{ name: "Tremont Av", station: "D07", entrance: { id: "864", at: [-73.90547, 40.84974] } }] },
       { kind: "elevator", station: "D07", entrance: { id: "864", at: [-73.90547, 40.84974] }, way: "in" },
     ]);
-    expect(choice("From the 4 to the street").trip!.map((l) => l.kind)).toEqual(["ride", "elevator", "walk", "bus"]);
-    expect(choice("From the street to Manhattan").trip!.map((l) => (l.kind === "walk" ? `walk to ${l.to.name}` : l.kind))).toEqual(["walk to 157 St", "walk to Yankees-E 153 St", "rail"]);
+    expect(part(/^Coming out:/).flatMap((x) => x.legs ?? []).map((l) => l.kind)).toEqual(["ride", "elevator", "walk", "bus"]);
+    // A way in starts at the broken elevator, so the trip player walks from there.
+    expect(part(/^Going in, for the B or D:/)[0].from).toEqual([-73.92564, 40.828]);
   });
 
   it("speaks the full forms", () => {
-    expect(choice("From the street to the B or D").steps![0].say).toBe("Step-free from the street to the B or D: the street elevator is out, so you can't get down to the trains here. Walk east along 161st Street to Grand Concourse.");
+    expect(part(/^Going in, for the B or D:/)[0].say).toBe("Going in, for the B or D: walk east along 161st Street to Grand Concourse.");
   });
 
   it("points each step at its entrance: the broken one first, then the one to use", () => {
     const w = walk();
-    const steps = [...w.overview, stairsStep(), ...choice("From the 4 to the street").steps!];
+    const steps = [...w.overview, stairsStep(), ...part(/^Coming out:/)];
     expect(steps[0].entrance).toMatchObject({ at: [-73.92564, 40.828], state: "closed" });
     expect(steps[2].entrance).toMatchObject({ at: [-73.91765, 40.84008], state: "use" });
     expect(sys.entrances!.features[Number(steps[2].entrance!.id)].geometry.coordinates).toEqual([-73.91765, 40.84008]);
@@ -89,27 +87,27 @@ describe("161 St-Yankee Stadium, as the owner approved it (2026-11-29)", () => {
 });
 
 describe("other live outages", () => {
-  it("tells one inside elevator by its levels", () => {
-    expect(walk(at("34 St-Penn Station")).overview[0].text).toBe("The elevator between the uptown C and E platform and the lower mezzanine at 34 Street-Penn Station is out. It should be back Tuesday about 5 PM.");
+  it("tells one inside elevator by its levels, in rider words", () => {
+    expect(walk(at("34 St-Penn Station")).overview[0].text).toBe("The elevator between the uptown C and E platform and the lower level at 34 Street-Penn Station is out. It should be back Tuesday about 5 PM.");
   });
 
   it("finds the street elevator's own entrance where the station has two (57 St-7 Av)", () => {
     expect(walk(at("57 St-7 Av")).overview[0].entrance).toMatchObject({ at: [-73.98075, 40.76418], state: "closed" });
   });
 
-  it("says when the elevator's entrance is not on the map (49 St)", () => {
-    expect(walk(at("49 St")).overview[0].text).toContain("Its entrance is not on the map.");
+  it("never says what the map lacks (49 St, whose entrance our data does not have)", () => {
+    expect(walk(at("49 St")).overview[0].text).toBe("The street elevator at the northeast corner of 49 Street and 7th Avenue is out. It should be back on February 1.");
   });
 
-  it("says so when the MTA gives no detour (61 St-Woodside)", () => {
+  it("names the nearest station with an elevator when the MTA gives no detour (61 St-Woodside)", () => {
     const w = walk(at("61 St-Woodside"));
-    expect(w.ask!.choices[0].steps!.map((s) => s.text)).toEqual(["The MTA gives no step-free way around it."]);
+    expect(w.ask!.choices[0].steps!.map((s) => s.text)).toEqual(["The nearest station with an elevator is Junction Boulevard, on the 7 train."]);
   });
 
   it("opens a walk for every elevator outage out that day", () => {
     for (const list of outageGroups(today.filter((o) => o.equipment === "Elevator"))) {
       const w = outageWalk(list, sys, NOON)!;
-      const all = [...w.overview, ...(w.ask?.choices.flatMap((c) => [...(c.steps ?? []), ...(c.ask?.choices.flatMap((d) => d.steps ?? []) ?? [])]) ?? [])];
+      const all = [...w.overview, ...(w.ask?.choices.flatMap((c) => c.steps ?? []) ?? [])];
       expect(all.length).toBeGreaterThanOrEqual(2);
       for (const s of all) expect(s.text).toMatch(/^[A-Z0-9].*[.!?]$/);
     }
@@ -129,48 +127,35 @@ const SAT = Date.UTC(2026, 10, 28, 17) / 1000;
 const escWalk = (station: string) => outageWalk(escalators.filter((o) => o.station === station), sys, SAT)!;
 
 describe("escalator outages", () => {
-  it("125 St (1): says what is out, then asks going in or coming out", () => {
+  it("125 St (1): says what is out, then the other ways in and out, asking nothing (owner, 2026-11-29)", () => {
     const w = escWalk("125 St");
     expect(w.overview.map((s) => s.text)).toEqual([
-      "The escalator from the southwest corner of 125 Street and Broadway to the mezzanine at 125 Street is out. It should be back on December 21.",
-    ]);
-    expect(w.ask!.say.text).toBe("Going in or coming out?");
-    expect(w.ask!.choices.map((c) => c.label)).toEqual(["Going in", "Coming out"]);
-    // After one plays, the other is offered with nothing said: no "Anywhere else?".
-    expect(w.ask!.again).toBeNull();
-  });
-
-  it("names the working escalator or stairs to use, leaving out every escalator that could be the broken one", () => {
-    const [into, out] = escWalk("125 St").ask!.choices;
-    expect(into.steps!.map((s) => s.text)).toEqual([
+      "The escalator from the southwest corner of 125 Street and Broadway to the fare gates at 125 Street is out. It should be back on December 21.",
       "Use the escalator at the northwest corner of West 125 Street and Old Broadway.",
       "Or the stairs at West 125 Street and Broadway.",
     ]);
-    expect(out.steps!.map((s) => s.text)).toEqual([
-      "Leave by the escalator at the northwest corner of West 125 Street and Old Broadway.",
-      "Or leave by the stairs at West 125 Street and Broadway.",
-    ]);
+    expect(w.ask).toBeNull();
     // Each step points the map at its entrance.
-    expect(into.steps!.map((s) => s.entrance?.at)).toEqual([[-73.95844, 40.81516], [-73.95837, 40.81526]]);
+    expect(w.overview.slice(1).map((s) => s.entrance?.at)).toEqual([[-73.95844, 40.81516], [-73.95837, 40.81526]]);
   });
 
   it("never says why an entrance is left out, and never speaks of ways in while coming out", () => {
     for (const list of outageGroups(escalators)) {
       const w = outageWalk(list, sys, SAT)!;
       for (const s of w.overview) expect(s.text).not.toMatch(/can't tell|ways in/);
-      for (const s of w.ask?.choices.find((c) => c.key === "out")?.steps ?? []) expect(s.text).not.toMatch(/\bway in\b|ways in/);
+      for (const s of w.overview.filter((x) => /^Coming out/.test(x.text))) expect(s.text).not.toMatch(/\bway in\b|ways in/);
     }
   });
 
   it("pins the broken escalator when its corner is clear, and names the elevator only where our data has one", () => {
     const w = escWalk("Sutphin Blvd-Archer Av-JFK Airport");
     expect(w.overview[0].entrance?.state).toBe("closed");
-    expect(w.ask!.choices[0].steps![0].text).toBe("Use the elevator at the southwest corner of Archer Avenue and Sutphin Boulevard.");
+    expect(w.overview[1].text).toBe("Use the elevator at the southwest corner of Archer Avenue and Sutphin Boulevard.");
   });
 
   it("an escalator inside the station: the stairs instead, and no route is claimed", () => {
     expect(escWalk("5 Av/53 St").overview.map((s) => s.text)).toEqual([
-      "The escalator between the downtown platform and the mezzanine at 5 Avenue/53 Street is out. It should be back on December 31.",
+      "The escalator between the downtown platform and the fare gates at 5 Avenue/53 Street is out. It should be back on December 31.",
       "Use the stairs instead.",
     ]);
     expect(escWalk("5 Av/53 St").ask).toBeNull();
@@ -206,22 +191,25 @@ describe("every outage in the live feed of 2026-11-29", () => {
     expect(liveGroups.filter((g) => g.some((o) => o.equipment === "Elevator"))).toHaveLength(18);
   });
 
-  it("labels every step-free detour by where it starts and where it goes, unless the MTA names neither", () => {
-    const labels = liveGroups.flatMap((g) => outageWalk(g, sys, SUN)!.ask?.choices.find((c) => c.key === "step-free")?.ask?.choices.map((c) => c.label) ?? []);
-    expect(labels.length).toBeGreaterThan(30);
-    for (const l of labels) expect(l).toMatch(/^From the .+ to .+$|^Another way$/);
-    // Only 34 St-Hudson Yards' "Use an adjacent elevator" names neither.
-    expect(labels.filter((l) => l === "Another way")).toHaveLength(1);
+  it("opens every step-free detour with going in, coming out, changing trains or heading to Manhattan", () => {
+    const steps = liveGroups.flatMap((g) => outageWalk(g, sys, SUN)!.ask?.choices.find((c) => c.key === "step-free")?.steps ?? []);
+    const heads = steps.filter((x, k) => k === 0 || steps[k - 1].part !== x.part || x.part === undefined).map((x) => x.text);
+    expect(heads.length).toBeGreaterThan(30);
+    for (const h of heads) expect(h).toMatch(/^(?:Or, )?(?:[Gg]oing in(?:, for the [^:]+)?|[Cc]oming out|[Cc]hanging to [^:]+|[Hh]eading to Manhattan):|^Use the other elevator nearby\.$|^The nearest station with an elevator is /);
   });
 
-  it("labels detours with no MTA goal by the elevator's other end", () => {
-    expect(stepFree("Gun Hill Rd").ask!.choices.map((c) => c.label)).toEqual(["From the street to the Manhattan-bound platform", "From the platform to the street"]);
-    expect(stepFree("Jamaica Center-Parsons/Archer").ask!.choices.map((c) => c.label)).toEqual(["From the street to the trains", "From the mezzanine to the street"]);
-    expect(stepFree("42St/Port Authority-Bus Terminal").ask!.choices.map((c) => c.label)).toEqual(["From the landing to the mezzanine", "From the mezzanine to the intermediate landing"]);
+  it("names the street corner riders know, not the landing, for an elevator under a street one (42 St)", () => {
+    const w = liveWalk("42St/Port Authority-Bus Terminal");
+    expect(w.overview[0].text).toBe("The elevator at the southwest corner of 8th Avenue and 44 Street can't take you to the A, C and E trains right now. It should be back on December 31.");
+    expect(stepFree("42St/Port Authority-Bus Terminal").steps!.map((x) => x.text)).toEqual([
+      "Going in: walk down 8 Avenue to the Port Authority Bus Terminal and take the elevator down there.",
+      "Coming out: follow signs to the Port Authority Bus Terminal exit and take the elevator up there.",
+    ]);
   });
 
   it("keeps one elevator's detours from different places apart (Court Sq)", () => {
-    expect(stepFree("Court Sq").ask!.choices.map((c) => c.label)).toEqual(["From the mezzanine to the Flushing-bound 7 platform", "From the platform to the mezzanine", "From the mezzanine to the 7"]);
+    const steps = stepFree("Court Sq").steps!;
+    expect(new Set(steps.map((x) => x.part)).size).toBe(5);
   });
 
   it("finds stations the MTA spells another way, and the outage's own station among two of one name", () => {
@@ -234,25 +222,27 @@ describe("every outage in the live feed of 2026-11-29", () => {
     expect(said).not.toMatch(/\ba n\b|42St/);
   });
 
-  it("asks every escalator to or from the street going in or coming out, and says the stairs for one inside", () => {
+  it("asks no escalator rider anything: the other ways follow, or the stairs", () => {
     const esc = liveGroups.filter((g) => g.every((o) => o.equipment === "Escalator")).map((g) => outageWalk(g, sys, SUN)!);
     expect(esc).toHaveLength(10);
-    expect(esc.filter((w) => w.ask?.say.text === "Going in or coming out?")).toHaveLength(7);
-    expect(esc.filter((w) => !w.ask).map((w) => w.overview.at(-1)!.text.split(".")[0])).toEqual(["Use the stairs instead", "Use the stairs instead", "Use the stairs instead"]);
+    expect(esc.filter((w) => w.ask)).toHaveLength(0);
     // Grand Central's escalator up to 42 Street names no corner, and is still a way out to the street.
-    expect(liveWalk("Grand Central-42 St").overview[0].text).toBe("The escalator from the main mezzanine up to 42 Street (between Park Avenue and Lexington Avenue) at Grand Central-42 Street is out. It should be back Monday about 1:33 AM.");
+    expect(liveWalk("Grand Central-42 St").overview[0].text).toBe("The escalator from the fare gates up to 42 Street (between Park Avenue and Lexington Avenue) at Grand Central-42 Street is out. It should be back Monday about 1:33 AM.");
   });
 
-  it("gives every chip under every question steps to play, so no tap bounces back to the question (231 St)", () => {
-    const leaves = (a: NonNullable<ReturnType<typeof outageWalk>>["ask"]): Array<{ label: string; n: number }> =>
-      (a?.choices ?? []).flatMap((c) => (c.ask ? leaves(c.ask) : [{ label: c.label, n: c.steps?.length ?? 0 }]));
-    const chips = liveGroups.flatMap((g) => leaves(outageWalk(g, sys, SUN)!.ask));
-    expect(chips.length).toBeGreaterThan(60);
-    expect(chips.filter((c) => c.n === 0)).toEqual([]);
+  it("gives both answers to \"Do you need an elevator?\" steps to play", () => {
+    const chips = liveGroups.flatMap((g) => outageWalk(g, sys, SUN)!.ask?.choices ?? []);
+    expect(chips.length).toBeGreaterThan(30);
+    expect(chips.filter((c) => !c.steps?.length)).toEqual([]);
   });
 
-  it("falls back in words where our data or the MTA has nothing", () => {
-    expect(stepFree("Hoyt-Schermerhorn").steps!.map((s) => s.text)).toEqual(["The MTA gives no step-free way around it."]);
-    expect(liveWalk("Smith-9 Sts").ask!.choices.map((c) => c.steps!.map((s) => s.text))).toEqual([["No other entrance is listed for this station."], ["No other exit is listed for this station."]]);
+  it("falls back in rider words where our data or the MTA has nothing", () => {
+    expect(stepFree("Hoyt-Schermerhorn").steps!.map((s) => s.text)).toEqual(["The nearest station with an elevator is 7 Avenue, on the G train."]);
+    expect(liveWalk("Smith-9 Sts").overview.slice(1).map((s) => s.text)).toEqual(["Use the stairs instead."]);
+  });
+
+  it("says no station part a rider can't see, and nothing about our data, in any live walk", () => {
+    const said = liveGroups.flatMap((g) => allSteps(outageWalk(g, sys, SUN)!).map((s) => s.text)).join("\n");
+    expect(said).not.toMatch(/mezzanine|landing|no elevator entrance is listed|not on the (?:subway )?map|map can't|The MTA gives no/i);
   });
 });

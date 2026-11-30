@@ -86,10 +86,16 @@ describe("flythrough timeline", () => {
     expect(waitAt(walk, 0.1)).toBeNull();
   });
   it("holds the parts on foot long enough to read and keeps the ride short", () => {
-    // A 7 minute ride: capped at 10 s at 10x, however long it really is.
-    expect(wallSeconds(segs[2], 10)).toBe(10);
-    expect(wallSeconds({ ...segs[2], realS: 1800 }, 10)).toBe(10);
-    expect(wallSeconds({ ...segs[2], realS: 20 }, 10)).toBe(4);
+    // A ride takes 0.8 s at 10x for each stop it passes and the one you get off at, 6 s at the least,
+    // however long it really is (owner, 2026-11-29: each stop's name ticks past under a still camera).
+    expect(wallSeconds(segs[2], 10)).toBe(6);
+    expect(wallSeconds({ ...segs[2], realS: 1800 }, 10)).toBe(6);
+    const stops = (n: number) => Array.from({ length: n }, (_, i) => ({ f: (i + 1) / (n + 1), at: segs[2].coords[0], name: `Stop ${i}` }));
+    expect(wallSeconds({ ...segs[2], stops: stops(34) }, 10)).toBeCloseTo(28);
+    // ...and never more than 32 s, however many stops.
+    expect(wallSeconds({ ...segs[2], stops: stops(60) }, 10)).toBe(32);
+    // A ride the planner gave no stops for: a second a minute and a half.
+    expect(wallSeconds({ ...segs[2], stops: [], realS: 1800 }, 10)).toBe(20);
     // A short walk and a station without its stairs still get 4 s.
     expect(wallSeconds(segs[0], 10)).toBe(4);
     expect(wallSeconds(segs[1], 10)).toBe(4);
@@ -103,8 +109,8 @@ describe("flythrough timeline", () => {
     expect(wallSeconds({ ...stairs, inside: {} as never }, 10)).toBeGreaterThan(wallSeconds(segs[2], 10));
   });
   it("scales every scene with the speed", () => {
-    expect(wallSeconds(segs[2], 2)).toBe(50);
-    expect(wallSeconds(segs[2], 5)).toBe(20);
+    expect(wallSeconds(segs[2], 2)).toBe(30);
+    expect(wallSeconds(segs[2], 5)).toBe(12);
     expect(wallSeconds(segs[0], 30)).toBeCloseTo(4 / 3);
     expect(wallSeconds({ ...segs[0], realS: 1200 }, 30)).toBe(4);
   });

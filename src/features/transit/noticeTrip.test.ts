@@ -10,20 +10,24 @@ const sys = JSON.parse(readFileSync("public/transit/subway.json", "utf8")) as St
 const saved = JSON.parse(readFileSync(new URL("./elevatorWalk.fixtures.json", import.meta.url), "utf8")) as { current: Array<Record<string, string>>; equipment: Array<Record<string, string>> };
 const yankee = slimOutages(saved.current, saved.equipment).filter((o) => o.station === "161 St-Yankee Stadium");
 const NOON = Date.UTC(2026, 10, 27, 17) / 1000;
-/** "I need step-free", then the way with this label: its own steps, as the notice sheet's ask step plays them. */
-const journey = (label: string) => outageWalk(yankee, sys, NOON)!.ask!.choices[0].ask!.choices.find((c) => c.label === label)!.steps!;
+/** "I need step-free" plays every detour in a row; one detour is the steps of one part, found by how it opens. */
+const journey = (opens: RegExp) => {
+  const all = outageWalk(yankee, sys, NOON)!.ask!.choices.find((c) => c.key === "step-free")!.steps!;
+  const first = all.find((s) => opens.test(s.text))!;
+  return all.filter((s) => s.part === first.part);
+};
 // The street elevator that is out: the northeast corner of 161 St and River Av.
 const STREET: [number, number] = [-73.9254, 40.8282];
 const TREMONT_LIFT: [number, number] = [-73.90547, 40.84974];
 const D11 = sys.stations.features.find((f) => f.properties.id === "D11")!.geometry.coordinates as [number, number];
 
 describe("161 St elevator outage, step-free to the B or D", () => {
-  const steps = journey("From the street to the B or D");
+  const steps = journey(/^Going in, for the B or D:/);
 
   it("walks from the street to the bus, rides it to Tremont Av, walks to the elevator and goes down", () => {
     const t = noticeTrip(steps, sys, { start: { at: STREET, label: "161 St and River Av" } })!;
     expect(t.legs.map((l) => (l.kind === "ride" ? `${l.mode} ${l.route}` : l.kind))).toEqual(["walk", "bus Bx1", "walk", "enter"]);
-    expect(t.legs[0].label).toMatch(/^Step-free from the street to the B or D: .* Walk east along 161 Street to Grand Concourse\. Walk to the Bx1 stop\.$/);
+    expect(t.legs[0].label).toMatch(/^Going in, for the B or D: walk east along 161 Street to Grand Concourse\. Walk to the Bx1 stop\.$/);
     const into = t.legs[3];
     expect(into.kind === "enter" && [into.station.name, into.portal.lon, into.portal.lat, into.portal.elevatorOnly]).toEqual(["Tremont Av", ...TREMONT_LIFT, true]);
     expect(t.destination).toEqual({ label: "Tremont Av", at: TREMONT_LIFT });
@@ -51,7 +55,7 @@ describe("161 St elevator outage, step-free to the B or D", () => {
 
 describe("161 St elevator outage, from the 4 platform to the street", () => {
   it("rides the 4 to 170 St, leaves by its elevator, then takes the bus back", () => {
-    const t = noticeTrip(journey("From the 4 to the street"), sys)!;
+    const t = noticeTrip(journey(/^Coming out:/), sys)!;
     expect(t.legs.map((l) => (l.kind === "ride" ? `${l.mode} ${l.route}` : l.kind))).toEqual(["subway 4", "exit", "walk", "bus Bx1"]);
     const out = t.legs[1];
     expect(out.kind === "exit" && [out.station.name, out.portal.elevatorOnly]).toEqual(["170 St", true]);

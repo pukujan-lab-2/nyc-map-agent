@@ -7,7 +7,7 @@ import { slow } from "./slow";
  * A trip in the Auto view (owner, 2026-11-28, docs/design/hybrid-walk-preview.html): uptown 4 trains end at
  * Bedford Park Blvd, the Bx95 shuttle goes on up Jerome Av. The ride and the way out are 3D, the walk to the
  * stop is Street, the bus is 3D behind it, and the end zooms out to the whole trip. Map keeps one flat view.
- * It plays by itself; the arrows step it, and at 2× each step lasts long enough to look at. Speech is the
+ * It plays from the Preview button; the arrows step it, and at 2× each step lasts long enough to look at. Speech is the
  * silent stub from mockNetwork and Chromium runs muted.
  */
 const station = { id: "405", name: "Bedford Park Blvd-Lehman College", lon: -73.8901, lat: 40.8734 };
@@ -53,7 +53,8 @@ for (const size of SIZES) {
     await page.getByLabel("Ask the assistant").fill("To Woodlawn");
     await page.getByRole("button", { name: "Send", exact: true }).click();
     const preview = page.getByRole("region", { name: "Trip preview" });
-    // No Play, Pause or voice button: it plays by itself, with back and next arrows.
+    // Preview starts it; then back and next arrows, no Play, Pause or voice button.
+    await preview.getByRole("button", { name: "Preview", exact: true }).click();
     await expect(preview.getByLabel("Next step")).toBeVisible();
     await expect(preview.getByLabel("Play preview", { exact: true })).toHaveCount(0);
     const details = page.getByRole("button", { name: "Trip details", exact: true });

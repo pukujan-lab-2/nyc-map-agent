@@ -120,6 +120,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/agent/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A transit trip between two places, leaving now, leaving at a New York time or arriving by one, with up to two alternatives; no model is asked (alias of /api/v1/agent/plan)
+         * @deprecated
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        from: {
+                            at: [
+                                number,
+                                number
+                            ];
+                            label: string;
+                        } | {
+                            text: string;
+                        };
+                        stepFree?: boolean;
+                        to: {
+                            at: [
+                                number,
+                                number
+                            ];
+                            label: string;
+                        } | {
+                            text: string;
+                        };
+                        when: {
+                            at?: string;
+                            /** @enum {string} */
+                            kind: "now" | "depart" | "arrive";
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description The trip, its legs and its alternatives, as the agent's transit_plan draws them */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlannedTrip"];
+                    };
+                };
+                /** @description A missing place, or a time in the past or more than two months ahead */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description A typed place was not found in New York City */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Too many requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description The trip planner did not answer */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/agent/see-sign": {
         parameters: {
             query?: never;
@@ -3448,6 +3552,107 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/agent/plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** A transit trip between two places, leaving now, leaving at a New York time or arriving by one, with up to two alternatives; no model is asked */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        from: {
+                            at: [
+                                number,
+                                number
+                            ];
+                            label: string;
+                        } | {
+                            text: string;
+                        };
+                        stepFree?: boolean;
+                        to: {
+                            at: [
+                                number,
+                                number
+                            ];
+                            label: string;
+                        } | {
+                            text: string;
+                        };
+                        when: {
+                            at?: string;
+                            /** @enum {string} */
+                            kind: "now" | "depart" | "arrive";
+                        };
+                    };
+                };
+            };
+            responses: {
+                /** @description The trip, its legs and its alternatives, as the agent's transit_plan draws them */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["PlannedTrip"];
+                    };
+                };
+                /** @description A missing place, or a time in the past or more than two months ahead */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description A typed place was not found in New York City */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Too many requests */
+                429: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description The trip planner did not answer */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -7268,6 +7473,11 @@ export interface components {
             }[];
             /** @enum {string} */
             type: "FeatureCollection";
+        };
+        PlannedTrip: {
+            id: string;
+        } & {
+            [key: string]: unknown;
         };
         Restroom: {
             accessibility: string | null;

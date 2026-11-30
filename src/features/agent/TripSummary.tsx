@@ -30,7 +30,7 @@ const fmt = (local: string) => local.slice(11, 16);
 const mins = (a: string, b: string) => Math.round((Date.parse(`${b}:00Z`) - Date.parse(`${a}:00Z`)) / 60000);
 
 /** Route bullet: round for subway, rounded-rect for bus/rail/ferry; GTFS colour when known. */
-function RouteBullet({ route, mode, color }: { route: string; mode?: string; color?: string }) {
+export function RouteBullet({ route, mode, color }: { route: string; mode?: string; color?: string }) {
   const round = !mode || mode === "subway";
   if (mode === "ferry") {
     return (
@@ -112,7 +112,8 @@ function OtherOptions({ trip, onSelect }: { trip: Trip; onSelect?: (t: TripCore)
 /** Swap the chosen alternative in as the main trip; the old main joins the alternatives. */
 export function selectAlternative(trip: Trip, alt: TripCore): Trip {
   const { alternatives, ...main } = trip;
-  return { ...alt, alternatives: [main, ...alternatives.filter((a) => a.id !== alt.id)] };
+  // The time asked for is the trip's, whichever route is picked.
+  return { ...alt, when: alt.when ?? trip.when, alternatives: [main, ...alternatives.filter((a) => a.id !== alt.id)] };
 }
 
 /** Weather chip, lines, ETA, exit, planned work, elevators, driving context. Text only, no tooltips. */

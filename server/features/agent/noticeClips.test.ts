@@ -365,8 +365,8 @@ describe("elevator outage walks", () => {
     expect(n.outages!.map((o) => o.id).sort()).toEqual(["EL131", "EL132"]);
     const server = new Set(await Promise.all(walkLines(n, sys, "en").map((t) => clipKey(t, "en", VOICE))));
     const w = outageWalk(n.outages!, sys)!;
-    const sf = w.ask!.choices[0].ask!;
-    for (const steps of [[...w.overview, w.ask!.say], [sf.say], ...sf.choices.map((c) => [...c.steps!, w.again])]) {
+    // "Do you need an elevator?", then each answer's steps: step-free plays every detour in a row.
+    for (const steps of [[...w.overview, w.ask!.say], ...w.ask!.choices.map((c) => [...c.steps!, w.again])]) {
       const phone = await stepClips(steps.map((s) => s.say), "en", { voice: VOICE, langs: ["en"] });
       for (const k of phone) expect(server.has(k!)).toBe(true);
     }

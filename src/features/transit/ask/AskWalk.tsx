@@ -22,7 +22,7 @@ export type AskChip<S extends AskLine> = {
 /**
  * One question and its chips. `question` is in English; the player translates it and waits for a tap. With no
  * `question` the side asks nothing: its chips stay up and play in turn by themselves, until a tap plays only one (a
- * notice's "To 125 St", "To 116 St"; the step-free detours). `again: null` skips "Anywhere else?" after a chip plays
+ * notice's "125 St", "116 St", up from the first second). `again: null` skips "Anywhere else?" after a chip plays
  * and offers only the chips not heard yet (an escalator's "Going in", then "Coming out").
  */
 export interface AskSide<S extends AskLine> { key: string; question?: string; chips: AskChip<S>[]; again?: null }
@@ -184,7 +184,9 @@ export function AskWalk<S extends AskLine>({ plan: given, auto, name, mta, onSte
       </div>
       {said.failed ? <p className="text-[12px] text-[#a5b4cb]">Could not translate this notice, so it is in English.</p> : null}
       <p data-testid={`${name}-say`} aria-live="polite" className="min-h-11 text-[16px] font-medium leading-[1.4]">{line}</p>
-      {asks && item.kind !== "overview" ? (
+      {/* A side that asks nothing shows its chips from the first second, so a stop can be tapped any time
+          (owner, 2026-11-29); a question's chips wait for the question. */}
+      {asks && (item.kind !== "overview" || side?.question === undefined) ? (
         <div role="group" data-testid={`${name}-ask`} aria-label={questionOf(s.side, s.again) || questionOf(s.side, false) || undefined}
           className={`flex gap-1.5 ${chipCount > ROW ? "flex-nowrap overflow-x-auto overflow-y-hidden pb-0.5 [scrollbar-width:none]" : "flex-wrap"}`}>
           {chips.map((c) => {

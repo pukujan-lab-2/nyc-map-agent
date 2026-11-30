@@ -168,6 +168,18 @@ const trips = {
   },
 };
 
+/** Keep a trip planned outside the chat (the trip sheet's time control, the Plan trip form), so a follow-up question can use it. */
+export function rememberTrip(t: Trip): void {
+  trips.set(t.id, t);
+  for (const a of t.alternatives) trips.set(a.id, { ...a, alternatives: [] });
+}
+
+/** What the rider asked for, in the trip itself, so the trip sheet's time control starts on it. */
+export function whenOf(words: string, local: string, arriveBy: boolean): NonNullable<Trip["when"]> {
+  if (arriveBy) return { kind: "arrive", at: local };
+  return /^\s*(now|right now|asap|leave now|soon)?\s*$/i.test(words) ? { kind: "now" } : { kind: "depart", at: local };
+}
+
 function allTools(ctx: ToolContext) {
   const resolve = async (text: string): Promise<Place> => {
     if (/^(here|my location|current location|me)$/i.test(text.trim())) {
@@ -264,9 +276,9 @@ function allTools(ctx: ToolContext) {
         const [o, d] = await Promise.all([resolve(from), resolve(to)]);
         const way = preferFrom(details, prefer);
         const stepFree = said.access === "step-free";
-        const t = schedule(await planTrip(o, d, localTime(depart), arriveBy, ctx.deps, way, { stepFree }));
-        trips.set(t.id, t);
-        for (const a of t.alternatives) trips.set(a.id, { ...a, alternatives: [] });
+        const local = localTime(depart);
+        const t = { ...schedule(await planTrip(o, d, local, arriveBy, ctx.deps, way, { stepFree })), when: whenOf(depart, local, arriveBy) };
+        rememberTrip(t);
         offer(tripActions(t));
         // The closing offer is the app's, said after the answer (routes.ts), so the model never words it.
         ctx.say?.(followUpFor(t, said), language);
