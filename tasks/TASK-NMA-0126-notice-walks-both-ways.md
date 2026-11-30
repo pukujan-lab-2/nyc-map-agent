@@ -212,6 +212,29 @@ Blocked/uncertain:
 Next:
 - Let #337 merge
 
+### 2026-11-30 00:02:17 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Leave now control, Plan trip form, one-line working state and POST /api/agent/plan, in #337, rebased on main"],"decisions":["no new decisions"],"evidence":["631 agent unit tests pass; new browser tests pass at four sizes; wider run 209 of 211, the two misses pass alone; size passes"],"next_action":"Let #337 merge","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0126","timestamp":"2026-11-30T00:02:17Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"0bf27dbdadb89dc1b3b5d3a6e8021e13b9021f5e4131484104558665f62ab830","request_id":"7993720d88d341a3b3eef1727f829e72","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0126"} -->
+
+Completed:
+- Leave now control, Plan trip form, one-line working state and POST /api/agent/plan, in #337, rebased on main
+
+Evidence:
+- 631 agent unit tests pass; new browser tests pass at four sizes; wider run 209 of 211, the two misses pass alone; size passes
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let #337 merge
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
