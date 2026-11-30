@@ -17,7 +17,7 @@ import SunCalc from "suncalc";
 import type { CustomLayerInterface } from "maplibre-gl";
 import { getAmbient } from "../../ambient";
 import { CEL, SHOP } from "../celPalette";
-import { CEL_PILOT, PROP_PIECES, celLocal, inCelZone, type Piece, type Pt } from "../celCityPlan";
+import { CEL_REANCHOR_M, PROP_PIECES, anchorNear, celLocal, inCelCoverage, type CelAnchor, type Piece, type Pt } from "../celCityPlan";
 import type { BaseBuffers, DetailBuffers, InkArrays, MeshArrays, PieceArrays } from "../celBuffers";
 import { CITY_Z, ROAD_Z, tileKey, type TileId } from "../celTileIds";
 import type { PlanReply, PlanRequest, RawTile } from "../celWorker";
@@ -145,8 +145,12 @@ function inkMaterial(): THREE.ShaderMaterial {
       uniform float width;
       uniform vec3 eye;
       void main() {
-        vec4 a = projectionMatrix * modelViewMatrix * vec4(instanceStart, 1.0);
-        vec4 b = projectionMatrix * modelViewMatrix * vec4(instanceEnd, 1.0);
+        // Lift each end a little toward the eye (5 cm and 0.3% of the distance), so a line wins against
+        // the surface it lies on but never shows through a wall in front of it.
+        vec3 sa = instanceStart + normalize(eye - instanceStart) * (0.05 + 0.003 * distance(eye, instanceStart));
+        vec3 sb = instanceEnd + normalize(eye - instanceEnd) * (0.05 + 0.003 * distance(eye, instanceEnd));
+        vec4 a = projectionMatrix * modelViewMatrix * vec4(sa, 1.0);
+        vec4 b = projectionMatrix * modelViewMatrix * vec4(sb, 1.0);
         // Cut the segment where it passes behind the eye.
         float eps = 1e-5 * max(abs(a.w), abs(b.w)) + 1e-9;
         if (a.w < eps && b.w < eps) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return; }
@@ -160,7 +164,6 @@ function inkMaterial(): THREE.ShaderMaterial {
         vec2 off = vec2(-dir.y, dir.x) * position.y + dir * (position.x * 2.0 - 1.0);
         vec4 p = position.x < 0.5 ? a : b;
         p.xy += off * px / resolution * p.w;
-        p.z -= 0.0008 * p.w;
         gl_Position = p;
       }`,
     fragmentShader: /* glsl */ `
@@ -295,9 +298,14 @@ export function createCelCityLayer(): CustomLayerInterface {
   scene.add(hemi, sun, sun.target);
 
   // Everything is drawn in metres around the pilot block, so the frame never moves.
-  const origin = MercatorCoordinate.fromLngLat(CEL_PILOT, 0);
-  const scale = origin.meterInMercatorCoordinateUnits();
-  const local = new THREE.Matrix4().makeTranslation(origin.x, origin.y, origin.z ?? 0).scale(new THREE.Vector3(scale, -scale, scale));
+  // The city is drawn in metres round its anchor, a grid point near the camera; the frame moves with it.
+  let drawnAt: CelAnchor | null = null, askAt: CelAnchor | null = null;
+  const local = new THREE.Matrix4();
+  const frameAt = (at: CelAnchor) => {
+    const origin = MercatorCoordinate.fromLngLat(at, 0);
+    const scale = origin.meterInMercatorCoordinateUnits();
+    local.makeTranslation(origin.x, origin.y, origin.z ?? 0).scale(new THREE.Vector3(scale, -scale, scale));
+  };
   const content = new THREE.Group();
   const baseGroup = new THREE.Group(), detailGroup = new THREE.Group();
   content.add(baseGroup, detailGroup);
@@ -305,7 +313,7 @@ export function createCelCityLayer(): CustomLayerInterface {
   let props: THREE.Object3D[] = [];
   let inks: THREE.Mesh[] = [];
   let haveBase = false;
-  let detailAt: Pt | null = null;
+  let detailAt: { lng: number; lat: number } | null = null;
   // The worker plans; this thread only turns its arrays into meshes. One request at a time.
   let worker: Worker | null = null;
   let inFlight = false, again = false, nextId = 1, appliedAt = 0;
@@ -398,7 +406,8 @@ export function createCelCityLayer(): CustomLayerInterface {
   /** The streets, every building's walls and roof, lamps, trees and their outlines, as the worker made them. */
   const applyBase = (b: BaseBuffers) => {
     clear(baseGroup);
-    [b.plate, b.roads, b.markings].forEach((a, i) => baseGroup.add(meshOf(a, ground, i)));
+    // Ground in painting order, none writing depth: sidewalk plate, lawns, roads, then markings.
+    [b.plate, b.green, b.roads, b.markings].forEach((a, i) => baseGroup.add(meshOf(a, ground, i)));
     baseGroup.add(meshOf(b.kerbs, toon, 5));
     const walls = meshOf(b.walls, toon, 5);
     walls.castShadow = true;
@@ -440,8 +449,14 @@ export function createCelCityLayer(): CustomLayerInterface {
     const r = e.data;
     if (r.type !== "plan" || !kit) return;
     const t0 = performance.now();
-    if (r.base) applyBase(r.base);
-    applyDetail(r.detail);
+    const same = !!drawnAt && drawnAt.lng === r.at.lng && drawnAt.lat === r.at.lat;
+    if (r.base) {
+      applyBase(r.base);
+      drawnAt = r.at;
+      frameAt(r.at);
+    }
+    // Detail planned round an anchor no longer drawn would land in the wrong place.
+    if (r.base || same) applyDetail(r.detail);
     stats.longestApplyMs = Math.max(stats.longestApplyMs, performance.now() - t0);
     appliedAt = performance.now();
     if (r.base) stats.buildMs = r.stats.baseMs;
@@ -486,10 +501,12 @@ export function createCelCityLayer(): CustomLayerInterface {
     return out;
   };
 
-  const eyeLocal = (): Pt => {
-    const ll = cameraTransform(map)?.getCameraLngLat() ?? map.getCenter();
-    return celLocal(ll.lng, ll.lat);
+  const eyeLngLat = () => cameraTransform(map)?.getCameraLngLat() ?? map.getCenter();
+  const eyeLocal = (at: CelAnchor | null = drawnAt): Pt => {
+    const ll = eyeLngLat();
+    return at ? celLocal(ll.lng, ll.lat, at) : [0, 0];
   };
+  const metresTo = (a: { lng: number; lat: number }) => Math.hypot(...celLocal(eyeLngLat().lng, eyeLngLat().lat, a));
 
   const request = () => {
     if (!worker || !kit) return;
@@ -500,9 +517,12 @@ export function createCelCityLayer(): CustomLayerInterface {
     const city = newTiles("city3d", CITY_Z), roads = newTiles("openmaptiles", ROAD_Z);
     const cityUrl = (map.getSource("city3d") as { url?: string } | undefined)?.url?.replace(/^pmtiles:\/\//, "");
     const roadUrl = (map.getSource("openmaptiles") as { tiles?: string[] } | undefined)?.tiles?.[0];
-    detailAt = eyeLocal();
+    const ll = eyeLngLat();
+    // Plan round a new grid point once the walker has wandered far enough from the last one.
+    if (!askAt || metresTo(askAt) > CEL_REANCHOR_M) askAt = anchorNear(ll.lng, ll.lat);
+    detailAt = { lng: ll.lng, lat: ll.lat };
     inFlight = true;
-    const msg: PlanRequest = { type: "plan", id: nextId++, eye: detailAt, cityUrl, roadUrl, city, roads };
+    const msg: PlanRequest = { type: "plan", id: nextId++, at: askAt, eye: eyeLocal(askAt), cityUrl, roadUrl, city, roads };
     worker.postMessage(msg, [...city, ...roads].map((t) => t.bytes));
   };
 
@@ -522,7 +542,7 @@ export function createCelCityLayer(): CustomLayerInterface {
   const check = () => {
     if (!map) return;
     const c = map.getCenter();
-    const want = map.getZoom() >= MIN_ZOOM && inCelZone(c.lng, c.lat);
+    const want = map.getZoom() >= MIN_ZOOM && inCelCoverage(c.lng, c.lat);
     if (want !== stats.active) {
       stats.active = want;
       hideOld(want);
@@ -537,8 +557,7 @@ export function createCelCityLayer(): CustomLayerInterface {
     }
     if (!want || !worker) return;
     hideOld(true); // the textured city's own visibility sync may have run since
-    const eye = eyeLocal();
-    const moved = !detailAt || Math.hypot(eye[0] - detailAt[0], eye[1] - detailAt[1]) > REBUILD_M;
+    const moved = !detailAt || metresTo(detailAt) > REBUILD_M || (!!askAt && metresTo(askAt) > CEL_REANCHOR_M);
     // New tiles around the block go to the worker, which plans again by itself.
     if (moved || hasNewTiles("city3d", CITY_Z) || hasNewTiles("openmaptiles", ROAD_Z)) request();
   };
@@ -580,7 +599,7 @@ export function createCelCityLayer(): CustomLayerInterface {
         lastCheck = now;
         check();
       }
-      if (!stats.active || !haveBase) return;
+      if (!stats.active || !haveBase || !drawnAt) return;
       // Frames while tiles load or a new plan is being uploaded say nothing about the device.
       const busy = now - appliedAt < 2000 || !map.areTilesLoaded();
       if (!pinned && !busy && governor(now) && stats.tier !== "low") {
@@ -591,7 +610,7 @@ export function createCelCityLayer(): CustomLayerInterface {
       // whole shadow map every frame. Under the horizon a soft fixed light keeps the street readable.
       if (now - sunAt > 60_000) {
         sunAt = now;
-        const pos = SunCalc.getPosition(new Date(), CEL_PILOT.lat, CEL_PILOT.lng);
+        const pos = SunCalc.getPosition(new Date(), drawnAt?.lat ?? 40.7, drawnAt?.lng ?? -73.95);
         const alt = Math.max(pos.altitude, 0.35);
         day = pos.altitude > 0;
         sunDir.set(-Math.sin(pos.azimuth) * Math.cos(alt), -Math.cos(pos.azimuth) * Math.cos(alt), Math.sin(alt)).normalize();

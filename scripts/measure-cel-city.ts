@@ -20,8 +20,14 @@ const SLOW = Number(process.argv[3] ?? 4);
 /** Cartoon city tiers to measure, each pinned (the governor off); "auto" lets the governor choose. */
 const TIERS_TO_RUN = (process.argv[4] ?? "auto").split(",");
 // Across Broadway from Joju, facing it; and the start of a walk north-west up Broadway's sidewalk.
-const JOJU_VIEW = { lon: -73.879476, lat: 40.740578, heading: 44 };
-const WALK = { lon: -73.879312, lat: 40.740708, heading: 314, metres: 40, speed: 1.4 };
+// MEASURE_AT=knickerbocker measures on Knickerbocker Avenue at Starr Street instead, walking south-east.
+const SPOTS = {
+  joju: { view: { lon: -73.879476, lat: 40.740578, heading: 44 }, walk: { lon: -73.879312, lat: 40.740708, heading: 314, metres: 40, speed: 1.4 } },
+  knickerbocker: { view: { lon: -73.92560, lat: 40.70294, heading: 127 }, walk: { lon: -73.92560, lat: 40.70294, heading: 127, metres: 40, speed: 1.4 } },
+};
+const SPOT = SPOTS[(process.env.MEASURE_AT ?? "joju") as keyof typeof SPOTS] ?? SPOTS.joju;
+const JOJU_VIEW = SPOT.view;
+const WALK = SPOT.walk;
 
 function chrome(): string | undefined {
   const root = join(homedir(), "Library/Caches/ms-playwright");
