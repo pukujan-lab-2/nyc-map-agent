@@ -1,0 +1,30 @@
+name: Plain pull-request review
+
+# The stack's plain review (Pukujan/agent-stack-train#134): one comment on each pull request
+# that checks its card, its pictures, its receipt and the issue it answers, and a short note on
+# that issue per commit. Warnings only; it never fails, so it never blocks a merge. It reads the
+# pull request through the API and never runs its code. Runs again when ci finishes so the
+# receipt is compared with finished results. Guide: pcm/docs/PLAIN_PULL_REQUESTS.md in the stack.
+#
+# Trial pin: 7eddafb70bc4 is the commit that merged Pukujan/agent-stack-train#136, not a
+# certified stack release. Move it to the certified commit when one ships.
+# GitHub runs pull_request_target and workflow_run only from the default branch's copy.
+
+on:
+  pull_request_target:
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+  workflow_run:
+    workflows: [ci]
+    types: [completed]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+  checks: read
+
+jobs:
+  pr-review:
+    uses: Pukujan/agent-stack-train/.github/workflows/pr-review.yml@7eddafb70bc4ec6eaf87359fedab0da2fb97e977
+    with:
+      stack_ref: 7eddafb70bc4ec6eaf87359fedab0da2fb97e977
