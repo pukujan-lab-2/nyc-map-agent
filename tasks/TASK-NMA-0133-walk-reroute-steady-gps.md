@@ -97,6 +97,29 @@ Blocked/uncertain:
 Next:
 - Let pull request 340 merge on green CI and deploy, then walk past a turn on a phone.
 
+### 2026-11-30 03:39:47 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":[".size-limit.json, checkpoints/CURRENT.md"],"completed":["Main merged again (#338); the whole-app budget set to 1360 kB to hold both growths; CURRENT.md keeps both in-flight entries."],"decisions":["no new decisions"],"evidence":["Every CI check passed on the previous head; the only conflicts were the size budget line and CURRENT.md."],"evidence_class":"observed","next_action":"Let pull request 340 merge on green CI and deploy.","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0133","timestamp":"2026-11-30T03:39:47Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"4ebc691c30f479cc070e287d5761cb180576d55ecbacb835ce7c800deb4bd27e","request_id":"3f6823145034489fb69f0ff0981eb016","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0133"} -->
+
+Completed:
+- Main merged again (#338); the whole-app budget set to 1360 kB to hold both growths; CURRENT.md keeps both in-flight entries.
+
+Evidence:
+- Every CI check passed on the previous head; the only conflicts were the size budget line and CURRENT.md.
+
+Decisions:
+- no new decisions
+
+Changed:
+- .size-limit.json, checkpoints/CURRENT.md
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let pull request 340 merge on green CI and deploy.
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
