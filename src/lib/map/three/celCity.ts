@@ -251,7 +251,9 @@ export function celBeforeId(map: MapLibreMap): string | undefined {
   const order = map.getLayersOrder();
   let last = -1;
   order.forEach((id, i) => {
-    if (/^(road|bridge|tunnel)_/.test(id)) last = i;
+    // Only the basemap's street lines and areas: its road shields and names are labels near the top.
+    const l = map.getLayer(id) as { type?: string; source?: string } | undefined;
+    if (/^(road|bridge|tunnel)_/.test(id) && (l?.type === "line" || l?.type === "fill") && l.source === "openmaptiles") last = i;
   });
   return last >= 0 ? order[last + 1] : order.find((id) => id.startsWith("building"));
 }
