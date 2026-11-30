@@ -21,3 +21,5 @@ jobs:
       stack_ref: 7eddafb70bc4ec6eaf87359fedab0da2fb97e977
       setup_command: bash scripts/ci/pr-visuals-setup.sh
       capture_command: bash scripts/ci/pr-visuals-capture.sh
+      # ubuntu-latest became Ubuntu 26.04, which Playwright 1.56.1 can't install Chromium on.
+      runs_on: '"ubuntu-24.04"'
