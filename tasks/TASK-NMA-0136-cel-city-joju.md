@@ -120,6 +120,29 @@ Blocked/uncertain:
 Next:
 - Move cel planning into a worker to remove the stutter, then strengthen outlines and fix the Joju framing
 
+### 2026-11-30 11:19:04 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["The cartoon city plans in a Web Worker; worst walking frame 349-391 ms on main to 125-139 ms (CPU 4x)"],"decisions":["no new decisions"],"evidence":["Same-session runs of scripts/measure-cel-city.ts; today's look 117-171 ms in the same runs; 2,782 unit tests pass"],"next_action":"Thicker ink, Joju framing and no painted street names inside the zone; then camera-following coverage shown on Knickerbocker Av","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T11:19:04Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"f62d93d905c7b941131a662c104248cd79ce97ed2d44fd4b7099d9d3b72e4e4e","request_id":"c899baa2f57045918bef290e50b15286","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- The cartoon city plans in a Web Worker; worst walking frame 349-391 ms on main to 125-139 ms (CPU 4x)
+
+Evidence:
+- Same-session runs of scripts/measure-cel-city.ts; today's look 117-171 ms in the same runs; 2,782 unit tests pass
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Thicker ink, Joju framing and no painted street names inside the zone; then camera-following coverage shown on Knickerbocker Av
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
