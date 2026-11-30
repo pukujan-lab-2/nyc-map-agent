@@ -166,16 +166,16 @@ Blocked/uncertain:
 Next:
 - Coverage that follows the camera instead of the 350 m Joju circle, shown on Knickerbocker Av at the owner's corners
 
-### 2026-11-30 16:34:54 UTC — claude-code
+### 2026-11-30 11:59:56 UTC — claude-code
 
-<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Street view camera at 1.7 m instead of 0.7 m when opened at an exact spot (PR #368)"],"decisions":["no new decisions"],"evidence":["e2e/street-entry.spec.ts eye-height test fails at 0.70 m on main and passes with the fix; MapLibre camera altitude 1.7 m with the cartoon city on and off"],"next_action":"Fix the missing walls on West 44th Street, the long ink line at Times Square and the glass box, with the Midtown audit grown to about 10 spots","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T16:34:54Z"} -->
-<!-- continuity:checkpoint-operation {"payload_sha256":"9c066ca4002644d2cfa5524c8b537a4814ee0089f52fb2f25e59a72f4dd86c61","request_id":"66bc67c8753a4303bd26c2671c985a7b","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Cartoon city follows the camera in two roll-out areas (Joju, Knickerbocker Av), with lawns, crosswalks at untied crossings and outlines that no longer show through walls"],"decisions":["no new decisions"],"evidence":["Before/after at the owner's six Knickerbocker corners in docs/design/cel-city/knickerbocker; on Knickerbocker it costs the same as today's look (18 fps dragging, 157 vs 168 ms worst walking frame, CPU 4x)"],"next_action":"Drop CEL_AREAS so it draws everywhere, keeping ?flags=-celCity","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T11:59:56Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"95f058bf8b3b0bfbd82d69ddbab3da3e53342e459c2956a2abea6d4380289a73","request_id":"3cbb085e349e4aff8ed17ff26a6c8b59","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
 
 Completed:
-- Street view camera at 1.7 m instead of 0.7 m when opened at an exact spot (PR #368)
+- Cartoon city follows the camera in two roll-out areas (Joju, Knickerbocker Av), with lawns, crosswalks at untied crossings and outlines that no longer show through walls
 
 Evidence:
-- e2e/street-entry.spec.ts eye-height test fails at 0.70 m on main and passes with the fix; MapLibre camera altitude 1.7 m with the cartoon city on and off
+- Before/after at the owner's six Knickerbocker corners in docs/design/cel-city/knickerbocker; on Knickerbocker it costs the same as today's look (18 fps dragging, 157 vs 168 ms worst walking frame, CPU 4x)
 
 Decisions:
 - no new decisions
@@ -187,53 +187,7 @@ Blocked/uncertain:
 - none
 
 Next:
-- Fix the missing walls on West 44th Street, the long ink line at Times Square and the glass box, with the Midtown audit grown to about 10 spots
-
-### 2026-11-30 16:34:59 UTC — claude-code
-
-<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Street view camera at 1.7 m instead of 0.7 m when opened at an exact spot (PR #368)"],"decisions":["no new decisions"],"evidence":["e2e eye-height test fails at 0.70 m on main and passes with the fix"],"next_action":"Fix the West 44th Street walls, the Times Square ink line and the glass box; grow the Midtown audit","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T16:34:59Z"} -->
-<!-- continuity:checkpoint-operation {"payload_sha256":"b1cd0c1e8995f5c29841719097812d50ac1b8d8500b69d3ceac5b7e8a6bd8ede","request_id":"d6d8507317e843d5be03f07ff42bdcf4","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
-
-Completed:
-- Street view camera at 1.7 m instead of 0.7 m when opened at an exact spot (PR #368)
-
-Evidence:
-- e2e eye-height test fails at 0.70 m on main and passes with the fix
-
-Decisions:
-- no new decisions
-
-Changed:
-- none
-
-Blocked/uncertain:
-- none
-
-Next:
-- Fix the West 44th Street walls, the Times Square ink line and the glass box; grow the Midtown audit
-
-### 2026-11-30 16:35:05 UTC — claude-code
-
-<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Street view camera at 1.7 m instead of 0.7 m when opened at an exact spot (PR #368)"],"decisions":["no new decisions"],"evidence":["e2e eye-height test fails at 0.70 m on main and passes with the fix"],"next_action":"Fix the West 44th Street walls, the Times Square ink line and the glass box; grow the Midtown audit","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T16:35:05Z"} -->
-<!-- continuity:checkpoint-operation {"payload_sha256":"b1cd0c1e8995f5c29841719097812d50ac1b8d8500b69d3ceac5b7e8a6bd8ede","request_id":"55f5060b1d1c446ca2839121d4c2406d","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
-
-Completed:
-- Street view camera at 1.7 m instead of 0.7 m when opened at an exact spot (PR #368)
-
-Evidence:
-- e2e eye-height test fails at 0.70 m on main and passes with the fix
-
-Decisions:
-- no new decisions
-
-Changed:
-- none
-
-Blocked/uncertain:
-- none
-
-Next:
-- Fix the West 44th Street walls, the Times Square ink line and the glass box; grow the Midtown audit
+- Drop CEL_AREAS so it draws everywhere, keeping ?flags=-celCity
 
 ### 2026-11-30 13:09:06 UTC — claude-code
 
@@ -304,16 +258,16 @@ Blocked/uncertain:
 Next:
 - Fix the missing walls on West 44th Street, then delete the textured-city code the cartoon city replaced
 
-### 2026-11-30 19:22:01 UTC — claude-code
+### 2026-11-30 18:55:35 UTC — claude-code
 
-<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Today's buildings stay until the cartoon city has drawn at a spot (no empty grey street on a first visit); shop taps pinned with the signboards off (PR #360)"],"decisions":["no new decisions"],"evidence":["e2e/cel-first-open.spec.ts fails without the fix and passes with it; street-shops spec 5 passed in Brave"],"next_action":"After #360 merges, rebase #369 then #370 onto main; then Moore Homestead from NYC Parks Properties","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T19:22:01Z"} -->
-<!-- continuity:checkpoint-operation {"payload_sha256":"1e2d0c7dab59dac8ec420fe2b1e38e039c9fa54fa9187e4f107836adf29cce0f","request_id":"c13d606f89624121a5fe503e0dea6825","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Street view never opens inside a building and walls are never left out where nothing stands against them (PR #369)"],"decisions":["no new decisions"],"evidence":["West 44th Street and Times Square audit tiles clean; outward-wall and no-hole tests on real footprints pass"],"next_action":"Delete the textured-city street-view code; then the first-open grey world, the 217 degree close walls, and polish","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T18:55:35Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"39f1b8d15dea2752f44039b3b302cf01f4fec4053b200d43e622195fc99a2d92","request_id":"c0b6a29941c340fc9472ef122778fa22","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
 
 Completed:
-- Today's buildings stay until the cartoon city has drawn at a spot (no empty grey street on a first visit); shop taps pinned with the signboards off (PR #360)
+- Street view never opens inside a building and walls are never left out where nothing stands against them (PR #369)
 
 Evidence:
-- e2e/cel-first-open.spec.ts fails without the fix and passes with it; street-shops spec 5 passed in Brave
+- West 44th Street and Times Square audit tiles clean; outward-wall and no-hole tests on real footprints pass
 
 Decisions:
 - no new decisions
@@ -325,30 +279,7 @@ Blocked/uncertain:
 - none
 
 Next:
-- After #360 merges, rebase #369 then #370 onto main; then Moore Homestead from NYC Parks Properties
-
-### 2026-11-30 21:05:46 UTC — claude-code
-
-<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["#360 rebased onto main after #371; the cartoon city hides the basemap footprints one way (CEL_REPLACES), #371's second list dropped"],"decisions":["no new decisions"],"evidence":["Cartoon-city code identical to the tested #360; 430 map unit tests pass; typecheck and lint pass"],"next_action":"After #360 merges, rebase #369 then #370 onto main","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T21:05:46Z"} -->
-<!-- continuity:checkpoint-operation {"payload_sha256":"99558be011c615182f19282096bf1dc617da6e36082bf55a166ede0020de4046","request_id":"4876d4ee728c4721871df229c1aeb54c","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
-
-Completed:
-- #360 rebased onto main after #371; the cartoon city hides the basemap footprints one way (CEL_REPLACES), #371's second list dropped
-
-Evidence:
-- Cartoon-city code identical to the tested #360; 430 map unit tests pass; typecheck and lint pass
-
-Decisions:
-- no new decisions
-
-Changed:
-- none
-
-Blocked/uncertain:
-- none
-
-Next:
-- After #360 merges, rebase #369 then #370 onto main
+- Delete the textured-city street-view code; then the first-open grey world, the 217 degree close walls, and polish
 
 ## Handoff
 
