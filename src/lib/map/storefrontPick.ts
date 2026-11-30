@@ -12,6 +12,8 @@
 export interface StorefrontSign {
   name: string; cat: string; brg: number; sw: number; fl: number; lng: number; lat: number;
   main?: number; dir?: string; kind?: string; w?: number;
+  /** The shop's own frontage along its wall, metres, once placed on the wall as drawn (`frontages`). */
+  fw?: number;
 }
 
 export const PLATE_H = 0.8;
@@ -36,9 +38,9 @@ const plateWidth = (s: { sw: number }) => Math.max(0.8, s.sw);
 /** Height of the plate's centre: its floor, never sunk into the pavement. */
 const plateZ = (s: { fl: number; main?: number }) => Math.max(BASE_M + s.fl * FLOOR_M, (s.main ? MAIN_PLATE_H : PLATE_H) / 2 + 0.3);
 /** Width of the painted shop front under a ground-floor sign: never wider than its own wall. */
-export const facadeWidth = (s: { sw: number; w?: number }) => Math.min(Math.max(s.sw + 1.2, 2.4), s.w ?? 8, 8);
+export const facadeWidth = (s: { sw: number; w?: number; fw?: number }) => s.fw ?? Math.min(Math.max(s.sw + 1.2, 2.4), s.w ?? 8, 8);
 /** A ground-floor shop's sign runs across its whole front, over the door; others keep their plate. */
-export const signWidth = (s: { sw: number; w?: number; fl: number; main?: number }) => (!s.fl && !s.main ? facadeWidth(s) : plateWidth(s));
+export const signWidth = (s: { sw: number; w?: number; fw?: number; fl: number; main?: number }) => (!s.fl && !s.main ? facadeWidth(s) : plateWidth(s));
 /** How far along the wall the Directory board sits from its main sign. */
 export const boardOffset = (s: { sw: number }) => plateWidth(s) / 2 + 0.9;
 
@@ -103,6 +105,39 @@ function inside(p: Pt, ring: readonly Pt[]): boolean {
   return hit;
 }
 
+/** Where on a drawn wall a front goes: its point and facing, the wall's length, and the edge itself. */
+export interface WallSpot {
+  x: number; y: number; brg: number; w: number;
+  /** Which outline and edge of `rings`, how far along it the shop's own point falls, its start and direction. */
+  ring: number; edge: number; t: number; a: Pt; u: Pt;
+}
+
+/** Smallest and largest front, and the gap left between neighbouring fronts (metres). */
+export const FRONT_MIN_M = 2.4, FRONT_MAX_M = 9, FRONT_GAP_M = 0.3;
+
+/**
+ * Each shop's frontage on one wall: the wall is shared between the shops on it, each taking the
+ * stretch from halfway to its neighbour on one side to halfway to the one on the other (or the wall's
+ * end). Joju had a 3 m front drawn on whatever edge the tiles gave it; its share of the real wall is
+ * what a rider sees (owner, 2026-11-30). `t` is how far along the wall each shop's point falls, `len`
+ * the wall's length. Returns each shop's front width and its middle along the wall, in input order. Pure.
+ */
+export function frontages(ts: readonly number[], len: number): Array<{ width: number; mid: number }> {
+  const order = ts.map((t, i) => ({ t: Math.max(0, Math.min(len, t)), i })).sort((p, q) => p.t - q.t);
+  const out = new Array<{ width: number; mid: number }>(ts.length);
+  order.forEach(({ t, i }, k) => {
+    const lo = k ? (order[k - 1].t + t) / 2 : 0;
+    const hi = k < order.length - 1 ? (t + order[k + 1].t) / 2 : len;
+    const room = hi - lo - (k ? FRONT_GAP_M / 2 : 0) - (k < order.length - 1 ? FRONT_GAP_M / 2 : 0);
+    const width = Math.max(Math.min(room, FRONT_MAX_M), Math.min(FRONT_MIN_M, len));
+    // A front narrower than its stretch stays by the shop's own point, inside the stretch.
+    const half = width / 2;
+    const mid = Math.max(lo + half, Math.min(hi - half, t));
+    out[i] = { width: Math.round(width * 10) / 10, mid: Math.max(half, Math.min(len - half, mid)) };
+  });
+  return out;
+}
+
 /**
  * The drawn building wall a shop front belongs on, in local metres. The city tiles snap each shop to
  * a precise footprint, but the walls are drawn from footprints simplified for the tiles, so a front
@@ -118,8 +153,8 @@ function inside(p: Pt, ring: readonly Pt[]): boolean {
 export function wallFor(
   p: Pt, rings: ReadonlyArray<readonly Pt[]>, need: number,
   cut: (a: Pt, b: Pt) => boolean = () => false, maxD = 8, facing?: number,
-): { x: number; y: number; brg: number; w: number } | null {
-  let best: { x: number; y: number; brg: number; w: number } | null = null, bestD = maxD;
+): WallSpot | null {
+  let best: WallSpot | null = null, bestD = maxD;
   for (const ring of rings) {
     for (let i = 1; i < ring.length; i++) {
       const a = ring[i - 1], b = ring[i];
@@ -138,7 +173,7 @@ export function wallFor(
       const half = Math.min(need, len) / 2;
       const tc = Math.max(half, Math.min(len - half, t));
       bestD = d;
-      best = { x: a[0] + ux * tc, y: a[1] + uy * tc, brg, w: Math.round(len * 10) / 10 };
+      best = { x: a[0] + ux * tc, y: a[1] + uy * tc, brg, w: Math.round(len * 10) / 10, ring: rings.indexOf(ring), edge: i, t, a: [a[0], a[1]], u: [ux, uy] };
     }
   }
   return best;

@@ -127,7 +127,7 @@ describe("street-level road widths", () => {
     expect(metres("road_minor_casing", { class: "minor", oneway: 0 })).toBeCloseTo(17, 5);
     expect(metres("road_motorway", { class: "motorway", oneway: 1 })).toBeCloseTo(12, 5);
     expect(metres("road_link", { class: "motorway", ramp: 1, oneway: 1 })).toBeCloseTo(6, 5);
-    expect(metres("road_path_pedestrian", { class: "path" })).toBeCloseTo(3, 5);
+    expect(metres("road_path_pedestrian", { class: "path" })).toBeCloseTo(0.8, 5); // a slim footway line, not a band
   });
 
   it("shows the sidewalk casings the pale overhead look hides, and hides them again on leaving", () => {

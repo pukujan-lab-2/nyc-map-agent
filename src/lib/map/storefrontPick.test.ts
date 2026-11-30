@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BASE_M, FACADE_H, facadeWidth, pickSign, PLATE_H, signWidth, wallFor, type StorefrontSign, type PickRay } from "./storefrontPick";
+import { BASE_M, FACADE_H, facadeWidth, FRONT_MAX_M, frontages, pickSign, PLATE_H, signWidth, wallFor, type StorefrontSign, type PickRay } from "./storefrontPick";
 
 const LAT = 40.7105, LNG = -74.0092, ky = 111_320, kx = 111_320 * Math.cos((LAT * Math.PI) / 180);
 /** A sign `east` metres along a wall 20 m north of the camera, facing south at it. */
@@ -110,5 +110,19 @@ describe("shop fronts on their own wall (owner, Broadway in Elmhurst, 2026-11-29
     // Facing south, a west wall 0.5 m away is not its wall.
     expect(wallFor([0.5, 6], [block], 3, () => false, 2, 180)).toBeNull();
     expect(wallFor([8, -3], [block], 3, () => false, 2, 180)).toBeNull(); // too far to be the same wall
+  });
+
+  it("gives each shop its own share of the wall as its front (owner, Joju on Broadway, 2026-11-30)", () => {
+    // Alone on a 6 m wall: the whole wall.
+    expect(frontages([2], 6)).toEqual([{ width: 6, mid: 3 }]);
+    // Alone on a long wall: a big shop front, by its own point.
+    expect(frontages([5], 20)).toEqual([{ width: FRONT_MAX_M, mid: 5 }]);
+    // Three shops in a row share 18 m half way between each other, with a gap between fronts.
+    const row = frontages([14, 2, 8], 18);
+    expect(row.map((f) => f.width)).toEqual([6.9, 4.9, 5.7]);
+    const sorted = [row[1], row[2], row[0]];
+    for (let i = 1; i < sorted.length; i++) expect(sorted[i - 1].mid + sorted[i - 1].width / 2).toBeLessThanOrEqual(sorted[i].mid - sorted[i].width / 2 + 1e-9);
+    // A wall shorter than the smallest front gets a front its own size, never past its ends.
+    expect(frontages([1], 1.9)).toEqual([{ width: 1.9, mid: 0.95 }]);
   });
 });

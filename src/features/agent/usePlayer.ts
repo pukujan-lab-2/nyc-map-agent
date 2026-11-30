@@ -83,6 +83,8 @@ function camNow(map: MapLibreMap): Cam {
 
 /** An eye 1.7 m up reaches z22–23 on a tall screen; street view allows 24 (WALK_MAX_ZOOM). */
 const EYE_MAX_ZOOM = 24;
+/** Where the camera lands when a preview stops at eye level: the street map around the rider, like leaving street view. */
+const EYE_EXIT_ZOOM = 16.5;
 
 /** Below this depth the station is drawn at eye level over the map, as in street view. */
 const INSIDE_M = -1.2;
@@ -298,12 +300,18 @@ export function usePlayer(onCallout?: (text: string) => void) {
       });
   }, [hideInside, translate]);
 
-  const leaveEye = useCallback((map: MapLibreMap) => {
+  /**
+   * Out of the rider's eyes. `toMap` also brings the camera down to the flat map: stopping a preview
+   * mid-walk only gave back the zoom limit, so the camera stayed at eye level, clamped to zoom 22 and
+   * looking at the horizon, a nearly black screen at night with a few tiles drawn (owner, 2026-11-30).
+   */
+  const leaveEye = useCallback((map: MapLibreMap, toMap = false) => {
     if (!eye.current) return;
     map.setMaxZoom(eye.current.maxZoom);
     setPreviewEye(false);
     eye.current = null;
-  }, []);
+    if (toMap) map.easeTo({ pitch: 0, zoom: Math.min(map.getZoom(), EYE_EXIT_ZOOM), duration: reduced ? 0 : 700 });
+  }, [reduced]);
   /** Show a station's insides and a see-through ground while the rider is on its stairs; null puts them back. */
   const showStairs = useCallback((station: string | null) => {
     if (stairs.current?.station === station) return;
@@ -353,7 +361,7 @@ export function usePlayer(onCallout?: (text: string) => void) {
     busShown.current = false;
     publishFollowPos(null);
     setPreviewMini(null);
-    leaveEye(map);
+    leaveEye(map, true);
     showStairs(null);
     hideInside();
   }, [leaveEye, showStairs, hideInside]);

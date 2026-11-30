@@ -1422,9 +1422,16 @@ export function MapView({
         duration,
       });
     }
+    // If something else moved the camera mid-way, the ease stopped short and left the map tilted at
+    // street zoom: nearly black at night with a few tiles drawn (owner, 2026-11-30). Finish it then.
+    const settle = () => {
+      if (asked?.view === "3d" || asked?.frame) return;
+      if (map.getPitch() > 30 || map.getZoom() > WALK_EXIT_ZOOM + 1) map.jumpTo({ pitch: 0, zoom: Math.min(map.getZoom(), WALK_EXIT_ZOOM) });
+    };
     if (leaving.current) {
       map.once("moveend", () => {
         leaving.current = false;
+        settle();
         setTilted(map.getPitch() > TILT_EPSILON);
       });
     } else setTilted(map.getPitch() > TILT_EPSILON);

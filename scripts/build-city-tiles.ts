@@ -449,10 +449,14 @@ async function main() {
   // Streamed: the citywide feature list is larger than one JS string can hold.
   writeLines(seq, lines);
   const out = OUT;
+  // --buffer=0: MapLibre does not clip extruded buildings to their tile, so with tippecanoe's default
+  // 5 px buffer (80 of 4096 units, about 9 m at z16) every building within 9 m of a tile edge was drawn
+  // twice, once by each tile. The two copies' walls lie in one plane with their windows laid out from
+  // different starting points, and they flickered against each other as you walked (#335).
   execFileSync("tippecanoe", [
     "-o", out, "--force", "-Z14", "-z16", "--read-parallel", "-P",
     "--no-tile-size-limit", "--no-feature-limit", "--detect-shared-borders",
-    "--simplification=2", seq,
+    "--simplification=2", "--buffer=0", seq,
   ], { stdio: "inherit" });
   console.log(JSON.stringify({ counts, bytes: statSync(out).size, ms: Date.now() - t0 }));
 }

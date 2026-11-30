@@ -2,7 +2,7 @@
 import * as THREE from "three";
 import { atlasCell, facadeCategory } from "../storefrontCategory";
 import { cameraRay } from "../eyePick";
-import { BASE_M, BOARD, boardOffset, FACADE_GAP_M, FACADE_H, facadeWidth, FLOOR_M, MAIN_PLATE_H, MIN_FRONT_M, pickSign, PLATE_H, signWidth, type StorefrontSign, WALL_GAP_M, wallFor } from "../storefrontPick";
+import { BASE_M, BOARD, boardOffset, FACADE_GAP_M, FACADE_H, facadeWidth, FLOOR_M, frontages, MAIN_PLATE_H, MIN_FRONT_M, pickSign, PLATE_H, signWidth, type StorefrontSign, WALL_GAP_M, wallFor } from "../storefrontPick";
 import type { CustomLayerInterface } from "maplibre-gl";
 import { MercatorCoordinate, type MapLibreMap, REBUILD_M, movedM, sharedRenderer } from "./core";
 
@@ -56,13 +56,13 @@ function signsNear(map: MapLibreMap, lng: number, lat: number, radius: number): 
       add(f.properties as Omit<StorefrontSign, "lng" | "lat">, f.geometry.coordinates[0], f.geometry.coordinates[1]);
     }
   }
-  const walls = new WallFinder(map);
-  return [...seen.values()].map((s) => walls.place(s)).sort((a, b) => a.d - b.d);
+  return new WallFinder(map).placeAll([...seen.values()]).sort((a, b) => a.d - b.d);
 }
 
 // ---- Shop fronts set into the walls as drawn ----
 
-type Wall = { lng: number; lat: number; brg: number; w: number };
+/** A shop's place on a drawn wall: facing, the wall's length, its start (lng, lat) and direction, and where the shop's point falls along it. */
+type Wall = { brg: number; w: number; key: string; a: [number, number]; u: [number, number]; t: number };
 /** Placed shops by name and point; a miss is retried a few seconds later, once more buildings load. */
 const placed = new Map<string, Wall | number>();
 const RETRY_MS = 5000;
@@ -71,36 +71,53 @@ const edgeKey = (a: [number, number], b: [number, number]) => `${a[0]},${a[1]}|$
 /**
  * Puts each ground-floor shop front on the building wall MapLibre draws (storefrontPick `wallFor`):
  * the same wall within 2 m, or, for a shop the tiles left on a sliver of wall, the nearest real one.
+ * The shops on one wall then share it (`frontages`), so each front is as wide as its own frontage.
  * The buildings are read once per call, and only when a shop has not been placed yet.
  */
 class WallFinder {
-  private rings: { lng: number; lat: number; list: Array<Array<[number, number]>>; raw: number[][][] } | null = null;
+  private raw: number[][][] | null = null;
   constructor(private map: MapLibreMap) {}
 
-  place<T extends StorefrontSign>(s: T): T {
-    if (s.fl || s.main) return s;
+  placeAll<T extends StorefrontSign>(signs: T[]): T[] {
+    const walls = signs.map((s) => this.wall(s));
+    const byWall = new Map<string, number[]>();
+    walls.forEach((w, i) => { if (w) byWall.set(w.key, [...(byWall.get(w.key) ?? []), i]); });
+    const out = [...signs];
+    for (const idx of byWall.values()) {
+      const w0 = walls[idx[0]]!;
+      const share = frontages(idx.map((i) => walls[i]!.t), w0.w);
+      idx.forEach((i, k) => {
+        const w = walls[i]!, { width, mid } = share[k];
+        const kx = 111_320 * Math.cos((w.a[1] * Math.PI) / 180);
+        out[i] = { ...signs[i], brg: w.brg, w: w.w, fw: width, lng: w.a[0] + (w.u[0] * mid) / kx, lat: w.a[1] + (w.u[1] * mid) / 111_320 };
+      });
+    }
+    return out;
+  }
+
+  private wall(s: StorefrontSign): Wall | null {
+    if (s.fl || s.main) return null;
     const key = `${s.name}@${s.lng.toFixed(7)},${s.lat.toFixed(7)}`;
     let hit = placed.get(key);
     if (hit === undefined || (typeof hit === "number" && performance.now() - hit > RETRY_MS)) {
       hit = this.find(s) ?? performance.now();
       placed.set(key, hit);
     }
-    return typeof hit === "number" ? s : { ...s, ...hit };
+    return typeof hit === "number" ? null : hit;
   }
 
   private find(s: StorefrontSign): Wall | null {
     if (!this.map.getSource("city3d")) return null;
     const kx = 111_320 * Math.cos((s.lat * Math.PI) / 180);
     const local = ([x, y]: number[]): [number, number] => [(x - s.lng) * kx, (y - s.lat) * 111_320];
-    if (!this.rings) {
-      const raw: number[][][] = [];
+    if (!this.raw) {
+      this.raw = [];
       for (const f of this.map.querySourceFeatures("city3d", { sourceLayer: "buildings" })) {
         const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.type === "MultiPolygon" ? f.geometry.coordinates : [];
-        for (const poly of polys) raw.push(poly[0]);
+        for (const poly of polys) this.raw.push(poly[0]);
       }
-      this.rings = { lng: s.lng, lat: s.lat, list: [], raw };
     }
-    const near = this.rings.raw.filter((r) => r.some(([x, y]) => Math.abs((x - s.lng) * kx) < 40 && Math.abs((y - s.lat) * 111_320) < 40));
+    const near = this.raw.filter((r) => r.some(([x, y]) => Math.abs((x - s.lng) * kx) < 40 && Math.abs((y - s.lat) * 111_320) < 40));
     if (!near.length) return null;
     const rings = near.map((r) => r.map(local));
     // A tile clips footprints along its own north-south and east-west edges: those are not walls.
@@ -113,7 +130,11 @@ class WallFinder {
     const cut = (a: [number, number], b: [number, number]) => clipped.has(edgeKey(a, b));
     const need = facadeWidth(s);
     const w = (s.w ?? 8) < MIN_FRONT_M ? wallFor([0, 0], rings, need, cut, 8) : wallFor([0, 0], rings, need, cut, 2, s.brg);
-    return w && { lng: s.lng + w.x / kx, lat: s.lat + w.y / 111_320, brg: w.brg, w: w.w };
+    if (!w) return null;
+    // The same wall reached from another shop's point is the same pair of map coordinates.
+    const ra = near[w.ring][w.edge - 1], rb = near[w.ring][w.edge];
+    const key = `${ra[0].toFixed(7)},${ra[1].toFixed(7)}|${rb[0].toFixed(7)},${rb[1].toFixed(7)}`;
+    return { brg: w.brg, w: w.w, key, a: [s.lng + w.a[0] / kx, s.lat + w.a[1] / 111_320], u: w.u, t: w.t };
   }
 }
 
@@ -181,9 +202,10 @@ export function createStorefrontLayer(): CustomLayerInterface {
   const g = canvas.getContext("2d")!;
   const atlas = new THREE.CanvasTexture(canvas);
   atlas.colorSpace = THREE.SRGBColorSpace;
-  // One upload per changed sign set; no mipmap chain to rebuild.
-  atlas.generateMipmaps = false;
-  atlas.minFilter = THREE.LinearFilter;
+  // Mipmapped and anisotropic: without them a sign down the block shimmered as you walked, its letters
+  // sampled a few texels apart. The chain is rebuilt only when the set of signs changes.
+  atlas.generateMipmaps = true;
+  atlas.minFilter = THREE.LinearMipmapLinearFilter;
   const uv = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 2), 2);
   const geometry = new THREE.PlaneGeometry(1, 1);
   geometry.setAttribute("slot", uv);
@@ -313,6 +335,9 @@ export function createStorefrontLayer(): CustomLayerInterface {
     onAdd(m, gl) {
       map = m;
       renderer = sharedRenderer(m, gl);
+      const aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+      atlas.anisotropy = aniso;
+      facadeTex.anisotropy = aniso;
       map.on("moveend", onMove);
       map.on("idle", refresh);
       map.on("sourcedata", onData);
