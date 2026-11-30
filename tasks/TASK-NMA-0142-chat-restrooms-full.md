@@ -77,6 +77,29 @@ Blocked/uncertain:
 Next:
 - Merge, then ask the chat at Times Square
 
+### 2026-11-30 12:41:56 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":["checkpoints/CURRENT.md"],"completed":["Merged the latest main into feat/chat-restrooms"],"decisions":["no new decisions"],"evidence":["Only checkpoints/CURRENT.md conflicted; both sides' entries kept"],"evidence_class":"observed","next_action":"Merge, then ask the chat at Times Square","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0142","timestamp":"2026-11-30T12:41:56Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"70e0d22a4d9e7efb27eb26bcb91d3d106aeabe07f18da76d88d8e5752e6f6ccb","request_id":"53c7a1a31d654d07a3bafdf73a15a167","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0142"} -->
+
+Completed:
+- Merged the latest main into feat/chat-restrooms
+
+Evidence:
+- Only checkpoints/CURRENT.md conflicted; both sides' entries kept
+
+Decisions:
+- no new decisions
+
+Changed:
+- checkpoints/CURRENT.md
+
+Blocked/uncertain:
+- none
+
+Next:
+- Merge, then ask the chat at Times Square
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
