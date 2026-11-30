@@ -235,6 +235,29 @@ Blocked/uncertain:
 Next:
 - Fix the West 44th Street walls, the Times Square ink line and the glass box; grow the Midtown audit
 
+### 2026-11-30 13:09:06 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Ground holds its shape (one plan per area), overlapping footprints cut, today's layers off inside the cartoon city, walker kept out of buildings, corner audit sheets"],"decisions":["no new decisions"],"evidence":["Walk strips at Joju and Knickerbocker: sidewalk in every frame once the cartoon city arrives; overlap test on real footprints passes; 2,797 unit tests pass"],"next_action":"Poles, signs and hydrants on the cartoon kerb, traffic lights, park and playground content, then the audit again with Midtown before #360","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T13:09:06Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"fd84a09f2973f71e1ecb04a5f06a4f7967604d459d0f10c81a115d32ca478215","request_id":"155a8a1e97e846ada6ddc856d1817475","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- Ground holds its shape (one plan per area), overlapping footprints cut, today's layers off inside the cartoon city, walker kept out of buildings, corner audit sheets
+
+Evidence:
+- Walk strips at Joju and Knickerbocker: sidewalk in every frame once the cartoon city arrives; overlap test on real footprints passes; 2,797 unit tests pass
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Poles, signs and hydrants on the cartoon kerb, traffic lights, park and playground content, then the audit again with Midtown before #360
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
