@@ -34,6 +34,10 @@ const MIN_ZOOM = 16;
 const REBUILD_M = 30;
 /** The textured city's layers the cartoon city stands in for near the pilot block. */
 const OLD_EXTRUSIONS = ["city3d-walls", "city3d-roofs", "city3d-storefront", "city3d-props"] as const;
+/** The basemap's flat building footprints. */
+const BASEMAP_BUILDINGS = "building";
+/** Layers the cartoon city hides by visibility while it shows. */
+const HIDDEN_WHILE_CEL = [STOREFRONT_LAYER, BASEMAP_BUILDINGS];
 
 type CelTier = "full" | "lite" | "low";
 const TIERS: CelTier[] = ["full", "lite", "low"];
@@ -321,7 +325,8 @@ export function createCelCityLayer(): CustomLayerInterface {
   const sentTiles = new Set<string>();
   let shadowsDirty = true;
   let lastCheck = 0;
-  let saved: { signs?: string } = {};
+  /** Layers hidden while the cartoon city shows, with the visibility each had, to put back after. */
+  const saved: Record<string, string> = {};
   const governor = frameGovernor();
   const sunDir = new THREE.Vector3(0, 0, 1), eye = new THREE.Vector3();
   let sunAt = -Infinity, sunMoved = true, day = true, pinned = false;
@@ -342,14 +347,17 @@ export function createCelCityLayer(): CustomLayerInterface {
   const hideOld = (on: boolean) => {
     hideRoadNames(on);
     for (const id of OLD_EXTRUSIONS) if (map.getLayer(id)) map.setPaintProperty(id, "fill-extrusion-opacity", on ? 0 : 1);
-    if (map.getLayer(STOREFRONT_LAYER)) {
+    // The textured city's signs, and the basemap's flat building footprints: drawn after the cartoon city, they
+    // painted a pale, streaky band where its walls meet the sidewalk (owner, Elmhurst Av, 2026-11-30).
+    for (const id of HIDDEN_WHILE_CEL) {
+      if (!map.getLayer(id)) continue;
       if (on) {
-        const v = map.getLayoutProperty(STOREFRONT_LAYER, "visibility") as string | undefined;
-        if (v !== "none") saved.signs = v ?? "visible";
-        map.setLayoutProperty(STOREFRONT_LAYER, "visibility", "none");
-      } else if (saved.signs) {
-        map.setLayoutProperty(STOREFRONT_LAYER, "visibility", saved.signs as "visible");
-        saved = {};
+        const v = map.getLayoutProperty(id, "visibility") as string | undefined;
+        if (v !== "none" && saved[id] === undefined) saved[id] = v ?? "visible";
+        map.setLayoutProperty(id, "visibility", "none");
+      } else if (saved[id] !== undefined) {
+        map.setLayoutProperty(id, "visibility", saved[id] as "visible");
+        delete saved[id];
       }
     }
   };
