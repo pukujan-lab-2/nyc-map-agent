@@ -4,7 +4,7 @@ import { businessKind } from "@/lib/map/restroomIcons";
 import { loadRestrooms, metresBetween } from "./layers";
 import { stateAt, type OpenState } from "@/lib/openHours";
 import { floorProp } from "@/lib/restroomFloor";
-import { estimateMinutes, type RestroomOption } from "./pick";
+import { estimateMinutes, rankMinutes, type RestroomOption } from "./pick";
 
 /**
  * Every restroom near the rider as pick options: the public list
@@ -87,7 +87,11 @@ function toOption(f: GeoJSON.Feature, business: boolean, here: LngLat, now: Date
   };
 }
 
-/** The nearest restrooms of both kinds within {@link NEAR_M}, straight-line nearest first. */
+/**
+ * The best {@link SHOWN} restrooms of both kinds within {@link NEAR_M}, by {@link rankMinutes} on the straight line:
+ * near Times Square the twenty nearest are mostly guesses from the shared scrape, which would crowd out a free
+ * public restroom a few minutes away (owner, 2026-11-30).
+ */
 export function nearbyOptions(publicList: GeoJSON.Feature[], businessList: GeoJSON.Feature[], here: LngLat, now: Date): RestroomOption[] {
   const scored: Array<[number, RestroomOption]> = [];
   for (const [list, business] of [[publicList, false], [businessList, true]] as const) {
@@ -97,7 +101,7 @@ export function nearbyOptions(publicList: GeoJSON.Feature[], businessList: GeoJS
       const m = metresBetween([here.lon, here.lat], at);
       if (m > NEAR_M) continue;
       const o = toOption(f, business, here, now);
-      if (o) scored.push([m, o]);
+      if (o) scored.push([rankMinutes(o) + m / 1_000_000, o]);
     }
   }
   return scored.sort((x, y) => x[0] - y[0]).slice(0, SHOWN).map(([, o]) => o);
