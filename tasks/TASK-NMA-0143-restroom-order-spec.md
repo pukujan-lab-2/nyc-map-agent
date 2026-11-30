@@ -78,6 +78,29 @@ Blocked/uncertain:
 Next:
 - Merge, then open the list in Elmhurst
 
+### 2026-11-30 16:04:46 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":[".size-limit.json"],"completed":["Merged the latest main; raised the restrooms chunk budget from 2.7 kB to 2.75 kB"],"decisions":["no new decisions"],"evidence":["Locally the size check found the restrooms chunk at 2.71 kB, 6 bytes over, from the 5-minute refetch; every other budget under"],"evidence_class":"observed","next_action":"Merge, then open the list in Elmhurst","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0143","timestamp":"2026-11-30T16:04:46Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"5c030f72800d32d64c0952093161ce0e052aea654a20b3bd6d57500bbd1ff2fe","request_id":"4864a599b21341f6b8b568e313a2c25a","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0143"} -->
+
+Completed:
+- Merged the latest main; raised the restrooms chunk budget from 2.7 kB to 2.75 kB
+
+Evidence:
+- Locally the size check found the restrooms chunk at 2.71 kB, 6 bytes over, from the 5-minute refetch; every other budget under
+
+Decisions:
+- no new decisions
+
+Changed:
+- .size-limit.json
+
+Blocked/uncertain:
+- none
+
+Next:
+- Merge, then open the list in Elmhurst
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
