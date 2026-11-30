@@ -334,8 +334,8 @@ export function celBeforeId(map: MapLibreMap): string | undefined {
   return last >= 0 ? order[last + 1] : order.find((id) => id.startsWith("building"));
 }
 
-/** Which tiles around the block are loaded, as a string: a change means more buildings or streets to draw. */
-function tileSignature(map: MapLibreMap): string {
+/** The tiles around the block in view now. MapLibre lets go of tiles behind the camera, so this changes as you turn. */
+function tilesInView(map: MapLibreMap): string[] {
   const managers = (map as unknown as { style?: { tileManagers?: Record<string, { getVisibleCoordinates?: () => Array<{ canonical: { x: number; y: number; z: number } }> }> } }).style?.tileManagers;
   const keys: string[] = [];
   for (const src of ["city3d", "openmaptiles"]) {
@@ -348,7 +348,7 @@ function tileSignature(map: MapLibreMap): string {
       if (Math.hypot(dx, dy) < CEL_ZONE_M + 300) keys.push(`${src}/${t.z}/${t.x}/${t.y}`);
     }
   }
-  return [...new Set(keys)].sort().join(",");
+  return keys;
 }
 
 // ---- The layer ----
@@ -400,7 +400,12 @@ export function createCelCityLayer(): CustomLayerInterface {
   let detailAt: Pt | null = null;
   let building = false;
   let dirtyTiles = false;
-  let builtTiles = "";
+  let replan = false, newTileAt = 0, plannedAt = 0;
+  let replanTimer: ReturnType<typeof setTimeout> | undefined;
+  // Everything read so far, kept across rebuilds: a tile that slipped out of view still has its
+  // buildings drawn, and only a tile never seen before is worth planning the city again.
+  const seenTiles = new Set<string>();
+  const kept = { buildings: new Map<string, CelBuildingIn>(), roads: new Map<string, CelRoadIn>(), trees: new Map<string, CelTreeIn>() };
   let shadowsDirty = true;
   let lastCheck = 0;
   let saved: { signs?: string } = {};
@@ -446,19 +451,28 @@ export function createCelCityLayer(): CustomLayerInterface {
     }
   };
 
+  const near = (p: number[]) => Math.hypot(...celLocal(p[0], p[1])) < CEL_ZONE_M + 400;
   const read = () => {
-    const buildings: CelBuildingIn[] = [];
     for (const f of map.querySourceFeatures("city3d", { sourceLayer: "buildings" })) {
       const p = f.properties as { h?: number; base?: number; facade?: string; store?: number };
       const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.type === "MultiPolygon" ? f.geometry.coordinates : [];
-      for (const poly of polys) buildings.push({ ring: poly[0] as Pt[], h: Number(p.h ?? 0), base: Number(p.base ?? 0), facade: p.facade, store: p.store });
+      for (const poly of polys) {
+        const ring = poly[0] as Pt[];
+        if (!ring.length || !near(ring[0])) continue;
+        const key = `${ring.length}|${ring[0][0].toFixed(7)},${ring[0][1].toFixed(7)}|${ring[1]?.[0].toFixed(7)}|${p.h}|${p.base ?? 0}`;
+        if (!kept.buildings.has(key)) kept.buildings.set(key, { ring, h: Number(p.h ?? 0), base: Number(p.base ?? 0), facade: p.facade, store: p.store });
+      }
     }
-    const roads: CelRoadIn[] = [];
     if (map.getSource("openmaptiles")) {
       for (const f of map.querySourceFeatures("openmaptiles", { sourceLayer: "transportation" })) {
         const p = f.properties as { class?: string; oneway?: number; ramp?: number; brunnel?: string };
         const lines = f.geometry.type === "LineString" ? [f.geometry.coordinates] : f.geometry.type === "MultiLineString" ? f.geometry.coordinates : [];
-        for (const line of lines) roads.push({ line: line as Pt[], cls: p.class ?? "", oneway: Number(p.oneway ?? 0), ramp: Number(p.ramp ?? 0), brunnel: p.brunnel });
+        for (const line of lines as Pt[][]) {
+          if (!line.some(near)) continue;
+          const a = line[0], b = line[line.length - 1];
+          const key = `${p.class}|${line.length}|${a[0].toFixed(7)},${a[1].toFixed(7)}|${b[0].toFixed(7)},${b[1].toFixed(7)}`;
+          if (!kept.roads.has(key)) kept.roads.set(key, { line, cls: p.class ?? "", oneway: Number(p.oneway ?? 0), ramp: Number(p.ramp ?? 0), brunnel: p.brunnel });
+        }
       }
     }
     // Trees: the census trunk under each canopy; the tallest canopy around it sets the size.
@@ -472,11 +486,13 @@ export function createCelCityLayer(): CustomLayerInterface {
       if (p.kind === "trunk") trunks.push(c);
       else tops.push({ c, top: Number(p.height ?? 7) });
     }
-    const trees: CelTreeIn[] = trunks.map(([lng, lat]) => {
-      const near = tops.filter((t) => Math.abs(t.c[0] - lng) < 3e-5 && Math.abs(t.c[1] - lat) < 3e-5);
-      return { lng, lat, top: near.length ? Math.max(...near.map((t) => t.top)) : undefined };
-    });
-    return { buildings, roads, trees };
+    for (const [lng, lat] of trunks) {
+      const key = `${lng.toFixed(6)},${lat.toFixed(6)}`;
+      if (kept.trees.has(key)) continue;
+      const crowns = tops.filter((t) => Math.abs(t.c[0] - lng) < 3e-5 && Math.abs(t.c[1] - lat) < 3e-5);
+      kept.trees.set(key, { lng, lat, top: crowns.length ? Math.max(...crowns.map((t) => t.top)) : undefined });
+    }
+    return { buildings: [...kept.buildings.values()], roads: [...kept.roads.values()], trees: [...kept.trees.values()] };
   };
 
   /** One instanced draw per kit piece. */
@@ -520,7 +536,6 @@ export function createCelCityLayer(): CustomLayerInterface {
   /** The streets, every building's walls and roof, lamps, trees and their outlines: once per visit, again when tiles arrive. */
   const buildBase = (kit: Map<string, THREE.BufferGeometry>) => {
     const t0 = performance.now();
-    builtTiles = tileSignature(map);
     base = planBase(read());
     clear(baseGroup);
     dirtyTiles = false;
@@ -596,7 +611,10 @@ export function createCelCityLayer(): CustomLayerInterface {
     try {
       const kit = await loadCelKit();
       if (!stats.active) return;
-      if (!base || dirtyTiles) buildBase(kit);
+      if (!base || replan) {
+        buildBase(kit);
+        plannedAt = performance.now();
+      }
       buildDetail(kit, eyeLocal());
       if (!stats.ready) {
         stats.ready = true;
@@ -627,10 +645,24 @@ export function createCelCityLayer(): CustomLayerInterface {
     }
     if (!want) return;
     hideOld(true); // the textured city's own visibility sync may have run since
-    if (tileSignature(map) !== builtTiles) dirtyTiles = true;
+    for (const t of tilesInView(map)) {
+      if (seenTiles.has(t)) continue;
+      seenTiles.add(t);
+      dirtyTiles = true;
+      newTileAt = performance.now();
+    }
     const eye = eyeLocal();
     const moved = !detailAt || Math.hypot(eye[0] - detailAt[0], eye[1] - detailAt[1]) > REBUILD_M;
-    if ((moved || dirtyTiles || !base) && !building) void build().then(() => map.triggerRepaint());
+    // Tiles arrive in bursts: plan again once they have stopped coming for a moment, and not too often,
+    // because each plan is a long task on a slow phone. The first plan never waits.
+    const now = performance.now();
+    replan = dirtyTiles && (!base || (now - newTileAt > 1500 && now - plannedAt > 5000));
+    if ((moved || replan || !base) && !building) void build().then(() => map.triggerRepaint());
+    // A map at rest draws no frames, so come back for a waiting plan.
+    else if (dirtyTiles && !replanTimer) replanTimer = setTimeout(() => {
+      replanTimer = undefined;
+      check();
+    }, 1600);
   };
 
   return {
@@ -647,6 +679,7 @@ export function createCelCityLayer(): CustomLayerInterface {
       map.on("idle", check);
       if (import.meta.env.DEV || import.meta.env.VITE_E2E) {
         (window as unknown as { __celCity?: unknown }).__celCity = { stats, setTier, rebuild: () => { base = null; detailAt = null; check(); },
+          kept: () => ({ buildings: kept.buildings.size, roads: kept.roads.size, trees: kept.trees.size, tiles: seenTiles.size }),
           // A tier picked by hand (measurements, screenshots) stays: the governor stops judging.
           pinTier: (t: CelTier) => { pinned = true; setTier(t); } };
       }
@@ -655,6 +688,7 @@ export function createCelCityLayer(): CustomLayerInterface {
     onRemove() {
       map.off("moveend", check);
       map.off("idle", check);
+      clearTimeout(replanTimer);
       if (stats.active) hideOld(false);
       clear(baseGroup);
       clear(detailGroup);

@@ -176,7 +176,10 @@ async function measure(cel: boolean, tier = "auto"): Promise<Run> {
     await page.evaluate((v) => import("/src/lib/map/viewChange.ts" as string).then((m: { showView: (...a: unknown[]) => void }) => m.showView("street", { lon: v.lon, lat: v.lat }, v.heading, { exact: true })), WALK);
     await page.waitForTimeout(8000);
     const walk = await framesWhile(page, "walk", Math.round((WALK.metres / WALK.speed) * 1000));
-    const tierAtEnd = await page.evaluate(() => (window as unknown as { __celCity?: { stats: { tier: string } } }).__celCity?.stats.tier);
+    const tierAtEnd = await page.evaluate(() => {
+      const s = (window as unknown as { __celCity?: { stats: { tier: string; baseBuilds: number } } }).__celCity?.stats;
+      return s ? `${s.tier}, city planned ${s.baseBuilds}x` : undefined;
+    });
     return { look: cel ? `cartoon city (${tier === "auto" ? "tier by governor" : `${tier}, pinned`})` : "today's look", openFirstS: first.open, openRepeatS: openRepeat, dragFps: drag.fps, walkFps: walk.fps, walkWorstMs: walk.worst, idlePerS: idle, draws, tier: tierAtEnd };
   } finally {
     await browser.close();

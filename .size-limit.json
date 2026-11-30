@@ -130,12 +130,24 @@
     "limit": "140 kB"
   },
   {
-    "name": "all JS except the station walk, the live-call library and the phone app's Capacitor bridge",
+    "name": "feature: cartoon city at Joju (lazy, celCity flag, off by default; #341)",
+    "path": ".size-build/assets/celCity-*.js",
+    "limit": "12.5 kB"
+  },
+  {
+    "name": "lib: three.js meshopt decoder (lazy, reads the cartoon city's model kit)",
+    "path": ".size-build/assets/meshopt_decoder.module-*.js",
+    "limit": "7 kB"
+  },
+  {
+    "name": "all JS except the station walk, the live-call library, the phone app's Capacitor bridge and the cartoon city prototype",
     "path": [
       ".size-build/assets/*.js",
       "!.size-build/assets/StationWalkScene-*.js",
       "!.size-build/assets/livekit-client.esm-*.js",
-      "!.size-build/assets/capacitor-*.js"
+      "!.size-build/assets/capacitor-*.js",
+      "!.size-build/assets/celCity-*.js",
+      "!.size-build/assets/meshopt_decoder.module-*.js"
     ],
     "limit": "1363 kB"
   },
