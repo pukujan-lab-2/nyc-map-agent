@@ -903,6 +903,13 @@ for (const size of SIZES) {
       await open(page);
       await expect(page.locator(".maplibregl-ctrl-attrib")).toContainText("Project Subway NYC (projectsubwaynyc.com)", { timeout: 15_000 });
       await expectLayout(page);
+      // Opened, the credits are 11 px text, readable on a phone (#348), and still clear of every control.
+      // Phones start them folded behind the "i"; wider screens start them open.
+      const credits = page.locator(".maplibregl-ctrl-attrib.maplibregl-compact-show");
+      if (!(await credits.count())) await page.locator(".maplibregl-ctrl-attrib-button").click();
+      await expect(credits).toBeVisible();
+      await expect(credits).toHaveCSS("font-size", "11px");
+      await expectLayout(page);
     });
 
     // Find exit opens the where-am-I helper (#131): its guess, then a text chat through the chat bar.

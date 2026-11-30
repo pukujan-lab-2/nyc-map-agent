@@ -96,14 +96,15 @@
 .maplibregl-ctrl-attrib {
   background: rgba(9, 12, 20, 0.84) !important;
   color: #e2e8f0 !important;
-  font-size: 10px !important;
+  /* 11 px, the size most of the app's small labels use; 9 and 10 px were hard to read on a phone (#348). */
+  font-size: 11px !important;
   padding: 2px 6px !important;
 }
 
 .maplibregl-ctrl-attrib a {
   background: transparent !important;
   color: #f8fafc !important;
-  font-size: 10px !important;
+  font-size: 11px !important;
   text-decoration: underline;
   text-underline-offset: 2px;
   padding: 0 !important;
@@ -146,8 +147,7 @@
   }
   .maplibregl-ctrl-attrib,
   .maplibregl-ctrl-attrib a {
-    font-size: 9px !important;
-    line-height: 1.3 !important;
+    line-height: 1.35 !important;
   }
   .maplibregl-ctrl-attrib.maplibregl-compact-show {
     max-width: calc(100vw - 2 * var(--edge, 12px));
