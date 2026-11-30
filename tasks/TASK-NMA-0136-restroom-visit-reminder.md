@@ -77,6 +77,30 @@ Blocked/uncertain:
 Next:
 - Merge; after deploy, walk to a restroom on a phone and reopen the app ten minutes later
 
+### 2026-11-30 08:37:10 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":["server/features/restrooms/answers.ts","src/features/restrooms/data.ts"],"completed":["The answer summary keeps its old problem list and adds noRestroom, so the API change is not breaking"],"decisions":["no new decisions"],"evidence":["71 restroom unit tests pass, including two No restroom answers summarised as noRestroom with a warning"],"evidence_class":"observed","next_action":"Merge; after deploy, walk to a restroom on a phone and reopen the app ten minutes later","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T08:37:10Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"2754a552ea02bbda1648d732f917f2165d0749e2aa6298b55964a2a0013b3017","request_id":"dea9de1144a34f00a4b41815ce007a55","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- The answer summary keeps its old problem list and adds noRestroom, so the API change is not breaking
+
+Evidence:
+- 71 restroom unit tests pass, including two No restroom answers summarised as noRestroom with a warning
+
+Decisions:
+- no new decisions
+
+Changed:
+- server/features/restrooms/answers.ts
+- src/features/restrooms/data.ts
+
+Blocked/uncertain:
+- none
+
+Next:
+- Merge; after deploy, walk to a restroom on a phone and reopen the app ten minutes later
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
