@@ -51,6 +51,29 @@ Starting revision, material inputs/configuration, runtime, exact command or prom
 
 No checkpoints yet.
 
+### 2026-11-30 08:35:26 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["The block around Joju draws as a cel-shaded cartoon city behind the celCity flag, with before and after frames and measured tiers in docs/design/cel-city"],"decisions":["no new decisions"],"evidence":["Unit tests 2,770 passed; with the CPU slowed 4x the cartoon city keeps pace with today's look (25-29 fps dragging, 31-32 walking) and has 235-304 ms worst walking frames"],"next_action":"Owner reviews the block with ?flags=+celCity; then move city planning into a worker to remove the walking hitches","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T08:35:26Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"fde3a0c12e02d349e6badc1bfd280a406e267e469002231a6d5b11bbc82d4d96","request_id":"ca0f3bce8bb24687ad2701eb91c96154","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- The block around Joju draws as a cel-shaded cartoon city behind the celCity flag, with before and after frames and measured tiers in docs/design/cel-city
+
+Evidence:
+- Unit tests 2,770 passed; with the CPU slowed 4x the cartoon city keeps pace with today's look (25-29 fps dragging, 31-32 walking) and has 235-304 ms worst walking frames
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Owner reviews the block with ?flags=+celCity; then move city planning into a worker to remove the walking hitches
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
