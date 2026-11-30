@@ -17,6 +17,8 @@ export const CEL_ZONE_M = 350;
 /** Buildings are drawn this far from the camera; windows, shops and props only within `CEL_NEAR_M`. */
 const CEL_FAR_M = 600;
 const CEL_NEAR_M = 160;
+/** How far round the block its buildings are planned: the tiles the worker needs cover this circle. */
+export const CEL_PLAN_REACH_M = CEL_ZONE_M + CEL_FAR_M / 2;
 /** Storey height used to count floors from a roof height. */
 const FLOOR_H = 3.2;
 /** Ground floor of a shop building: the kit's shop front is 3.75 m tall. */
@@ -40,7 +42,7 @@ export function inCelZone(lng: number, lat: number): boolean {
 export interface CelBuildingIn { ring: Pt[]; h: number; base?: number; facade?: string; store?: number }
 export interface CelRoadIn { line: Pt[]; cls: string; oneway?: number; ramp?: number; brunnel?: string }
 export interface CelTreeIn { lng: number; lat: number; top?: number }
-interface CelShopIn { name: string; lng: number; lat: number; brg: number; fw?: number; w?: number; sw: number; cat: string; kind?: string; fl: number; main?: number }
+export interface CelShopIn { name: string; lng: number; lat: number; brg: number; fw?: number; w?: number; sw: number; cat: string; kind?: string; fl: number; main?: number }
 
 // ---- Outputs ----
 
@@ -426,7 +428,7 @@ export interface CelBase {
   pieces: Placement[];
   ink: Array<[P3, P3]>;
 }
-interface CelDetail { pieces: Placement[]; signs: CelSign[]; ink: Array<[P3, P3]> }
+export interface CelDetail { pieces: Placement[]; signs: CelSign[]; ink: Array<[P3, P3]> }
 
 /** The frame every plan is drawn in: metres east and north of the pilot block. */
 export const celLocal = (lng: number, lat: number): Pt => toLocal(lng, lat, CEL_PILOT);
@@ -458,7 +460,7 @@ export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]
   for (const l of st.lamps) base.pieces.push({ piece: "lamp", p: [...l.p, KERB_H], t: left(l.n), n: l.n, s: [1, 1, 1] });
 
   // Footprints: deduplicated (tiles repeat them), counter-clockwise, in local metres.
-  const reach = CEL_ZONE_M + CEL_FAR_M / 2;
+  const reach = CEL_PLAN_REACH_M;
   const seen = new Set<string>();
   const raws: Array<{ b: CelBuildingIn; ring: Pt[]; raw: Pt[]; box: [number, number, number, number] }> = [];
   for (const b of input.buildings) {
@@ -527,6 +529,35 @@ export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]
     base.pieces.push({ piece: "tree", p: [...p, KERB_H], t: [1, 0], n: [0, -1], s: [k, k, k] });
   }
   return base;
+}
+
+/**
+ * Puts each shop on the outside wall of the building it belongs to: the nearest wall within 4 m that
+ * faces roughly the way the tiles say the shop faces. The shop takes that wall's facing and length.
+ * Shops with no such wall keep their own point. Pure.
+ */
+export function snapShops(base: CelBase, shops: readonly CelShopIn[]): CelShopIn[] {
+  const kx = kxAt(CEL_PILOT.lat);
+  return shops.map((s) => {
+    if (s.main || s.fl) return s;
+    const p = celLocal(s.lng, s.lat);
+    const b = (s.brg * Math.PI) / 180;
+    const want: Pt = [Math.sin(b), Math.cos(b)];
+    let best: { d: number; e: Edge } | null = null;
+    for (const f of base.foot) {
+      if (Math.abs(f.centre[0] - p[0]) > 80 || Math.abs(f.centre[1] - p[1]) > 80) continue;
+      for (const e of f.edges) {
+        if (e.party || e.cut || e.len < 1.5 || e.n[0] * want[0] + e.n[1] * want[1] < 0.5) continue;
+        const d = segDist(p, e.a, e.b);
+        if (d < 4 && (!best || d < best.d)) best = { d, e };
+      }
+    }
+    if (!best) return s;
+    const { e } = best;
+    const t = Math.max(0, Math.min(e.len, (p[0] - e.a[0]) * e.t[0] + (p[1] - e.a[1]) * e.t[1]));
+    const q = add(e.a, e.t, t);
+    return { ...s, lng: CEL_PILOT.lng + q[0] / kx, lat: CEL_PILOT.lat + q[1] / M_PER_DEG_LAT, brg: (Math.atan2(e.n[0], e.n[1]) * 180) / Math.PI, w: e.len };
+  });
 }
 
 /** Windows, doors, stoops, fire escapes, tanks, cornices, shop fronts and signs for the buildings near `eye`. */

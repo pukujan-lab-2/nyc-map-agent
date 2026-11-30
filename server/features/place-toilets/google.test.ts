@@ -106,8 +106,17 @@ describe("fetchGoogleHours", () => {
 describe("placeOpen", () => {
   const now = new Date("2026-11-25T01:00:00Z"); // Tuesday 8 PM in New York
   const fresh = "2026-11-24T15:00:00Z";
-  it("prefers OpenStreetMap's hours when it has them", () => {
+  it("prefers OpenStreetMap's hours to our own Google copy", () => {
     expect(placeOpen({ opening_hours: "Mo-Su 07:00-19:00", refreshed_at: fresh, google_hours: "24/7", google_fetched_at: fresh }, now)).toMatchObject({ hoursSource: "openstreetmap", open: { status: "closed" } });
+  });
+  it("puts Google's hours from the shared scrape first, when read this week (Brooklyn Diner, 2026-11-29)", () => {
+    const sunday = new Date("2026-11-30T03:30:00Z"); // Sunday 10:30 PM in New York
+    const osm = { opening_hours: "Mo,Su 08:00-23:00; Tu-Sa 08:00-24:00", refreshed_at: "2026-11-29T15:00:00Z", google_hours: null, google_fetched_at: null };
+    expect(placeOpen(osm, sunday).open.status).toBe("open");
+    const scrape = { openingHours: "Mo 08:00-22:00; Tu 08:00-22:00; We 08:00-22:00; Th 08:00-23:00; Fr 08:00-23:00; Sa 08:00-23:00; Su 08:00-22:00", detailedAt: "2026-11-29T20:00:00Z" };
+    expect(placeOpen(osm, sunday, scrape)).toMatchObject({ hoursSource: "google", open: { status: "closed" } });
+    // Read over a week ago: OpenStreetMap's again.
+    expect(placeOpen(osm, sunday, { ...scrape, detailedAt: "2026-11-20T20:00:00Z" }).hoursSource).toBe("openstreetmap");
   });
   it("fills missing hours from Google", () => {
     expect(placeOpen({ opening_hours: null, refreshed_at: fresh, google_hours: "Mo-Su 10:00-21:30", google_fetched_at: fresh }, now)).toMatchObject({ hoursSource: "google", open: { status: "open" } });

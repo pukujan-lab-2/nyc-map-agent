@@ -118,9 +118,9 @@ function RestroomPick() {
     if (here && options.length) lastPick = { here, options, answers, all, at: kept?.at ?? Date.now() };
   }, [here, options, answers, all]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const { closest, free } = useMemo(() => pickRestroom(options), [options]);
+  const { closest, free } = useMemo(() => pickRestroom(options, answers), [options, answers]);
   const heading = useMemo(() => pickHeading(options), [options]);
-  const shown = all ? listOrder(options) : [closest, free].filter((o): o is RestroomOption => o !== null);
+  const shown = all ? listOrder(options, answers) : [closest, free].filter((o): o is RestroomOption => o !== null);
 
   // The closest one's walk (a straight line until the router answers), and the shown restrooms, on the map with you.
   const [walkLine, setWalkLine] = useState<{ id: string; line: Array<[number, number]> } | null>(null);

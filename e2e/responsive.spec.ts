@@ -311,7 +311,8 @@ for (const size of SIZES) {
       await expect(pick.getByTestId("restroom-row")).toHaveCount(4);
       // The heading says it once; the rows do not repeat it (owner, 2026-11-29).
       await expect(pick.getByText("No hours listed")).toHaveCount(0);
-      await expect(pick.getByText("Hours may have changed")).toHaveCount(1);
+      // Hours that are there but unreadable say so (owner, 2026-11-29: "Hours may have changed" read as if they had).
+      await expect(pick.getByText("Hours unclear")).toHaveCount(1);
       await expectLayout(page);
     });
 
@@ -385,6 +386,8 @@ for (const size of SIZES) {
       await page.getByRole("button", { name: "All restrooms nearby" }).click();
       const rows = page.getByTestId("restroom-row");
       await expect(rows).toHaveCount(4);
+      // Free and confirmed by a rider two days ago, Fulton Center ranks first among the open ones (owner, 2026-11-30).
+      await expect(rows.first()).toContainText("Fulton Center");
       // Closed last, greyed, with no walk button.
       await expect(rows.last()).toContainText("Battery Park");
       await expect(page.getByRole("button", { name: "Walk to Battery Park", exact: true })).toHaveCount(0);
