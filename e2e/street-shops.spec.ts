@@ -129,3 +129,28 @@ for (const size of SIZES) {
     expect(errors).toEqual([]);
   });
 }
+
+/**
+ * In the cartoon city the signboard layer is switched off (the cartoon shop fronts carry the signs), but
+ * a tap still finds the shop: it reads the shops from the tiles, not from what that layer draws (#341).
+ */
+test("street view: tapping a shop works with the signboards switched off, as in the cartoon city", async ({ page }) => {
+  await mockNetwork(page);
+  await page.goto("/?at=-73.9445,40.7745,0");
+  await expect(page.locator("canvas.maplibregl-canvas").first()).toBeVisible({ timeout: slow(20_000) });
+  await page.getByTestId("map-style-button").click();
+  await page.getByRole("radiogroup", { name: "View" }).getByRole("radio", { name: "Street" }).click();
+  await page.waitForFunction(() => {
+    const map = (window as unknown as { __map?: { getPitch(): number; getLayer(id: string): unknown } }).__map;
+    return !!map && map.getPitch() > 80 && !!map.getLayer("city3d-storefront-signs");
+  }, undefined, { timeout: slow(30_000) });
+  await page.waitForTimeout(800);
+  await page.evaluate(`(() => {
+    const v = ${VIEW}, here = v.at(${AHEAD}, 0), brg = (v.bearing + 180) % 360;
+    window.__storefronts = [{ name: "Corner Cafe", cat: "food", kind: "cafe", brg, sw: 3, fl: 0, ...here }];
+    window.__map.setLayoutProperty("city3d-storefront-signs", "visibility", "none");
+    window.__map.triggerRepaint();
+  })()`);
+  await tap(page, 0, 3.2);
+  await expect(page.getByTestId("details-sheet")).toContainText("Corner Cafe");
+});
