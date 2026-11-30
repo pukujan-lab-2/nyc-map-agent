@@ -107,3 +107,16 @@ Measured on Knickerbocker at Starr Street with `MEASURE_AT=knickerbocker npx tsx
 | cartoon city | 4.9 s | 5.6 s | 18 | 19 | 157 ms | 15 | 30 | 225 |
 
 Against #341's targets: the kit is 12 kB gzipped (under 3 MB). Neither look reaches 60 fps dragging or 30 walking on this emulated phone, and both redraw about 30 times a second when nothing is touched, which is the rest of the map, not the cartoon city. Opening times on the dev server (4 to 6 s for both looks) say nothing about the production build's 1 s and 3 s.
+
+## Ground that holds its shape, one layer per thing, and the corner audit (2026-11-30)
+
+The owner saw today's street view change shape while walking: sidewalks there one moment and gone the next, slabs and wedges, the camera walking into a building at Starr Street. The cartoon city could do the same, so:
+
+- One street plan per area. The worker plans an area once, when all its tiles are in, and never again for that area. Street segments are taken whole rather than cut at the circle's edge, so a piece of street depends only on the map data, not on where the circle sits.
+- No two walls in one place. Where footprints overlap in plan and in height, the shorter one is cut back with a polygon difference; walls a neighbour as tall stands against are not put up. A test checks the real footprints round Joju and Knickerbocker Avenue: no overlaps left, no two walls in one plane.
+- The camera stays out of buildings. A step that would end inside a building, a tree trunk or within 0.6 m of a wall is cut back (the walker slides along the wall); a route through a building's corner is pushed out of it; Street view opens on the sidewalk, not in the road.
+- One street view per place. Inside the cartoon city these layers of today's look are switched off (not made see-through): the textured walls, roofs, shop floors, shop signs and props, the basemap's flat building footprints, and the basemap's street lines wholly inside the circle. The see-through walls had kept writing depth, which made the green and blue checker blotches; the flat footprints drew a pale band across the street.
+
+The frame strips in [`ground/`](ground/) are a walk on a first visit, a frame every half second: main (before) and this change (after), on Broadway from Joju and on Knickerbocker Avenue from Troutman Street. In the "after" strips the sidewalk is in every frame from the moment the cartoon city arrives (about 4 to 6 s on a first visit) and never changes shape.
+
+The corner audit (`scripts/audit-cel-corners.ts`) shows 27 spots, two headings each, at phone and desktop size, on the production build: [`audit/`](audit/).
