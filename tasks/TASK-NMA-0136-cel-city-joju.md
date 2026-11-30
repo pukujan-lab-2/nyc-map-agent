@@ -281,6 +281,29 @@ Blocked/uncertain:
 Next:
 - Audit with Times Square and a Midtown block on #360's citywide build, then #360; the 0.70 m street-view camera height needs its own change
 
+### 2026-11-30 15:52:51 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Citywide branch rebased onto the props stack; corner audit with Times Square and West 44th Street on its build"],"decisions":["no new decisions"],"evidence":["Sheets in docs/design/cel-city/audit/ (midtown-phone.jpg, midtown-desktop.jpg); Times Square draws whole; West 44th Street shows a building with missing walls"],"next_action":"Fix the missing walls on West 44th Street, then delete the textured-city code the cartoon city replaced","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T15:52:51Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"31ef71fb99af58de95827c0e6ce5a2226835c3308e17fc3753bcd3e84763c850","request_id":"b600e954996b4c8f9036382cbd094a4d","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- Citywide branch rebased onto the props stack; corner audit with Times Square and West 44th Street on its build
+
+Evidence:
+- Sheets in docs/design/cel-city/audit/ (midtown-phone.jpg, midtown-desktop.jpg); Times Square draws whole; West 44th Street shows a building with missing walls
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Fix the missing walls on West 44th Street, then delete the textured-city code the cartoon city replaced
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
