@@ -107,3 +107,55 @@ Measured on Knickerbocker at Starr Street with `MEASURE_AT=knickerbocker npx tsx
 | cartoon city | 4.9 s | 5.6 s | 18 | 19 | 157 ms | 15 | 30 | 225 |
 
 Against #341's targets: the kit is 12 kB gzipped (under 3 MB). Neither look reaches 60 fps dragging or 30 walking on this emulated phone, and both redraw about 30 times a second when nothing is touched, which is the rest of the map, not the cartoon city. Opening times on the dev server (4 to 6 s for both looks) say nothing about the production build's 1 s and 3 s.
+
+## Ground that holds its shape, one layer per thing, and the corner audit (2026-11-30)
+
+The owner saw today's street view change shape while walking: sidewalks there one moment and gone the next, slabs and wedges, the camera walking into a building at Starr Street. The cartoon city could do the same, so:
+
+- One street plan per area. The worker plans an area once, when all its tiles are in, and never again for that area. Street segments are taken whole rather than cut at the circle's edge, so a piece of street depends only on the map data, not on where the circle sits.
+- No two walls in one place. Where footprints overlap in plan and in height, the shorter one is cut back with a polygon difference; walls a neighbour as tall stands against are not put up. A test checks the real footprints round Joju and Knickerbocker Avenue: no overlaps left, no two walls in one plane.
+- The camera stays out of buildings. A step that would end inside a building, a tree trunk or within 0.6 m of a wall is cut back (the walker slides along the wall); a route through a building's corner is pushed out of it; Street view opens on the sidewalk, not in the road.
+- One street view per place. Inside the cartoon city these layers of today's look are switched off (not made see-through): the textured walls, roofs, shop floors, shop signs and props, the basemap's flat building footprints, and the basemap's street lines wholly inside the circle. The see-through walls had kept writing depth, which made the green and blue checker blotches; the flat footprints drew a pale band across the street.
+
+The frame strips in [`ground/`](ground/) are a walk on a first visit, a frame every half second: main (before) and this change (after), on Broadway from Joju and on Knickerbocker Avenue from Troutman Street. In the "after" strips the sidewalk is in every frame from the moment the cartoon city arrives (about 4 to 6 s on a first visit) and never changes shape.
+
+The corner audit (`scripts/audit-cel-corners.ts`) shows 27 spots, two headings each, at phone and desktop size, on the production build: [`audit/`](audit/).
+
+## Poles on the kerb, traffic lights, parks with something in them (2026-11-30)
+
+The owner's live screenshots showed a street-name pole and a bus stop sign standing in the asphalt of Broadway, an empty playground at Broadway and 45th Avenue, and no traffic lights.
+
+- Poles, signs, bus stops, restroom kiosks and hydrants stand on the cartoon kerb. Today's layers placed them against today's road lines, narrower than the cartoon roads; now each is moved, if it lands on the cartoon road, to 0.6 m behind the cartoon kerb on its own side, and out of any building (`toKerb` in `src/lib/map/celWalls.ts`, used by the corner signs, bus stop and kiosk, and hydrant layers). A test fails if any of them is left on the road. The bus stop sign keeps its look; only its place changes.
+- Traffic lights stand on every other corner of each crossing with an avenue (primary, secondary or tertiary street), behind the rounded kerb, facing the crossing. The basemap tiles carry no signal points, so this follows NYC's usual rule rather than the city's signal list.
+- Parks and playgrounds: paths through them, a fence round the edge with gaps where paths go in, trees scattered over the lawn (clear of paths, play areas, courts and buildings), benches (the city's own and one every 25 m beside park paths), play equipment in playgrounds (a climbing frame, a slide, swings), coloured surfacing for playgrounds and courts, and court lines. A park mapped only as lawns counts too: Maria Hernandez Park comes as seven grass shapes between its paths, so any lawn over 1,200 m² gets trees, and the fence runs only along the park's outer edge, not between its lawns or round a court inside it. New kit pieces: traffic light, fence, bench, slide, swing, climbing frame (24 pieces, 69 kB raw).
+- Street view opens on the sidewalk again after a jump to somewhere new, not only the first time, and again when the plan for the new spot arrives, until you take a step. Where the sidewalk has room it opens 1.5 m clear of walls, tree trunks and benches. Benches are obstacles now, and the city's data, which draws one bench as two shapes, gives one bench per 2.5 m.
+- The street-view camera stands 0.70 m above the ground, not at the 1.7 m eye height the walk code means (measured with MapLibre's camera altitude at Broadway and Whitney Avenue, the same on main with or without the cartoon city). Benches, kerbs and hydrants near the camera look about twice their size because of it. It is left for its own change.
+
+Before and after at Broadway and Elmhurst Avenue and at Whitney Avenue, and Maria Hernandez Park after, are in [`props/`](props/).
+
+The audit sheets in [`audit/`](audit/) are this change, with the full tier pinned so every run shows the same look.
+
+## Everywhere (2026-11-30)
+
+The area list is gone: the cartoon city draws wherever Street view is opened in a box round the five boroughs, which the city tiles cover. `?flags=-celCity` still turns it off.
+
+Before switching it on I measured the densest place in the city. A first look from above at Times Square found two things, fixed here:
+
+- The subway lines painted along Broadway and 7th Avenue were hidden. The cartoon city's place in the layer order matched the basemap's road shields, a label layer near the top, so it drew over every transit line and the walk route. It now goes after the basemap's last street line or area; the fix is in #356, so it reaches Joju first.
+- Towers had no windows. A tower standing on its own podium had every wall marked as shared, because the podium's footprint lies just outside them. A wall now counts as shared only when the neighbour is as tall; above a lower neighbour it gets its windows.
+
+The frames in [`everywhere/`](everywhere/) are today's look (before) and the cartoon city (after) at Times Square.
+
+Measured at Times Square (7th Avenue at 45th Street, walking down Broadway) with `MEASURE_AT=midtown npx tsx scripts/measure-cel-city.ts http://127.0.0.1:5391 4 full,auto`, CPU slowed 4x, GPU not, dev build:
+
+| Look | Opens, first visit | Repeat visit | fps dragging | fps walking | Worst walking frame | Walking frames over 100 ms | Draw calls a frame |
+|---|---|---|---|---|---|---|---|
+| today's look | 6.4 s | 5.1 s | 13 | 15 | 151 ms | 32 | 270 |
+| cartoon city, full | 10.5 s | 7.1 s | 14 | 15 | 159 ms | 25 | 258 |
+| cartoon city, governor's choice | 9.9 s | 6.1 s | 12 | 15 | 142 ms | 28 | 256 |
+
+It runs at today's pace in Midtown too. It opens slower on a first visit there (the worker fetches and plans 700 m of towers), which is worth checking on the production build.
+
+Known gaps: towers more than 160 m away have plain walls (windows are only placed near the walker); the cartoon ground ends 400 m round its anchor, so a long avenue shows today's road past that; landmarks (#341 criterion 7) are still to come.
+
+The corner audit on this build, with Times Square and a block of West 44th Street added (`AUDIT_MIDTOWN=1`), is in [`audit/`](audit/) (`midtown-phone.jpg`, `midtown-desktop.jpg`). Times Square draws whole. On West 44th Street between 6th and 7th Avenue, facing 119°, a building's walls are missing and a window and its sill hang in the air ([`everywhere/west-44th-street-see-through-walls.jpg`](everywhere/west-44th-street-see-through-walls.jpg)); facing 299° the camera stands a few metres from a wall.

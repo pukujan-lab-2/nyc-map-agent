@@ -7,11 +7,11 @@ const ll = (x: number, y: number): Pt => [CEL_PILOT.lng + x / KX, CEL_PILOT.lat 
 const box = (x0: number, y0: number, x1: number, y1: number): Pt[] => [ll(x0, y0), ll(x1, y0), ll(x1, y1), ll(x0, y1), ll(x0, y0)];
 
 describe("cel city plan", () => {
-  it("draws in the roll-out areas only: Joju and Knickerbocker Avenue", () => {
+  it("draws anywhere in a box round the five boroughs", () => {
     expect(inCelCoverage(CEL_PILOT.lng, CEL_PILOT.lat)).toBe(true);
-    expect(inCelCoverage(...ll(0, 500))).toBe(true);
     expect(inCelCoverage(-73.92539, 40.70281)).toBe(true); // Knickerbocker Av at Starr St
-    expect(inCelCoverage(-73.9855, 40.758)).toBe(false); // Times Square
+    expect(inCelCoverage(-73.9855, 40.758)).toBe(true); // Times Square
+    expect(inCelCoverage(-73.634, 40.726)).toBe(false); // Garden City, Long Island
   });
 
   it("plans round a grid point that moves in steps as the walker does", () => {
@@ -92,6 +92,62 @@ describe("cel city plan", () => {
     expect(st.markings.filter((m) => !m.yellow).length).toBeGreaterThan(20);
   });
 
+  it("puts traffic lights on the corners of an avenue crossing, on the sidewalk, facing it", () => {
+    const st = planStreets([
+      { line: [], local: [[-80, 0], [80, 0]], cls: "secondary" },
+      { line: [], local: [[0, -80], [0, 80]], cls: "minor" },
+    ], 300);
+    expect(st.lights.length).toBe(2);
+    for (const l of st.lights) {
+      expect(st.paved(l.p)).toBe(false);
+      expect(l.n[0] * -l.p[0] + l.n[1] * -l.p[1]).toBeGreaterThan(0); // facing the crossing
+    }
+    // Two side streets: no lights.
+    expect(planStreets([
+      { line: [], local: [[-80, 0], [80, 0]], cls: "minor" },
+      { line: [], local: [[0, -80], [0, 80]], cls: "minor" },
+    ], 300).lights).toHaveLength(0);
+  });
+
+  it("fills a park with paths, a fence, trees and benches, and a playground with play equipment", () => {
+    const sq = (x0: number, y0: number, x1: number, y1: number) => [ll(x0, y0), ll(x1, y0), ll(x1, y1), ll(x0, y1)];
+    const base = planBase({
+      buildings: [], trees: [],
+      roads: [{ line: [ll(-40, 40), ll(40, 40)], cls: "path" }],
+      green: [{ kind: "park", rings: [sq(-50, 10, 50, 80)] }, { kind: "playground", rings: [sq(10, 50, 40, 75)] }],
+      benches: [ll(-20, 42), ll(-20.6, 42.2)], // one bench the city's data draws as two shapes
+    });
+    const count = (piece: string) => base.pieces.filter((p) => p.piece === piece).length;
+    expect(count("fence")).toBeGreaterThan(50);
+    expect(count("tree")).toBeGreaterThan(5);
+    expect(count("bench")).toBeGreaterThan(1);
+    expect(base.pieces.filter((p) => p.piece === "bench" && Math.hypot(p.p[0] + 20, p.p[1] - 42) < 2.5)).toHaveLength(1);
+    expect(count("climber") + count("slide") + count("swing")).toBeGreaterThanOrEqual(2);
+    expect(base.markings.filter((m) => m.color !== undefined).length).toBeGreaterThan(0); // the path
+    // No tree on the path or in the playground.
+    for (const t of base.pieces.filter((p) => p.piece === "tree")) {
+      expect(Math.abs(t.p[1] - 40)).toBeGreaterThan(2.5);
+      expect(t.p[0] > 10 && t.p[0] < 40 && t.p[1] > 50 && t.p[1] < 75).toBe(false);
+    }
+  });
+
+  it("treats a park mapped only as lawns as a park: trees and an outer fence, none between its lawns", () => {
+    const sq = (x0: number, y0: number, x1: number, y1: number) => [ll(x0, y0), ll(x1, y0), ll(x1, y1), ll(x0, y1)];
+    // Two lawns either side of a path, the way Maria Hernandez Park is mapped, and a small verge.
+    const base = planBase({
+      buildings: [], trees: [],
+      roads: [{ line: [ll(0, 10), ll(0, 80)], cls: "path" }],
+      green: [{ kind: "grass", rings: [sq(-50, 10, -1.5, 80)] }, { kind: "grass", rings: [sq(1.5, 10, 50, 80)] }, { kind: "grass", rings: [sq(-60, -20, -30, -17)] }],
+    });
+    const trees = base.pieces.filter((p) => p.piece === "tree");
+    const fences = base.pieces.filter((p) => p.piece === "fence");
+    expect(trees.length).toBeGreaterThan(5);
+    expect(fences.length).toBeGreaterThan(50);
+    // Nothing on the verge, and no fence along the path between the lawns.
+    expect([...trees, ...fences].some((p) => p.p[1] < 0)).toBe(false);
+    expect(fences.some((p) => Math.abs(p.p[0]) < 3 && p.p[1] > 15 && p.p[1] < 75)).toBe(false);
+  });
+
   it("assembles a walk-up with windows, a door, a fire escape and a cornice, and leaves party walls blank", () => {
     const base = planBase({
       buildings: [
@@ -113,6 +169,21 @@ describe("cel city plan", () => {
     // The shared wall faces east from the west house and west from the east one: no window on it.
     for (const w of d.pieces.filter((p) => p.piece === "window")) expect(Math.abs(w.p[0]) > 0.01 || Math.abs(w.n[0]) < 0.01).toBe(true);
     expect(base.pieces.some((p) => p.piece === "tree")).toBe(true);
+  });
+
+  it("puts windows on a tower's walls above its podium, not on a wall a neighbour as tall hides", () => {
+    const base = planBase({
+      buildings: [
+        { ring: box(-20, 15, 20, 45), h: 15, facade: "modern" },
+        { ring: box(-8, 22, 8, 38), h: 120, facade: "glass" },
+      ],
+      roads: [{ line: [ll(-100, 0), ll(100, 0)], cls: "secondary" }],
+      trees: [],
+    });
+    const d = planDetail(base, [], [0, 0]);
+    const towerWindows = d.pieces.filter((p) => p.piece === "window_wide" && p.p[2] > 15);
+    expect(towerWindows.length).toBeGreaterThan(50);
+    expect(towerWindows.every((p) => p.p[2] >= 15)).toBe(true);
   });
 
   it("gives a named shop its own front and sign, and generic fronts the rest of a shop building", () => {

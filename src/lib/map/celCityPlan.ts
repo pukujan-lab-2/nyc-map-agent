@@ -5,7 +5,8 @@
  * `three/celCity.ts` turns the plan into meshes.
  */
 import { streetWidth } from "./basemap";
-import { WALLS, roofOf } from "./celPalette";
+import polygonClipping from "polygon-clipping";
+import { CEL, WALLS, roofOf } from "./celPalette";
 
 export type Pt = [number, number];
 export type P3 = [number, number, number];
@@ -14,14 +15,8 @@ export type P3 = [number, number, number];
 export const CEL_PILOT = { lng: -73.879222, lat: 40.7407803, name: "Joju, Broadway at Dongan Av" } as const;
 /** Where the cartoon city is planned round: a point on a 200 m grid near the camera. */
 export interface CelAnchor { lng: number; lat: number }
-/**
- * Where the cartoon city draws while it rolls out (#341): around Joju, and along Knickerbocker
- * Avenue in Bushwick from Melrose to Hart Street, the corners of the owner's walk on 2026-11-30.
- */
-const CEL_AREAS: ReadonlyArray<{ name: string; lng: number; lat: number; r: number }> = [
-  { name: "Joju, Broadway in Elmhurst", lng: CEL_PILOT.lng, lat: CEL_PILOT.lat, r: 600 },
-  { name: "Knickerbocker Avenue, Bushwick", lng: -73.92539, lat: 40.70281, r: 800 },
-];
+/** Where the cartoon city draws: a box round the five boroughs, which the city tiles cover (past them it finds no buildings). */
+const NYC = { w: -74.26, e: -73.69, s: 40.49, n: 40.92 };
 /** The street surface reaches this far round the anchor; the anchor moves before the walker gets near its edge. */
 export const CEL_ZONE_M = 400;
 /** Buildings are drawn this far from the camera; windows, shops and props only within `CEL_NEAR_M`. */
@@ -45,9 +40,9 @@ function kxAt(lat: number): number {
 function toLocal(lng: number, lat: number, o: { lng: number; lat: number }): Pt {
   return [(lng - o.lng) * kxAt(o.lat), (lat - o.lat) * M_PER_DEG_LAT];
 }
-/** Whether the camera is where the cartoon city draws. */
+/** Whether the camera is where the cartoon city draws: anywhere in New York City. */
 export function inCelCoverage(lng: number, lat: number): boolean {
-  return CEL_AREAS.some((a) => Math.hypot(...toLocal(lng, lat, a)) < a.r);
+  return lng > NYC.w && lng < NYC.e && lat > NYC.s && lat < NYC.n;
 }
 /** The grid point nearest a place: the city is planned round it, so it moves in steps, not with every step taken. */
 export function anchorNear(lng: number, lat: number): CelAnchor {
@@ -67,13 +62,21 @@ export interface CelShopIn { name: string; lng: number; lat: number; brg: number
 
 export type Piece =
   | "window" | "window_wide" | "door" | "stoop" | "fire_escape" | "water_tower" | "shop_frame" | "shop_glass" | "shop_pier"
-  | "shop_door" | "awning" | "gate_box" | "cross" | "produce" | "cafe_table" | "cornice" | "tree" | "lamp";
-/** Pieces the weakest tier leaves out. */
-export const PROP_PIECES: ReadonlySet<Piece> = new Set(["stoop", "fire_escape", "water_tower", "produce", "cafe_table", "tree", "lamp"]);
+  | "shop_door" | "awning" | "gate_box" | "cross" | "produce" | "cafe_table" | "cornice" | "tree" | "lamp"
+  | "traffic_light" | "fence" | "bench" | "slide" | "swing" | "climber";
+/** Pieces the weakest tier leaves out. Traffic lights stay: they tell you where you may cross. */
+export const PROP_PIECES: ReadonlySet<Piece> = new Set(["stoop", "fire_escape", "water_tower", "produce", "cafe_table", "tree", "lamp", "fence", "bench", "slide", "swing", "climber"]);
+/** What lies on the ground besides streets: lawns and woods, playground surfacing, and sports courts. */
+export type GreenKind = "park" | "grass" | "wood" | "playground" | "pitch";
 
 /** One kit piece: at `p`, its +X along `t`, +Z out along `n` (both unit, horizontal), scaled by `s`. */
 export interface Placement { piece: Piece; p: P3; t: Pt; n: Pt; s: P3; tint?: number }
-interface CelBuilding { ring: Pt[]; h: number; base: number; wall: number; roof: number; style: CelStyle }
+/**
+ * A building as drawn: its outline and any holes (outline counter-clockwise, holes clockwise), and the
+ * walls to put up, each from its own bottom: a wall a neighbour as tall stands against is left out, and
+ * one above a lower neighbour starts at that neighbour's roof.
+ */
+interface CelBuilding { rings: Pt[][]; walls: Array<[Pt, Pt, number]>; h: number; base: number; wall: number; roof: number; style: CelStyle }
 interface CelSign { name: string; cat: string; p: P3; t: Pt; n: Pt; w: number; h: number }
 
 // ---- Buildings ----
@@ -198,6 +201,7 @@ class Grid<T> {
 const DRIVEN = new Set(["motorway", "trunk", "primary", "secondary", "tertiary", "minor", "service"]);
 const CROSSWALK = new Set(["primary", "secondary", "tertiary", "minor"]);
 const CENTRE_LINE = new Set(["primary", "secondary", "tertiary"]);
+const SIGNAL_CLASSES = new Set(["primary", "secondary", "tertiary"]);
 
 interface Seg { a: Pt; b: Pt; hw: number; sw: number; cls: string; road: number; two: boolean }
 
@@ -351,26 +355,30 @@ export function splitAtCrossings(segs: readonly Seg[]): Seg[] {
   return out;
 }
 
-interface StreetPlan { roads: Pt[][]; markings: Array<{ pts: Pt[]; yellow: boolean }>; kerbs: Array<[Pt, Pt, Pt]>; kerbInk: Array<[Pt, Pt]>; lamps: Array<{ p: Pt; n: Pt }>; segs: Seg[]; paved: (p: Pt, pad?: number) => boolean }
+interface StreetPlan { roads: Pt[][]; markings: Array<{ pts: Pt[]; yellow: boolean }>; kerbs: Array<[Pt, Pt, Pt]>; kerbInk: Array<[Pt, Pt]>; lamps: Array<{ p: Pt; n: Pt }>; lights: Array<{ p: Pt; n: Pt }>; segs: Seg[]; paved: (p: Pt, pad?: number) => boolean }
 
-/** Streets within `rad` of the origin as one surface: roads, rounded corners, crosswalks, centre lines and kerbs. */
+/**
+ * Streets near the origin as one surface: roads, rounded corners, crosswalks, centre lines and kerbs.
+ * Segments are taken whole, never cut at the circle: each piece of ground then depends only on the tile
+ * data, not on where the circle sits, so walking on (and the plan moving with you) never changes the
+ * shape of the street under you. Segments more than `rad` + 150 m away are left out.
+ */
 export function planStreets(roads: Array<CelRoadIn & { local: Pt[] }>, rad: number): StreetPlan {
   const raw: Seg[] = [];
   roads.forEach((r, road) => {
     if (!keepRoad(r)) return;
     const w = streetWidth(r.cls, r.oneway ?? 0, r.ramp ?? 0);
-    for (const part of clipToCircle(r.local, rad)) {
-      for (let i = 1; i < part.length; i++) {
-        if (len(sub(part[i], part[i - 1])) < 0.05) continue;
-        raw.push({ a: part[i - 1], b: part[i], hw: w.road / 2, sw: w.sidewalk, cls: r.cls, road, two: Math.abs(r.oneway ?? 0) !== 1 });
-      }
+    const part = r.local;
+    for (let i = 1; i < part.length; i++) {
+      if (len(sub(part[i], part[i - 1])) < 0.05 || segDist([0, 0], part[i - 1], part[i]) > rad + 150) continue;
+      raw.push({ a: part[i - 1], b: part[i], hw: w.road / 2, sw: w.sidewalk, cls: r.cls, road, two: Math.abs(r.oneway ?? 0) !== 1 });
     }
   });
   const segs = splitAtCrossings(raw);
   const grid = new Grid<Seg>(20);
   for (const s of segs) grid.add(s, Math.min(s.a[0], s.b[0]) - s.hw, Math.min(s.a[1], s.b[1]) - s.hw, Math.max(s.a[0], s.b[0]) + s.hw, Math.max(s.a[1], s.b[1]) + s.hw);
 
-  const out: StreetPlan = { roads: [], markings: [], kerbs: [], kerbInk: [], lamps: [], segs, paved: () => false };
+  const out: StreetPlan = { roads: [], markings: [], kerbs: [], kerbInk: [], lamps: [], lights: [], segs, paved: () => false };
   for (const s of segs) {
     const u = unit(sub(s.b, s.a)), nn = left(u);
     out.roads.push([add(s.a, nn, s.hw), add(s.a, nn, -s.hw), add(s.b, nn, -s.hw), add(s.b, nn, s.hw)]);
@@ -383,12 +391,21 @@ export function planStreets(roads: Array<CelRoadIn & { local: Pt[] }>, rad: numb
   const arcs: Array<{ arc: Pt[]; centre: Pt }> = [];
   for (const n of nodes) {
     const legs = [...n.legs].sort((p, q) => Math.atan2(p.dir[1], p.dir[0]) - Math.atan2(q.dir[1], q.dir[0]));
+    // Crossings with an avenue (a primary, secondary or tertiary street) are signalled: a traffic light
+    // on every other corner, on the sidewalk behind the rounded kerb, facing the crossing. OSM's own
+    // signal points are not in the basemap tiles, so this is the rule NYC mostly follows.
+    const signalled = n.legs.some((l) => SIGNAL_CLASSES.has(l.cls));
     legs.forEach((l, i) => {
       const f = fillet(n.at, l, legs[(i + 1) % legs.length], 4);
       if (!f) return;
       patches.push(f.patch);
       arcs.push(f);
       out.roads.push(f.patch);
+      if (signalled && i % 2 === 0) {
+        const mid = f.arc[Math.floor(f.arc.length / 2)];
+        const into = unit(sub(f.centre, mid));
+        out.lights.push({ p: add(mid, into, 1.0), n: unit(sub(n.at, add(mid, into, 1.0))) });
+      }
     });
   }
   const patchGrid = new Grid<Pt[]>(20);
@@ -454,7 +471,7 @@ export function planStreets(roads: Array<CelRoadIn & { local: Pt[] }>, rad: numb
     };
     for (let i = 0; i < pts.length; i++) {
       const p = pts[i], n = outward(i);
-      const ok = !paved(add(p, n, 0.12)) && len(p) < rad - 1;
+      const ok = !paved(add(p, n, 0.12));
       if (!ok) {
         flush();
         start = prev = null;
@@ -493,7 +510,7 @@ export function planStreets(roads: Array<CelRoadIn & { local: Pt[] }>, rad: numb
     for (const side of [1, -1]) {
       for (let k = 10; k < L - 6; k += 32) {
         const p = add(add(s.a, u, k), nn, side * (s.hw + 0.7));
-        if (paved(p, 0.5) || nearCrossing(p) || len(p) > rad - 2) continue;
+        if (paved(p, 0.5) || nearCrossing(p)) continue;
         out.lamps.push({ p, n: [-nn[0] * side, -nn[1] * side] });
       }
     }
@@ -504,21 +521,30 @@ export function planStreets(roads: Array<CelRoadIn & { local: Pt[] }>, rad: numb
 // ---- The whole plan: a base built once per visit, and the detail around the walker ----
 
 /** Which of a footprint's edges are walls you can see, and which one faces the street. */
-interface Edge { a: Pt; b: Pt; t: Pt; n: Pt; len: number; party: boolean; cut: boolean; street: number }
-interface Foot { b: CelBuildingIn; ring: Pt[]; edges: Edge[]; centre: Pt; style: CelStyle; hash: number; area: number }
+interface Edge {
+  a: Pt; b: Pt; t: Pt; n: Pt; len: number;
+  /** A neighbour at least as tall stands against this wall: nothing of it shows. */
+  party: boolean;
+  /** A lower neighbour (a podium, a shorter house) hides the wall up to this height. */
+  below: number;
+  cut: boolean; street: number;
+}
+interface Foot { b: CelBuildingIn; rings: Pt[][]; edges: Edge[]; centre: Pt; style: CelStyle; hash: number; area: number }
 
 /** Everything that does not depend on where the walker stands, in metres around the pilot block. */
 export interface CelBase {
   /** The anchor every coordinate is measured from. */
   at: CelAnchor;
+  /** Street centrelines with half the roadway and the sidewalk width: where the walker may stand. */
+  segs: Array<{ a: Pt; b: Pt; hw: number; sw: number }>;
   /** Parks, lawns and woods: an outline and its holes each, drawn over the sidewalk plate. */
-  green: Array<{ kind: "park" | "grass" | "wood"; rings: Pt[][] }>;
+  green: Array<{ kind: GreenKind; rings: Pt[][] }>;
   buildings: CelBuilding[];
   foot: Foot[];
   /** Ground, drawn in this order with no depth writes: the sidewalk plate, roads, then markings. */
   plate: Pt[];
   roads: Pt[][];
-  markings: Array<{ pts: Pt[]; yellow: boolean }>;
+  markings: Array<{ pts: Pt[]; yellow: boolean; color?: number }>;
   /** Kerb stones: from the road edge outward, KERB_H tall. */
   kerbs: Array<[Pt, Pt, Pt]>;
   /** Lamps and trees. */
@@ -530,7 +556,204 @@ export interface CelDetail { pieces: Placement[]; signs: CelSign[]; ink: Array<[
 /** The frame every plan is drawn in: metres east and north of the pilot block. */
 export const celLocal = (lng: number, lat: number, at: CelAnchor = CEL_PILOT): Pt => toLocal(lng, lat, at);
 
-export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]; trees: CelTreeIn[]; green?: Array<{ kind: "park" | "grass" | "wood"; rings: Pt[][] }> }, at: CelAnchor = CEL_PILOT): CelBase {
+/**
+ * What a park or playground holds (#341: the owner found Moore Homestead Playground an empty plate):
+ * paths, a fence round the edge with gaps where paths go in, trees scattered over the lawn, benches,
+ * play equipment, and lines on sports courts. Only parks and playgrounds the street surface reaches.
+ * Writes into `base`. Pure apart from that.
+ */
+/** A lawn at least this big, in square metres, is part of a park. */
+const PARK_LAWN_M2 = 1200;
+
+function planParks(base: CelBase, roads: Array<CelRoadIn & { local: Pt[] }>, benches: Pt[], footprints: Pt[][]): void {
+  const inside = (p: Pt, kinds: ReadonlySet<GreenKind>) => base.green.some((g) => kinds.has(g.kind) && pointInPolygon(p, g.rings));
+  const PARKS: ReadonlySet<GreenKind> = new Set(["park", "playground"]);
+  // Many parks come only as lawns (Maria Hernandez Park is seven grass shapes between its paths), so a
+  // lawn of a park's size counts as park; a verge or a front lawn is far smaller.
+  const parkLike = (g: CelBase["green"][number]) => PARKS.has(g.kind) || (g.kind === "grass" && Math.abs(ringArea(g.rings[0])) > PARK_LAWN_M2);
+  const inPark = (p: Pt) => base.green.some((g) => parkLike(g) && pointInPolygon(p, g.rings));
+  const inGreen = (p: Pt) => base.green.some((g) => pointInPolygon(p, g.rings));
+  const COURTS: ReadonlySet<GreenKind> = new Set(["playground", "pitch"]);
+  const near = (p: Pt) => len(p) < CEL_ZONE_M + 40;
+  // Paths through parks: footways whose middle lies in a park, as 2 m paved strips.
+  const paths: Array<[Pt, Pt]> = [];
+  for (const r of roads) {
+    if (r.cls !== "path" || r.brunnel === "tunnel") continue;
+    for (let i = 1; i < r.local.length; i++) {
+      const a = r.local[i - 1], b = r.local[i];
+      const mid = add(a, sub(b, a), 0.5);
+      const u = unit(sub(b, a)), nn = left(u);
+      // In a park, or between two of its lawns (lawns are often mapped up to the path's edge).
+      if (!near(mid) || !(inPark(mid) || (inPark(add(mid, nn, 3)) && inPark(add(mid, nn, -3))))) continue;
+      paths.push([a, b]);
+      base.markings.push({ pts: [add(a, nn, 1), add(a, nn, -1), add(b, nn, -1), add(b, nn, 1)], yellow: false, color: CEL.walk });
+      base.markings.push({ pts: circle(b, 1, 10), yellow: false, color: CEL.walk });
+    }
+  }
+  const onPath = (p: Pt, pad: number) => paths.some(([a, b]) => segDist(p, a, b) < pad);
+  for (const g of base.green) {
+    const outer = g.rings[0];
+    if (!outer.some(near)) continue;
+    const ccw = ringArea(outer) > 0;
+    // A fence round parks and playgrounds, two metres a piece, open where a path goes in. Only on the
+    // park's outer edge: not between two of its lawns, or between a lawn and a court.
+    if (parkLike(g)) {
+      for (let i = 0; i < outer.length; i++) {
+        const a = outer[i], b = outer[(i + 1) % outer.length];
+        const L = len(sub(b, a));
+        if (L < 2) continue;
+        const t = unit(sub(b, a));
+        const n: Pt = ccw ? [t[1], -t[0]] : [-t[1], t[0]];
+        for (let k = 0; k + 2 <= L; k += 2) {
+          const c = add(a, t, k + 1);
+          if (!near(c) || onPath(c, 2.5) || inGreen(add(c, n, 1.5))) continue;
+          base.pieces.push({ piece: "fence", p: [...c, KERB_H], t: [-n[1], n[0]], n, s: [1, 1, 1] });
+        }
+      }
+    }
+    // Trees over the lawn of a park: a jittered 12 m grid, clear of paths, play areas, courts and buildings.
+    if ((g.kind === "park" && Math.abs(ringArea(outer)) > 400) || (g.kind === "grass" && parkLike(g))) {
+      const xs = outer.map((p) => p[0]), ys = outer.map((p) => p[1]);
+      for (let x = Math.ceil(Math.min(...xs) / 12) * 12; x < Math.max(...xs); x += 12) {
+        for (let y = Math.ceil(Math.min(...ys) / 12) * 12; y < Math.max(...ys); y += 12) {
+          const h = hashRing([[x, y]]);
+          const p: Pt = [x + ((h % 100) / 100 - 0.5) * 6, y + (((h >> 8) % 100) / 100 - 0.5) * 6];
+          if (!near(p) || !pointInPolygon(p, g.rings) || onPath(p, 3) || inside(p, COURTS)) continue;
+          if (outer.some((q, i) => segDist(p, q, outer[(i + 1) % outer.length]) < 3)) continue;
+          if (footprints.some((f) => pointInRing(p, f))) continue;
+          const k = 0.85 + ((h >> 16) % 50) / 100;
+          base.pieces.push({ piece: "tree", p: [...p, KERB_H], t: [1, 0], n: [0, -1], s: [k, k, k] });
+        }
+      }
+    }
+    // Play equipment in a playground: a climbing frame in the middle, a slide and swings either side.
+    if (g.kind === "playground") {
+      const c = outer.reduce((s, p) => add(s, p, 1 / outer.length), [0, 0] as Pt);
+      let long: Pt = [1, 0], best = 0;
+      outer.forEach((p, i) => {
+        const d = sub(outer[(i + 1) % outer.length], p);
+        if (len(d) > best) {
+          best = len(d);
+          long = unit(d);
+        }
+      });
+      const nrm: Pt = [long[1], -long[0]];
+      for (const [piece, off] of [["climber", 0], ["slide", 6], ["swing", -6]] as Array<[Piece, number]>) {
+        const p = add(c, long, off);
+        if (pointInPolygon(p, g.rings) && near(p)) base.pieces.push({ piece, p: [...p, KERB_H], t: long, n: nrm, s: [1, 1, 1] });
+      }
+    }
+    // Lines on a sports court: its outline drawn 0.8 m in from the edge.
+    if (g.kind === "pitch") {
+      for (let i = 0; i < outer.length; i++) {
+        const a = outer[i], b = outer[(i + 1) % outer.length];
+        if (len(sub(b, a)) < 2) continue;
+        const t = unit(sub(b, a));
+        const inward: Pt = ccw ? [-t[1], t[0]] : [t[1], -t[0]];
+        const a1 = add(a, inward, 0.8), b1 = add(b, inward, 0.8);
+        base.markings.push({ pts: [add(a1, inward, -0.06), add(b1, inward, -0.06), add(b1, inward, 0.06), add(a1, inward, 0.06)], yellow: false, color: CEL.stripe });
+      }
+    }
+  }
+  // Benches: the city's own, and one every 25 m beside park paths.
+  // The city's data draws a bench as more than one shape: one bench per 2.5 m.
+  const kept: Pt[] = [];
+  for (const p of benches) {
+    if (!near(p) || kept.some((q) => len(sub(p, q)) < 2.5)) continue;
+    kept.push(p);
+    let n: Pt = [0, 1], d = Infinity;
+    for (const [a, b] of paths) {
+      const dd = segDist(p, a, b);
+      if (dd < d) {
+        d = dd;
+        const t = unit(sub(b, a));
+        n = [t[1], -t[0]];
+      }
+    }
+    base.pieces.push({ piece: "bench", p: [...p, KERB_H], t: [-n[1], n[0]], n, s: [1, 1, 1] });
+  }
+  for (const [a, b] of paths) {
+    const L = len(sub(b, a));
+    const t = unit(sub(b, a)), n: Pt = [t[1], -t[0]];
+    for (let k = 12; k < L - 4; k += 25) {
+      const p = add(add(a, t, k), n, -1.8);
+      if (near(p)) base.pieces.push({ piece: "bench", p: [...p, KERB_H], t: [-n[1], n[0]], n, s: [1, 1, 1] });
+    }
+  }
+}
+
+/** Inside an outline and outside all its holes. Pure. */
+function pointInPolygon(p: Pt, rings: readonly Pt[][]): boolean {
+  if (!pointInRing(p, rings[0])) return false;
+  for (let i = 1; i < rings.length; i++) if (pointInRing(p, rings[i])) return false;
+  return true;
+}
+
+/**
+ * Where two footprints overlap in plan and in height, one wins and the other is cut back to the rest
+ * with a polygon difference: the taller wins, else the one listed first. Footprints stacked one above
+ * the other (a tower part on its base) do not overlap in height and are left alone. Outlines come back
+ * counter-clockwise and holes clockwise; slivers under 2 m² go. Pure.
+ */
+export function resolveOverlaps<T extends { b: CelBuildingIn; ring: Pt[] }>(cands: readonly T[]): Array<T & { rings: Pt[][]; box: [number, number, number, number] }> {
+  const boxOf = (r: readonly Pt[]): [number, number, number, number] => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of r) {
+      x0 = Math.min(x0, x);
+      y0 = Math.min(y0, y);
+      x1 = Math.max(x1, x);
+      y1 = Math.max(y1, y);
+    }
+    return [x0, y0, x1, y1];
+  };
+  const boxes = cands.map((c) => boxOf(c.ring));
+  const grid = new Grid<number>(25);
+  boxes.forEach((bx, i) => grid.add(i, ...bx));
+  const wins = (i: number, j: number) => cands[i].b.h > cands[j].b.h || (cands[i].b.h === cands[j].b.h && i < j);
+  const apart = (i: number, j: number) => {
+    const a = cands[i].b, b = cands[j].b;
+    return (a.base ?? 0) >= b.h - 0.5 || (b.base ?? 0) >= a.h - 0.5;
+  };
+  // Any corner inside the other, even by a few centimetres: slivers along a shared wall overlap too.
+  const intrudes = (a: readonly Pt[], b: readonly Pt[]) => a.some((p) => pointInRing(p, b));
+  const out: Array<T & { rings: Pt[][]; box: [number, number, number, number] }> = [];
+  cands.forEach((c, j) => {
+    const [x0, y0, x1, y1] = boxes[j];
+    const winners: Pt[][] = [];
+    const seen = new Set<number>();
+    grid.some((x0 + x1) / 2, (y0 + y1) / 2, Math.max(x1 - x0, y1 - y0) / 2, (i) => {
+      if (i === j || seen.has(i)) return false;
+      seen.add(i);
+      const bi = boxes[i];
+      if (bi[0] >= x1 || bi[2] <= x0 || bi[1] >= y1 || bi[3] <= y0) return false;
+      if (!wins(i, j) || apart(i, j)) return false;
+      if (intrudes(cands[i].ring, c.ring) || intrudes(c.ring, cands[i].ring)) winners.push(cands[i].ring);
+      return false;
+    });
+    if (!winners.length) {
+      out.push({ ...c, rings: [c.ring], box: boxes[j] });
+      return;
+    }
+    const close = (r: readonly Pt[]): Array<[number, number]> => [...r.map((p) => [p[0], p[1]] as [number, number]), [r[0][0], r[0][1]]];
+    let rest: Array<Array<Array<[number, number]>>> = [];
+    try {
+      rest = polygonClipping.difference([close(c.ring)], ...winners.map((w) => [close(w)]));
+    } catch {
+      rest = [[close(c.ring)]];
+    }
+    for (const poly of rest) {
+      const rings = poly.map((r) => r.slice(0, -1).map(([x, y]) => [x, y] as Pt)).filter((r) => r.length >= 3);
+      if (!rings.length) continue;
+      // Outline counter-clockwise, holes clockwise, whatever order the library hands back.
+      const fixed = rings.map((r, k) => ((ringArea(r) > 0) === (k === 0) ? r : [...r].reverse()));
+      if (Math.abs(ringArea(fixed[0])) < 2) continue;
+      out.push({ ...c, ring: fixed[0], rings: fixed, box: boxOf(fixed[0]) });
+    }
+  });
+  return out;
+}
+
+export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]; trees: CelTreeIn[]; green?: Array<{ kind: GreenKind; rings: Pt[][] }>; benches?: Pt[] }, at: CelAnchor = CEL_PILOT): CelBase {
   const kx = kxAt(at.lat);
   const loc = (p: Pt): Pt => [(p[0] - at.lng) * kx, (p[1] - at.lat) * M_PER_DEG_LAT];
 
@@ -552,6 +775,7 @@ export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]
     .filter((g) => g.rings[0].some((p) => len(p) < CEL_ZONE_M + 50));
   const base: CelBase = {
     at, green, buildings: [], foot: [], pieces: [],
+    segs: st.segs.map((x) => ({ a: x.a, b: x.b, hw: x.hw, sw: x.sw })),
     plate: circle([0, 0], CEL_ZONE_M, 96),
     roads: st.roads,
     markings: st.markings,
@@ -559,11 +783,12 @@ export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]
     ink: st.kerbInk.map(([a, b]) => [[...a, KERB_H + 0.01], [...b, KERB_H + 0.01]]),
   };
   for (const l of st.lamps) base.pieces.push({ piece: "lamp", p: [...l.p, KERB_H], t: left(l.n), n: l.n, s: [1, 1, 1] });
+  for (const l of st.lights) base.pieces.push({ piece: "traffic_light", p: [...l.p, KERB_H], t: left(l.n), n: l.n, s: [1, 1, 1] });
 
   // Footprints: deduplicated (tiles repeat them), counter-clockwise, in local metres.
   const reach = CEL_PLAN_REACH_M;
   const seen = new Set<string>();
-  const raws: Array<{ b: CelBuildingIn; ring: Pt[]; raw: Pt[]; box: [number, number, number, number] }> = [];
+  const cands: Array<{ b: CelBuildingIn; ring: Pt[]; hash: number }> = [];
   for (const b of input.buildings) {
     let raw = b.ring;
     if (raw.length > 1 && raw[0][0] === raw[raw.length - 1][0] && raw[0][1] === raw[raw.length - 1][1]) raw = raw.slice(0, -1);
@@ -584,44 +809,69 @@ export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]
     [ring, raw] = straighten(ring, raw);
     if (ring.length < 3) continue;
     if (len(ring[0]) > reach || ringArea(ring) < 4) continue;
-    const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]);
-    raws.push({ b, ring, raw, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
+    cands.push({ b, ring, hash: hashRing(raw) });
   }
+
+  // Overlapping footprints are cut in plan before anything is put up: two walls in one place flicker.
+  const raws = resolveOverlaps(cands);
+  const inv = (p: Pt): Pt => [at.lng + p[0] / kx, at.lat + p[1] / M_PER_DEG_LAT];
   const fgrid = new Grid<number>(25);
   raws.forEach((f, i) => fgrid.add(i, ...f.box));
-  const insideOther = (p: Pt, self: number) => fgrid.some(p[0], p[1], 0, (j) => j !== self && pointInRing(p, raws[j].ring));
+  /** The tallest other footprint containing p, or -1. */
+  const neighbourAt = (p: Pt, self: number) => {
+    let h = -1;
+    fgrid.some(p[0], p[1], 0, (j) => {
+      if (j !== self && raws[j].rings.length && pointInPolygon(p, raws[j].rings)) h = Math.max(h, raws[j].b.h);
+      return false;
+    });
+    return h;
+  };
 
   raws.forEach((f, i) => {
     const b = f.b;
     const bottom = b.base ?? 0;
     const style = celStyle(b.facade, b.h);
-    const hash = hashRing(f.raw);
     const pal = WALLS[style];
-    const wall = pal[hash % pal.length];
-    base.buildings.push({ ring: f.ring, h: b.h, base: bottom, wall, roof: roofOf(wall), style });
-    const edges: Edge[] = f.ring.map((a, k) => {
-      const bb = f.ring[(k + 1) % f.ring.length];
-      const d = sub(bb, a), L = len(d), t = unit(d), n: Pt = [t[1], -t[0]];
-      const mid = add(a, d, 0.5);
-      const cut = onTileBorder(f.raw[k], f.raw[(k + 1) % f.raw.length]);
-      const party = !cut && insideOther(add(mid, n, 0.7), i);
-      return { a, b: bb, t, n, len: L, party, cut, street: party || cut ? Infinity : streetness(add(mid, n, 4)) };
-    });
+    const wall = pal[f.hash % pal.length];
+    const edges: Edge[] = [];
+    const rings = f.rings;
+    for (const ring of rings) {
+      ring.forEach((a, k) => {
+        const bb = ring[(k + 1) % ring.length];
+        const d = sub(bb, a), L = len(d);
+        if (L < 0.05) return;
+        const t = unit(d), n: Pt = [t[1], -t[0]];
+        const mid = add(a, d, 0.5);
+        const cut = onTileBorder(inv(a), inv(bb));
+        // A tower's wall right above its own podium is not a shared wall: only a neighbour as tall hides it.
+        const nh = cut ? -1 : neighbourAt(add(mid, n, 0.7), i);
+        const party = nh >= b.h - 1;
+        const below = !party && nh > bottom ? nh : 0;
+        edges.push({ a, b: bb, t, n, len: L, party, below, cut, street: party || cut || below ? Infinity : streetness(add(mid, n, 4)) });
+      });
+    }
+    // Walls nobody can see are not put up at all: tile cuts, and walls a neighbour as tall stands against.
+    const walls: Array<[Pt, Pt, number]> = edges.filter((e) => !e.cut && !e.party).map((e) => [e.a, e.b, Math.max(bottom, e.below)]);
+    base.buildings.push({ rings, walls, h: b.h, base: bottom, wall, roof: roofOf(wall), style });
     // Ink: the roof line, the corners that turn, and the foot of each outside wall; never along a tile cut.
     // Past the block only the roof line, or the far streets turn into a tangle of lines.
-    const inside = len(f.ring[0]) < CEL_ZONE_M;
+    const inside = len(rings[0][0]) < CEL_ZONE_M;
     edges.forEach((e, k) => {
       if (e.cut) return;
       base.ink.push([[...e.a, b.h], [...e.b, b.h]]);
       if (!inside) return;
       const prev = edges[(k + edges.length - 1) % edges.length];
+      const joined = prev.b[0] === e.a[0] && prev.b[1] === e.a[1];
       const turn = Math.abs(prev.t[0] * e.t[1] - prev.t[1] * e.t[0]);
-      if (turn > 0.35 && !(prev.party && e.party) && !prev.cut) base.ink.push([[...e.a, bottom || KERB_H], [...e.a, b.h]]);
-      if (!e.party && !bottom) base.ink.push([[...e.a, KERB_H + 0.01], [...e.b, KERB_H + 0.01]]);
+      if (joined && turn > 0.35 && !(prev.party && e.party) && !prev.cut) base.ink.push([[...e.a, Math.max(bottom || KERB_H, e.below, prev.below)], [...e.a, b.h]]);
+      if (!e.party && !e.below && !bottom) base.ink.push([[...e.a, KERB_H + 0.01], [...e.b, KERB_H + 0.01]]);
     });
-    const centre = f.ring.reduce((s, p) => add(s, p, 1 / f.ring.length), [0, 0] as Pt);
-    base.foot.push({ b, ring: f.ring, edges, centre, style, hash, area: ringArea(f.ring) });
+    const outer = rings[0];
+    const centre = outer.reduce((s, p) => add(s, p, 1 / outer.length), [0, 0] as Pt);
+    base.foot.push({ b, rings, edges, centre, style, hash: f.hash, area: rings.reduce((a, r) => a + ringArea(r), 0) });
   });
+
+  planParks(base, input.roads.map((r) => ({ ...r, local: r.line.map(loc) })), (input.benches ?? []).map(loc), raws.map((r) => r.rings[0]));
 
   // Street trees from the tree census, standing on the sidewalk.
   const treeSeen: Pt[] = [];
@@ -723,6 +973,7 @@ export function planDetail(base: CelBase, shops: CelShopIn[], eye: Pt, near = CE
           if (z + 2 > b.h) continue;
           if (fl === 0 && e === front && (isShop || Math.abs(along - doorAt) < step / 2)) continue;
           if (fl === 0 && isShop && e.street < 4) continue;
+          if (z < e.below) continue; // behind the lower neighbour
           plan.pieces.push({ piece: wide ? "window_wide" : "window", p: [...add(e.a, e.t, along), z], t: e.t, n: e.n, s: [1, 1, 1] });
         }
       }

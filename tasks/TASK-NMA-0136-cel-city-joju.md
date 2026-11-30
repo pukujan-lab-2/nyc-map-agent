@@ -235,6 +235,121 @@ Blocked/uncertain:
 Next:
 - Fix the West 44th Street walls, the Times Square ink line and the glass box; grow the Midtown audit
 
+### 2026-11-30 13:09:06 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Ground holds its shape (one plan per area), overlapping footprints cut, today's layers off inside the cartoon city, walker kept out of buildings, corner audit sheets"],"decisions":["no new decisions"],"evidence":["Walk strips at Joju and Knickerbocker: sidewalk in every frame once the cartoon city arrives; overlap test on real footprints passes; 2,797 unit tests pass"],"next_action":"Poles, signs and hydrants on the cartoon kerb, traffic lights, park and playground content, then the audit again with Midtown before #360","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T13:09:06Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"fd84a09f2973f71e1ecb04a5f06a4f7967604d459d0f10c81a115d32ca478215","request_id":"155a8a1e97e846ada6ddc856d1817475","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- Ground holds its shape (one plan per area), overlapping footprints cut, today's layers off inside the cartoon city, walker kept out of buildings, corner audit sheets
+
+Evidence:
+- Walk strips at Joju and Knickerbocker: sidewalk in every frame once the cartoon city arrives; overlap test on real footprints passes; 2,797 unit tests pass
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Poles, signs and hydrants on the cartoon kerb, traffic lights, park and playground content, then the audit again with Midtown before #360
+
+### 2026-11-30 15:24:41 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Poles, signs, bus stops, kiosks and hydrants stand on the cartoon kerb; avenue crossings have traffic lights; parks, including ones mapped only as lawns, have paths, fences, trees, benches, play equipment and court lines (PR #365)"],"decisions":["no new decisions"],"evidence":["2,802 unit tests pass; corner audit sheets in docs/design/cel-city/audit/ and before-and-after shots in docs/design/cel-city/props/; street-view camera measured at 0.70 m above ground on main and this branch"],"next_action":"Audit with Times Square and a Midtown block on #360's citywide build, then #360; the 0.70 m street-view camera height needs its own change","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T15:24:41Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"41d97d77dc7d9bab5b56feac5d681e1311d42a3eba156f83b7eff6f1e0a8776e","request_id":"41f5f99918b843e49a64e9ddfe0bfbfd","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- Poles, signs, bus stops, kiosks and hydrants stand on the cartoon kerb; avenue crossings have traffic lights; parks, including ones mapped only as lawns, have paths, fences, trees, benches, play equipment and court lines (PR #365)
+
+Evidence:
+- 2,802 unit tests pass; corner audit sheets in docs/design/cel-city/audit/ and before-and-after shots in docs/design/cel-city/props/; street-view camera measured at 0.70 m above ground on main and this branch
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Audit with Times Square and a Midtown block on #360's citywide build, then #360; the 0.70 m street-view camera height needs its own change
+
+### 2026-11-30 15:52:51 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Citywide branch rebased onto the props stack; corner audit with Times Square and West 44th Street on its build"],"decisions":["no new decisions"],"evidence":["Sheets in docs/design/cel-city/audit/ (midtown-phone.jpg, midtown-desktop.jpg); Times Square draws whole; West 44th Street shows a building with missing walls"],"next_action":"Fix the missing walls on West 44th Street, then delete the textured-city code the cartoon city replaced","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T15:52:51Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"31ef71fb99af58de95827c0e6ce5a2226835c3308e17fc3753bcd3e84763c850","request_id":"b600e954996b4c8f9036382cbd094a4d","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- Citywide branch rebased onto the props stack; corner audit with Times Square and West 44th Street on its build
+
+Evidence:
+- Sheets in docs/design/cel-city/audit/ (midtown-phone.jpg, midtown-desktop.jpg); Times Square draws whole; West 44th Street shows a building with missing walls
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Fix the missing walls on West 44th Street, then delete the textured-city code the cartoon city replaced
+
+### 2026-11-30 19:22:01 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Today's buildings stay until the cartoon city has drawn at a spot (no empty grey street on a first visit); shop taps pinned with the signboards off (PR #360)"],"decisions":["no new decisions"],"evidence":["e2e/cel-first-open.spec.ts fails without the fix and passes with it; street-shops spec 5 passed in Brave"],"next_action":"After #360 merges, rebase #369 then #370 onto main; then Moore Homestead from NYC Parks Properties","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T19:22:01Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"1e2d0c7dab59dac8ec420fe2b1e38e039c9fa54fa9187e4f107836adf29cce0f","request_id":"c13d606f89624121a5fe503e0dea6825","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- Today's buildings stay until the cartoon city has drawn at a spot (no empty grey street on a first visit); shop taps pinned with the signboards off (PR #360)
+
+Evidence:
+- e2e/cel-first-open.spec.ts fails without the fix and passes with it; street-shops spec 5 passed in Brave
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- After #360 merges, rebase #369 then #370 onto main; then Moore Homestead from NYC Parks Properties
+
+### 2026-11-30 21:05:46 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["#360 rebased onto main after #371; the cartoon city hides the basemap footprints one way (CEL_REPLACES), #371's second list dropped"],"decisions":["no new decisions"],"evidence":["Cartoon-city code identical to the tested #360; 430 map unit tests pass; typecheck and lint pass"],"next_action":"After #360 merges, rebase #369 then #370 onto main","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T21:05:46Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"99558be011c615182f19282096bf1dc617da6e36082bf55a166ede0020de4046","request_id":"4876d4ee728c4721871df229c1aeb54c","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- #360 rebased onto main after #371; the cartoon city hides the basemap footprints one way (CEL_REPLACES), #371's second list dropped
+
+Evidence:
+- Cartoon-city code identical to the tested #360; 430 map unit tests pass; typecheck and lint pass
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- After #360 merges, rebase #369 then #370 onto main
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
