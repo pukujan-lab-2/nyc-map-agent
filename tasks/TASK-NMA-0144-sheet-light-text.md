@@ -77,6 +77,29 @@ Blocked/uncertain:
 Next:
 - Full screen layout run, then open the pull request
 
+### 2026-11-30 16:12:57 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":["checkpoints/CURRENT.md"],"completed":["Merged the latest main into fix/restroom-sheet-light-text"],"decisions":["no new decisions"],"evidence":["Only checkpoints/CURRENT.md conflicted; both sides' entries kept"],"evidence_class":"observed","next_action":"Merge, then look at the restroom list in a light theme","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0144","timestamp":"2026-11-30T16:12:57Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"c3bba767dafa4ecc922d0149a162eb2504832f34d704dbfed8117c16a338734e","request_id":"1a132e0e84934fd4ba89ce1f9cf49a08","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0144"} -->
+
+Completed:
+- Merged the latest main into fix/restroom-sheet-light-text
+
+Evidence:
+- Only checkpoints/CURRENT.md conflicted; both sides' entries kept
+
+Decisions:
+- no new decisions
+
+Changed:
+- checkpoints/CURRENT.md
+
+Blocked/uncertain:
+- none
+
+Next:
+- Merge, then look at the restroom list in a light theme
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
