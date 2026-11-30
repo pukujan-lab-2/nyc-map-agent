@@ -1,0 +1,28 @@
+name: PR visuals publish
+
+# The trusted half of the stack's picture flow (Pukujan/agent-stack-train#134). When a capture
+# run finishes, it keeps only real pictures, commits them to this repository's
+# pr-assets/<number> branch and posts one comment linking them by commit-pinned addresses
+# (the same store #223's screenshots use). It never runs the pull request's code.
+# Forks' pull requests are left alone: publish_forks stays off.
+#
+# Trial pin: 7eddafb70bc4 is the commit that merged Pukujan/agent-stack-train#136, not a
+# certified stack release. Move it to the certified commit when one ships.
+# GitHub runs workflow_run only from the default branch's copy.
+
+on:
+  workflow_run:
+    workflows: [PR visuals capture]
+    types: [completed]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+  actions: read
+
+jobs:
+  publish:
+    uses: Pukujan/agent-stack-train/.github/workflows/pr-visuals-publish.yml@7eddafb70bc4ec6eaf87359fedab0da2fb97e977
+    with:
+      stack_ref: 7eddafb70bc4ec6eaf87359fedab0da2fb97e977

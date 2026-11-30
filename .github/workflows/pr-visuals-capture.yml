@@ -1,0 +1,25 @@
+name: PR visuals capture
+
+# The untrusted half of the stack's picture flow (Pukujan/agent-stack-train#134). It runs this
+# pull request's code with a read-only token and no secrets: it builds main and this change,
+# photographs the screens in e2e/pr-screens.spec.ts at phone size, and hands the pictures to
+# pr-visuals-publish.yml as an artifact. Only that one spec runs, never the full e2e suite.
+#
+# Trial pin: 7eddafb70bc4 is the commit that merged Pukujan/agent-stack-train#136, not a
+# certified stack release. Move it to the certified commit when one ships.
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  capture:
+    uses: Pukujan/agent-stack-train/.github/workflows/pr-visuals-capture.yml@7eddafb70bc4ec6eaf87359fedab0da2fb97e977
+    with:
+      stack_ref: 7eddafb70bc4ec6eaf87359fedab0da2fb97e977
+      setup_command: bash scripts/ci/pr-visuals-setup.sh
+      capture_command: bash scripts/ci/pr-visuals-capture.sh
+      # ubuntu-latest became Ubuntu 26.04, which Playwright 1.56.1 can't install Chromium on.
+      runs_on: '"ubuntu-24.04"'
