@@ -431,6 +431,37 @@ for (const size of SIZES) {
     test.describe("walking off the route", () => {
       // The app's service worker answers route requests itself, past the test's route service.
       test.use({ serviceWorkers: "block" });
+      // Owner, Times Square, 2026-11-29: back from Google Maps the page had reloaded, the walk was gone and the map
+      // started at the whole city. Now the walk carries on, the map starts where it was, and a coarse first reading
+      // does not move the dot.
+      test("a reload in the middle of a walk carries the walk on", async ({ page }) => {
+        await openRestroomPick(page);
+        await page.route(/\/route\/v1\/foot\//, (r) => {
+          const m = /foot\/(-?[\d.]+),(-?[\d.]+);(-?[\d.]+),(-?[\d.]+)/.exec(r.request().url());
+          const [a, b]: Array<[number, number]> = m ? [[Number(m[1]), Number(m[2])], [Number(m[3]), Number(m[4])]] : [[0, 0], [0, 0]];
+          const d = Math.hypot((b[0] - a[0]) * 84_000, (b[1] - a[1]) * 111_320);
+          return r.fulfill({ json: { code: "Ok", routes: [{ distance: d, duration: d / 1.3, geometry: { type: "LineString", coordinates: [a, b] }, legs: [{ distance: d, duration: d / 1.3, steps: [
+            { distance: d, duration: d / 1.3, name: "Dey Street", maneuver: { type: "depart", location: a, bearing_after: 90 } },
+            { distance: 0, duration: 0, name: "", maneuver: { type: "arrive", location: b, bearing_after: 0 } },
+          ] }] }] } });
+        });
+        await page.getByRole("button", { name: "Walk to Dey St Café", exact: true }).click();
+        await expect(page.getByTestId("walk-left")).toBeVisible({ timeout: slow(15_000) });
+        await page.waitForTimeout(1500);
+        // The tab is thrown away and loads again; the first reading back is 250 m off and vague.
+        await page.context().setGeolocation({ latitude: HERE.latitude + 0.00225, longitude: HERE.longitude, accuracy: 200 });
+        await page.reload();
+        await expect(page.getByTestId("walk-left")).toBeVisible({ timeout: slow(20_000) });
+        const zoom = await page.evaluate(() => (window as unknown as { __map?: { getZoom: () => number } }).__map?.getZoom() ?? 0);
+        expect(zoom).toBeGreaterThan(13);
+        const dot = await page.evaluate(async () => {
+          const src = (window as unknown as { __map?: { getSource: (id: string) => { getData: () => Promise<{ features?: Array<{ geometry: { coordinates: [number, number] } }> }> } | undefined } }).__map?.getSource("nav-puck");
+          return (src ? await src.getData() : null)?.features?.[0]?.geometry.coordinates ?? null;
+        });
+        if (dot) expect(Math.abs(dot[1] - HERE.latitude)).toBeLessThan(0.0005);
+        await mapSettled(page);
+        await expectLayout(page);
+      });
       // Owner, Elmhurst, 2026-11-29: walking past the turn only said to walk back, and after switching apps the dot
       // jumped. Off the route for a few seconds, the walk asks for a new route from where the rider is; a coarse
       // reading far away (what iPhone gives back from the background) does not move the dot.

@@ -5,22 +5,29 @@ import { useMapState } from "@/lib/store/MapStateContext";
 import { usePanel } from "@/lib/store/PanelContext";
 import { setWalkTarget } from "./arrival";
 import type { RestroomOption } from "./pick";
+import type { RestroomWalkTarget } from "@/lib/store/restroomWalk";
+import { saveWalk } from "@/lib/store/walkResume";
 
 /**
  * The two ways to set off for a restroom (#249): walk now with walking
  * guidance (a row's round button, or the card's Walk me there), or play the
  * walk at street level first (the card's Preview in Street view).
  */
-export function useRestroomGo(): { walk: (o: RestroomOption, here: LngLat) => void; preview: (o: RestroomOption, here: LngLat) => void } {
+export function useRestroomGo(): {
+  walk: (o: RestroomOption | RestroomWalkTarget, here: LngLat, startedAt?: number) => void;
+  preview: (o: RestroomOption, here: LngLat) => void;
+} {
   const { setRoutePoint, setFollowingRoute, beginRestroomTrip } = useDataView();
   const { flyTo, setChatOpen } = useMapState();
   const { closePanel } = usePanel();
   const walk = useCallback(
-    (o: RestroomOption, here: LngLat) => {
+    (o: RestroomOption | RestroomWalkTarget, here: LngLat, startedAt = Date.now()) => {
       setWalkTarget(o);
       setRoutePoint("start", here);
       setRoutePoint("end", { lon: o.lon, lat: o.lat });
       setFollowingRoute(true);
+      // Kept in this tab, so a reload picks the walk up again (walkResume.ts).
+      saveWalk({ target: { id: o.id, name: o.name, lon: o.lon, lat: o.lat, business: o.business, floor: o.floor ?? null, address: o.address ?? null, googlePlaceId: o.googlePlaceId ?? null, open: o.open, fee: o.fee ?? null }, startedAt });
       setChatOpen(false);
       closePanel();
       flyTo({ lon: here.lon, lat: here.lat, zoom: 16 });
