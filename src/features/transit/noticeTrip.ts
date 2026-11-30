@@ -25,6 +25,12 @@ export interface NoticeTripOpts {
   id?: string;
 }
 
+/**
+ * A step's words as one trip line: "Going in: walk down 8 Av …" is said "Going in, walk down 8 Av …", because the
+ * player says a line a sentence at a time and a short walk can end before the part after the colon (42 St, 2026-11-29).
+ */
+const oneLine = (t: string) => t.replace(/^([^:.]{1,40}):\s+/, "$1, ").replace(/\.$/, "");
+
 const M_PER_DEG = 111_320;
 function metres(a: Pos, b: Pos): number {
   return Math.hypot((b[0] - a[0]) * M_PER_DEG * Math.cos((a[1] * Math.PI) / 180), (b[1] - a[1]) * M_PER_DEG);
@@ -82,7 +88,8 @@ export function noticeTrip(steps: NoticeTripStep[], sys: StaticSystem, opts: Not
     if (here.kind !== "station") return;
     const s = station(here.id), p = door(here.id, toward, named);
     if (!s || !p) return;
-    legs.push({ kind: "exit", station: s, portal: p, label: `${label || `Leave ${s.name}`}${p.elevatorOnly ? " by the elevator" : ""}` });
+    // A step's own words are said as they are; with none, "Leave … by the elevator".
+    legs.push({ kind: "exit", station: s, portal: p, label: oneLine(label) || `Leave ${s.name}${p.elevatorOnly ? " by the elevator" : ""}` });
     here = { kind: "street", at: [p.lon, p.lat] };
   };
   /** From the street into a station, by the entrance named or the one nearest where the rider is. */
@@ -93,7 +100,8 @@ export function noticeTrip(steps: NoticeTripStep[], sys: StaticSystem, opts: Not
     const p = door(id, from, named);
     if (!p) return;
     const to: Pos = [p.lon, p.lat];
-    if (metres(from, to) > 5) legs.push(walk(from, to, [...onFoot, `Walk to ${s.name}`].join(" ")));
+    // The step's own words when it says how to walk there ("walk down 8 Av to the Port Authority"); else "Walk to …".
+    if (metres(from, to) > 5) legs.push(walk(from, to, onFoot.some((t) => /\bwalk\b/i.test(t)) ? oneLine(onFoot.join(" ")) : [...onFoot, `Walk to ${s.name}`].join(" ")));
     onFoot = [];
     legs.push({ kind: "enter", station: s, portal: p, label: label || `Enter ${s.name}${p.elevatorOnly ? " by the elevator" : ""}` });
     here = { kind: "station", id };
@@ -149,10 +157,14 @@ export function noticeTrip(steps: NoticeTripStep[], sys: StaticSystem, opts: Not
       enter(w.to, "", use.find((e) => e.station === w.to)?.at);
       continue;
     }
+    // "Coming out: follow signs to the Port Authority Bus Terminal exit and take the elevator up there": out by the
+    // elevator the step names at the station the rider is in.
+    const out = here.kind === "station" ? use.find((e) => e.station === (here as { id: string }).id) : undefined;
+    if (out?.at && /\b(?:coming out|exit|leave|up there)\b/i.test(text)) { leave(out.at, text, out.at); continue; }
     if (/\bwalk\b/i.test(text)) onFoot.push(text);
   }
   // Nothing left the station: the notice keeps its own view.
-  if (!legs.some((l) => l.kind === "walk" || (l.kind === "ride" && l.mode === "bus"))) return null;
+  if (!legs.some((l) => l.kind === "walk" || l.kind === "exit" || (l.kind === "ride" && l.mode === "bus"))) return null;
   const startAt = opts.start?.at ?? at(first)!;
   const end = legs.at(-1)!;
   const endAt: Pos = "portal" in end ? [end.portal.lon, end.portal.lat] : end.coords.at(-1)!;
@@ -170,8 +182,20 @@ export function noticeTrip(steps: NoticeTripStep[], sys: StaticSystem, opts: Not
  * first; without it, the station stands in for the stop. False when the alternative never leaves the station.
  */
 export async function playNoticeTrip(steps: NoticeTripStep[], sys: StaticSystem, opts: Omit<NoticeTripOpts, "stops"> = {}): Promise<boolean> {
+  return playNoticeTrips([{ steps, ...(opts.start ? { start: opts.start } : {}) }], sys, opts.id);
+}
+
+/**
+ * Several detours played one after another as one trip (an elevator outage's step-free ways: going in, then coming
+ * out; owner, 2026-11-29). Each detour is built on its own, from its own start; one that never leaves the station
+ * adds nothing (OutageWalkCard hands over only when every detour does). False when none leaves the station.
+ */
+export async function playNoticeTrips(parts: Array<{ steps: NoticeTripStep[]; start?: NoticeTripOpts["start"] }>, sys: StaticSystem, id?: string): Promise<boolean> {
+  // Let the walk card that handed over stop its own voice first: stopping it cancels what is being said, and the
+  // trip's first line must not be what gets cancelled.
+  await new Promise((r) => setTimeout(r, 0));
   const near = new Map<string, BusStopSpot[]>();
-  const boards = steps.flatMap((s) => s.map.bus?.[0]?.stops[0]?.station ?? []);
+  const boards = parts.flatMap((p) => p.steps).flatMap((s) => s.map.bus?.[0]?.stops[0]?.station ?? []);
   await Promise.all(boards.map(async (id) => {
     const f = sys.stations.features.find((x) => x.properties.id === id);
     if (!f) return;
@@ -179,6 +203,9 @@ export async function playNoticeTrip(steps: NoticeTripStep[], sys: StaticSystem,
     const got = await fetch(`/api/transit/bus-stops?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`).then((r) => (r.ok ? r.json() : null)).catch(() => null) as { stops?: Array<{ name: string; lat: number; lon: number; routes: string[] }> } | null;
     near.set(id, (got?.stops ?? []).map((s) => ({ name: s.name, at: [s.lon, s.lat], routes: s.routes })));
   }));
-  const trip = noticeTrip(steps, sys, { ...opts, stops: (p) => [...near.values()].flat().filter((s) => metres(s.at, p) <= STOP_NEAR_M) });
-  return trip ? playTripWalk(trip) : false;
+  const stops = (p: Pos) => [...near.values()].flat().filter((s) => metres(s.at, p) <= STOP_NEAR_M);
+  const trips = parts.flatMap((p) => noticeTrip(p.steps, sys, { ...(p.start ? { start: p.start } : {}), stops }) ?? []);
+  if (!trips.length) return false;
+  const first = trips[0], last = trips.at(-1)!;
+  return playTripWalk({ id: id ?? first.id, origin: first.origin, destination: last.destination, legs: trips.flatMap((t) => t.legs) });
 }

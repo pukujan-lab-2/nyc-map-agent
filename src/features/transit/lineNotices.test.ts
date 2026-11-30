@@ -38,7 +38,7 @@ describe("lineNotices", () => {
     const [n] = lineNotices("A", [], [o], sys);
     expect(n.tone).toBe("access");
     expect(n.title).toBe("Elevator out at 14 St");
-    expect(n.meta).toBe("Street to mezzanine · until Nov 2");
+    expect(n.meta).toBe("Between the street and the fare gates · until Nov 2");
     expect(n.stations[0].label).toBe("No elevator");
   });
 
@@ -57,13 +57,13 @@ describe("lineNotices", () => {
     const [n] = out;
     expect(n.meta).toBe(`until ${new Date(2026, 9, 31).toLocaleDateString([], { month: "short", day: "numeric" })} to ${new Date(2026, 11, 31).toLocaleDateString([], { month: "short", day: "numeric" })}`);
     expect(n.body.split("\n")).toHaveLength(3);
-    expect(n.body).toContain("mezzanine to 14 St & 8 Av (NE corner), both ways");
+    expect(n.body).toContain("Between the fare gates and the northeast corner of 14 St and 8 Av, both ways");
     expect(n.body).toContain("Out of service: capital replacement.");
     expect(n.stations).toHaveLength(1);
     expect(n.stations[0].label).toBe("No escalator");
     const [mixed] = lineNotices("A", [], [units[2], elevator], sys);
     expect(mixed.title).toBe("Elevator and escalator out at 14 St");
-    expect(mixed.body).toMatch(/^• Elevator: street to mezzanine/m);
+    expect(mixed.body).toMatch(/^• Elevator: Between the street and the fare gates/m);
     expect(mixed.stations[0].label).toBe("No elevator");
   });
 

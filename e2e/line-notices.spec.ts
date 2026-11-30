@@ -178,28 +178,20 @@ for (const size of SIZES) {
     await ask.getByRole("button", { name: "Stairs are fine" }).click();
     await expect(line).toHaveText("If you can use the stairs, nothing changes for you.");
     await endLinesUntil(page, async () => (await line.textContent()) === "Anywhere else?");
-    // Step-free: the MTA's detours as chips, each named by where it starts (owner, 2026-11-29), and no stairs again.
-    // No question: the first detour plays by itself, on this map, with its chip lit (owner, 2026-11-29).
-    await ask.getByRole("button", { name: "I need step-free" }).click();
-    await expect(ask.getByRole("button")).toHaveText(["From the street to the B or D", "From the 4 to the street", "From the street to the 4", "From the street to Manhattan"]);
-    await expect(ask.getByRole("button", { name: "From the street to the B or D" })).toHaveAttribute("aria-pressed", "true");
-    await expect(line).not.toHaveText("Where are you going, step-free?");
-    expect(await saidLines(page)).not.toContain("Where are you going, step-free?");
-    await expect(walk).not.toHaveAttribute("data-ask", "true");
-    // Played by itself, the detour that leaves the station stays on the map: no trip player.
-    await expect(page.getByRole("region", { name: "Trip preview" })).toHaveCount(0);
-    await expectLayout(page);
-    expect((await saidLines(page)).filter((t) => /^Two elevators are out/.test(t))).toHaveLength(1);
     // The MTA's own words sit behind (i).
     await walk.getByRole("button", { name: "The MTA's words" }).click();
     await expect(walk.getByTestId("outage-mta")).toContainText("Take a Woodlawn-bound 4 to 170 St.");
     await walk.getByRole("button", { name: "The MTA's words" }).click();
-    // Tapped, heading for the B or D leaves the station, so it plays as a trip (owner, 2026-11-28): Street out to the
-    // Bx1, 3D behind the bus, Street to the elevator at Tremont Av. The trip sheet starts by itself.
-    await ask.getByRole("button", { name: "From the street to the B or D" }).click();
-    const preview = page.getByRole("region", { name: "Trip preview" });
-    await expect(preview.getByLabel("Next step")).toBeVisible({ timeout: slow(10_000) });
-    await expect(preview).toContainText("To Tremont Av");
+    // Step-free plays every detour in a row, each opening with going in, coming out or changing trains, with no
+    // "Where are you going?" and no buttons for a direction (owner, 2026-11-29). Some of these never leave the
+    // station, so the card reads them all on this map rather than skipping any in the trip player.
+    await ask.getByRole("button", { name: "I need step-free" }).click();
+    await expect(line).toHaveText("Going in, for the B or D: walk east along 161 Street to Grand Concourse.");
+    await expect(ask.getByRole("button")).toHaveText(["I need step-free", "Stairs are fine"]);
+    await expect(page.getByRole("region", { name: "Trip preview" })).toHaveCount(0);
+    await endLinesUntil(page, async () => /^Coming out:/.test((await line.textContent()) ?? ""));
+    expect(await saidLines(page)).not.toContain("Where are you going, step-free?");
+    expect((await saidLines(page)).filter((t) => /^Two elevators are out/.test(t))).toHaveLength(1);
     await expectLayout(page);
   });
 }
@@ -220,11 +212,9 @@ for (const size of SIZES) {
     const ask = walk.getByTestId("outage-ask");
     await endLinesUntil(page, async () => (await walk.getAttribute("data-ask")) === "true");
     await expect(line).toHaveText("Do you need an elevator?");
-    // Step-free asks nothing more: the first detour plays by itself, its chip lit (owner, 2026-11-29).
+    // Step-free asks nothing more: its detours play in a row (owner, 2026-11-29).
     await ask.getByRole("button", { name: "I need step-free" }).click();
-    await expect(ask.getByRole("button")).toHaveText(["From the street to the Manhattan-bound platform", "From the platform to the street"]);
-    await expect(ask.getByRole("button", { name: "From the street to the Manhattan-bound platform" })).toHaveAttribute("aria-pressed", "true");
-    const first = "Step-free from the street to the Manhattan-bound platform: the street elevator is out, so you can't get down to the trains here. Ride an uptown 1 to Van Cortlandt Park-242 Street. There, no elevator entrance is listed at Van Cortlandt Park-242 Street.";
+    const first = "Going in: ride an uptown 1 train to Van Cortlandt Park-242 Street.";
     await expect(line).toHaveText(first);
     // The next live update moves the trains, so the line panel builds its notices again: the walk stays on its step.
     await page.route("**/api/transit-live*", (r) => {
@@ -237,12 +227,12 @@ for (const size of SIZES) {
     await page.waitForTimeout(500);
     await expect(line).toHaveText(first);
     await expectLayout(page);
-    await endLinesUntil(page, async () => (await line.textContent()) === "Take a downtown 1.");
+    await endLinesUntil(page, async () => (await line.textContent()) === "Take a downtown 1 train.");
   });
 }
 
-// An escalator out at 125 St on the 1 (2026-11-28): what is out, then "Going in or coming out?", then that way;
-// after it, only the other way is offered, with nothing more said (owner, 2026-11-29).
+// An escalator out at 125 St on the 1 (2026-11-28): what is out, then the other ways in and out by corner, asking
+// nothing (owner, 2026-11-29: no direction buttons).
 const ESC = JSON.parse(readFileSync(new URL("../src/features/transit/escalatorWalk.fixtures.json", import.meta.url), "utf8")) as { current: Array<Record<string, string>>; equipment: Array<Record<string, string>> };
 for (const size of SIZES) {
   test(`an escalator outage names the other ways in and out by corner at ${size.width}×${size.height}`, async ({ page }) => {
@@ -253,25 +243,17 @@ for (const size of SIZES) {
     const { sheet } = await openNotice(page, body, "1", "Escalator out at 125 St");
     const walk = sheet.getByTestId("outage-walk");
     const line = walk.getByTestId("outage-say");
-    await expect(line).toHaveText("The escalator from the southwest corner of 125 Street and Broadway to the mezzanine at 125 Street is out. It should be back on December 21.");
+    await expect(line).toHaveText("The escalator from the southwest corner of 125 Street and Broadway to the fare gates at 125 Street is out. It should be back on December 21.");
     await expect.poll(async () => (await saidLines(page)).join(" ")).toContain("The escalator from the southwest corner of 125th Street and Broadway");
     const zoom = () => page.evaluate(() => (window as unknown as { __map: { getZoom(): number } }).__map.getZoom());
     await expect.poll(zoom, { timeout: slow(5_000) }).toBeGreaterThan(14);
     await expectLayout(page);
-    await endLinesUntil(page, async () => (await walk.getAttribute("data-ask")) === "true");
-    await expect(line).toHaveText("Going in or coming out?");
-    const ask = walk.getByTestId("outage-ask");
-    await expect(ask.getByRole("button")).toHaveText(["Going in", "Coming out"]);
-    await ask.getByRole("button", { name: "Going in" }).click();
-    await expect(line).toHaveText("Use the escalator at the northwest corner of West 125 Street and Old Broadway.");
+    await endLinesUntil(page, async () => (await line.textContent()) === "Use the escalator at the northwest corner of West 125 Street and Old Broadway.");
     await endLinesUntil(page, async () => (await line.textContent()) === "Or the stairs at West 125 Street and Broadway.");
-    // Then only "Coming out" is offered, and nothing is said.
-    await endLinesUntil(page, async () => (await ask.getByRole("button").count()) === 1);
-    await expect(ask.getByRole("button")).toHaveText(["Coming out"]);
+    await expect(walk.getByTestId("outage-ask")).toHaveCount(0);
+    expect(await saidLines(page)).not.toContain("Going in or coming out?");
     expect(await saidLines(page)).not.toContain("Anywhere else?");
     await expectLayout(page);
-    await ask.getByRole("button", { name: "Coming out" }).click();
-    await expect(line).toHaveText("Leave by the escalator at the northwest corner of West 125 Street and Old Broadway.");
   });
 }
 
@@ -288,15 +270,10 @@ for (const size of SIZES.filter((x) => x.width === 390)) {
     const { sheet } = await openNotice(page, body, "1", "Escalator out at 125 St");
     const walk = sheet.getByTestId("outage-walk");
     const line = walk.getByTestId("outage-say");
-    const ask = walk.getByTestId("outage-ask");
     const overview = /^The escalator from the southwest corner of 125(?:th)? Street/;
     const overviews = async () => (await saidLines(page)).filter((t) => overview.test(t)).length;
-    await expect(walk).toHaveAttribute("data-ask", "true", { timeout: slow(15_000) });
-    await ask.getByRole("button", { name: "Going in" }).click();
-    await expect(ask.getByRole("button")).toHaveText(["Coming out"], { timeout: slow(15_000) });
-    await ask.getByRole("button", { name: "Coming out" }).click();
-    // "Coming out" was the last way left: the walk ends on its last step and waits.
-    await expect(walk).not.toHaveAttribute("data-playing", "true", { timeout: slow(15_000) });
+    // The walk reads the other ways in and out, then ends on its last step and waits.
+    await expect(walk).not.toHaveAttribute("data-playing", "true", { timeout: slow(30_000) });
     const end = await line.textContent();
     const at = await walk.getAttribute("data-step");
     expect(await overviews()).toBe(1);
@@ -328,6 +305,7 @@ function skipFeed(id = "lmm:planned_work:e2e", description = "For service to the
 // no question; a tap plays only that stop and stops.
 for (const size of SIZES) {
   test(`a skip notice reads its overview once, plays each stop in turn, and a tap plays only that stop at ${size.width}×${size.height}`, async ({ page }) => {
+    test.slow(); // each stop now plays getting off, getting on and the nearby stations
     await page.setViewportSize({ width: size.width, height: size.height });
     await silentVoice(page, "all");
     const { panel, sheet } = await openNotice(page, skipFeed(), "2", "skips");
@@ -348,25 +326,25 @@ for (const size of SIZES) {
     const christopher = "Getting off at Christopher Street-Stonewall: your train won't stop there. Stay on to the next stop, Canal Street.";
     const houston = "Getting off at Houston Street: your train won't stop there. Stay on to the next stop, Canal Street.";
     await endLinesUntil(page, async () => (await line.textContent()) === christopher);
-    await expect(ask.getByRole("button")).toHaveText(["To Christopher St", "To Houston St"]);
-    await expect(ask.getByRole("button", { name: "To Christopher St" })).toHaveAttribute("aria-pressed", "true");
+    await expect(ask.getByRole("button")).toHaveText(["Christopher St", "Houston St"]);
+    await expect(ask.getByRole("button", { name: "Christopher St" })).toHaveAttribute("aria-pressed", "true");
     await expect(walk).not.toHaveAttribute("data-ask", "true");
     await expect(page.getByTestId("notice-sheet")).toBeVisible();
     await expectLayout(page);
     await endLinesUntil(page, async () => (await line.textContent()) === "At Canal Street, go to the platform for uptown 2 trains.");
     // Then Houston St by itself, with Christopher St dimmed as heard.
     await endLinesUntil(page, async () => (await line.textContent()) === houston);
-    await expect(ask.getByRole("button", { name: "To Houston St" })).toHaveAttribute("aria-pressed", "true");
-    await expect(ask.getByRole("button", { name: "To Christopher St" })).toHaveAttribute("data-heard", "true");
+    await expect(ask.getByRole("button", { name: "Houston St" })).toHaveAttribute("aria-pressed", "true");
+    await expect(ask.getByRole("button", { name: "Christopher St" })).toHaveAttribute("data-heard", "true");
     // It ends after the last stop, and never asked anything.
     await endLinesUntil(page, async () => (await walk.getAttribute("data-playing")) === null);
     expect(await saidLines(page)).not.toContain("Where are you going?");
     expect(await saidLines(page)).not.toContain("Anywhere else?");
     // A tap plays only that stop, then stops: Houston St does not follow.
-    await ask.getByRole("button", { name: "To Christopher St" }).click();
+    await ask.getByRole("button", { name: "Christopher St" }).click();
     await expect(line).toHaveText(christopher);
     await endLinesUntil(page, async () => (await walk.getAttribute("data-playing")) === null);
-    await expect(ask.getByRole("button", { name: "To Christopher St" })).toHaveAttribute("aria-pressed", "true");
+    await expect(ask.getByRole("button", { name: "Christopher St" })).toHaveAttribute("aria-pressed", "true");
     expect((await saidLines(page)).filter((t) => t.startsWith("Getting off at Houston"))).toHaveLength(1);
     // The overview was said once only.
     expect((await saidLines(page)).filter((t) => /^Downtown 2 trains skip/.test(t))).toHaveLength(1);
@@ -399,24 +377,27 @@ test(`a notice's walk says only today's change, not the dates in its note, at ${
   await expect(walk.getByTestId("notice-say")).toHaveText(/^Downtown 1 trains skip 125 Street\. Uptown 1 trains still stop there\./);
   // One stop (owner, 2026-11-29): after the overview its chip plays by itself, with no question, and the walk ends.
   const ask = walk.getByTestId("notice-ask");
-  await expect(ask.getByRole("button")).toHaveText(["To 125 St"], { timeout: slow(15_000) });
-  await expect(ask.getByRole("button", { name: "To 125 St" })).toHaveAttribute("aria-pressed", "true");
-  await expect(walk).not.toHaveAttribute("data-playing", "true", { timeout: slow(20_000) });
-  await expect(walk.getByTestId("notice-say")).toHaveText("Take an uptown 1 back 1 stop and get off at 125 Street.");
+  // Its chip is up from the first second (owner, 2026-11-29), named by the stop alone.
+  await expect(ask.getByRole("button")).toHaveText(["125 St"], { timeout: slow(15_000) });
+  await expect(ask.getByRole("button", { name: "125 St" })).toHaveAttribute("aria-pressed", "true", { timeout: slow(20_000) });
+  await expect(walk).not.toHaveAttribute("data-playing", "true", { timeout: slow(30_000) });
+  await expect(walk.getByTestId("notice-say")).toHaveText("Or walk to 137 Street-City College, about 10 minutes away, or to 116 Street-Columbia University, about 12 minutes away.");
   // The overview was today's skip and when: nothing about December, or the note's other stops.
   const said = (await saidLines(page)).join(" ");
   expect(said).toMatch(/^Downtown 1 trains skip 125th Street\./);
   expect(said).not.toMatch(/December|Cathedral Parkway|103rd Street/);
-  // The MTA's tips for everyone are said once, in the overview.
-  expect(said).toMatch(/Use 137th Street, City College or 116th Street, Columbia University instead\./);
-  // It played today's skipped stop alone, the ride past and back, and asked nothing.
+  // The nearby stations come after why: with the stop's own part, as a walk with its time (owner, 2026-11-29).
+  expect(said).not.toMatch(/Use 137th Street, City College or 116th Street, Columbia University instead\./);
+  // It played today's skipped stop: getting off, then getting on, the line's number kept apart from the count.
   expect(said).toContain("Getting off at 125th Street: your train won't stop there.");
+  expect(said).toContain("Take an uptown 1 train one stop back, to 125th Street.");
+  expect(said).toContain("Getting on at 125th Street toward downtown:");
   expect(said).not.toMatch(/Where are you going\?|Anywhere else\?/);
   expect((await saidLines(page)).filter((t) => /^Downtown 1 trains skip 125th Street\./.test(t))).toHaveLength(1);
   await expect(page.getByTestId("notice-sheet")).toBeVisible();
   await expectLayout(page);
   // A tap plays it again, alone, then stops.
-  await ask.getByRole("button", { name: "To 125 St" }).click();
+  await ask.getByRole("button", { name: "125 St" }).click();
   await expect(walk.getByTestId("notice-say")).toHaveText("Getting off at 125 Street: your train won't stop there. Stay on to the next stop, 116 Street-Columbia University.");
   await expect(walk).not.toHaveAttribute("data-playing", "true", { timeout: slow(20_000) });
   await expect(page.getByRole("region", { name: "Trip preview" })).toHaveCount(0);
@@ -447,24 +428,27 @@ for (const size of SIZES) {
     const walk = sheet.getByTestId("notice-walk");
     // After the overview the chips come up with no question, and the first plays by itself.
     const ask = walk.getByTestId("notice-ask");
-    await expect(ask.getByRole("button", { name: "To 167 St" })).toHaveAttribute("aria-pressed", "true", { timeout: slow(20_000) });
+    await expect(ask.getByRole("button", { name: "167 St" })).toHaveAttribute("aria-pressed", "true", { timeout: slow(20_000) });
     await expect(walk).not.toHaveAttribute("data-ask", "true");
     const said = (await saidLines(page)).join(" ");
     expect(said).toContain("Free shuttle buses run only between Bedford Park Boulevard and Woodlawn");
     expect(said).toContain("use the nearby D stations instead");
     // Eleven chips: one row that swipes, so the sheet stays short.
     await expect(ask.getByRole("button")).toHaveCount(11);
-    await expect(ask.getByRole("button").first()).toHaveText("To 167 St");
+    await expect(ask.getByRole("button").first()).toHaveText("167 St");
     await expectLayout(page);
     // Woodlawn, tapped: the D to Bedford Park Blvd, then the shuttle from the MTA's corner there, and only that.
-    await ask.getByRole("button", { name: "To Woodlawn" }).click();
+    await ask.getByRole("button", { name: "Woodlawn" }).click();
     await expect(walk.getByTestId("notice-say")).toHaveText("Ride the 4 to 161 Street-Yankee Stadium, the last stop.");
     const before = (await saidLines(page)).length;
     await expect(walk).not.toHaveAttribute("data-playing", "true", { timeout: slow(30_000) });
     const after = (await saidLines(page)).slice(before - 1).join(" ");
     expect(after).toContain("Take the free shuttle bus from Grand Concourse at Bedford Park Boulevard.");
-    expect(after).not.toMatch(/shuttle bus from Jerome Avenue at Bainbridge Avenue|170th Street/);
-    await expect(ask.getByRole("button", { name: "To Woodlawn" })).toHaveAttribute("aria-pressed", "true");
+    // Getting off at Woodlawn rides the shuttle from Bedford Park Blvd; only getting on there boards at Bainbridge Av.
+    const off = after.split("Getting on at Woodlawn")[0];
+    expect(off).not.toMatch(/shuttle bus from Jerome Avenue at Bainbridge Avenue|170th Street/);
+    expect(after).toContain("Getting on at Woodlawn: take the free shuttle bus from Jerome Avenue at Bainbridge Avenue.");
+    await expect(ask.getByRole("button", { name: "Woodlawn" })).toHaveAttribute("aria-pressed", "true");
     // A shuttle chip leaves the station, but it stays on this map: no trip player, played or tapped.
     await expect(page.getByRole("region", { name: "Trip preview" })).toHaveCount(0);
     await expectLayout(page);
@@ -609,9 +593,10 @@ for (const size of SIZES) {
     const walk = sheet.getByTestId("notice-walk");
     const line = walk.getByTestId("notice-say");
     // The overview, then the chips with no question: going to 34 St-Penn Station, tapped, takes the train, then the bus.
-    const chip34 = walk.getByTestId("notice-ask").getByRole("button", { name: "To 34 St", exact: true });
+    const chip34 = walk.getByTestId("notice-ask").getByRole("button", { name: "34 St", exact: true });
+    // The chips are up from the first second (owner, 2026-11-29); the overview is said first all the same.
     await expect(chip34).toBeVisible({ timeout: slow(15_000) });
-    expect(await saidLines(page)).toEqual(expect.arrayContaining([expect.stringMatching(/^No 2 trains between Times Square, 42nd Street and 14th Street/)]));
+    await expect.poll(() => saidLines(page), { timeout: slow(15_000) }).toEqual(expect.arrayContaining([expect.stringMatching(/^No 2 trains between Times Square, 42nd Street and 14th Street/)]));
     await chip34.click();
     await expect(line).toHaveText("Take the free shuttle bus from 7 Avenue at 42 Street.", { timeout: slow(10_000) });
     // The map marks that corner at Times Sq-42 St (the walk's own shuttle stop).
@@ -659,7 +644,7 @@ test("a notice is guided in the rider's language", async ({ page }) => {
   await expect(walk.getByTestId("notice-say")).toHaveText("ES No 2 trains between Times Square-42 Street and 14 Street. Free shuttle buses run instead. If your trip stays off that stretch, nothing changes for you.");
   await expect.poll(() => page.evaluate(() => (window as unknown as { __said: Array<{ text: string; lang: string }> }).__said[0] ?? null)).toMatchObject({ text: expect.stringMatching(/^ES No 2/), lang: expect.stringMatching(/^es/) });
   // Each stop's steps are translated; a station's name on its chip stays as it is.
-  const chip = walk.getByTestId("notice-ask").getByRole("button", { name: "To 34 St", exact: true });
+  const chip = walk.getByTestId("notice-ask").getByRole("button", { name: "34 St", exact: true });
   await endLinesUntil(page, async () => chip.isVisible());
   await expect(walk.getByTestId("notice-say")).toHaveText(/^ES /);
   await expectLayout(page);

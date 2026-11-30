@@ -35,8 +35,11 @@ export interface StepMap {
    * this step, with the MTA's corner when the notice gives one.
    */
   bus?: Array<{ route: string; shuttle: boolean; stops: Array<{ station: string; corner: string | null }> }>;
-  /** Walking lines from one station to another. */
-  walk?: Array<{ from: string; to: string }>;
+  /**
+   * Walking lines from one station to another. `path`: the walk's own ends, when it runs between two street places
+   * of one station (42 St: from the broken elevator at 8 Av and 44 St to the one at the Port Authority).
+   */
+  walk?: Array<{ from: string; to: string; path?: [[number, number], [number, number]] }>;
   /**
    * Entrances the step names. `at`: the matched entrance's [lon, lat]. `id`: its index in `entrances.features`, as
    * digits. Both missing (`id` null): our data has no such entrance, and the step's words say so.

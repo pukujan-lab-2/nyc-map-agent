@@ -42,7 +42,11 @@ export interface Segment {
    * bus pulls in and the rider gets on, before it drives off.
    */
   board?: number;
+  /** A ride's stops on the way: where along its path (0..1) and on the map, and their names, for the steady views that show a few at a time (./tripCamera). */
+  stops?: RideStop[];
 }
+
+export interface RideStop { f: number; at: LngLatTuple; name: string }
 
 /** A descend or ascend walked through the station's model at eye level, walls and all, along a guide line. */
 export interface InsideWalk {
@@ -100,7 +104,7 @@ function fractionOf(coords: LngLatTuple[], p: LngLatTuple): number {
 
 /** A callout before the legs are joined: placed by its point on the map, or at a fixed fraction. */
 type Mark = { f: number; text: string; quiet?: boolean; at?: LngLatTuple };
-type Draft = Omit<Segment, "callouts"> & { callouts: Mark[] };
+type Draft = Omit<Segment, "callouts"> & { callouts: Mark[]; stopAt?: Array<{ at: LngLatTuple; text: string }> };
 
 const nearestVertex = (coords: LngLatTuple[], p: LngLatTuple) =>
   coords.reduce((best, c, i) => (dist(c, p) < dist(coords[best], p) ? i : best), 0);
@@ -146,10 +150,10 @@ export function buildTimeline(trip: Trip): Segment[] {
       const lift = leg.portal.stepFree === true;
       segs.push({ kind: "descend", label: leg.label, coords: [p, s], realS: 60, underground: true, station: leg.station.id, callouts: [{ f: 0, text: lift ? `${leg.label}. Take the elevator down to the platform` : leg.label }], ...(lift ? { elevator: true } : {}) });
     } else if (leg.kind === "ride") {
-      const board = leg.mode === "bus" ? boardShare(leg.durationS) : undefined;
+      const board = leg.mode === "bus" ? boardShare(rideMoveSeconds(leg.stops.length, leg.durationS)) : undefined;
       // At the stop first: "Wait for the M55 bus at Broadway/Fulton St", then the ride's own line once it leaves.
       const wait = board ? [{ f: 0, text: `Wait for the ${leg.route} bus${leg.fromStop ? ` at ${leg.fromStop}` : ""}` }] : [];
-      segs.push({ kind: "ride", label: leg.label, coords: leg.coords, realS: leg.durationS, underground: leg.underground, route: leg.route, mode: leg.mode, color: leg.color, board, callouts: [...wait, { f: board ?? 0, text: leg.label }, ...leg.stops.map((s, i) => ({ f: 0, at: s.at, text: s.text, quiet: !speakStop(i, leg.stops.length) }))] });
+      segs.push({ kind: "ride", label: leg.label, coords: leg.coords, realS: leg.durationS, underground: leg.underground, route: leg.route, mode: leg.mode, color: leg.color, board, stopAt: leg.stops, callouts: [...wait, { f: board ?? 0, text: leg.label }, ...leg.stops.map((s, i) => ({ f: 0, at: s.at, text: s.text, quiet: !speakStop(i, leg.stops.length) }))] });
     } else {
       const p: LngLatTuple = [leg.portal.lon, leg.portal.lat];
       const s: LngLatTuple = [leg.station.lon, leg.station.lat];
@@ -160,10 +164,11 @@ export function buildTimeline(trip: Trip): Segment[] {
     }
   }
   // Join the parts first, then place each callout on the line it ended up on.
-  return joinUp(segs.filter((s) => s.coords.length >= 2)).map((s) => ({
+  return joinUp(segs.filter((s) => s.coords.length >= 2)).map(({ stopAt, ...s }) => ({
     ...s,
     // A bus ride's stops come after the time at the stop.
     callouts: s.callouts.map(({ at, ...c }) => (at ? { ...c, f: (s.board ?? 0) + (1 - (s.board ?? 0)) * fractionOf(s.coords, at) } : c)),
+    ...(stopAt ? { stops: stopAt.map((x) => ({ f: fractionOf(s.coords, x.at), at: x.at, name: x.text })) } : {}),
   }));
 }
 
@@ -224,12 +229,27 @@ const INSIDE_MPS = 2.5;
 const onFoot = (seg: Segment) => seg.kind === "walk" || seg.kind === "descend" || seg.kind === "ascend";
 
 /**
+ * A ride's wall-clock seconds at 10x, not counting a bus's wait at the stop: 0.8 s for each stop it passes
+ * and the one you get off at, so each name can be read as it ticks past under a camera that holds still
+ * (owner, 2026-11-29: "simulation too fast"; ./tripCamera rideWindows). Never under 6 s nor over 32 s, so a
+ * ride stays a short part of the preview (owner, 2026-11-10) and Elmhurst to Coney Island on the F plays
+ * in about 85 s. Without stops, a second for each minute and a half of the real ride.
+ */
+const RIDE_S_PER_STOP = 0.8;
+const RIDE_MIN_S = 6;
+const RIDE_MAX_S = 32;
+function rideMoveSeconds(stops: number, realS: number): number {
+  const s = stops > 0 ? (stops + 1) * RIDE_S_PER_STOP : realS / 90;
+  return Math.min(RIDE_MAX_S, Math.max(RIDE_MIN_S, s));
+}
+
+/**
  * Wall-clock seconds for one scene of the preview, as a walkthrough someone follows:
- * the parts on foot are held long enough to read and look around, and the ride, where
- * nothing changes, is short (owner, 2026-11-10: the ride sat on one caption for 20 s
- * while the walk through the station went by in 6). At 10x: a street walk 4 to 12 s,
- * real stairs 6 s, a walk through the station with the wait for the train 22 to 60 s by its length, a ride
- * 4 to 10 s. Other speeds scale all of it.
+ * the parts on foot are held long enough to read and look around, and the ride is
+ * short (owner, 2026-11-10: the ride sat on one caption for 20 s while the walk through
+ * the station went by in 6). At 10x: a street walk 4 to 12 s, real stairs 6 s, a walk
+ * through the station with the wait for the train 22 to 60 s by its length, a ride
+ * 0.8 s a stop, 6 to 32 s (rideMoveSeconds). Other speeds scale all of it.
  */
 export function wallSeconds(seg: Segment, speed: number): number {
   if (seg.paced) return seg.paced.seconds;
@@ -240,15 +260,15 @@ export function wallSeconds(seg: Segment, speed: number): number {
   if (seg.inside) return Math.min(60, Math.max(22, (cumulative(seg.coords).at(-1) ?? 0) / INSIDE_MPS + 6)) * pace;
   if (seg.depths) return 6 * pace;
   if (onFoot(seg)) return foot;
-  const ride = Math.min(10 * pace, Math.max(4 * pace, seg.realS / speed));
+  const ride = rideMoveSeconds(seg.stops?.length ?? 0, seg.realS) * pace;
   return ride / (1 - (seg.board ?? 0));
 }
 
 /** Seconds at the stop, at 10x, while the bus pulls in and the rider gets on. */
 const BOARD_S = 7;
-/** The share of a bus ride spent at the stop, so the ride itself keeps its usual 4 to 10 s at 10x. */
-export function boardShare(realS: number): number {
-  return BOARD_S / (BOARD_S + Math.min(10, Math.max(4, realS / 10)));
+/** The share of a bus ride spent at the stop, so the ride itself keeps its own seconds (`moveS`, at 10x). */
+export function boardShare(moveS: number): number {
+  return BOARD_S / (BOARD_S + moveS);
 }
 
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;

@@ -46,8 +46,9 @@ for (const size of SIZES) {
     await page.getByLabel("Ask the assistant").fill("Bus to Houston St");
     await page.getByRole("button", { name: "Send", exact: true }).click();
     const preview = page.getByRole("region", { name: "Trip preview" });
-    // It plays by itself (owner, 2026-11-28). At 2× each stage lasts five times as long as at 10×, on the
+    // It plays from Preview (owner, 2026-11-29). At 2× each stage lasts five times as long as at 10×, on the
     // same spots of the bar, so the checks below catch it while it plays.
+    await preview.getByRole("button", { name: "Preview", exact: true }).click();
     const details = page.getByRole("button", { name: "Trip details", exact: true });
     await details.click();
     await preview.getByRole("button", { name: "2×", exact: true }).click();

@@ -1,5 +1,7 @@
+import { WhenControl } from "./WhenControl";
+import { whenOfTrip } from "./tripWhen";
 import "@/components/task-screens.css";
-import { BellRing, ChevronDown, ChevronLeft, ChevronRight, Clock, MapPin, PartyPopper, TriangleAlert, X } from "lucide-react";
+import { BellRing, ChevronDown, ChevronLeft, ChevronRight, Clock, MapPin, Navigation, PartyPopper, Play, TriangleAlert, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useColumnWide } from "@/lib/sheet/sheet";
 import { toast } from "sonner";
@@ -8,19 +10,26 @@ import type { SheetLevel } from "@/components/sheetSwipe";
 import { useT } from "@/lib/i18n/appLang";
 import { plainAlertText } from "@/lib/transit/trouble";
 import { remindAt, saveReminder } from "./reminder";
-import { PLAYBACK_SPEEDS, type PlaybackSpeed, type Trip } from "./schema";
+import { PLAYBACK_SPEEDS, type Leg, type PlaybackSpeed, type Trip, type TripCore, type TripWhen } from "./schema";
+import { TripRoutes } from "./TripRoutes";
 import type { PlayerState } from "./usePlayer";
 import { TRIP_CHOICES, type TripChoice } from "./tripChoices";
 
 /**
- * The frame's preview controls; the existing player owns all playback state. The walk plays by itself
- * once the sheet opens, with back and next arrows and no Play, Pause or voice buttons, like a notice
- * walk (owner, 2026-11-28).
+ * The trip in the sheet. First, as Google Maps' transit directions (owner, 2026-11-29): Go, Preview, the
+ * route options and the picked one's steps; nothing plays until Preview. Then the preview's controls (the
+ * existing player owns all playback state), with back and next arrows and the speed beside the bar.
  */
 export function TripPreview(p: {
   trip: Trip; state: PlayerState; speed: PlaybackSpeed;
-  /** Start the walk: called once, when the sheet opens on a trip that is loaded and not yet playing. */
+  /** Start the preview: only the Preview button calls it. */
   onPlay: () => void; onSpeed: (s: PlaybackSpeed) => void;
+  /** Pick another of the trip's route options, and draw it on the map. */
+  onPick?: (t: TripCore) => void;
+  /** Show one step of the trip on the map. */
+  onLeg?: (l: Leg) => void;
+  /** Leave the preview for the routes and steps again. */
+  onEndPreview?: () => void;
   /** Back one step of the walkthrough, and on to the next. */
   onBack: () => void; onNext: () => void;
   /** Drag the bar to a spot (0 to 1) of the preview, back or forward, as on a video. */
@@ -30,6 +39,10 @@ export function TripPreview(p: {
   onChoice?: (c: TripChoice) => void;
   /** Open the line a notice is about, e.g. "N" for "[N][R] trains are delayed". */
   onAlert?: (route: string) => void;
+  /** Plan the trip again for Leave now, Depart at or Arrive by (owner, 2026-11-29). */
+  onWhen?: (w: TripWhen) => void;
+  /** True while that new plan is on its way. */
+  replanning?: boolean;
 }) {
   const { trip, state } = p;
   const t = useT();
@@ -58,12 +71,14 @@ export function TripPreview(p: {
   const [level, setLevel] = useState<SheetLevel>(0);
   // Playing, the sheet drops to its one bar so the walk has the screen (owner, 2026-11-10: the panel hid half the station).
   useEffect(() => { if (state.playing) setLevel(0); }, [state.playing]);
-  // It plays by itself: a trip put in the player starts as soon as its sheet shows.
-  const play = p.onPlay;
-  useEffect(() => { if (state.status === "ready") play(); }, [state.status, state.tripId, play]);
+  // Before the preview the sheet opens half way, so the routes and steps show under Go and Preview.
+  // Nothing plays by itself (owner, 2026-11-29: "It started the simulation immediately").
+  const planning = state.status === "ready";
+  useEffect(() => { if (planning) setLevel(1); }, [planning, state.tripId]);
   const close = <button type="button" className="task-action task-close" aria-label="Close trip" onClick={p.onClose}><X size={18} /></button>;
-  const speeds = <div className="grid min-w-0 flex-1 grid-cols-4 gap-0.5 rounded-[12px] bg-slate-900/50 p-0.5" role="group" aria-label="Playback speed">
-    {PLAYBACK_SPEEDS.map((s) => <button type="button" key={s} aria-pressed={s === p.speed} onClick={() => p.onSpeed(s)} className={`h-9 min-w-0 rounded-[10px] text-[13px] font-semibold ${s === p.speed ? "bg-slate-50 text-slate-900" : "text-slate-200"}`}>{s}×</button>)}
+  // The speed sits on the bar's row, always in view (owner, 2026-11-29), in one row with no wrap down to 320 px.
+  const speeds = <div className="flex shrink-0 gap-0.5 rounded-[10px] bg-slate-900/50 p-0.5" role="group" aria-label="Playback speed" data-testid="trip-speed">
+    {PLAYBACK_SPEEDS.map((s) => <button type="button" key={s} aria-pressed={s === p.speed} onClick={() => p.onSpeed(s)} className={`h-7 min-w-8 whitespace-nowrap rounded-[8px] px-1.5 text-[12px] font-semibold tabular-nums ${s === p.speed ? "bg-slate-50 text-slate-900" : "text-slate-200"}`}>{s}×</button>)}
   </div>;
   const weather = w ? `${w.summary} · ${Math.round(w.tempC)}°C / ${Math.round(w.tempC * 9 / 5 + 32)}°F${w.precipPct >= 40 ? ` · ${w.precipPct}% rain` : ""}` : null;
   const notice = alert ? <button type="button" disabled={!alertRoute || !p.onAlert} onClick={() => alertRoute && p.onAlert?.(alertRoute)}
@@ -73,8 +88,8 @@ export function TripPreview(p: {
   const bar = p.onSeek
     ? <input type="range" aria-label="Preview progress" data-testid="trip-seek" min={0} max={1000} step={1} value={Math.round(progress * 10)}
       onChange={(e) => p.onSeek?.(Number(e.target.value) / 1000)}
-      className="h-6 w-full shrink-0 cursor-pointer accent-amber-500" />
-    : <div role="progressbar" aria-label="Preview progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} className="h-1.5 shrink-0 overflow-hidden rounded bg-slate-400/25"><div className="h-full bg-amber-500" style={{ width: `${progress}%` }} /></div>;
+      className="h-6 min-w-0 flex-1 cursor-pointer accent-amber-500" />
+    : <div role="progressbar" aria-label="Preview progress" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(progress)} className="h-1.5 min-w-0 flex-1 overflow-hidden rounded bg-slate-400/25"><div className="h-full bg-amber-500" style={{ width: `${progress}%` }} /></div>;
   const place = trip.destination.label.split(",")[0];
   const stepBtn = (label: string, onClick: () => void, icon: ReactNode, disabled = false) =>
     <button type="button" className="task-action task-secondary h-11 w-11 shrink-0 rounded-full p-0 disabled:opacity-35" aria-label={label} disabled={disabled} onClick={onClick}>{icon}</button>;
@@ -84,7 +99,7 @@ export function TripPreview(p: {
   const toggleMore = () => (wide ? setMore((m) => !m) : setLevel((l) => (l === 0 ? 2 : 0)));
   // Where you are now: the step's place once it plays, the start before, and the destination at the end.
   const now = state.status === "ended" ? t("atPlace").replace("{p}", place) : started ? (state.where ?? state.callout) : trip.origin.label;
-  // The first view is only three things (owner, 2026-11-12): where to, where you are now, and the bar.
+  // The first view is only where to, where you are now, and the bar with its speed (owner, 2026-11-12 and 2026-11-29).
   // Everything else waits behind the destination's chevron.
   const head = <div className="flex flex-col gap-1.5" data-testid="trip-heading">
     <div className="flex items-center gap-2">
@@ -100,9 +115,9 @@ export function TripPreview(p: {
         </p>
       </div>
       {stepBtn("Next step", p.onNext, <ChevronRight size={22} />, state.status === "ended")}
-      {close}
+      {p.onEndPreview ? <button type="button" className="task-action task-close" aria-label="End preview" onClick={p.onEndPreview}><X size={18} /></button> : close}
     </div>
-    {bar}
+    <div className="flex items-center gap-2">{bar}{speeds}</div>
   </div>;
   const details = <div className="flex flex-col gap-2.5" data-testid="trip-details">
     {/* A trip the day's changes break says so first, whole. */}
@@ -111,10 +126,7 @@ export function TripPreview(p: {
     {started && state.callout && state.callout !== now ? <p className="text-[13px] text-slate-200">{state.callout}</p> : null}
     {notice}
     {weather ? <p className="text-[13px] text-slate-300">{weather}</p> : null}
-    <div className="flex items-center gap-1.5">
-      <span className="shrink-0 text-[12px] tabular-nums text-slate-300" data-testid="trip-step">{Math.min(state.seg + 1, state.segs.length)} / {state.segs.length}</span>
-      {speeds}
-    </div>
+    <span className="text-[12px] tabular-nums text-slate-300" data-testid="trip-step">{Math.min(state.seg + 1, state.segs.length)} / {state.segs.length}</span>
     {/* A trip planned for later: the answer says "tap Remind me", so the button is here too. */}
     {trip.scheduled?.future ? <button type="button" className="task-action task-secondary flex items-center justify-center gap-1.5" data-testid="preview-remind"
       onClick={() => { saveReminder(trip); toast(t("remindSaved").replace("{t}", remindAt(trip))); }}>
@@ -133,6 +145,43 @@ export function TripPreview(p: {
         : <button type="button" className="task-action task-secondary" onClick={p.onOther}>{t("otherOptions")}</button>}
     </div>
   </div>;
+  // Before the preview: where to and when, Go (the main button) and Preview, then the routes and the picked one's steps.
+  const planHead = <div className="flex flex-col gap-2" data-testid="trip-heading">
+    <div className="flex items-start gap-2">
+      <div className="min-w-0 flex-1">
+        <p className="flex items-center gap-1"><span className="truncate text-[15px] font-bold" title={`${trip.origin.label} → ${trip.destination.label}`}>To {place}</span>
+          {impact ? <TriangleAlert size={14} className={`shrink-0 ${impact.blocks ? "text-red-300" : "text-amber-300"}`} aria-hidden /> : null}</p>
+        <p className="flex items-center gap-1 text-[13px] text-slate-300"><Clock size={12} className="shrink-0" aria-hidden /><span className="truncate">Leave {leave} · {minutes} min</span></p>
+      </div>
+      {close}
+    </div>
+
+    <div className="grid grid-cols-2 gap-2">
+      <button type="button" className="task-action flex items-center justify-center gap-1.5" data-testid="trip-go" onClick={p.onUse}><Navigation size={16} aria-hidden />Go</button>
+      <button type="button" className="task-action task-secondary flex items-center justify-center gap-1.5" data-testid="trip-preview-start" onClick={p.onPlay}><Play size={16} aria-hidden />Preview</button>
+    </div>
+  </div>;
+  const plan = <div className="flex flex-col gap-2.5" data-testid="trip-plan">
+    {/* Above the routes, where Google Maps puts it: Leave now, Depart at or Arrive by. */}
+    {p.onWhen ? <WhenControl when={whenOfTrip(trip)} onChange={p.onWhen} busy={p.replanning} /> : null}
+    {impactBox}
+    <TripRoutes trip={trip} onPick={p.onPick} onLeg={p.onLeg} />
+    {notice}
+    {weather ? <p className="text-[13px] text-slate-300">{weather}</p> : null}
+    {trip.scheduled?.future ? <button type="button" className="task-action task-secondary flex items-center justify-center gap-1.5" data-testid="preview-remind"
+      onClick={() => { saveReminder(trip); toast(t("remindSaved").replace("{t}", remindAt(trip))); }}>
+      <BellRing size={16} aria-hidden />{t("remindMe")}</button> : null}
+    {p.onChoice ? <div role="group" aria-label="Other ways to go" data-testid="trip-choices" className="flex flex-wrap gap-1.5">
+      {TRIP_CHOICES.map((c) => <button type="button" key={c} onClick={() => p.onChoice?.(c)}
+        className="h-9 shrink-0 rounded-full border border-slate-500/40 px-3 text-[13px] font-semibold text-slate-100 hover:bg-slate-800">
+        {t(c === "subway" ? "bySubway" : c === "bus" ? "byBus" : c === "walk" ? "byWalk" : "lessWalking")}</button>)}
+    </div> : null}
+  </div>;
+  if (planning) {
+    return <PullSheet testId="trip-sheet" label="Trip preview" level={level} onLevel={setLevel} onClose={p.onClose} header={planHead}>
+      {wide || level > 0 ? <div className="pull-sheet-body mt-2">{plan}</div> : null}
+    </PullSheet>;
+  }
   const balloons = state.status === "ended" ? <ArrivedBubble key={state.restart} text={t("arrivedAt").replace("{p}", place)} where={state.where} /> : null;
   // A phone: one pull sheet; resting, it is just the three things, and pulled up it shows the rest (owner, 2026-10-25).
   // From 640 px the left card, with the details behind the destination's chevron.

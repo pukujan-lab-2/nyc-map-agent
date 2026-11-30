@@ -21,6 +21,7 @@ import { stationChanges } from "./alertFocus";
 import { alertTimeLabel, classifyRouteAlerts, plainAlert, upcomingStops } from "./followInfo";
 import { usePanel } from "@/lib/store/PanelContext";
 import { FollowSheet } from "./FollowSheet";
+import { outageWhere } from "./outageWalk";
 
 type Data = Partial<Record<SystemId, { stat?: StaticSystem; live?: LiveSystem }>>;
 
@@ -350,7 +351,7 @@ export function OutageRow({ o }: { o: Outage }) {
     <div className="flex gap-2">
       <Accessibility className="mt-0.5 h-4 w-4 shrink-0 text-blue-600" />
       <div className="text-sm">
-        <div><span className="font-medium">{o.equipment} out</span> · {o.serving}</div>
+        <div><span className="font-medium">{o.equipment} out</span> · {o.serving ? outageWhere(o) : ""}</div>
         <div className="text-xs text-muted-foreground">{o.reason} · back {o.back || "unknown"}</div>
         <div className="text-xs">
           {o.ada === "yes" ? "Station still step-free accessible" : o.ada === "no" ? "Not step-free accessible right now" : "Station is not ADA-accessible"}

@@ -7,6 +7,9 @@ import { slow } from "./slow";
 /** The trip card shows only where to, where you are and the bar; the rest opens from "Trip details". */
 async function tripDetails(page: import("@playwright/test").Page) {
   const b = page.getByRole("button", { name: "Trip details", exact: true });
+  // Before Preview the routes, steps and the rest are already in view (owner, 2026-11-29).
+  await page.getByRole("region", { name: "Trip preview" }).waitFor();
+  if (!(await b.count())) return;
   if ((await b.getAttribute("aria-expanded")) === "false") await b.click();
 }
 
@@ -445,8 +448,130 @@ for (const size of SIZES) {
         { type: "text", text: "Take this route." },
       ]);
       await ask(page, "Plan a trip from Union Square to Grand Central");
-      await expect(page.getByRole("region", { name: "Trip preview" })).toBeVisible();
+      const preview = page.getByRole("region", { name: "Trip preview" });
+      await expect(preview).toBeVisible();
+      // Go and Preview first, then the steps; nothing plays until Preview (owner, 2026-11-29).
+      await expect(preview.getByTestId("trip-go")).toBeVisible();
+      await expect(preview.getByTestId("trip-steps")).toBeVisible();
       await expectLayout(page);
+      await preview.getByRole("button", { name: "Preview", exact: true }).click();
+      // The speed sits beside the bar in the folded tray, four buttons on one row, none wrapped (owner, 2026-11-29).
+      const speeds = preview.getByTestId("trip-speed").getByRole("button");
+      await expect(speeds).toHaveCount(4);
+      await expect(preview.getByRole("button", { name: "10×", exact: true })).toHaveAttribute("aria-pressed", "true");
+      const boxes = await Promise.all((await speeds.all()).map((b) => b.boundingBox()));
+      const bar = await preview.getByLabel("Preview progress").boundingBox();
+      for (const box of boxes) {
+        expect(box!.height).toBeLessThan(40);
+        expect(Math.abs(box!.y - boxes[0]!.y)).toBeLessThan(2);
+        // On the bar's row.
+        expect(Math.abs(box!.y + box!.height / 2 - (bar!.y + bar!.height / 2))).toBeLessThan(8);
+      }
+      await expectLayout(page);
+    });
+
+    // Google Maps' transit directions (owner, 2026-11-29): Elmhurst to Coney Island, the F or the R then the Q.
+    test("a trip's route options and steps", async ({ page }) => {
+      const options = JSON.parse(readFileSync(new URL("./fixtures/agent-trip-elmhurst-coney.json", import.meta.url), "utf8")) as Record<string, unknown>;
+      await open(page, [
+        { type: "command", command: { type: "showRoute", trip: options } },
+        { type: "command", command: { type: "openPanel", trip: options } },
+        { type: "text", text: "Take the F." },
+      ]);
+      await ask(page, "Elmhurst Hospital to Luna Park by subway");
+      const preview = page.getByRole("region", { name: "Trip preview" });
+      const rows = preview.getByTestId("trip-route");
+      await expect(rows).toHaveCount(2);
+      await expect(rows.nth(0)).toHaveAttribute("aria-checked", "true");
+      await expect(rows.nth(0)).toContainText("Fastest");
+      await expect(rows.nth(1)).toContainText("Change at 57 St-7 Av");
+      await expect(preview.getByTestId("trip-steps")).toContainText("Board the F at Jackson Hts-Roosevelt Av");
+      await expectLayout(page);
+      // Another route: picked, its steps, and nothing plays.
+      await rows.nth(1).click();
+      await expect(rows.nth(1)).toHaveAttribute("aria-checked", "true");
+      await expect(preview.getByTestId("trip-steps")).toContainText("Change to the Q at 57 St-7 Av");
+      await expect(preview.getByLabel("Next step")).toHaveCount(0);
+      // A step shows itself on the map, and the sheet stays.
+      await preview.getByTestId("trip-step-row").filter({ hasText: "Change to the Q" }).click();
+      await expect(preview.getByTestId("trip-steps")).toBeVisible();
+      await page.waitForTimeout(900);
+      await expectLayout(page);
+      // The same trip in Google Maps or Apple Maps, by transit, behind one small control (owner, 2026-11-29).
+      const openIn = preview.getByTestId("trip-open-in");
+      await openIn.getByRole("button", { name: "Open in…" }).click();
+      await expect(openIn.getByRole("menuitem", { name: "Google Maps" })).toHaveAttribute("href", /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&origin=.+&destination=.+&travelmode=transit$/);
+      await expect(openIn.getByRole("menuitem", { name: "Apple Maps" })).toHaveAttribute("href", /^https:\/\/maps\.apple\.com\/\?saddr=.+&daddr=.+&dirflg=r$/);
+      await openIn.scrollIntoViewIfNeeded();
+      await expectLayout(page);
+    });
+
+    // Leave now, Depart at or Arrive by on the trip itself, as Google and Apple Maps do (owner, 2026-11-29).
+    test("a trip's time control", async ({ page }) => {
+      const options = JSON.parse(readFileSync(new URL("./fixtures/agent-trip-elmhurst-coney.json", import.meta.url), "utf8")) as Record<string, unknown>;
+      const planned: unknown[] = [];
+      await open(page, [
+        { type: "command", command: { type: "showRoute", trip: options } },
+        { type: "command", command: { type: "openPanel", trip: options } },
+        { type: "text", text: "Take the F." },
+      ], async (p) => {
+        await p.route("**/api/v1/agent/plan", (r) => { planned.push(r.request().postDataJSON()); return r.fulfill({ json: { ...options, id: `again-${planned.length}`, when: { kind: "arrive", at: "2026-11-30T09:00" } } }); });
+      });
+      await ask(page, "Elmhurst Hospital to Luna Park");
+      const preview = page.getByRole("region", { name: "Trip preview" });
+      const when = preview.getByTestId("trip-when");
+      // No time was given: leave now, with no question first.
+      await expect(when.getByRole("button", { name: "When: Leave now" })).toBeVisible();
+      await expectLayout(page);
+      await when.getByRole("button", { name: "When: Leave now" }).click();
+      await when.getByRole("radio", { name: "Arrive by…" }).click();
+      await when.getByLabel("Arrive by").fill("2026-11-30T09:00");
+      await expectLayout(page);
+      await when.getByRole("button", { name: "Done" }).click();
+      // The same two places, planned again for that time, with no chat in between.
+      await expect.poll(() => planned.length).toBe(1);
+      expect(planned[0]).toMatchObject({ from: { at: [expect.any(Number), expect.any(Number)] }, to: { label: expect.any(String) }, when: { kind: "arrive", at: "2026-11-30T09:00" } });
+      await expect(when.getByRole("button", { name: "When: Arrive by 9:00 AM" })).toBeVisible();
+      await expect(preview.getByTestId("trip-route")).toHaveCount(2);
+      await expectLayout(page);
+    });
+
+    // Plan trip opens a form in the sheet, not the chat (owner, 2026-11-29): To, From and When, then the routes.
+    // The offline worker fetches the address search itself, past the route mocks, so it is kept out here.
+    test.describe(() => {
+    test.use({ serviceWorkers: "block" });
+    test("the plan trip form", async ({ page }) => {
+      const options = JSON.parse(readFileSync(new URL("./fixtures/agent-trip-elmhurst-coney.json", import.meta.url), "utf8")) as Record<string, unknown>;
+      const planned: unknown[] = [];
+      await open(page, [], async (p) => {
+        await p.route("https://geosearch.planninglabs.nyc/**", (r) => r.fulfill({ json: { features: [{ geometry: { coordinates: [-73.9787, 40.5755] }, properties: { id: "luna", label: "Luna Park, 1000 Surf Ave, Brooklyn" } }] } }));
+        await p.route("**/api/v1/agent/plan", (r) => { planned.push(r.request().postDataJSON()); return r.fulfill({ json: options }); });
+        await p.context().grantPermissions(["geolocation"]);
+        await p.context().setGeolocation({ latitude: 40.7448, longitude: -73.885 });
+      });
+      await page.getByRole("button", { name: "Plan trip", exact: true }).click();
+      const form = page.getByTestId("plan-form");
+      await expect(form.getByLabel("To", { exact: true })).toBeFocused();
+      await expect(form.getByTestId("plan-from-mine")).toContainText("My location");
+      await expectLayout(page);
+      await form.getByLabel("To", { exact: true }).fill("Luna Park");
+      await form.getByRole("option").getByRole("button", { name: /Luna Park, 1000 Surf Ave/ }).click();
+      await form.getByTestId("plan-when").getByRole("button", { name: "When: Leave now" }).click();
+      await form.getByRole("radio", { name: "Depart at…" }).click();
+      await expectLayout(page);
+      await form.getByLabel("Depart at").fill("2026-11-30T08:15");
+      await form.getByRole("button", { name: "Done" }).click();
+      await expect(form.getByRole("button", { name: /^When: Depart 8:15 AM/ })).toBeVisible();
+      await form.getByTestId("plan-submit").click();
+      await expect.poll(() => planned.length).toBe(1);
+      expect(planned[0]).toMatchObject({ from: { label: "your location", at: [-73.885, 40.7448] }, to: { label: "Luna Park, 1000 Surf Ave, Brooklyn", at: [-73.9787, 40.5755] }, when: { kind: "depart", at: "2026-11-30T08:15" } });
+      // The form gives way to the trip's route options.
+      await expect(form).toHaveCount(0);
+      const preview = page.getByRole("region", { name: "Trip preview" });
+      await expect(preview.getByTestId("trip-route")).toHaveCount(2);
+      await mapSettled(page);
+      await expectLayout(page);
+    });
     });
 
     // The classic preview bar (agentHome off): its play, skip and close buttons kept shrinking to 17 px beside a long step.
@@ -496,8 +621,7 @@ for (const size of SIZES) {
       const walk = (trip.legs as { kind: string; coords?: number[][] }[])[0].coords!;
       await page.route("**/routed-foot/route/**", (r) => r.fulfill({ json: { code: "Ok", routes: [{ distance: 105, duration: 90, geometry: { type: "LineString", coordinates: walk }, legs: [{ steps: walk.map((location, i) => ({ distance: 50, name: "E 14 St", maneuver: { location, type: i === walk.length - 1 ? "arrive" : "depart", bearing_after: 30 } })) }] }] } }));
       await ask(page, "Plan a trip from Union Square to Grand Central");
-      await tripDetails(page);
-      await page.getByRole("button", { name: "Use this route", exact: true }).click();
+      await page.getByTestId("trip-go").click();
       await expect(page.getByRole("region", { name: "Walking guidance", exact: true })).toBeVisible();
       const next = page.getByTestId("walk-next");
       await expect(next).toContainText("Then the 4 train");
@@ -518,7 +642,8 @@ for (const size of SIZES) {
       ]);
       await ask(page, "Plan a trip from Union Square to Grand Central");
       const preview = page.getByRole("region", { name: "Trip preview" });
-      // It plays by itself (owner, 2026-11-28); the bar still drags like a video's (owner, 2026-11-12).
+      // It plays from Preview (owner, 2026-11-29); the bar still drags like a video's (owner, 2026-11-12).
+      await preview.getByRole("button", { name: "Preview", exact: true }).click();
       await expect(preview.getByLabel("Next step")).toBeVisible();
       const seek = preview.getByLabel("Preview progress");
       await seek.fill("150");
@@ -943,10 +1068,10 @@ for (const size of ONE_PLACE_SIZES) {
       await expect(walk.getByTestId("notice-say")).toHaveText(/^Downtown 2 trains skip/);
       await expectLayout(page);
       // No question: the chips come up and the first plays by itself.
-      await expect(walk.getByRole("button", { name: "To Christopher St" })).toHaveAttribute("aria-pressed", "true", { timeout: slow(15_000) });
-      await expect(walk.getByTestId("notice-ask").getByRole("button")).toHaveText(["To Christopher St", "To Houston St"]);
+      await expect(walk.getByRole("button", { name: "Christopher St" })).toHaveAttribute("aria-pressed", "true", { timeout: slow(15_000) });
+      await expect(walk.getByTestId("notice-ask").getByRole("button")).toHaveText(["Christopher St", "Houston St"]);
       await expectLayout(page);
-      await walk.getByRole("button", { name: "To Christopher St" }).click();
+      await walk.getByRole("button", { name: "Christopher St" }).click();
       await expect(walk.getByTestId("notice-say")).toHaveText(/^Getting off at Christopher Street-Stonewall/);
       await walk.getByRole("button", { name: "The MTA's words" }).click();
       await expect(walk.getByTestId("notice-mta")).toBeVisible();
@@ -965,8 +1090,9 @@ for (const size of ONE_PLACE_SIZES) {
       await station.getByTestId("station-skip").first().click();
       const walk = station.getByTestId("skip-walk");
       await expect(walk.getByTestId("notice-say")).toHaveText(/^Downtown 2 trains skip Christopher Street-Stonewall and Houston Street\./);
-      await expect(walk.getByTestId("notice-ask").getByRole("button").first()).toHaveText("To Christopher St", { timeout: slow(15_000) });
-      await expect(walk.getByTestId("notice-ask").getByRole("button").first()).toHaveAttribute("aria-pressed", "true");
+      await expect(walk.getByTestId("notice-ask").getByRole("button").first()).toHaveText("Christopher St", { timeout: slow(15_000) });
+      // The chips are up from the start; the station's own plays once the overview has been said.
+      await expect(walk.getByTestId("notice-ask").getByRole("button").first()).toHaveAttribute("aria-pressed", "true", { timeout: slow(20_000) });
       await expectLayout(page);
     });
 

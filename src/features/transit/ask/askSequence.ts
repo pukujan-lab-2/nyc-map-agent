@@ -4,7 +4,7 @@
  *
  * The overview plays once per opening (what changed, who it leaves alone, the MTA's tips, when), never again.
  *
- * A notice's stops ("To 125 St", "To 116 St") ask nothing: their chips stay up and, if the rider taps none, the walk
+ * A notice's stops ("125 St", "116 St") ask nothing: their chips are up from the start and, if the rider taps none, the walk
  * plays every chip's steps in turn, each chip lit while it plays, and ends after the last. A tap, during that or
  * after, plays only that chip's steps and stops; the walk does not carry on by itself. One stop plays its steps
  * after the overview and ends.
