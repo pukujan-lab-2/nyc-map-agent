@@ -51,6 +51,31 @@ Starting revision, material inputs/configuration, runtime, exact command or prom
 
 No checkpoints yet.
 
+### 2026-11-30 07:10:07 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":["server/features/place-toilets/shared.ts","src/features/restrooms/data.ts","src/features/restrooms/pick.ts"],"completed":["The server reads the shared scrape every 15 minutes and serves 7,409 places we did not have; the list labels guesses Likely has a restroom"],"decisions":["no new decisions"],"evidence":["At Times Square in the local app the list shows Jollibee, 1500 Broadway, 1 min, Likely has a restroom, and its card walks there; 27 restroom layout checks pass at four sizes; 102 restroom unit tests pass"],"evidence_class":"observed","next_action":"Merge, add OCTO_RESTROOMS_API_KEY and OCTO_RESTROOMS_WORKSPACE_ID to the live env file, check Times Square on the live site","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0135","timestamp":"2026-11-30T07:10:07Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"4d2d17adc4572d5c5f663670831ef3ac04732c03f63a3c2c47dc0913686eebd5","request_id":"5761cbadbc2342b992af6672d556c202","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0135"} -->
+
+Completed:
+- The server reads the shared scrape every 15 minutes and serves 7,409 places we did not have; the list labels guesses Likely has a restroom
+
+Evidence:
+- At Times Square in the local app the list shows Jollibee, 1500 Broadway, 1 min, Likely has a restroom, and its card walks there; 27 restroom layout checks pass at four sizes; 102 restroom unit tests pass
+
+Decisions:
+- no new decisions
+
+Changed:
+- server/features/place-toilets/shared.ts
+- src/features/restrooms/data.ts
+- src/features/restrooms/pick.ts
+
+Blocked/uncertain:
+- none
+
+Next:
+- Merge, add OCTO_RESTROOMS_API_KEY and OCTO_RESTROOMS_WORKSPACE_ID to the live env file, check Times Square on the live site
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
