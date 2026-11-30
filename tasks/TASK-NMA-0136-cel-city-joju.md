@@ -212,6 +212,29 @@ Blocked/uncertain:
 Next:
 - Poles, signs and hydrants on the cartoon kerb, traffic lights, park and playground content, then the audit again with Midtown before #360
 
+### 2026-11-30 15:24:41 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Poles, signs, bus stops, kiosks and hydrants stand on the cartoon kerb; avenue crossings have traffic lights; parks, including ones mapped only as lawns, have paths, fences, trees, benches, play equipment and court lines (PR #365)"],"decisions":["no new decisions"],"evidence":["2,802 unit tests pass; corner audit sheets in docs/design/cel-city/audit/ and before-and-after shots in docs/design/cel-city/props/; street-view camera measured at 0.70 m above ground on main and this branch"],"next_action":"Audit with Times Square and a Midtown block on #360's citywide build, then #360; the 0.70 m street-view camera height needs its own change","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T15:24:41Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"41d97d77dc7d9bab5b56feac5d681e1311d42a3eba156f83b7eff6f1e0a8776e","request_id":"41f5f99918b843e49a64e9ddfe0bfbfd","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- Poles, signs, bus stops, kiosks and hydrants stand on the cartoon kerb; avenue crossings have traffic lights; parks, including ones mapped only as lawns, have paths, fences, trees, benches, play equipment and court lines (PR #365)
+
+Evidence:
+- 2,802 unit tests pass; corner audit sheets in docs/design/cel-city/audit/ and before-and-after shots in docs/design/cel-city/props/; street-view camera measured at 0.70 m above ground on main and this branch
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Audit with Times Square and a Midtown block on #360's citywide build, then #360; the 0.70 m street-view camera height needs its own change
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
