@@ -47,7 +47,7 @@
 - Trains are drawn as simple boxes; the detailed 3D city is optional and off by default. The Top view is a flat 2D map.
 
 ## Guidance
-- Walking checkpoints use landmarks or big stores, with a photo, never street signs. While walking, the next landmark is a hint in the tray ("St Paul's Chapel on your right, in 80 m"), not a question to answer. Arrival is detected, not tapped.
+- Walking checkpoints use landmarks or big stores, with a photo, never street signs. While walking, the banner says the turn ("Turn left on W 42 St") and, on the last step, "Arrive at" the place; the next landmark within 400 m is a hint in the tray ("St Paul's Chapel on your right, in 80 m"), never the banner, and not a question to answer. Its photo credit is the person's name, without wiki markup. Arrival is detected, not tapped.
 - Restrooms use a real restroom icon, never "WC".
 
 ## Restrooms
