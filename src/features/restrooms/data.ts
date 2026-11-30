@@ -4,7 +4,7 @@ import { businessKind } from "@/lib/map/restroomIcons";
 import { loadRestrooms, metresBetween } from "./layers";
 import { stateAt, type OpenState } from "@/lib/openHours";
 import { floorProp } from "@/lib/restroomFloor";
-import { estimateMinutes, rankMinutes, type RestroomOption } from "./pick";
+import { chooseShown, estimateMinutes, type RestroomOption } from "./pick";
 
 /**
  * Every restroom near the rider as pick options: the public list
@@ -17,7 +17,6 @@ import { estimateMinutes, rankMinutes, type RestroomOption } from "./pick";
 const NEAR_M = 1600;
 /** How many go to the router for real walking times. */
 const ROUTED = 12;
-const SHOWN = 20;
 
 type Props = Record<string, unknown>;
 /** The place id of the Google match the server sends as `google: { placeId }`. */
@@ -29,7 +28,7 @@ let businesses: { at: number; list: Promise<GeoJSON.Feature[]> } | null = null;
 let shared: { at: number; list: Promise<GeoJSON.Feature[]> } | null = null;
 /**
  * Businesses with a toilet; refetched after five minutes so open-now stays current. With them, the places from the
- * shared Google Maps scrape that OpenStreetMap does not have (refetched every fifteen, as the server reads it).
+ * shared Google Maps scrape that OpenStreetMap does not have; both refetched after five minutes so open-now stays current.
  */
 function loadBusinesses(): Promise<GeoJSON.Feature[]> {
   if (!businesses || Date.now() - businesses.at > 300_000) {
@@ -41,7 +40,7 @@ function loadBusinesses(): Promise<GeoJSON.Feature[]> {
         .catch(() => []),
     };
   }
-  if (!shared || Date.now() - shared.at > 900_000) {
+  if (!shared || Date.now() - shared.at > 300_000) {
     shared = {
       at: Date.now(),
       list: api
@@ -87,24 +86,18 @@ function toOption(f: GeoJSON.Feature, business: boolean, here: LngLat, now: Date
   };
 }
 
-/**
- * The best {@link SHOWN} restrooms of both kinds within {@link NEAR_M}, by {@link rankMinutes} on the straight line:
- * near Times Square the twenty nearest are mostly guesses from the shared scrape, which would crowd out a free
- * public restroom a few minutes away (owner, 2026-11-30).
- */
+/** The restrooms listed near the rider within {@link NEAR_M}, as docs/PDD.md "Restroom list order" says (pick.ts chooseShown). */
 export function nearbyOptions(publicList: GeoJSON.Feature[], businessList: GeoJSON.Feature[], here: LngLat, now: Date): RestroomOption[] {
-  const scored: Array<[number, RestroomOption]> = [];
+  const near: RestroomOption[] = [];
   for (const [list, business] of [[publicList, false], [businessList, true]] as const) {
     for (const f of list) {
       const at = point(f);
-      if (!at) continue;
-      const m = metresBetween([here.lon, here.lat], at);
-      if (m > NEAR_M) continue;
+      if (!at || metresBetween([here.lon, here.lat], at) > NEAR_M) continue;
       const o = toOption(f, business, here, now);
-      if (o) scored.push([rankMinutes(o) + m / 1_000_000, o]);
+      if (o) near.push(o);
     }
   }
-  return scored.sort((x, y) => x[0] - y[0]).slice(0, SHOWN).map(([, o]) => o);
+  return chooseShown(near);
 }
 
 /** Walking seconds from `from` to each point, one router request; null where it has no answer. */

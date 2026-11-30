@@ -1,0 +1,4118 @@
+[
+  {
+    "id": "elmhurst-morning-list",
+    "why": "The Elmhurst list the owner complained about, with fresh hours: open tier nearest first, the 16-minute station last among open places.",
+    "fn": "listOrder",
+    "options": [
+      {
+        "id": "jackson-hts-roosevelt-station",
+        "name": "Jackson Hts-Roosevelt Av",
+        "minutes": 16,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "moore-homestead-playground",
+        "name": "Moore Homestead Playground",
+        "minutes": 1,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "elm-roastery",
+        "name": "Elm Roastery",
+        "minutes": 4,
+        "open": {
+          "status": "unknown",
+          "until": null,
+          "opensAt": null,
+          "reason": "missing"
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "elmhurst-library-qpl",
+        "name": "Elmhurst Library QPL",
+        "minutes": 8,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "frank-d-oconnor-playground",
+        "name": "Frank D. O'Connor Playground",
+        "minutes": 8,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "asian-taste-store",
+        "name": "Asian Taste Store",
+        "minutes": 4,
+        "open": {
+          "status": "unknown",
+          "until": null,
+          "opensAt": null,
+          "reason": "missing"
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "louies",
+        "name": "Louie's",
+        "minutes": 8,
+        "open": {
+          "status": "unknown",
+          "until": null,
+          "opensAt": null,
+          "reason": "missing"
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "queens-center",
+        "name": "Queens Center",
+        "minutes": 15,
+        "open": {
+          "status": "closed",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      }
+    ],
+    "answers": {},
+    "expect": [
+      "moore-homestead-playground",
+      "elmhurst-library-qpl",
+      "frank-d-oconnor-playground",
+      "jackson-hts-roosevelt-station",
+      "elm-roastery",
+      "asian-taste-store",
+      "louies",
+      "queens-center"
+    ]
+  },
+  {
+    "id": "elmhurst-morning-pick",
+    "why": "In Elmhurst the closest open place is a free public playground, so no separate free offer is made.",
+    "fn": "pickRestroom",
+    "options": [
+      {
+        "id": "jackson-hts-roosevelt-station",
+        "name": "Jackson Hts-Roosevelt Av",
+        "minutes": 16,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "moore-homestead-playground",
+        "name": "Moore Homestead Playground",
+        "minutes": 1,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "elm-roastery",
+        "name": "Elm Roastery",
+        "minutes": 4,
+        "open": {
+          "status": "unknown",
+          "until": null,
+          "opensAt": null,
+          "reason": "missing"
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "elmhurst-library-qpl",
+        "name": "Elmhurst Library QPL",
+        "minutes": 8,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "frank-d-oconnor-playground",
+        "name": "Frank D. O'Connor Playground",
+        "minutes": 8,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "asian-taste-store",
+        "name": "Asian Taste Store",
+        "minutes": 4,
+        "open": {
+          "status": "unknown",
+          "until": null,
+          "opensAt": null,
+          "reason": "missing"
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "louies",
+        "name": "Louie's",
+        "minutes": 8,
+        "open": {
+          "status": "unknown",
+          "until": null,
+          "opensAt": null,
+          "reason": "missing"
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "queens-center",
+        "name": "Queens Center",
+        "minutes": 15,
+        "open": {
+          "status": "closed",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      }
+    ],
+    "answers": {},
+    "expect": {
+      "closest": "moore-homestead-playground",
+      "free": null
+    }
+  },
+  {
+    "id": "times-square-sunday-night-list",
+    "why": "Late Sunday in Times Square: open places first, the unknown guess next, the Starbucks riders reported after that, closed places last.",
+    "fn": "listOrder",
+    "options": [
+      {
+        "id": "bryant-park",
+        "name": "Bryant Park",
+        "minutes": 7,
+        "open": {
+          "status": "closed",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "taco-bell-cantina",
+        "name": "Taco Bell Cantina",
+        "minutes": 1,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "starbucks-times-square",
+        "name": "Starbucks",
+        "minutes": 1,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "jollibee-1500-broadway",
+        "name": "Jollibee 1500 Broadway",
+        "minutes": 1,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "burger-box",
+        "name": "Burger Box",
+        "minutes": 1,
+        "open": {
+          "status": "unknown",
+          "until": null,
+          "opensAt": null,
+          "reason": "missing"
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "brooklyn-diner",
+        "name": "Brooklyn Diner",
+        "minutes": 2,
+        "open": {
+          "status": "closed",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "times-sq-42-st-station",
+        "name": "Times Sq-42 St",
+        "minutes": 1,
+        "open": {
+          "status": "closed",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "bryant-park-40th-st",
+        "name": "Bryant Park - 40th St",
+        "minutes": 6,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "bxl-cafe",
+        "name": "BXL Cafe",
+        "minutes": 3,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      }
+    ],
+    "answers": {
+      "starbucks-times-square": {
+        "confirmedAt": null,
+        "warn": true,
+        "free": null,
+        "recentNo": 2,
+        "problem": null
+      }
+    },
+    "expect": [
+      "jollibee-1500-broadway",
+      "taco-bell-cantina",
+      "bxl-cafe",
+      "bryant-park-40th-st",
+      "burger-box",
+      "starbucks-times-square",
+      "times-sq-42-st-station",
+      "brooklyn-diner",
+      "bryant-park"
+    ]
+  },
+  {
+    "id": "times-square-sunday-night-pick",
+    "why": "Closest is Jollibee by name among two open businesses at 1 minute; Bryant Park 40th St is exactly 5 minutes further, so it is offered.",
+    "fn": "pickRestroom",
+    "options": [
+      {
+        "id": "bryant-park",
+        "name": "Bryant Park",
+        "minutes": 7,
+        "open": {
+          "status": "closed",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "taco-bell-cantina",
+        "name": "Taco Bell Cantina",
+        "minutes": 1,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "starbucks-times-square",
+        "name": "Starbucks",
+        "minutes": 1,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "jollibee-1500-broadway",
+        "name": "Jollibee 1500 Broadway",
+        "minutes": 1,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "burger-box",
+        "name": "Burger Box",
+        "minutes": 1,
+        "open": {
+          "status": "unknown",
+          "until": null,
+          "opensAt": null,
+          "reason": "missing"
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "brooklyn-diner",
+        "name": "Brooklyn Diner",
+        "minutes": 2,
+        "open": {
+          "status": "closed",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "times-sq-42-st-station",
+        "name": "Times Sq-42 St",
+        "minutes": 1,
+        "open": {
+          "status": "closed",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "bryant-park-40th-st",
+        "name": "Bryant Park - 40th St",
+        "minutes": 6,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "bxl-cafe",
+        "name": "BXL Cafe",
+        "minutes": 3,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      }
+    ],
+    "answers": {
+      "starbucks-times-square": {
+        "confirmedAt": null,
+        "warn": true,
+        "free": null,
+        "recentNo": 2,
+        "problem": null
+      }
+    },
+    "expect": {
+      "closest": "jollibee-1500-broadway",
+      "free": "bryant-park-40th-st"
+    }
+  },
+  {
+    "id": "times-square-monday-morning-ties",
+    "why": "Three open places at 1 minute: the free station restroom wins the tie, then the two businesses by name.",
+    "fn": "listOrder",
+    "options": [
+      {
+        "id": "taco-bell-cantina",
+        "name": "Taco Bell Cantina",
+        "minutes": 1,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "jollibee-1500-broadway",
+        "name": "Jollibee 1500 Broadway",
+        "minutes": 1,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "burger-box",
+        "name": "Burger Box",
+        "minutes": 1,
+        "open": {
+          "status": "unknown",
+          "until": null,
+          "opensAt": null,
+          "reason": "missing"
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "times-sq-42-st-station",
+        "name": "Times Sq-42 St",
+        "minutes": 1,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "brooklyn-diner",
+        "name": "Brooklyn Diner",
+        "minutes": 2,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      }
+    ],
+    "answers": {},
+    "expect": [
+      "times-sq-42-st-station",
+      "jollibee-1500-broadway",
+      "taco-bell-cantina",
+      "brooklyn-diner",
+      "burger-box"
+    ]
+  },
+  {
+    "id": "times-square-monday-morning-confirmed",
+    "why": "Taco Bell confirmed by a rider ten days ago beats Jollibee in their 1-minute tie, but not the free station.",
+    "fn": "listOrder",
+    "options": [
+      {
+        "id": "taco-bell-cantina",
+        "name": "Taco Bell Cantina",
+        "minutes": 1,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "jollibee-1500-broadway",
+        "name": "Jollibee 1500 Broadway",
+        "minutes": 1,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "burger-box",
+        "name": "Burger Box",
+        "minutes": 1,
+        "open": {
+          "status": "unknown",
+          "until": null,
+          "opensAt": null,
+          "reason": "missing"
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "times-sq-42-st-station",
+        "name": "Times Sq-42 St",
+        "minutes": 1,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "brooklyn-diner",
+        "name": "Brooklyn Diner",
+        "minutes": 2,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      }
+    ],
+    "answers": {
+      "taco-bell-cantina": {
+        "confirmedAt": "2026-11-20T18:12:00Z",
+        "warn": false,
+        "free": null,
+        "recentNo": 0,
+        "problem": null
+      }
+    },
+    "expect": [
+      "times-sq-42-st-station",
+      "taco-bell-cantina",
+      "jollibee-1500-broadway",
+      "brooklyn-diner",
+      "burger-box"
+    ]
+  },
+  {
+    "id": "times-square-monday-morning-pick",
+    "why": "With the station open at 1 minute it wins the tie for closest and no separate free offer is made.",
+    "fn": "pickRestroom",
+    "options": [
+      {
+        "id": "taco-bell-cantina",
+        "name": "Taco Bell Cantina",
+        "minutes": 1,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "jollibee-1500-broadway",
+        "name": "Jollibee 1500 Broadway",
+        "minutes": 1,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "burger-box",
+        "name": "Burger Box",
+        "minutes": 1,
+        "open": {
+          "status": "unknown",
+          "until": null,
+          "opensAt": null,
+          "reason": "missing"
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "times-sq-42-st-station",
+        "name": "Times Sq-42 St",
+        "minutes": 1,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "brooklyn-diner",
+        "name": "Brooklyn Diner",
+        "minutes": 2,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      }
+    ],
+    "answers": {},
+    "expect": {
+      "closest": "times-sq-42-st-station",
+      "free": null
+    }
+  },
+  {
+    "id": "tie-across-kinds",
+    "why": "At the same minute a free public restroom comes before a business, which comes before a guess, whatever the names.",
+    "fn": "listOrder",
+    "options": [
+      {
+        "id": "alpha-guess",
+        "name": "Alpha Deli",
+        "minutes": 3,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "beta-business",
+        "name": "Beta Bistro",
+        "minutes": 3,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "zulu-public",
+        "name": "Zulu Park",
+        "minutes": 3,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      }
+    ],
+    "answers": {},
+    "expect": [
+      "zulu-public",
+      "beta-business",
+      "alpha-guess"
+    ]
+  },
+  {
+    "id": "confirmed-within-30-days-breaks-tie",
+    "why": "Among businesses at the same minute, one confirmed within 30 days comes first; a 36-day-old confirmation counts as none, so names decide.",
+    "fn": "listOrder",
+    "options": [
+      {
+        "id": "mango-cafe",
+        "name": "Mango Cafe",
+        "minutes": 5,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "apple-cafe",
+        "name": "Apple Cafe",
+        "minutes": 5,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "zebra-cafe",
+        "name": "Zebra Cafe",
+        "minutes": 5,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      }
+    ],
+    "answers": {
+      "zebra-cafe": {
+        "confirmedAt": "2026-11-15T14:00:00Z",
+        "warn": false,
+        "free": null,
+        "recentNo": 0,
+        "problem": null
+      },
+      "mango-cafe": {
+        "confirmedAt": "2026-10-25T12:00:00Z",
+        "warn": false,
+        "free": null,
+        "recentNo": 0,
+        "problem": null
+      },
+      "apple-cafe": {
+        "confirmedAt": null,
+        "warn": false,
+        "free": null,
+        "recentNo": 0,
+        "problem": null
+      }
+    },
+    "expect": [
+      "zebra-cafe",
+      "apple-cafe",
+      "mango-cafe"
+    ]
+  },
+  {
+    "id": "kind-beats-confirmation",
+    "why": "A recently confirmed business does not jump an unconfirmed free public restroom at the same minute.",
+    "fn": "listOrder",
+    "options": [
+      {
+        "id": "confirmed-diner",
+        "name": "Corner Diner",
+        "minutes": 4,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "plain-park",
+        "name": "Washington Square Park",
+        "minutes": 4,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      }
+    ],
+    "answers": {
+      "confirmed-diner": {
+        "confirmedAt": "2026-11-28T20:00:00Z",
+        "warn": false,
+        "free": null,
+        "recentNo": 0,
+        "problem": null
+      }
+    },
+    "expect": [
+      "plain-park",
+      "confirmed-diner"
+    ]
+  },
+  {
+    "id": "no-bonus-nearer-wins",
+    "why": "A free, confirmed public restroom one minute further never moves above a nearer business in the same tier.",
+    "fn": "listOrder",
+    "options": [
+      {
+        "id": "far-public",
+        "name": "Madison Square Park",
+        "minutes": 3,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "near-shop",
+        "name": "Duane Reade",
+        "minutes": 2,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      }
+    ],
+    "answers": {
+      "far-public": {
+        "confirmedAt": "2026-11-29T16:00:00Z",
+        "warn": false,
+        "free": null,
+        "recentNo": 0,
+        "problem": null
+      }
+    },
+    "expect": [
+      "near-shop",
+      "far-public"
+    ]
+  },
+  {
+    "id": "name-a-to-z-tie",
+    "why": "Three unconfirmed free public restrooms at the same minute are listed by name, A to Z, not input order.",
+    "fn": "listOrder",
+    "options": [
+      {
+        "id": "carl-schurz",
+        "name": "Carl Schurz Park",
+        "minutes": 2,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "bowling-green",
+        "name": "Bowling Green",
+        "minutes": 2,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "asser-levy",
+        "name": "Asser Levy Playground",
+        "minutes": 2,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      }
+    ],
+    "answers": {},
+    "expect": [
+      "asser-levy",
+      "bowling-green",
+      "carl-schurz"
+    ]
+  },
+  {
+    "id": "reported-tier-and-reported-closed",
+    "why": "A reported open or unknown place sits after the unknown tier; a reported place that is also closed goes to the closed tier.",
+    "fn": "listOrder",
+    "options": [
+      {
+        "id": "reported-closed",
+        "name": "Reported Closed Cafe",
+        "minutes": 1,
+        "open": {
+          "status": "closed",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "closed-park",
+        "name": "Closed Park",
+        "minutes": 3,
+        "open": {
+          "status": "closed",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "reported-open",
+        "name": "Reported Open Diner",
+        "minutes": 2,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "reported-unknown",
+        "name": "Reported Unknown Bar",
+        "minutes": 6,
+        "open": {
+          "status": "unknown",
+          "until": null,
+          "opensAt": null,
+          "reason": "missing"
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "bar",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "unknown-bar",
+        "name": "Unknown Bar",
+        "minutes": 5,
+        "open": {
+          "status": "unknown",
+          "until": null,
+          "opensAt": null,
+          "reason": "missing"
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "bar",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "open-park",
+        "name": "Open Park",
+        "minutes": 4,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      }
+    ],
+    "answers": {
+      "reported-closed": {
+        "confirmedAt": null,
+        "warn": true,
+        "free": null,
+        "recentNo": 3,
+        "problem": null
+      },
+      "reported-open": {
+        "confirmedAt": null,
+        "warn": true,
+        "free": null,
+        "recentNo": 2,
+        "problem": null
+      },
+      "reported-unknown": {
+        "confirmedAt": null,
+        "warn": true,
+        "free": null,
+        "recentNo": 2,
+        "problem": null
+      }
+    },
+    "expect": [
+      "open-park",
+      "unknown-bar",
+      "reported-open",
+      "reported-unknown",
+      "reported-closed",
+      "closed-park"
+    ]
+  },
+  {
+    "id": "all-closed",
+    "why": "When everything is closed the list is still nearest first, with the tie rules at equal minutes.",
+    "fn": "listOrder",
+    "options": [
+      {
+        "id": "closed-bar",
+        "name": "Night Owl Bar",
+        "minutes": 9,
+        "open": {
+          "status": "closed",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "bar",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "closed-guess",
+        "name": "Bodega 24",
+        "minutes": 2,
+        "open": {
+          "status": "closed",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "closed-station",
+        "name": "34 St-Herald Sq",
+        "minutes": 2,
+        "open": {
+          "status": "closed",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "closed-cafe",
+        "name": "Morning Cafe",
+        "minutes": 2,
+        "open": {
+          "status": "closed",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "closed-library",
+        "name": "Mid-Manhattan Library",
+        "minutes": 5,
+        "open": {
+          "status": "closed",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      }
+    ],
+    "answers": {},
+    "expect": [
+      "closed-station",
+      "closed-cafe",
+      "closed-guess",
+      "closed-library",
+      "closed-bar"
+    ]
+  },
+  {
+    "id": "empty-list",
+    "why": "No places gives an empty list.",
+    "fn": "listOrder",
+    "options": [],
+    "answers": {},
+    "expect": []
+  },
+  {
+    "id": "guess-only-list",
+    "why": "A list of only guesses with unknown hours is nearest first, a recent confirmation breaking the one tie before names.",
+    "fn": "listOrder",
+    "options": [
+      {
+        "id": "guess-c",
+        "name": "Crown Fried Chicken",
+        "minutes": 7,
+        "open": {
+          "status": "unknown",
+          "until": null,
+          "opensAt": null,
+          "reason": "missing"
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "guess-a",
+        "name": "A1 Pizza",
+        "minutes": 3,
+        "open": {
+          "status": "unknown",
+          "until": null,
+          "opensAt": null,
+          "reason": "missing"
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "guess-b",
+        "name": "Best Bagels",
+        "minutes": 3,
+        "open": {
+          "status": "unknown",
+          "until": null,
+          "opensAt": null,
+          "reason": "missing"
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "guess-d",
+        "name": "Deli Express",
+        "minutes": 1,
+        "open": {
+          "status": "unknown",
+          "until": null,
+          "opensAt": null,
+          "reason": "missing"
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      }
+    ],
+    "answers": {
+      "guess-b": {
+        "confirmedAt": "2026-11-26T13:30:00Z",
+        "warn": false,
+        "free": null,
+        "recentNo": 0,
+        "problem": null
+      }
+    },
+    "expect": [
+      "guess-d",
+      "guess-b",
+      "guess-a",
+      "guess-c"
+    ]
+  },
+  {
+    "id": "same-whole-minute-is-a-tie",
+    "why": "Fractional minutes in the same whole minute tie, so the free public restroom comes before the slightly nearer business.",
+    "fn": "listOrder",
+    "options": [
+      {
+        "id": "frac-business",
+        "name": "Pret A Manger",
+        "minutes": 3.1,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "frac-public",
+        "name": "Herald Square",
+        "minutes": 3.4,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      }
+    ],
+    "answers": {},
+    "expect": [
+      "frac-public",
+      "frac-business"
+    ]
+  },
+  {
+    "id": "shown-caps-guesses-at-eight",
+    "why": "Twelve guesses and ten others: only the nearest eight guesses are listed, with all ten others.",
+    "fn": "chooseShown",
+    "options": [
+      {
+        "id": "other-02",
+        "name": "Place 02",
+        "minutes": 2,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "other-06",
+        "name": "Place 06",
+        "minutes": 6,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "other-10",
+        "name": "Place 10",
+        "minutes": 10,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "other-14",
+        "name": "Place 14",
+        "minutes": 14,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "other-18",
+        "name": "Place 18",
+        "minutes": 18,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "guess-01",
+        "name": "Guess 01",
+        "minutes": 1,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "guess-05",
+        "name": "Guess 05",
+        "minutes": 5,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "guess-09",
+        "name": "Guess 09",
+        "minutes": 9,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "guess-13",
+        "name": "Guess 13",
+        "minutes": 13,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "guess-17",
+        "name": "Guess 17",
+        "minutes": 17,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "guess-21",
+        "name": "Guess 21",
+        "minutes": 21,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "other-04",
+        "name": "Place 04",
+        "minutes": 4,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "other-08",
+        "name": "Place 08",
+        "minutes": 8,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "other-12",
+        "name": "Place 12",
+        "minutes": 12,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "other-16",
+        "name": "Place 16",
+        "minutes": 16,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "other-20",
+        "name": "Place 20",
+        "minutes": 20,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "guess-03",
+        "name": "Guess 03",
+        "minutes": 3,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "guess-07",
+        "name": "Guess 07",
+        "minutes": 7,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "guess-11",
+        "name": "Guess 11",
+        "minutes": 11,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "guess-15",
+        "name": "Guess 15",
+        "minutes": 15,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "guess-19",
+        "name": "Guess 19",
+        "minutes": 19,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "guess-23",
+        "name": "Guess 23",
+        "minutes": 23,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      }
+    ],
+    "answers": {},
+    "expect": [
+      "guess-01",
+      "other-02",
+      "guess-03",
+      "other-04",
+      "guess-05",
+      "other-06",
+      "guess-07",
+      "other-08",
+      "guess-09",
+      "other-10",
+      "guess-11",
+      "other-12",
+      "guess-13",
+      "other-14",
+      "guess-15",
+      "other-16",
+      "other-18",
+      "other-20"
+    ]
+  },
+  {
+    "id": "shown-caps-at-twenty",
+    "why": "Twenty-five non-guess places: the twenty nearest are listed.",
+    "fn": "chooseShown",
+    "options": [
+      {
+        "id": "spot-25",
+        "name": "Spot 25",
+        "minutes": 25,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "spot-24",
+        "name": "Spot 24",
+        "minutes": 24,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "spot-23",
+        "name": "Spot 23",
+        "minutes": 23,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "spot-22",
+        "name": "Spot 22",
+        "minutes": 22,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "spot-21",
+        "name": "Spot 21",
+        "minutes": 21,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "spot-20",
+        "name": "Spot 20",
+        "minutes": 20,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "spot-19",
+        "name": "Spot 19",
+        "minutes": 19,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "spot-18",
+        "name": "Spot 18",
+        "minutes": 18,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "spot-17",
+        "name": "Spot 17",
+        "minutes": 17,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "spot-16",
+        "name": "Spot 16",
+        "minutes": 16,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "spot-15",
+        "name": "Spot 15",
+        "minutes": 15,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "spot-14",
+        "name": "Spot 14",
+        "minutes": 14,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "spot-13",
+        "name": "Spot 13",
+        "minutes": 13,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "spot-12",
+        "name": "Spot 12",
+        "minutes": 12,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "spot-11",
+        "name": "Spot 11",
+        "minutes": 11,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "spot-10",
+        "name": "Spot 10",
+        "minutes": 10,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "spot-09",
+        "name": "Spot 09",
+        "minutes": 9,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "spot-08",
+        "name": "Spot 08",
+        "minutes": 8,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "spot-07",
+        "name": "Spot 07",
+        "minutes": 7,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "spot-06",
+        "name": "Spot 06",
+        "minutes": 6,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "spot-05",
+        "name": "Spot 05",
+        "minutes": 5,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "spot-04",
+        "name": "Spot 04",
+        "minutes": 4,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "spot-03",
+        "name": "Spot 03",
+        "minutes": 3,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "spot-02",
+        "name": "Spot 02",
+        "minutes": 2,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "spot-01",
+        "name": "Spot 01",
+        "minutes": 1,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      }
+    ],
+    "answers": {},
+    "expect": [
+      "spot-01",
+      "spot-02",
+      "spot-03",
+      "spot-04",
+      "spot-05",
+      "spot-06",
+      "spot-07",
+      "spot-08",
+      "spot-09",
+      "spot-10",
+      "spot-11",
+      "spot-12",
+      "spot-13",
+      "spot-14",
+      "spot-15",
+      "spot-16",
+      "spot-17",
+      "spot-18",
+      "spot-19",
+      "spot-20"
+    ]
+  },
+  {
+    "id": "shown-guesses-capped-then-nearest-twenty",
+    "why": "Ten guesses among fifteen others: the far guesses are dropped and the twenty nearest of the rest are listed.",
+    "fn": "chooseShown",
+    "options": [
+      {
+        "id": "o-23",
+        "name": "O 23",
+        "minutes": 23,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "o-21",
+        "name": "O 21",
+        "minutes": 21,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "o-20",
+        "name": "O 20",
+        "minutes": 20,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "o-18",
+        "name": "O 18",
+        "minutes": 18,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "o-17",
+        "name": "O 17",
+        "minutes": 17,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "o-15",
+        "name": "O 15",
+        "minutes": 15,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "o-14",
+        "name": "O 14",
+        "minutes": 14,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "o-12",
+        "name": "O 12",
+        "minutes": 12,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "o-11",
+        "name": "O 11",
+        "minutes": 11,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "o-09",
+        "name": "O 09",
+        "minutes": 9,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "o-08",
+        "name": "O 08",
+        "minutes": 8,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "o-06",
+        "name": "O 06",
+        "minutes": 6,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "o-05",
+        "name": "O 05",
+        "minutes": 5,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "o-03",
+        "name": "O 03",
+        "minutes": 3,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "shop",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "o-02",
+        "name": "O 02",
+        "minutes": 2,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "g-25",
+        "name": "G 25",
+        "minutes": 25,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "g-24",
+        "name": "G 24",
+        "minutes": 24,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "g-22",
+        "name": "G 22",
+        "minutes": 22,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "g-19",
+        "name": "G 19",
+        "minutes": 19,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "g-16",
+        "name": "G 16",
+        "minutes": 16,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "g-13",
+        "name": "G 13",
+        "minutes": 13,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "g-10",
+        "name": "G 10",
+        "minutes": 10,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "g-07",
+        "name": "G 07",
+        "minutes": 7,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "g-04",
+        "name": "G 04",
+        "minutes": 4,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "g-01",
+        "name": "G 01",
+        "minutes": 1,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      }
+    ],
+    "answers": {},
+    "expect": [
+      "g-01",
+      "o-02",
+      "o-03",
+      "g-04",
+      "o-05",
+      "o-06",
+      "g-07",
+      "o-08",
+      "o-09",
+      "g-10",
+      "o-11",
+      "o-12",
+      "g-13",
+      "o-14",
+      "o-15",
+      "g-16",
+      "o-17",
+      "o-18",
+      "g-19",
+      "o-20"
+    ]
+  },
+  {
+    "id": "shown-short-list-all",
+    "why": "A short list is listed whole, nearest first.",
+    "fn": "chooseShown",
+    "options": [
+      {
+        "id": "s-park",
+        "name": "Small Park",
+        "minutes": 6,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "s-guess",
+        "name": "Small Guess",
+        "minutes": 2,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "s-cafe",
+        "name": "Small Cafe",
+        "minutes": 4,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      }
+    ],
+    "answers": {},
+    "expect": [
+      "s-guess",
+      "s-cafe",
+      "s-park"
+    ]
+  },
+  {
+    "id": "pick-free-six-minutes-further-not-offered",
+    "why": "A free public restroom 6 minutes further than the closest business is not offered.",
+    "fn": "pickRestroom",
+    "options": [
+      {
+        "id": "p-biz",
+        "name": "Joe Coffee",
+        "minutes": 2,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "p-far-public",
+        "name": "Union Square Park",
+        "minutes": 8,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      }
+    ],
+    "answers": {},
+    "expect": {
+      "closest": "p-biz",
+      "free": null
+    }
+  },
+  {
+    "id": "pick-skips-reported-and-not-open",
+    "why": "Closest skips a reported open business and an unknown-hours public; the free offer skips a reported public and a closed one and takes the next within 5 minutes.",
+    "fn": "pickRestroom",
+    "options": [
+      {
+        "id": "q-reported-biz",
+        "name": "Reported Cafe",
+        "minutes": 1,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "q-unknown-public",
+        "name": "Unknown Hours Park",
+        "minutes": 1,
+        "open": {
+          "status": "unknown",
+          "until": null,
+          "opensAt": null,
+          "reason": "missing"
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "q-biz",
+        "name": "Open Diner",
+        "minutes": 3,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "q-reported-public",
+        "name": "Reported Park",
+        "minutes": 4,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "q-closed-public",
+        "name": "Closed Station",
+        "minutes": 5,
+        "open": {
+          "status": "closed",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "q-public",
+        "name": "Open Library",
+        "minutes": 7,
+        "open": {
+          "status": "open",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      }
+    ],
+    "answers": {
+      "q-reported-biz": {
+        "confirmedAt": null,
+        "warn": true,
+        "free": null,
+        "recentNo": 2,
+        "problem": null
+      },
+      "q-reported-public": {
+        "confirmedAt": null,
+        "warn": true,
+        "free": null,
+        "recentNo": 3,
+        "problem": null
+      }
+    },
+    "expect": {
+      "closest": "q-biz",
+      "free": "q-public"
+    }
+  },
+  {
+    "id": "pick-none-open",
+    "why": "When nothing is open there is no closest and no free offer.",
+    "fn": "pickRestroom",
+    "options": [
+      {
+        "id": "n-closed",
+        "name": "Closed Cafe",
+        "minutes": 1,
+        "open": {
+          "status": "closed",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": true,
+        "likely": false,
+        "fee": null,
+        "kind": "cafe",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "n-unknown",
+        "name": "Unknown Guess",
+        "minutes": 2,
+        "open": {
+          "status": "unknown",
+          "until": null,
+          "opensAt": null,
+          "reason": "missing"
+        },
+        "business": true,
+        "likely": true,
+        "fee": null,
+        "kind": "food",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      },
+      {
+        "id": "n-closed-park",
+        "name": "Closed Park",
+        "minutes": 3,
+        "open": {
+          "status": "closed",
+          "until": null,
+          "opensAt": null,
+          "reason": null
+        },
+        "business": false,
+        "likely": false,
+        "fee": false,
+        "kind": "public",
+        "brandWikidata": null,
+        "lon": 0,
+        "lat": 0,
+        "hours": null,
+        "address": null,
+        "phone": null,
+        "website": null
+      }
+    ],
+    "answers": {},
+    "expect": {
+      "closest": null,
+      "free": null
+    }
+  },
+  {
+    "id": "pick-empty",
+    "why": "No places gives no closest and no free offer.",
+    "fn": "pickRestroom",
+    "options": [],
+    "answers": {},
+    "expect": {
+      "closest": null,
+      "free": null
+    }
+  }
+]

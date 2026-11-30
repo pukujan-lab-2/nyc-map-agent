@@ -424,8 +424,10 @@ for (const size of SIZES) {
       await page.getByRole("button", { name: "All restrooms nearby" }).click();
       const rows = page.getByTestId("restroom-row");
       await expect(rows).toHaveCount(4);
-      // Free and confirmed by a rider two days ago, Fulton Center ranks first among the open ones (owner, 2026-11-30).
-      await expect(rows.first()).toContainText("Fulton Center");
+      // "Open now, nearest first" means exactly that (docs/PDD.md "Restroom list order"): the open ones by walking minutes.
+      await expect(rows.first()).toContainText("Dey St Café");
+      const mins = (await rows.allTextContents()).slice(0, 3).map((t) => Number(/(\d+)\s*min/.exec(t)?.[1] ?? NaN));
+      expect(mins).toEqual([...mins].sort((x, y) => x - y));
       // Closed last, greyed, with no walk button.
       await expect(rows.last()).toContainText("Battery Park");
       await expect(page.getByRole("button", { name: "Walk to Battery Park", exact: true })).toHaveCount(0);
