@@ -157,3 +157,5 @@ Measured at Times Square (7th Avenue at 45th Street, walking down Broadway) with
 It runs at today's pace in Midtown too. It opens slower on a first visit there (the worker fetches and plans 700 m of towers), which is worth checking on the production build.
 
 Known gaps: towers more than 160 m away have plain walls (windows are only placed near the walker); the cartoon ground ends 400 m round its anchor, so a long avenue shows today's road past that; landmarks (#341 criterion 7) are still to come.
+
+The corner audit on this build, with Times Square and a block of West 44th Street added (`AUDIT_MIDTOWN=1`), is in [`audit/`](audit/) (`midtown-phone.jpg`, `midtown-desktop.jpg`). Times Square draws whole. On West 44th Street between 6th and 7th Avenue, facing 119°, a building's walls are missing and a window and its sill hang in the air ([`everywhere/west-44th-street-see-through-walls.jpg`](everywhere/west-44th-street-see-through-walls.jpg)); facing 299° the camera stands a few metres from a wall.
