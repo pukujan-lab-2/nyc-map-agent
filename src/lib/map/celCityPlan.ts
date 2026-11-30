@@ -76,7 +76,9 @@ export interface Placement { piece: Piece; p: P3; t: Pt; n: Pt; s: P3; tint?: nu
  * walls to put up, each from its own bottom: a wall a neighbour as tall stands against is left out, and
  * one above a lower neighbour starts at that neighbour's roof.
  */
-interface CelBuilding { rings: Pt[][]; walls: Array<[Pt, Pt, number]>; h: number; base: number; wall: number; roof: number; style: CelStyle }
+/** A wall from `a` to `c`, outward to its right, from `from` metres up to `top` (the roof when left out). */
+type CelWall = [Pt, Pt, number, number?];
+interface CelBuilding { rings: Pt[][]; walls: CelWall[]; h: number; base: number; wall: number; roof: number; style: CelStyle }
 interface CelSign { name: string; cat: string; p: P3; t: Pt; n: Pt; w: number; h: number }
 
 // ---- Buildings ----
@@ -682,6 +684,63 @@ function planParks(base: CelBase, roads: Array<CelRoadIn & { local: Pt[] }>, ben
   }
 }
 
+/**
+ * Two walls in one plane, facing the same way, flicker against each other (#341: the tower at West 44th
+ * Street, parts whose footprints only touch along a line). Where that happens the taller wall stays and
+ * the other keeps only the heights the taller one leaves open. Rewrites `walls` in place. Pure apart
+ * from that.
+ */
+function shadowWalls(buildings: CelBuilding[]): void {
+  type W = { bi: number; a: Pt; c: Pt; from: number; top: number };
+  const all: W[] = [];
+  buildings.forEach((b, bi) => {
+    for (const [a, c, from, top] of b.walls) all.push({ bi, a, c, from, top: top ?? b.h });
+  });
+  const grid = new Grid<number>(30);
+  all.forEach((w, k) => grid.add(k, Math.min(w.a[0], w.c[0]), Math.min(w.a[1], w.c[1]), Math.max(w.a[0], w.c[0]), Math.max(w.a[1], w.c[1])));
+  const wins = (o: W, w: W) => o.top > w.top || (o.top === w.top && o.bi < w.bi);
+  const out = new Map<number, W[]>();
+  all.forEach((w0) => {
+    let pieces: W[] = [w0];
+    const mx = (w0.a[0] + w0.c[0]) / 2, my = (w0.a[1] + w0.c[1]) / 2;
+    const half = Math.hypot(w0.c[0] - w0.a[0], w0.c[1] - w0.a[1]) / 2;
+    grid.some(mx, my, half + 1, (k) => {
+      const o = all[k];
+      if (o.bi === w0.bi || !wins(o, w0)) return false;
+      const next: W[] = [];
+      for (const w of pieces) {
+        const d = sub(w.c, w.a), L = len(d);
+        if (L < 0.05) continue;
+        const u = unit(d);
+        const od = sub(o.c, o.a), M = len(od);
+        const same = M > 0.05 && (od[0] * u[0] + od[1] * u[1]) / M > 0.999;
+        const off = Math.abs((o.a[0] - w.a[0]) * -u[1] + (o.a[1] - w.a[1]) * u[0]);
+        const s0 = Math.max(0, Math.min((o.a[0] - w.a[0]) * u[0] + (o.a[1] - w.a[1]) * u[1], (o.c[0] - w.a[0]) * u[0] + (o.c[1] - w.a[1]) * u[1]));
+        const s1 = Math.min(L, Math.max((o.a[0] - w.a[0]) * u[0] + (o.a[1] - w.a[1]) * u[1], (o.c[0] - w.a[0]) * u[0] + (o.c[1] - w.a[1]) * u[1]));
+        const up0 = Math.max(w.from, o.from), up1 = Math.min(w.top, o.top);
+        if (!same || off > 0.05 || s1 - s0 < 0.05 || up1 - up0 < 0.05) {
+          next.push(w);
+          continue;
+        }
+        const at = (t: number): Pt => add(w.a, u, t);
+        if (s0 > 0.05) next.push({ ...w, c: at(s0) });
+        if (L - s1 > 0.05) next.push({ ...w, a: at(s1) });
+        // The shared stretch keeps what lies below and above the other wall.
+        if (o.from - w.from > 0.05) next.push({ ...w, a: at(s0), c: at(s1), top: Math.min(w.top, o.from) });
+        if (w.top - o.top > 0.05) next.push({ ...w, a: at(s0), c: at(s1), from: Math.max(w.from, o.top) });
+      }
+      pieces = next;
+      return false;
+    });
+    const list = out.get(w0.bi);
+    if (list) list.push(...pieces);
+    else out.set(w0.bi, [...pieces]);
+  });
+  buildings.forEach((b, bi) => {
+    b.walls = (out.get(bi) ?? []).map((w) => (w.top < b.h - 0.01 ? [w.a, w.c, w.from, w.top] : [w.a, w.c, w.from]));
+  });
+}
+
 /** Inside an outline and outside all its holes. Pure. */
 function pointInPolygon(p: Pt, rings: readonly Pt[][]): boolean {
   if (!pointInRing(p, rings[0])) return false;
@@ -818,10 +877,14 @@ export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]
   const fgrid = new Grid<number>(25);
   raws.forEach((f, i) => fgrid.add(i, ...f.box));
   /** The tallest other footprint containing p, or -1. */
-  const neighbourAt = (p: Pt, self: number) => {
+  // How high a neighbour stands against a wall, counting only neighbours that reach down to the wall's
+  // foot. A part that starts higher up (a tower's upper floors over a setback, on West 44th Street) leaves
+  // the wall below it open, so it must not hide the wall (#341: walls missing from the ground to 45 m).
+  const neighbourAt = (p: Pt, self: number, bottom: number) => {
     let h = -1;
     fgrid.some(p[0], p[1], 0, (j) => {
-      if (j !== self && raws[j].rings.length && pointInPolygon(p, raws[j].rings)) h = Math.max(h, raws[j].b.h);
+      const o = raws[j];
+      if (j !== self && o.rings.length && (o.b.base ?? 0) <= bottom + 0.5 && pointInPolygon(p, o.rings)) h = Math.max(h, o.b.h);
       return false;
     });
     return h;
@@ -844,14 +907,14 @@ export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]
         const mid = add(a, d, 0.5);
         const cut = onTileBorder(inv(a), inv(bb));
         // A tower's wall right above its own podium is not a shared wall: only a neighbour as tall hides it.
-        const nh = cut ? -1 : neighbourAt(add(mid, n, 0.7), i);
-        const party = nh >= b.h - 1;
+        const nh = cut ? -1 : neighbourAt(add(mid, n, 0.7), i, bottom);
+        const party = nh >= b.h - 0.1; // only a neighbour as tall: a lower one leaves the strip above it open
         const below = !party && nh > bottom ? nh : 0;
         edges.push({ a, b: bb, t, n, len: L, party, below, cut, street: party || cut || below ? Infinity : streetness(add(mid, n, 4)) });
       });
     }
     // Walls nobody can see are not put up at all: tile cuts, and walls a neighbour as tall stands against.
-    const walls: Array<[Pt, Pt, number]> = edges.filter((e) => !e.cut && !e.party).map((e) => [e.a, e.b, Math.max(bottom, e.below)]);
+    const walls: CelWall[] = edges.filter((e) => !e.cut && !e.party).map((e) => [e.a, e.b, Math.max(bottom, e.below)]);
     base.buildings.push({ rings, walls, h: b.h, base: bottom, wall, roof: roofOf(wall), style });
     // Ink: the roof line, the corners that turn, and the foot of each outside wall; never along a tile cut.
     // Past the block only the roof line, or the far streets turn into a tangle of lines.
@@ -863,7 +926,14 @@ export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]
       const prev = edges[(k + edges.length - 1) % edges.length];
       const joined = prev.b[0] === e.a[0] && prev.b[1] === e.a[1];
       const turn = Math.abs(prev.t[0] * e.t[1] - prev.t[1] * e.t[0]);
-      if (joined && turn > 0.35 && !(prev.party && e.party) && !prev.cut) base.ink.push([[...e.a, Math.max(bottom || KERB_H, e.below, prev.below)], [...e.a, b.h]]);
+      if (joined && turn > 0.35 && !(prev.party && e.party) && !prev.cut) {
+        // Not where the corner is tucked against a neighbour: lifted toward the eye, that line shows through
+        // the neighbour's wall from far off (#341: a line from top to bottom of the view at Times Square).
+        const bis = unit(add(e.n, prev.n));
+        const tucked = len(bis) > 0.5 ? neighbourAt(add(e.a, bis, 0.7), i, bottom) : -1;
+        const from = Math.max(bottom || KERB_H, e.below, prev.below, tucked);
+        if (from < b.h - 0.5) base.ink.push([[...e.a, from], [...e.a, b.h]]);
+      }
       if (!e.party && !e.below && !bottom) base.ink.push([[...e.a, KERB_H + 0.01], [...e.b, KERB_H + 0.01]]);
     });
     const outer = rings[0];
@@ -871,6 +941,7 @@ export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]
     base.foot.push({ b, rings, edges, centre, style, hash: f.hash, area: rings.reduce((a, r) => a + ringArea(r), 0) });
   });
 
+  shadowWalls(base.buildings);
   planParks(base, input.roads.map((r) => ({ ...r, local: r.line.map(loc) })), (input.benches ?? []).map(loc), raws.map((r) => r.rings[0]));
 
   // Street trees from the tree census, standing on the sidewalk.

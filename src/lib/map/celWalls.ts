@@ -107,31 +107,45 @@ export function clearStep(from: { lon: number; lat: number }, to: { lon: number;
 }
 
 /**
- * A camera point moved out of any building (or trunk, or bench) it is in or within `gap` metres of:
- * onto the nearest point just past `gap` outside the nearest wall. Used for a route followed through a
- * building corner, and with a wider gap where Street view opens.
+ * A camera point moved out of any building (or trunk, or bench) it is in or within `gap` metres of: just
+ * past `gap` outside the nearest wall that leads somewhere clear, onto a street if one can. Used for a
+ * route followed through a building corner, and with a wider gap where Street view opens.
  */
 export function outOfWalls(p: { lon: number; lat: number }, gap = WALL_GAP_M): { lon: number; lat: number } {
   const h = held;
   if (!h) return p;
   const x = celLocal(p.lon, p.lat, h.at);
   if (!blocked(h, x, gap)) return p;
-  let best: { d: number; q: Pt; out: Pt } | null = null;
-  for (const i of h.cells.get(`${Math.floor(x[0] / CELL)},${Math.floor(x[1] / CELL)}`) ?? []) {
-    const r = h.rings[i];
-    for (let k = 0; k < r.length; k++) {
-      const a = r[k], b = r[(k + 1) % r.length];
-      const s = segDist(x, a, b);
-      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
-      // Outlines run counter-clockwise, so outward is to the right of each wall.
-      const out: Pt = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
-      if (!best || s.d < best.d) best = { d: s.d, q: s.q, out };
+  // Every wall nearby is a way out, nearest first: in a dense block the nearest one often backs onto a
+  // neighbour, so stepping out through it lands in the next building (#341: West 44th Street).
+  const exits: Array<{ d: number; out: Pt }> = [];
+  const seen = new Set<number>();
+  const cx = Math.floor(x[0] / CELL), cy = Math.floor(x[1] / CELL);
+  for (let i = -3; i <= 3; i++) {
+    for (let j = -3; j <= 3; j++) {
+      for (const k of h.cells.get(`${cx + i},${cy + j}`) ?? []) {
+        if (seen.has(k)) continue;
+        seen.add(k);
+        const r = h.rings[k];
+        for (let e = 0; e < r.length; e++) {
+          const a = r[e], b = r[(e + 1) % r.length];
+          const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          if (l < 0.3) continue;
+          const s = segDist(x, a, b);
+          // Outlines run counter-clockwise, so outward is to the right of each wall.
+          const n: Pt = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
+          exits.push({ d: s.d, out: [s.q[0] + n[0] * (gap + 0.3), s.q[1] + n[1] * (gap + 0.3)] });
+        }
+      }
     }
   }
-  if (!best) return p;
-  const moved: Pt = [best.q[0] + best.out[0] * (gap + 0.3), best.q[1] + best.out[1] * (gap + 0.3)];
-  if (!blocked(h, moved, gap)) return toLL(h, moved);
-  // No room for the wider gap (a narrow sidewalk): the walking gap will do.
+  exits.sort((u, v) => u.d - v.d);
+  // Out onto a street's sidewalk if any exit leads there, not into a light well or a gap between buildings.
+  const onStreet = (q: Pt) => h.segs.some((sg) => segDist(q, sg.a, sg.b).d < sg.hw + sg.sw + 1);
+  const clear = exits.filter((e) => !blocked(h, e.out, gap));
+  const best = clear.find((e) => onStreet(e.out)) ?? clear[0];
+  if (best) return toLL(h, best.out);
+  // No room for the wider gap anywhere near: the walking gap will do.
   return gap > WALL_GAP_M ? outOfWalls(p) : p;
 }
 

@@ -159,3 +159,18 @@ It runs at today's pace in Midtown too. It opens slower on a first visit there (
 Known gaps: towers more than 160 m away have plain walls (windows are only placed near the walker); the cartoon ground ends 400 m round its anchor, so a long avenue shows today's road past that; landmarks (#341 criterion 7) are still to come.
 
 The corner audit on this build, with Times Square and a block of West 44th Street added (`AUDIT_MIDTOWN=1`), is in [`audit/`](audit/) (`midtown-phone.jpg`, `midtown-desktop.jpg`). Times Square draws whole. On West 44th Street between 6th and 7th Avenue, facing 119°, a building's walls are missing and a window and its sill hang in the air ([`everywhere/west-44th-street-see-through-walls.jpg`](everywhere/west-44th-street-see-through-walls.jpg)); facing 299° the camera stands a few metres from a wall.
+
+## Walls that are always there, and no opening inside a building (2026-11-30)
+
+The citywide audit showed a building with its walls missing and a window hanging in the air on West 44th Street, and a black line from the top of the view to the bottom at Times Square. Both views were from inside a building, and the walls of a building face outward, so from inside they are not drawn.
+
+- How the cameras got there: the audit turned to its second heading by turning the map, which swings the camera round the point it looks at, 10 m ahead, by up to 14 m. The audit now opens Street view again for each heading, and the app places the walker afresh every time Street view opens.
+- Getting out of a building: the walk code only tried the nearest wall, and in a dense block that wall backs onto the next building, so it gave up and left the camera inside. It now tries every wall nearby, nearest first, and prefers one that leads onto a street's sidewalk.
+- Walls a neighbour hid wrongly: a building part that starts 45 m up (a tower's upper floors over a setback) counted as a neighbour standing against the tower's wall, so the wall was left out from the ground to 45 m. Only a neighbour that reaches down to a wall's foot hides it now. A neighbour up to 1 m lower also hid a whole wall, leaving the strip above its roof open; the wall now goes up from the neighbour's roof.
+- Two walls in one plane: where two buildings' walls lie in the same plane facing the same way, the taller one stays and the other keeps only the heights the taller one leaves open, so they no longer flicker.
+- Corner lines: a building's corner line is no longer drawn where the corner is tucked against a neighbour.
+
+Tests on real footprints round West 44th Street, Joju and Knickerbocker Avenue (`celOverlap.test.ts`) check that every wall faces outward and that no outside wall is missing where nothing stands against it.
+
+The Midtown audit has seven spots: Times Square, West 44th Street, Bryant Park, Herald Square, Grand Central's front, 5th Avenue at 47th Street and West 46th Street.
+

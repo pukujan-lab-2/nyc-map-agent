@@ -80,11 +80,11 @@ export function wallArrays(base: CelBase): MeshArrays {
   const up = [0, 0, 1];
   for (const b of base.buildings) {
     const wall = linear(b.wall), roof = linear(b.roof);
-    for (const [a, c, from] of b.walls) {
-      if (from >= b.h - 0.05) continue;
+    for (const [a, c, from, top = b.h] of b.walls) {
+      if (from >= top - 0.05) continue;
       const dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy) || 1;
       const n = [dy / l, -dx / l, 0];
-      for (const v of [[a[0], a[1], from], [c[0], c[1], from], [c[0], c[1], b.h], [a[0], a[1], from], [c[0], c[1], b.h], [a[0], a[1], b.h]]) w.vert(v, n, wall);
+      for (const v of [[a[0], a[1], from], [c[0], c[1], from], [c[0], c[1], top], [a[0], a[1], from], [c[0], c[1], top], [a[0], a[1], top]]) w.vert(v, n, wall);
     }
     const flat: number[] = [], holes: number[] = [];
     b.rings.forEach((r, k) => {
