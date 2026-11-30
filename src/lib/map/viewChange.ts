@@ -76,3 +76,6 @@ export function resetViewChangeForTests(): void {
   request = null;
   spot = null;
 }
+
+// The corner audit (scripts/audit-cel-corners.ts) and other browser checks enter street view through this.
+if ((import.meta.env.DEV || import.meta.env.VITE_E2E) && typeof window !== "undefined") Object.assign(window, { __showView: showView });

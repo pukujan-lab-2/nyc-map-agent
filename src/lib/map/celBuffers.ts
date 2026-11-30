@@ -72,24 +72,25 @@ function greenArrays(green: CelBase["green"], z: number): MeshArrays {
   return w.done();
 }
 
-/** Every building's walls and roof, coloured per building. */
+/** Every building's walls (only those the plan keeps, each from its own bottom) and roof, holes kept, coloured per building. */
 export function wallArrays(base: CelBase): MeshArrays {
   const w = new Writer();
+  const up = [0, 0, 1];
   for (const b of base.buildings) {
     const wall = linear(b.wall), roof = linear(b.roof);
-    const r = b.ring;
-    for (let i = 0; i < r.length; i++) {
-      const a = r[i], c = r[(i + 1) % r.length];
+    for (const [a, c, from] of b.walls) {
+      if (from >= b.h - 0.05) continue;
       const dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy) || 1;
       const n = [dy / l, -dx / l, 0];
-      for (const v of [[a[0], a[1], b.base], [c[0], c[1], b.base], [c[0], c[1], b.h], [a[0], a[1], b.base], [c[0], c[1], b.h], [a[0], a[1], b.h]]) w.vert(v, n, wall);
+      for (const v of [[a[0], a[1], from], [c[0], c[1], from], [c[0], c[1], b.h], [a[0], a[1], from], [c[0], c[1], b.h], [a[0], a[1], b.h]]) w.vert(v, n, wall);
     }
-    const tris = earcut(r.flat());
-    const up = [0, 0, 1];
-    for (let k = 0; k < tris.length; k += 3) {
-      // earcut keeps the ring's winding; the ring is counter-clockwise, so these face up.
-      for (const i of [tris[k], tris[k + 1], tris[k + 2]]) w.vert([r[i][0], r[i][1], b.h], up, roof);
-    }
+    const flat: number[] = [], holes: number[] = [];
+    b.rings.forEach((r, k) => {
+      if (k) holes.push(flat.length / 2);
+      for (const p of r) flat.push(p[0], p[1]);
+    });
+    // earcut keeps the outline's winding; the outline is counter-clockwise, so these face up.
+    for (const i of earcut(flat, holes)) w.vert([flat[i * 2], flat[i * 2 + 1], b.h], up, roof);
   }
   return w.done();
 }

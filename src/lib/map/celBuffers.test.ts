@@ -20,7 +20,9 @@ describe("cel buffers", () => {
   });
 
   it("gives a box building four walls and a roof facing up", () => {
-    const base = { buildings: [{ ring: [[0, 0], [10, 0], [10, 10], [0, 10]], h: 9, base: 0, wall: 0xff0000, roof: 0x800000, style: "walkup" }] } as unknown as CelBase;
+    const ring = [[0, 0], [10, 0], [10, 10], [0, 10]];
+    const walls = ring.map((p, i) => [p, ring[(i + 1) % 4], 0]);
+    const base = { buildings: [{ rings: [ring], walls, h: 9, base: 0, wall: 0xff0000, roof: 0x800000, style: "walkup" }] } as unknown as CelBase;
     const w = wallArrays(base);
     // 4 walls x 6 vertices, and 2 roof triangles.
     expect(w.position.length / 3).toBe(24 + 6);

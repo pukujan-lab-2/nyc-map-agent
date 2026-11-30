@@ -105,6 +105,7 @@
     "opening_hours": "3.15.0",
     "pbf": "5.1.2",
     "pmtiles": "4.3.0",
+    "polygon-clipping": "0.15.7",
     "postcss": "8.5.31",
     "proj4": "2.22.0",
     "react": "19.2.7",
