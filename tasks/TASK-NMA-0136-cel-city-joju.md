@@ -304,6 +304,29 @@ Blocked/uncertain:
 Next:
 - First-open grey world, camera facing walls at some corners, then sidewalks, trees, far windows and the first seconds
 
+### 2026-11-30 19:22:05 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["node_modules symlink taken back out of the textured-view removal, rebased onto #360 with the grey-street fix (PR #370)"],"decisions":["no new decisions"],"evidence":["No node_modules entry in the tree; head typechecks and passes 438 map and daylight tests"],"next_action":"After #360 and #369 merge, rebase #370 onto main","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T19:22:05Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"52bc43f0d09ddda47d4cb2bcede2b9bf4c9b5c6ea2d1625bf400c7e19e8cddb2","request_id":"fb43f533c6de4c5192b6b37f7b939355","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- node_modules symlink taken back out of the textured-view removal, rebased onto #360 with the grey-street fix (PR #370)
+
+Evidence:
+- No node_modules entry in the tree; head typechecks and passes 438 map and daylight tests
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- After #360 and #369 merge, rebase #370 onto main
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
