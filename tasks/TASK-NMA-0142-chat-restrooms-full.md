@@ -100,6 +100,30 @@ Blocked/uncertain:
 Next:
 - Merge, then ask the chat at Times Square
 
+### 2026-11-30 14:56:23 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":["checkpoints/CURRENT.md","checkpoints/history/2026-11.md"],"completed":["Recorded the eight restroom walk fixes (#344, #345, #349, #351 to #354, #361) as completed in this month's history"],"decisions":["no new decisions"],"evidence":["All eight are merged on main and the live image 7ce97db6 is healthy; the live chat at Times Sq-42 St answers with the station restroom"],"evidence_class":"observed","next_action":"Walk a restroom route on a phone: the reminder, reroute, reload resume","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0142","timestamp":"2026-11-30T14:56:23Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"d371491fc3e3368138f3ddc7cd2479dbd36c4b8b4af1e83ee41120cd222fbe98","request_id":"f316dbdbbab54a01860735c639e1b1ba","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0142"} -->
+
+Completed:
+- Recorded the eight restroom walk fixes (#344, #345, #349, #351 to #354, #361) as completed in this month's history
+
+Evidence:
+- All eight are merged on main and the live image 7ce97db6 is healthy; the live chat at Times Sq-42 St answers with the station restroom
+
+Decisions:
+- no new decisions
+
+Changed:
+- checkpoints/CURRENT.md
+- checkpoints/history/2026-11.md
+
+Blocked/uncertain:
+- none
+
+Next:
+- Walk a restroom route on a phone: the reminder, reroute, reload resume
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
