@@ -100,6 +100,31 @@ function pointInRing([x, y]: Pt, r: readonly Pt[]): boolean {
   return inside;
 }
 
+/**
+ * A ring with its in-line vertices removed: a vertex goes when the walls either side of it turn by
+ * less than about 8 degrees, or when it is under 0.25 m from the one before. `raw` (lng/lat) is kept
+ * in step, since tile cuts are judged on it. Pure.
+ */
+export function straighten(ring: readonly Pt[], raw: readonly Pt[]): [Pt[], Pt[]] {
+  let r = [...ring], w = [...raw];
+  for (let pass = 0; pass < 3; pass++) {
+    const keep: number[] = [];
+    for (let i = 0; i < r.length; i++) {
+      const a = r[(i + r.length - 1) % r.length], b = r[i], c = r[(i + 1) % r.length];
+      const d1 = sub(b, a), d2 = sub(c, b);
+      const l1 = len(d1), l2 = len(d2);
+      if (l1 < 0.25) continue;
+      const cross = (d1[0] * d2[1] - d1[1] * d2[0]) / (l1 * l2 || 1), dot = d1[0] * d2[0] + d1[1] * d2[1];
+      if (Math.abs(cross) < 0.14 && dot > 0) continue;
+      keep.push(i);
+    }
+    if (keep.length === r.length || keep.length < 3) break;
+    r = keep.map((i) => r[i]);
+    w = keep.map((i) => w[i]);
+  }
+  return [r, w];
+}
+
 /** Whether an edge lies on a z16 tile's border, where the tiles cut a footprint in two: not a wall. */
 export function onTileBorder(a: Pt, b: Pt): boolean {
   const n = 2 ** 16;
@@ -478,6 +503,10 @@ export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]
       ring = ring.reverse();
       raw = [...raw].reverse();
     }
+    // Tiles break a straight front into short pieces (Joju's 4.2 m front came as two 2.1 m walls, too
+    // short for a window each): merge pieces that run on in the same direction, and drop slivers.
+    [ring, raw] = straighten(ring, raw);
+    if (ring.length < 3) continue;
     if (len(ring[0]) > reach || ringArea(ring) < 4) continue;
     const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]);
     raws.push({ b, ring, raw, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
@@ -591,7 +620,7 @@ export function planDetail(base: CelBase, shops: CelShopIn[], eye: Pt, near = CE
     const bottom = b.base ?? 0;
     const style = f.style;
     const floors = floorsOf(b.h - bottom);
-    const open = f.edges.filter((e) => !e.party && !e.cut && e.len >= 2.2);
+    const open = f.edges.filter((e) => !e.party && !e.cut && e.len >= 1.8);
     const street = open.filter((e) => e.street < 4);
     const front = street.length ? street.reduce((p, q) => (q.len > p.len ? q : p)) : null;
     const isShop = !bottom && (b.store === 1 || shopSpans.some((sp) => front && segDist(sp.c, front.a, front.b) < 2));
@@ -607,7 +636,8 @@ export function planDetail(base: CelBase, shops: CelShopIn[], eye: Pt, near = CE
     const bay = wide ? 3.4 : 2.6;
     const doorAt = front ? front.len * (style === "brownstone" || style === "rowhouse" ? 0.25 : 0.5) : 0;
     for (const e of open) {
-      const cols = Math.floor((e.len - 0.6) / bay);
+      // One window, centred, on a wall too short for a full bay.
+      const cols = e.len >= 1.8 ? Math.max(1, Math.floor((e.len - 0.6) / bay)) : 0;
       if (cols < 1) continue;
       const step = e.len / cols;
       for (let c = 0; c < cols; c++) {

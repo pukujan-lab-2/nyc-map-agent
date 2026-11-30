@@ -78,3 +78,11 @@ Measured the same afternoon with `scripts/measure-cel-city.ts`, CPU slowed 4x, G
 | worker | cartoon city, governor's choice | 14 | 17 | 139 ms | 22 | 2 |
 
 The cartoon city's worst walking frame is now within a few milliseconds of today's look's own. Neither gets every frame under 100 ms on this loaded machine; what is left is the map itself (MapLibre, live trains), not the cartoon city.
+
+## Thicker ink, windows on short fronts, no painted street names (2026-11-30)
+
+Three things the owner and a review of the frames pointed out, fixed together. The frames in [`ink-names/`](ink-names/) are the cartoon city on main (before) and on this branch (after).
+
+- The outlines are thicker: 3.4 px close up instead of 2.2, thinning to 40% far away.
+- At Joju a flat yellow wall filled half the view. The tiles had broken that building's 4.2 m front into two 2.1 m pieces, each too short for a window, so it had none. In-line wall pieces are now merged before windows go on, and a wall too short for a full bay still gets one window in the middle.
+- Street names were painted huge on the asphalt before every crossing, and read mirrored from the far side. They come from the corner street-sign layer. While the cartoon city is on screen they are now left off; the blades on the corner poles keep the names.

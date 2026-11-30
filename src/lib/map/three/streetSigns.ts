@@ -1,5 +1,6 @@
 /** Corner street-name signs and road-surface names at street level. */
 import * as THREE from "three";
+import { roadNamesHidden } from "./roadNames";
 import { cornerOffset, crossingsNear, dirOf, toLocal, type NamedStreet } from "../signPlacement";
 import { eyeOrCenter } from "../streetPick";
 import type { CustomLayerInterface, CustomRenderMethodInput } from "maplibre-gl";
@@ -292,6 +293,7 @@ export function createStreetSignsLayer(): CustomLayerInterface {
         }
       }
       if (map.getZoom() < SIGNS_MIN_ZOOM || !poles.count) return;
+      roads.visible = !roadNamesHidden();
       const s = meters;
       const l = new THREE.Matrix4().makeTranslation(origin.x, origin.y, origin.z ?? 0).scale(new THREE.Vector3(s, -s, s));
       camera.projectionMatrix = new THREE.Matrix4().fromArray(args.defaultProjectionData.mainMatrix as unknown as number[]).multiply(l);
