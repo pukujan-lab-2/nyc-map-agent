@@ -4,7 +4,8 @@ import { useDataView } from "@/lib/store/DataViewContext";
 import { useMapState } from "@/lib/store/MapStateContext";
 import { usePanel } from "@/lib/store/PanelContext";
 import { onRestroomPick } from "@/lib/store/restroomPick";
-import { bearingTo, hasArrived, setWalkTarget, useWalkTarget } from "./arrival";
+import { bearingTo, framingSpot, hasArrived, setWalkTarget, useWalkTarget } from "./arrival";
+import { setRestroomArrived } from "@/lib/store/restroomWalk";
 import { walkEye } from "@/lib/map/walkEye";
 import { ArrivalQuestion } from "./ArrivalQuestion";
 import { metresBetween } from "./layers";
@@ -78,7 +79,9 @@ export default function RestroomOverlay() {
     setWalkTarget(null);
     clearRoute();
     // Street view turns to face the restroom's building.
-    if (walking) startWalk({ lon: at.lon, lat: at.lat, heading: bearingTo(at, target), exact: true });
+    // Street view steps back across the street to show the whole storefront and its sign, facing it.
+    if (walking) startWalk({ ...framingSpot(target, at), exact: true });
+    setRestroomArrived({ lon: target.lon, lat: target.lat });
     // Asked either way; an answer from a phone that is not at the restroom is kept apart and never shown.
     const onSite = phone !== null && hasArrived(metresBetween([phone.lon, phone.lat], [target.lon, target.lat]), shared.accuracy ?? null);
     showPanel({ id: arrivalPanel(target.id), title: target.name, subtitle: "You're here", snap: "half", details: <ArrivalQuestion restroom={target} onSite={onSite} /> });

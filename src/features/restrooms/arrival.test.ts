@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ARRIVE_M, bearingTo, hasArrived } from "./arrival";
+import { ARRIVE_M, bearingTo, FRAME_M, framingSpot, hasArrived } from "./arrival";
+import { arrivedNear, setRestroomArrived } from "@/lib/store/restroomWalk";
 import { answerLine, nearbyOptions } from "./data";
 
 describe("hasArrived", () => {
@@ -51,5 +52,33 @@ describe("nearbyOptions", () => {
     expect(list.map((o) => [o.id, o.business, o.kind])).toEqual([["osm:node/1", true, "cafe"], ["nyc:Park", false, "public"]]);
     expect(list[0]).toMatchObject({ brandWikidata: "Q37158", open: { status: "open" } });
     expect(list[1].open.status).toBe("unknown");
+  });
+});
+
+describe("framingSpot", () => {
+  const m = (a: { lon: number; lat: number }, b: { lon: number; lat: number }) => Math.hypot((a.lon - b.lon) * Math.cos((a.lat * Math.PI) / 180) * 111_320, (a.lat - b.lat) * 110_540);
+  // Joju, Broadway near Dongan Ave; the walk ends 10 m south-west of it on the sidewalk.
+  const joju = { lon: -73.879222, lat: 40.7407803 };
+  const eye = { lon: -73.879303, lat: 40.740717 };
+  it("stands back across the street, the whole storefront in view, facing it", () => {
+    const spot = framingSpot(joju, eye);
+    expect(m(spot, joju)).toBeCloseTo(FRAME_M, 0);
+    expect(FRAME_M).toBeGreaterThanOrEqual(18);
+    // Further from the store than where the walk ended, on the same side the rider came from.
+    expect(m(spot, joju)).toBeGreaterThan(m(eye, joju));
+    expect(m(spot, eye)).toBeLessThan(m(spot, joju));
+    // Facing the store.
+    expect(Math.abs(((spot.heading - bearingTo(spot, joju) + 540) % 360) - 180)).toBeLessThan(1);
+  });
+});
+
+describe("arrivedNear", () => {
+  it("is true near the last arrival for half an hour, then not", () => {
+    const now = Date.parse("2026-11-29T18:00:00Z");
+    setRestroomArrived({ lon: -73.879222, lat: 40.7407803 }, now);
+    expect(arrivedNear({ lon: -73.8792, lat: 40.7408 }, now + 60_000)).toBe(true);
+    expect(arrivedNear({ lon: -73.876823, lat: 40.738563 }, now + 60_000)).toBe(false);
+    expect(arrivedNear({ lon: -73.8792, lat: 40.7408 }, now + 31 * 60_000)).toBe(false);
+    setRestroomArrived(null);
   });
 });

@@ -41,7 +41,7 @@ async function mockRestrooms(page: Page) {
     restroomFeature("nyc:Battery Park", "Battery Park", -74.0135, 40.7065, CLOSED),
   ] } }));
   await page.route("**/api/v1/place-toilets", (r) => r.fulfill({ json: { type: "FeatureCollection", features: [
-    { type: "Feature", id: CAFE.id, geometry: { type: "Point", coordinates: [CAFE.lon, CAFE.lat] }, properties: { id: CAFE.id, name: "Dey St Café", kind: "cafe", access: "customers", accessTagged: false, wheelchair: null, changingTable: null, fee: null, source: "openstreetmap", url: "https://www.openstreetmap.org/node/101", openingHours: "Mo-Su 07:00-19:00", phone: null, website: null, address: "10 Dey St", brandWikidata: null, checkDate: null, fetchedAt: null, open: OPEN_UNTIL, google: { placeId: "ChIJdeyst", hours: null, fetchedAt: new Date().toISOString() } } },
+    { type: "Feature", id: CAFE.id, geometry: { type: "Point", coordinates: [CAFE.lon, CAFE.lat] }, properties: { id: CAFE.id, name: "Dey St Café", kind: "cafe", access: "customers", accessTagged: false, wheelchair: null, changingTable: null, fee: null, source: "openstreetmap", url: "https://www.openstreetmap.org/node/101", openingHours: "Mo-Su 07:00-19:00", phone: "+1 212 555 0100", website: "https://deystcafe.example", address: "10 Dey St", brandWikidata: null, checkDate: null, fetchedAt: null, open: OPEN_UNTIL, google: { placeId: "ChIJdeyst", hours: null, fetchedAt: new Date().toISOString() } } },
     { type: "Feature", id: "osm:node/102", geometry: { type: "Point", coordinates: [-74.0068, 40.7098] }, properties: { id: "osm:node/102", name: "Pearl St Deli", kind: "restaurant", access: "customers", accessTagged: false, wheelchair: null, changingTable: null, fee: null, source: "openstreetmap", url: "https://www.openstreetmap.org/node/102", openingHours: "24/7", phone: null, website: null, address: null, brandWikidata: null, checkDate: null, fetchedAt: null, open: { status: "open", until: null, opensAt: null, reason: null } } },
   ] } }));
   // Google's photo of the café (the server's Places lookup), and the image itself.
@@ -287,12 +287,14 @@ for (const size of SIZES) {
       // Three hours from now: after 9 pm that is past midnight, and the time carries the day ("until Sun 12:22 AM").
       await expect(pick.getByText(/^Open now · until (?:[A-Z][a-z]{2} )?\d/).first()).toBeVisible();
       await expect(pick.getByText("Free, confirmed 2 days ago")).toBeVisible();
-      // Each row has its own round walk button (owner, 2026-11-29); no shared buttons under the list.
+      // Each row has two round buttons, as Apple and Google Maps show directions: Preview in Street view and Walk (owner, 2026-11-29).
       for (const name of ["Dey St Café", "Fulton Center"]) {
-        const go = pick.getByRole("button", { name: `Walk to ${name}` });
-        await expect(go).toBeEnabled();
-        const box = await go.boundingBox();
-        expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(44);
+        for (const label of [`Preview the walk to ${name} in Street view`, `Walk to ${name}`]) {
+          const b = pick.getByRole("button", { name: label, exact: true });
+          await expect(b).toBeEnabled();
+          const box = await b.boundingBox();
+          expect(Math.min(box?.width ?? 0, box?.height ?? 0)).toBeGreaterThanOrEqual(44);
+        }
       }
       await expect(pick.getByRole("button", { name: "Walk me there" })).toHaveCount(0);
       await expect(pick.getByRole("button", { name: "Preview in Street view" })).toHaveCount(0);
@@ -384,8 +386,11 @@ for (const size of SIZES) {
       await expect(rows).toHaveCount(4);
       // Closed last, greyed, with no walk button.
       await expect(rows.last()).toContainText("Battery Park");
-      await expect(page.getByRole("button", { name: "Walk to Battery Park" })).toHaveCount(0);
-      for (const name of ["Dey St Café", "Fulton Center", "Pearl St Deli"]) await expect(page.getByRole("button", { name: `Walk to ${name}` })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Walk to Battery Park", exact: true })).toHaveCount(0);
+      for (const name of ["Dey St Café", "Fulton Center", "Pearl St Deli"]) {
+        await expect(page.getByRole("button", { name: `Walk to ${name}`, exact: true })).toBeVisible();
+        await expect(page.getByRole("button", { name: `Preview the walk to ${name} in Street view` })).toBeVisible();
+      }
       await mapSettled(page);
       await expectLayout(page);
     });
@@ -416,13 +421,15 @@ for (const size of SIZES) {
       const link = new URL((await cafe.getByTestId("restroom-google-maps").getAttribute("href")) ?? "");
       expect(link.searchParams.get("query")).toBe("Dey St Café, 10 Dey St");
       expect(link.searchParams.get("query_place_id")).toBe("ChIJdeyst");
+      // No Website or Call on a restroom's card (owner, 2026-11-29: "literally no point").
+      await expect(cafe.getByRole("link", { name: /Website|Call/ })).toHaveCount(0);
       await mapSettled(page);
       await expectLayout(page, { focus: [CAFE.lon, CAFE.lat] });
     });
 
     test("the arrival question", async ({ page }) => {
       await openRestroomPick(page);
-      await page.getByRole("button", { name: "Walk to Dey St Café" }).click();
+      await page.getByRole("button", { name: "Walk to Dey St Café", exact: true }).click();
       const arrival = page.getByTestId("restroom-arrival");
       // About 40 m short is not there yet (owner, 2026-11-29: "Arrived" came early); about 25 m is.
       await page.context().setGeolocation({ latitude: CAFE.lat - 0.00036, longitude: CAFE.lon, accuracy: 5 });
@@ -438,7 +445,13 @@ for (const size of SIZES) {
       const sent = page.waitForRequest((r) => r.url().includes("/api/v1/restroom-answers") && r.method() === "POST");
       for (let i = 0; i < 3; i++) await arrival.getByRole("button", { name: "Skip" }).click();
       expect((await sent).postDataJSON()).toMatchObject({ restroomId: CAFE.id, available: true, onSite: true });
-      await expect(arrival.getByText("Thanks")).toBeVisible();
+      // Answered: the card keeps only the hours or warning, the store's photo and its Google Maps page (owner, 2026-11-29).
+      const done = page.getByTestId("restroom-arrival-done");
+      await expect(done.getByText("May be customers only")).toBeVisible();
+      await expect(done.getByTestId("restroom-store-photo")).toBeVisible();
+      await expect(done.getByTestId("restroom-google-maps")).toBeVisible();
+      for (const gone of ["Website", "Call", "Directions from here", "Save as Home", "Save as Work"]) await expect(done.getByText(gone, { exact: true })).toHaveCount(0);
+      await expectLayout(page);
     });
 
     test("a trip card", async ({ page }) => {

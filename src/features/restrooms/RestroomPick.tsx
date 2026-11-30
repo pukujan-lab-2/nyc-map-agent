@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, Footprints, LocateFixed } from "lucide-react";
+import { ChevronDown, ChevronUp, Footprints, LocateFixed, PersonStanding } from "lucide-react";
 import { fetchWalkingRoute, type LngLat } from "@/lib/api/routing";
 import { Button } from "@/components/ui/button";
 import { startSharing, useSharedLocation } from "@/lib/geo/sharedLocation";
@@ -30,14 +30,14 @@ export function pickPanel(): PanelContent {
 let lastPick: { here: LngLat; options: RestroomOption[]; answers: Record<string, AnswerSummary>; all: boolean; at: number } | null = null;
 const KEEP_MS = 120_000;
 
-function Row({ o, tag, answer, onOpen, onGo, now }: { o: RestroomOption; tag?: string; answer?: AnswerSummary; onOpen: () => void; onGo: () => void; now: Date }) {
+function Row({ o, tag, answer, onOpen, onGo, onPreview, now }: { o: RestroomOption; tag?: string; answer?: AnswerSummary; onOpen: () => void; onGo: () => void; onPreview: () => void; now: Date }) {
   const can = pickable(o);
   const said = answerLine(answer, now);
   const where = floorLine(o.floor, { business: o.business ? o.name : undefined });
   const hours = rowHoursLine(o, now);
   return (
     <div className={`flex w-full items-center gap-1 rounded-xl ${can ? "" : "opacity-50"}`} data-testid="restroom-row">
-      <button type="button" onClick={onOpen} className="flex min-h-14 min-w-0 flex-1 items-start gap-3 rounded-xl px-2.5 py-2 text-left hover:bg-muted">
+      <button type="button" onClick={onOpen} className="flex min-h-14 min-w-0 flex-1 items-start gap-2.5 rounded-xl px-2 py-2 text-left hover:bg-muted">
         <RestroomKindIcon option={o} />
         <span className="min-w-0 flex-1 text-sm leading-snug">
           {tag ? <span className="block text-xs font-bold text-primary">{tag}</span> : null}
@@ -49,12 +49,17 @@ function Row({ o, tag, answer, onOpen, onGo, now }: { o: RestroomOption; tag?: s
         </span>
         <span className={`shrink-0 self-center tabular-nums text-foreground ${tag ? "text-lg" : "text-base"}`}><b>{o.minutes}</b> min</span>
       </button>
-      {/* Google Maps' round directions button on each result: walking guidance at once. */}
+      {/* Apple and Google Maps put directions on each result: here, preview the walk in Street view, or walk now. */}
       {can ? (
-        <Button type="button" size="icon" className="mr-1 h-11 w-11 shrink-0 rounded-full" aria-label={`Walk to ${o.name}`} onClick={onGo}>
-          <Footprints className="h-5 w-5" aria-hidden="true" />
-        </Button>
-      ) : <span className="mr-1 h-11 w-11 shrink-0" aria-hidden="true" />}
+        <span className="mr-1 flex shrink-0 gap-1.5">
+          <Button type="button" size="icon" variant="secondary" className="h-11 w-11 rounded-full" aria-label={`Preview the walk to ${o.name} in Street view`} onClick={onPreview}>
+            <PersonStanding className="h-5 w-5" aria-hidden="true" />
+          </Button>
+          <Button type="button" size="icon" className="h-11 w-11 rounded-full" aria-label={`Walk to ${o.name}`} onClick={onGo}>
+            <Footprints className="h-5 w-5" aria-hidden="true" />
+          </Button>
+        </span>
+      ) : <span className="mr-1 w-[94px] shrink-0" aria-hidden="true" />}
     </div>
   );
 }
@@ -67,7 +72,7 @@ function Row({ o, tag, answer, onOpen, onGo, now }: { o: RestroomOption; tag?: s
  * there at once; tapping the row opens that restroom's card.
  */
 function RestroomPick() {
-  const { walk } = useRestroomGo();
+  const { walk, preview } = useRestroomGo();
   const { content, showPanel } = usePanel();
   const kept = lastPick && Date.now() - lastPick.at < KEEP_MS ? lastPick : null;
   const [phase, setPhase] = useState<Phase>(kept ? "ready" : "locating");
@@ -181,6 +186,7 @@ function RestroomPick() {
             answer={answers[o.id]}
             onOpen={() => openCard(o)}
             onGo={() => here && walk(o, here)}
+            onPreview={() => here && preview(o, here)}
           />
         ))}
       </div>

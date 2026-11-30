@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { ExternalLink } from "lucide-react";
 import { findFacingImage, hasMapillaryToken, mapillaryImageLink } from "@/lib/api/mapillary";
+import { reverseAddress } from "@/lib/api/geosearch";
 import { googleMapsLink } from "@/lib/geo/mapsLink";
 
 interface StorePhoto {
@@ -36,6 +37,15 @@ export function RestroomPhoto({ lon, lat, name, address, placeId, photoId }: { l
     retry: false,
   });
   const img = photo.data ?? null;
+  // No address and no Google match: the city's reverse lookup gives the street address, so the
+  // link finds this place and not another branch of the same name (Joju, 2026-11-29).
+  const found = useQuery({
+    queryKey: ["restroom-address", lon.toFixed(5), lat.toFixed(5)],
+    queryFn: () => reverseAddress(lon, lat).catch(() => null),
+    enabled: !address && !placeId,
+    staleTime: Infinity,
+    retry: false,
+  });
   return (
     <div className="mt-2 space-y-1" data-testid="restroom-photo">
       {img ? (
@@ -46,7 +56,7 @@ export function RestroomPhoto({ lon, lat, name, address, placeId, photoId }: { l
           </figcaption>
         </figure>
       ) : null}
-      <a href={googleMapsLink({ name, address, lon, lat, placeId })} target="_blank" rel="noreferrer"
+      <a href={googleMapsLink({ name, address: address ?? found.data ?? null, lon, lat, placeId })} target="_blank" rel="noreferrer"
         data-testid="restroom-google-maps"
         className="inline-flex min-h-11 items-center gap-1 text-xs text-foreground underline underline-offset-2">
         <ExternalLink className="h-3 w-3" aria-hidden="true" /> Open in Google Maps

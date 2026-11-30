@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Footprints, Globe, Map as MapIcon, PersonStanding, Phone } from "lucide-react";
+import { Footprints, Map as MapIcon, PersonStanding } from "lucide-react";
 import { RestroomPhoto } from "@/components/RestroomPhoto";
 import { Button } from "@/components/ui/button";
 import { fetchWalkingRoute, type LngLat } from "@/lib/api/routing";
@@ -8,7 +8,7 @@ import { getMapInstance } from "@/lib/map/mapInstance";
 import { hoursLabel } from "@/lib/openHours";
 import { floorLine, floorStep, levelName, shouldAskFloor } from "@/lib/restroomFloor";
 import { answerLine, type AnswerSummary } from "./data";
-import { safeUrl, telNumber, useRestroomGo } from "./go";
+import { useRestroomGo } from "./go";
 import { loadPlan, planBounds, showPlanOnMap, type IndoorPlan } from "./indoorLayer";
 import { accessLine, type RestroomOption } from "./pick";
 import { clearPickOnMap, showPickOnMap } from "./pickLayer";
@@ -24,8 +24,6 @@ export function RestroomPlace({ option: o, here, answer }: { option: RestroomOpt
   const now = useMemo(() => new Date(), []);
   const said = answerLine(answer, now);
   const where = floorLine(o.floor, { business: o.business ? o.name : undefined });
-  const site = o.business ? safeUrl(o.website) : null;
-  const tel = o.business ? telNumber(o.phone) : null;
   const open = o.open.status === "open";
   const canGo = o.open.status !== "closed";
   // The rider's floor, only when they answered "Which floor are you on?"; kept in this card, never stored.
@@ -128,20 +126,6 @@ export function RestroomPlace({ option: o, here, answer }: { option: RestroomOpt
                 </Button>
               ))}
             </div>
-          ) : null}
-        </div>
-      ) : null}
-      {site || tel ? (
-        <div className="flex flex-wrap gap-2">
-          {site ? (
-            <Button asChild type="button" size="sm" variant="outline" className="h-9 gap-1 text-xs">
-              <a href={site} target="_blank" rel="noreferrer"><Globe className="h-3.5 w-3.5" aria-hidden="true" />Website</a>
-            </Button>
-          ) : null}
-          {tel ? (
-            <Button asChild type="button" size="sm" variant="outline" className="h-9 gap-1 text-xs">
-              <a href={`tel:${tel}`}><Phone className="h-3.5 w-3.5" aria-hidden="true" />Call</a>
-            </Button>
           ) : null}
         </div>
       ) : null}
