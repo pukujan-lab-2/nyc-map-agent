@@ -33,7 +33,7 @@ function chrome(): string | undefined {
   return undefined;
 }
 
-interface Run { look: string; openFirstS: number; openRepeatS: number; dragFps: number; walkFps: number; walkWorstMs: number; idlePerS: number; draws: number; tier?: string }
+interface Run { look: string; openFirstS: number; openRepeatS: number; dragFps: number; walkFps: number; walkWorstMs: number; walkOver100: number; idlePerS: number; draws: number; tier?: string }
 
 async function openStreet(page: Page, cel: boolean): Promise<number> {
   await page.waitForFunction(() => {
@@ -63,7 +63,7 @@ async function openStreet(page: Page, cel: boolean): Promise<number> {
 }
 
 /** Frames a second and the worst gap while `step` moves the camera every frame for `ms`. */
-async function framesWhile(page: Page, kind: "drag" | "walk", ms: number): Promise<{ fps: number; worst: number }> {
+async function framesWhile(page: Page, kind: "drag" | "walk", ms: number): Promise<{ fps: number; worst: number; over100: number }> {
   return page.evaluate(async ({ kind, ms, walk }) => {
     const m = (window as unknown as { __map: { on(e: string, f: () => void): void; off(e: string, f: () => void): void; getBearing(): number; getPitch(): number; jumpTo(o: object): void; getCenter(): { lng: number; lat: number } } }).__map;
     const gaps: number[] = [];
@@ -93,7 +93,7 @@ async function framesWhile(page: Page, kind: "drag" | "walk", ms: number): Promi
     });
     m.off("render", onRender);
     const total = gaps.reduce((a, b) => a + b, 0);
-    return { fps: gaps.length / (total / 1000), worst: Math.max(...gaps) };
+    return { fps: gaps.length / (total / 1000), worst: Math.max(...gaps), over100: gaps.filter((g) => g > 100).length };
   }, { kind, ms, walk: WALK });
 }
 
@@ -180,7 +180,7 @@ async function measure(cel: boolean, tier = "auto"): Promise<Run> {
       const s = (window as unknown as { __celCity?: { stats: { tier: string; baseBuilds: number } } }).__celCity?.stats;
       return s ? `${s.tier}, city planned ${s.baseBuilds}x` : undefined;
     });
-    return { look: cel ? `cartoon city (${tier === "auto" ? "tier by governor" : `${tier}, pinned`})` : "today's look", openFirstS: first.open, openRepeatS: openRepeat, dragFps: drag.fps, walkFps: walk.fps, walkWorstMs: walk.worst, idlePerS: idle, draws, tier: tierAtEnd };
+    return { look: cel ? `cartoon city (${tier === "auto" ? "tier by governor" : `${tier}, pinned`})` : "today's look", openFirstS: first.open, openRepeatS: openRepeat, dragFps: drag.fps, walkFps: walk.fps, walkWorstMs: walk.worst, walkOver100: walk.over100, idlePerS: idle, draws, tier: tierAtEnd };
   } finally {
     await browser.close();
   }
@@ -191,6 +191,6 @@ rows.push(await measure(false));
 for (const tier of TIERS_TO_RUN) rows.push(await measure(true, tier));
 const f = (n: number, d = 1) => (Number.isFinite(n) ? n.toFixed(d) : "n/a");
 console.log(`CPU slowed ${SLOW}x, GPU not slowed.\n`);
-console.log("| Look | Street view opens, first visit | repeat visit | fps dragging | fps walking | worst walking frame | redraws a second, idle | draw calls a frame | tier at end |");
-console.log("|---|---|---|---|---|---|---|---|---|");
-for (const r of rows) console.log(`| ${r.look} | ${f(r.openFirstS)} s | ${f(r.openRepeatS)} s | ${f(r.dragFps, 0)} | ${f(r.walkFps, 0)} | ${f(r.walkWorstMs, 0)} ms | ${f(r.idlePerS)} | ${r.draws} | ${r.tier ?? "-"} |`);
+console.log("| Look | Street view opens, first visit | repeat visit | fps dragging | fps walking | worst walking frame | walking frames over 100 ms | redraws a second, idle | draw calls a frame | tier at end |");
+console.log("|---|---|---|---|---|---|---|---|---|---|");
+for (const r of rows) console.log(`| ${r.look} | ${f(r.openFirstS)} s | ${f(r.openRepeatS)} s | ${f(r.dragFps, 0)} | ${f(r.walkFps, 0)} | ${f(r.walkWorstMs, 0)} ms | ${r.walkOver100} | ${f(r.idlePerS)} | ${r.draws} | ${r.tier ?? "-"} |`);
