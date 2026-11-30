@@ -5,10 +5,10 @@
  */
 import { VectorTile } from "@mapbox/vector-tile";
 import { PbfReader } from "pbf";
-import type { CelBuildingIn, CelRoadIn, CelShopIn, CelTreeIn, Pt } from "./celCityPlan";
+import type { CelBuildingIn, CelRoadIn, CelShopIn, CelTreeIn, GreenKind, Pt } from "./celCityPlan";
 import type { TileId } from "./celTileIds";
 
-export interface CityTile { buildings: CelBuildingIn[]; trees: CelTreeIn[]; shops: CelShopIn[] }
+export interface CityTile { buildings: CelBuildingIn[]; trees: CelTreeIn[]; shops: CelShopIn[]; benches: Pt[] }
 
 type Geo = { type: string; coordinates: unknown };
 
@@ -86,7 +86,7 @@ const centroid = (ring: number[][]): Pt => [ring.reduce((s, q) => s + q[0], 0) /
 /** One city tile's buildings, street trees (a trunk with its tallest canopy) and named shops. */
 export function decodeCityTile(bytes: ArrayBuffer, t: TileId): CityTile {
   const vt = new VectorTile(new PbfReader(new Uint8Array(bytes)));
-  const out: CityTile = { buildings: [], trees: [], shops: [] };
+  const out: CityTile = { buildings: [], trees: [], shops: [], benches: [] };
   const box = tileBounds(t);
   const mine = ([lng, lat]: Pt) => lng >= box.w && lng < box.e && lat > box.s && lat <= box.n;
   const b = vt.layers.buildings;
@@ -105,10 +105,14 @@ export function decodeCityTile(bytes: ArrayBuffer, t: TileId): CityTile {
   for (let i = 0; props && i < props.length; i++) {
     const f = props.feature(i);
     const kind = f.properties.kind;
-    if (kind !== "trunk" && kind !== "canopy") continue;
+    if (kind !== "trunk" && kind !== "canopy" && kind !== "bench") continue;
     const g = f.toGeoJSON(t.x, t.y, t.z).geometry as Geo;
     if (g.type !== "Polygon") continue;
     const c = centroid((g.coordinates as number[][][])[0]);
+    if (kind === "bench") {
+      if (mine(c)) out.benches.push(c);
+      continue;
+    }
     if (kind === "trunk") trunks.push(c);
     else tops.push({ c, top: Number(f.properties.height ?? 7) });
   }
@@ -136,7 +140,7 @@ export function decodeCityTile(bytes: ArrayBuffer, t: TileId): CityTile {
 
 export interface RoadTile { roads: CelRoadIn[]; green: Green[] }
 /** A lawn, park or wood: its outline and any holes, in lng/lat. */
-interface Green { kind: "park" | "grass" | "wood"; rings: Pt[][] }
+interface Green { kind: GreenKind; rings: Pt[][] }
 
 /** One basemap tile's street lines (with the class, one-way, ramp and bridge or tunnel tags that set their width), and its parks, lawns and woods. */
 export function decodeRoadTile(bytes: ArrayBuffer, t: TileId): RoadTile {
@@ -156,7 +160,7 @@ export function decodeRoadTile(bytes: ArrayBuffer, t: TileId): RoadTile {
   const greens: Array<[string, (p: Record<string, unknown>) => Green["kind"] | null]> = [
     ["park", () => "park"],
     ["landcover", (p) => (p.class === "grass" ? "grass" : p.class === "wood" ? "wood" : null)],
-    ["landuse", (p) => (p.class === "cemetery" ? "grass" : null)],
+    ["landuse", (p) => (p.class === "cemetery" ? "grass" : p.class === "playground" ? "playground" : p.class === "pitch" ? "pitch" : null)],
   ];
   for (const [name, kindOf] of greens) {
     const l = vt.layers[name];

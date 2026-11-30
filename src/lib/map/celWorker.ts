@@ -81,7 +81,7 @@ function plan(): BaseBuffers | undefined {
   const t0 = performance.now();
   const tiles = wantCity.map((t) => city.get(tileKey(t))).filter((t): t is CityTile => !!t);
   const ground = wantRoads.map((t) => roads.get(tileKey(t))).filter((t): t is RoadTile => !!t);
-  base = planBase({ buildings: tiles.flatMap((t) => t.buildings), roads: ground.flatMap((t) => t.roads), trees: tiles.flatMap((t) => t.trees), green: ground.flatMap((t) => t.green) }, at);
+  base = planBase({ buildings: tiles.flatMap((t) => t.buildings), roads: ground.flatMap((t) => t.roads), trees: tiles.flatMap((t) => t.trees), green: ground.flatMap((t) => t.green), benches: tiles.flatMap((t) => t.benches) }, at);
   shops = snapShops(base, tiles.flatMap((t) => t.shops));
   const out = baseBuffers(base);
   baseMs = performance.now() - t0;
@@ -103,7 +103,13 @@ function reply(id: number) {
     const [px, py] = x.p, r = 0.25 * x.s[0];
     return [[px - r, py - r], [px + r, py - r], [px + r, py + r], [px - r, py + r]] as Pt[];
   });
-  const walls = b ? { rings: [...base.buildings.filter((x) => Math.hypot(...x.rings[0][0]) < 350).map((x) => x.rings[0]), ...trunks], segs: base.segs } : undefined;
+  // Benches too: Street view once opened sitting on one at Whitney Avenue.
+  const benches = base.pieces.filter((x) => x.piece === "bench").map((x) => {
+    const [px, py] = x.p, [tx, ty] = x.t, [nx, ny] = x.n;
+    const r = ([[-0.95, -0.3], [0.95, -0.3], [0.95, 0.3], [-0.95, 0.3]] as Pt[]).map(([u, v]): Pt => [px + tx * u + nx * v, py + ty * u + ny * v]);
+    return tx * ny - ty * nx > 0 ? r : r.reverse(); // counter-clockwise, like the buildings
+  });
+  const walls = b ? { rings: [...base.buildings.filter((x) => Math.hypot(...x.rings[0][0]) < 350).map((x) => x.rings[0]), ...trunks, ...benches], segs: base.segs } : undefined;
   const msg: PlanReply = {
     type: "plan", id, at, base: b, walls, detail,
     stats: { baseMs: b ? baseMs : 0, detailMs: performance.now() - t0, buildings: base.buildings.length, pieces: base.pieces.length + d.pieces.length, ink: base.ink.length + d.ink.length, tiles: city.size + roads.size },

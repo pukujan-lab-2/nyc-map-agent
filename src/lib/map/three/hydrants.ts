@@ -1,5 +1,6 @@
 /** Fire hydrants near the eye at street level. */
 import * as THREE from "three";
+import { celGroundVersion, onCelGround, toKerb } from "../celWalls";
 import type { CustomLayerInterface, Map as MaplibreMap } from "maplibre-gl";
 import { MercatorCoordinate, REBUILD_M, movedM, LEGACY_LIGHT, sharedRenderer } from "./core";
 
@@ -116,6 +117,7 @@ export function createHydrantLayer(): CustomLayerInterface {
   let wasZoomOk = false;
   let anchored = false;
 
+  let offGround: (() => void) | undefined;
   const refresh = () => {
     if (!map) return;
     const c = map.getCenter();
@@ -123,12 +125,13 @@ export function createHydrantLayer(): CustomLayerInterface {
     wasZoomOk = map.getZoom() >= HYDRANT_MIN_ZOOM;
     anchored = true;
     const list = nearbyHydrants(map);
-    const key = list.map((h) => `${h.lon.toFixed(5)},${h.lat.toFixed(5)}`).join("|");
+    const key = `${celGroundVersion()}|` + list.map((h) => `${h.lon.toFixed(5)},${h.lat.toFixed(5)}`).join("|");
     if (key === shownH) return;
     shownH = key;
     let k = 0;
     list.forEach((h, i) => {
-      const mc = MercatorCoordinate.fromLngLat([h.lon, h.lat], 0);
+      // In the cartoon city a hydrant stands behind its own kerb (#341).
+      const mc = MercatorCoordinate.fromLngLat(toKerb(h.lon, h.lat), 0);
       p.set((mc.x - origin.x) / s, -(mc.y - origin.y) / s, 0);
       q.setFromAxisAngle(zAxis, (-h.facing * Math.PI) / 180);
       m4.compose(p, q, one);
@@ -165,11 +168,13 @@ export function createHydrantLayer(): CustomLayerInterface {
       renderer = sharedRenderer(m, gl);
       m.on("moveend", onMove);
       m.on("sourcedata", onData);
+      offGround = onCelGround(refresh);
       refresh();
     },
     onRemove(m) {
       m.off("moveend", onMove);
       m.off("sourcedata", onData);
+      offGround?.();
       // The renderer is shared by every three.js layer; never dispose it here.
       renderer = null;
     },

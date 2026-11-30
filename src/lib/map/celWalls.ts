@@ -19,8 +19,10 @@ function pointInRing([x, y]: Pt, r: readonly Pt[]): boolean {
 
 /** How close to a wall the eye may come, in metres. */
 export const WALL_GAP_M = 0.6;
+/** How far from a wall, trunk or bench Street view opens, where there is room, in metres. */
+export const OPEN_GAP_M = 1.5;
 
-export interface CelGround {
+interface CelGround {
   at: CelAnchor;
   /** Building outlines in metres round `at`. */
   rings: Pt[][];
@@ -39,7 +41,10 @@ let held: Held | null = null;
 /** Gives the walk code the ground the cartoon city just planned (or null when it stops drawing). */
 export function setCelGround(g: CelGround | null): void {
   if (!g) {
-    held = null;
+    if (held) {
+      held = null;
+      changed();
+    }
     return;
   }
   const cells = new Map<string, number[]>();
@@ -61,6 +66,7 @@ export function setCelGround(g: CelGround | null): void {
     }
   });
   held = { ...g, kx: 111_320 * Math.cos((g.at.lat * Math.PI) / 180), cells };
+  changed();
 }
 
 export const celGroundReady = () => held !== null;
@@ -76,12 +82,12 @@ function segDist(p: Pt, a: Pt, b: Pt): { d: number; q: Pt } {
 }
 
 /** Whether a point (metres round the held anchor) is inside a building or within the wall gap of one. */
-function blocked(h: Held, p: Pt): boolean {
+function blocked(h: Held, p: Pt, gap = WALL_GAP_M): boolean {
   const list = h.cells.get(`${Math.floor(p[0] / CELL)},${Math.floor(p[1] / CELL)}`) ?? [];
   for (const i of list) {
     const r = h.rings[i];
     if (pointInRing(p, r)) return true;
-    for (let k = 0; k < r.length; k++) if (segDist(p, r[k], r[(k + 1) % r.length]).d < WALL_GAP_M) return true;
+    for (let k = 0; k < r.length; k++) if (segDist(p, r[k], r[(k + 1) % r.length]).d < gap) return true;
   }
   return false;
 }
@@ -101,14 +107,15 @@ export function clearStep(from: { lon: number; lat: number }, to: { lon: number;
 }
 
 /**
- * A camera point moved out of any building it is in or too close to: onto the nearest point at the
- * wall gap outside the nearest wall. Used for a route followed through a building corner.
+ * A camera point moved out of any building (or trunk, or bench) it is in or within `gap` metres of:
+ * onto the nearest point just past `gap` outside the nearest wall. Used for a route followed through a
+ * building corner, and with a wider gap where Street view opens.
  */
-export function outOfWalls(p: { lon: number; lat: number }): { lon: number; lat: number } {
+export function outOfWalls(p: { lon: number; lat: number }, gap = WALL_GAP_M): { lon: number; lat: number } {
   const h = held;
   if (!h) return p;
   const x = celLocal(p.lon, p.lat, h.at);
-  if (!blocked(h, x)) return p;
+  if (!blocked(h, x, gap)) return p;
   let best: { d: number; q: Pt; out: Pt } | null = null;
   for (const i of h.cells.get(`${Math.floor(x[0] / CELL)},${Math.floor(x[1] / CELL)}`) ?? []) {
     const r = h.rings[i];
@@ -122,8 +129,10 @@ export function outOfWalls(p: { lon: number; lat: number }): { lon: number; lat:
     }
   }
   if (!best) return p;
-  const moved: Pt = [best.q[0] + best.out[0] * (WALL_GAP_M + 0.3), best.q[1] + best.out[1] * (WALL_GAP_M + 0.3)];
-  return blocked(h, moved) ? p : toLL(h, moved);
+  const moved: Pt = [best.q[0] + best.out[0] * (gap + 0.3), best.q[1] + best.out[1] * (gap + 0.3)];
+  if (!blocked(h, moved, gap)) return toLL(h, moved);
+  // No room for the wider gap (a narrow sidewalk): the walking gap will do.
+  return gap > WALL_GAP_M ? outOfWalls(p) : p;
 }
 
 /**
@@ -152,4 +161,64 @@ export function toSidewalk(p: { lon: number; lat: number }): { lon: number; lat:
   }
   const out: Pt = [best.q[0] + ux * (best.s.hw + best.s.sw / 2), best.q[1] + uy * (best.s.hw + best.s.sw / 2)];
   return blocked(h, out) ? p : toLL(h, out);
+}
+
+// ---- Props on the cartoon kerb ----
+
+let version = 0;
+const listeners = new Set<() => void>();
+/** Changes whenever the held ground does: prop layers fold it into their redraw keys. */
+export const celGroundVersion = () => version;
+/** Calls `cb` whenever the cartoon city's ground arrives or goes, so prop layers place their props again. */
+export function onCelGround(cb: () => void): () => void {
+  listeners.add(cb);
+  return () => listeners.delete(cb);
+}
+function changed() {
+  version++;
+  for (const cb of listeners) cb();
+}
+
+/** How far back from the kerb a pole, sign or hydrant stands, in metres. */
+export const KERB_SETBACK_M = 0.6;
+
+/**
+ * Where a pole, sign, bus stop or hydrant stands in the cartoon city: one standing on the cartoon road
+ * moves to KERB_SETBACK_M behind the kerb on its own side; one inside a building comes out in front of
+ * it. Elsewhere, or with no cartoon ground, it stays.
+ */
+export function toKerb(lng: number, lat: number): [number, number] {
+  const h = held;
+  if (!h) return [lng, lat];
+  let x = celLocal(lng, lat, h.at);
+  for (let pass = 0; pass < 2; pass++) {
+    let best: { d: number; q: Pt; s: { hw: number; a: Pt; b: Pt } } | null = null;
+    for (const s of h.segs) {
+      const r = segDist(x, s.a, s.b);
+      if (r.d < s.hw + KERB_SETBACK_M - 0.05 && (!best || r.d < best.d)) best = { d: r.d, q: r.q, s };
+    }
+    if (!best) break;
+    let ux = x[0] - best.q[0], uy = x[1] - best.q[1];
+    const l = Math.hypot(ux, uy);
+    if (l > 0.05) {
+      ux /= l;
+      uy /= l;
+    } else {
+      const sl = Math.hypot(best.s.b[0] - best.s.a[0], best.s.b[1] - best.s.a[1]) || 1;
+      ux = (best.s.b[1] - best.s.a[1]) / sl;
+      uy = -(best.s.b[0] - best.s.a[0]) / sl;
+    }
+    // Moved off one street, a corner pole may now stand in the crossing street: one more pass.
+    x = [best.q[0] + ux * (best.s.hw + KERB_SETBACK_M), best.q[1] + uy * (best.s.hw + KERB_SETBACK_M)];
+  }
+  const p = outOfWalls(toLL(h, x));
+  return [p.lon, p.lat];
+}
+
+/** Whether a point stands on the cartoon road (for checks and tests). */
+export function onCelRoad(lng: number, lat: number): boolean {
+  const h = held;
+  if (!h) return false;
+  const x = celLocal(lng, lat, h.at);
+  return h.segs.some((s) => segDist(x, s.a, s.b).d < s.hw);
 }
