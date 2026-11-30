@@ -190,6 +190,7 @@ import { StreetMiniMap } from "./StreetMiniMap";
 import { nearestCorner, type CornerSign } from "@/lib/map/corner";
 import { pickAt as pickFurniture } from "@/lib/map/streetPick";
 import { formatStreetPair, formatStreetText } from "@/lib/streetName";
+import { celGroundReady, clearStep, outOfWalls, toSidewalk } from "@/lib/map/celWalls";
 import { parseAt, streetLabel, streetPosition, type NamedLine } from "@/lib/map/streetPos";
 import { MAX_HEIGHT_M, pitchForHeight, STREET_LEVEL_M } from "@/lib/map/cameraHeight";
 import { hoverBlocked } from "@/lib/map/hover";
@@ -1572,6 +1573,7 @@ export function MapView({
     let routeDistance = 0;
     const stations = stationFinder();
     let station: NearStation | null = null;
+    let placed = false;
     let below = false;
     const tick = (now: number) => {
       const dt = (now - last) / 1000;
@@ -1595,6 +1597,20 @@ export function MapView({
           eye.inside = false;
         }
       }
+      // Opening Street view in the roadway puts you on the nearest sidewalk instead, once the
+      // cartoon city has planned the streets here (#341).
+      if (!placed && celGroundReady()) {
+        placed = true;
+        if (!followed) {
+          // On the sidewalk, and never inside a building.
+          const side = outOfWalls(toSidewalk(eye));
+          if (side.lon !== eye.lon || side.lat !== eye.lat) {
+            eye.lon = side.lon;
+            eye.lat = side.lat;
+            moved = true;
+          }
+        }
+      }
       if (followed) {
         // Following directions: advance along the polyline at walking pace
         // (Shift / sprint still runs), turning smoothly into each segment.
@@ -1602,8 +1618,10 @@ export function MapView({
           WALK_SPEED * (input.sprint ? 3 : 1) * Math.min(Math.max(dt, 0), 0.2);
         const pose = poseAlongRoute(followed.coordinates, routeDistance);
         if (pose) {
-          eye.lon = pose.lon;
-          eye.lat = pose.lat;
+          // A route can cut a building's corner; the camera never goes inside (#341).
+          const clear = outOfWalls(pose);
+          eye.lon = clear.lon;
+          eye.lat = clear.lat;
           eye.bearing = approachBearing(eye.bearing, pose.bearing, dt);
           moved = true;
           if (pose.done) setFollowingRoute(false);
@@ -1626,8 +1644,10 @@ export function MapView({
           eye.z = at.z;
           eye.inside = at.inside;
         } else {
-          eye.lon = next.lon;
-          eye.lat = next.lat;
+          // Walls stop the walker (or let them slide along); nobody walks into a building (#341).
+          const clear = clearStep(eye, next);
+          eye.lon = clear.lon;
+          eye.lat = clear.lat;
         }
         eye.bearing = next.bearing;
         if (near !== station) {

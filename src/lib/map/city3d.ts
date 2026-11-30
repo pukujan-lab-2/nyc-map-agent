@@ -1,5 +1,6 @@
 import type { ExpressionSpecification, Map as MapLibreMap } from "maplibre-gl";
 import { ensurePmtilesProtocol } from "./pmtilesProtocol";
+import { CEL_REPLACES, celActive } from "./celActive";
 
 /**
  * Textured 3D city (pilot area): NYC footprints with facade patterns picked by
@@ -359,7 +360,9 @@ export function city3dCoversView(map: MapLibreMap): boolean {
  */
 export function setCity3dVisible(map: MapLibreMap, on: boolean, covered = on): void {
   for (const id of CITY3D_LAYERS) {
-    if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
+    // Where the cartoon city draws, the layers it replaces stay off (#341).
+    const replaced = celActive() && id in CEL_REPLACES;
+    if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", on && !replaced ? "visible" : "none");
   }
   for (const layer of map.getStyle().layers ?? []) {
     if (layer.type !== "fill-extrusion" || layer.id.startsWith("city3d-")) continue;

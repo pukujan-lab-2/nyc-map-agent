@@ -16,7 +16,7 @@ import { CITY_Z, ROAD_Z, tileKey, tilesAround, type TileId } from "./celTileIds"
 
 export interface RawTile extends TileId { bytes: ArrayBuffer }
 export interface PlanRequest { type: "plan"; id: number; at: CelAnchor; eye: Pt; cityUrl?: string; roadUrl?: string; city: RawTile[]; roads: RawTile[] }
-export interface PlanReply { type: "plan"; id: number; at: CelAnchor; base?: BaseBuffers; detail: DetailBuffers; stats: { baseMs: number; detailMs: number; buildings: number; pieces: number; ink: number; tiles: number } }
+export interface PlanReply { type: "plan"; id: number; at: CelAnchor; pending?: boolean; base?: BaseBuffers; walls?: { rings: Pt[][]; segs: CelBase["segs"] }; detail: DetailBuffers; stats: { baseMs: number; detailMs: number; buildings: number; pieces: number; ink: number; tiles: number } }
 
 const ctx = self as unknown as { postMessage(m: unknown, transfer: Transferable[]): void; onmessage: ((e: MessageEvent<PlanRequest>) => void) | null };
 
@@ -28,12 +28,13 @@ let at: CelAnchor | null = null;
 let wantCity: TileId[] = [], wantRoads: TileId[] = [];
 let base: CelBase | null = null;
 let shops: CelShopIn[] = [];
-let stale = true;
 let baseMs = 0;
 let lastEye: Pt = [0, 0];
 let archive: PMTiles | null = null;
 let archiveUrl = "";
 let fetching = false;
+/** Tiles of the current anchor that could not be had (fetch failed or empty): planning does not wait for them. */
+const missing = new Set<string>();
 
 const sameAnchor = (a: CelAnchor | null, b: CelAnchor) => !!a && Math.abs(a.lng - b.lng) < 1e-9 && Math.abs(a.lat - b.lat) < 1e-9;
 
@@ -42,7 +43,8 @@ function moveTo(next: CelAnchor) {
   at = next;
   wantCity = tilesAround(next.lng, next.lat, CEL_PLAN_REACH_M, CITY_Z);
   wantRoads = tilesAround(next.lng, next.lat, CEL_ZONE_M + 60, ROAD_Z);
-  stale = true;
+  base = null;
+  missing.clear();
 }
 
 function trim(m: Map<string, unknown>) {
@@ -54,13 +56,11 @@ function trim(m: Map<string, unknown>) {
 }
 
 function take(list: RawTile[], into: Map<string, unknown>, decode: (b: ArrayBuffer, t: TileId) => unknown) {
-  const wanted = new Set([...wantCity, ...wantRoads].map(tileKey));
   for (const t of list) {
     const k = tileKey(t);
     if (into.has(k)) continue;
     try {
       into.set(k, decode(t.bytes, t));
-      if (wanted.has(k)) stale = true;
     } catch {
       /* a broken tile is skipped; the rest of the block still draws */
     }
@@ -68,14 +68,21 @@ function take(list: RawTile[], into: Map<string, unknown>, decode: (b: ArrayBuff
   trim(into);
 }
 
+/** Every tile the anchor needs is here, or known to be unobtainable. */
+const complete = () =>
+  wantCity.every((t) => city.has(tileKey(t)) || missing.has(`c${tileKey(t)}`)) && wantRoads.every((t) => roads.has(tileKey(t)) || missing.has(`r${tileKey(t)}`));
+
+/**
+ * The anchor's streets and buildings, planned once, when all its tiles are in: planning with some
+ * missing and again as they arrive made the street change shape under the walker.
+ */
 function plan(): BaseBuffers | undefined {
-  if (!at || (!stale && base)) return undefined;
+  if (!at || base || !complete()) return undefined;
   const t0 = performance.now();
   const tiles = wantCity.map((t) => city.get(tileKey(t))).filter((t): t is CityTile => !!t);
   const ground = wantRoads.map((t) => roads.get(tileKey(t))).filter((t): t is RoadTile => !!t);
   base = planBase({ buildings: tiles.flatMap((t) => t.buildings), roads: ground.flatMap((t) => t.roads), trees: tiles.flatMap((t) => t.trees), green: ground.flatMap((t) => t.green) }, at);
   shops = snapShops(base, tiles.flatMap((t) => t.shops));
-  stale = false;
   const out = baseBuffers(base);
   baseMs = performance.now() - t0;
   return out;
@@ -83,12 +90,22 @@ function plan(): BaseBuffers | undefined {
 
 function reply(id: number) {
   const b = plan();
-  if (!base || !at) return;
+  if (!base || !at) {
+    // Not planned yet (tiles still coming): say so, so the main thread can ask again later.
+    ctx.postMessage({ type: "plan", id, at, pending: true }, []);
+    return;
+  }
   const t0 = performance.now();
   const d = planDetail(base, shops, lastEye);
   const detail = detailBuffers(d);
+  // Buildings near the anchor, and street-tree trunks as small squares, so nobody walks through either.
+  const trunks = base.pieces.filter((x) => x.piece === "tree").map((x) => {
+    const [px, py] = x.p, r = 0.25 * x.s[0];
+    return [[px - r, py - r], [px + r, py - r], [px + r, py + r], [px - r, py + r]] as Pt[];
+  });
+  const walls = b ? { rings: [...base.buildings.filter((x) => Math.hypot(...x.rings[0][0]) < 350).map((x) => x.rings[0]), ...trunks], segs: base.segs } : undefined;
   const msg: PlanReply = {
-    type: "plan", id, at, base: b, detail,
+    type: "plan", id, at, base: b, walls, detail,
     stats: { baseMs: b ? baseMs : 0, detailMs: performance.now() - t0, buildings: base.buildings.length, pieces: base.pieces.length + d.pieces.length, ink: base.ink.length + d.ink.length, tiles: city.size + roads.size },
   };
   ctx.postMessage(msg, [...(b ? transferables(b) : []), ...transferables(detail)]);
@@ -109,7 +126,10 @@ async function fetchMissing(cityUrl: string | undefined, roadUrl: string | undef
         if (city.has(tileKey(t))) continue;
         jobs.push(archive!.getZxy(t.z, t.x, t.y).then((r) => {
           if (r?.data) take([{ ...t, bytes: r.data }], city, decodeCityTile);
-        }).catch(() => {}));
+          else missing.add(`c${tileKey(t)}`);
+        }).catch(() => {
+          missing.add(`c${tileKey(t)}`);
+        }));
       }
     }
     if (roadUrl) {
@@ -118,15 +138,20 @@ async function fetchMissing(cityUrl: string | undefined, roadUrl: string | undef
         const url = roadUrl.replace("{z}", String(t.z)).replace("{x}", String(t.x)).replace("{y}", String(t.y));
         jobs.push(fetch(url).then((r) => (r.ok ? r.arrayBuffer() : null)).then((bytes) => {
           if (bytes) take([{ ...t, bytes }], roads, decodeRoadTile);
-        }).catch(() => {}));
+          else missing.add(`r${tileKey(t)}`);
+        }).catch(() => {
+          missing.add(`r${tileKey(t)}`);
+        }));
       }
     }
     if (!jobs.length) return;
     await Promise.all(jobs);
-    if (stale) reply(id);
+    if (!base) reply(id);
   } finally {
     fetching = false;
   }
+  // The anchor may have moved while we fetched: carry on for the new one.
+  if (!base && !complete()) void fetchMissing(cityUrl, roadUrl, id);
 }
 
 ctx.onmessage = (e) => {
@@ -136,7 +161,7 @@ ctx.onmessage = (e) => {
   take(m.city, city, decodeCityTile);
   take(m.roads, roads, decodeRoadTile);
   lastEye = m.eye;
-  // Plan with what is here as soon as any of the anchor's tiles are; the missing ones follow.
-  if (wantCity.some((t) => city.has(tileKey(t)))) reply(m.id);
+  // The plan waits for all the anchor's tiles; detail near the walker follows it.
+  reply(m.id);
   void fetchMissing(m.cityUrl, m.roadUrl, m.id);
 };

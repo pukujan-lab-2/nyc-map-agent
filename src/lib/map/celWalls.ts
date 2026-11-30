@@ -1,0 +1,155 @@
+/**
+ * Where the walker may stand in the cartoon city (#341): never inside a building, never against a wall,
+ * and on the sidewalk rather than in the road when Street view opens. The cartoon city's worker plans
+ * the footprints and streets; the layer hands them here, and the walk code asks before each step.
+ * Pure apart from the one plan it holds. No three.js.
+ */
+// Kept free of the planner's imports: the walk code is in the app's first download.
+type Pt = [number, number];
+interface CelAnchor { lng: number; lat: number }
+const celLocal = (lng: number, lat: number, at: CelAnchor): Pt => [(lng - at.lng) * 111_320 * Math.cos((at.lat * Math.PI) / 180), (lat - at.lat) * 111_320];
+function pointInRing([x, y]: Pt, r: readonly Pt[]): boolean {
+  let inside = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [xi, yi] = r[i], [xj, yj] = r[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** How close to a wall the eye may come, in metres. */
+export const WALL_GAP_M = 0.6;
+
+export interface CelGround {
+  at: CelAnchor;
+  /** Building outlines in metres round `at`. */
+  rings: Pt[][];
+  /** Street centrelines with half the roadway and the sidewalk width, in metres round `at`. */
+  segs: Array<{ a: Pt; b: Pt; hw: number; sw: number }>;
+}
+
+interface Held extends CelGround {
+  kx: number;
+  cells: Map<string, number[]>;
+}
+
+const CELL = 20;
+let held: Held | null = null;
+
+/** Gives the walk code the ground the cartoon city just planned (or null when it stops drawing). */
+export function setCelGround(g: CelGround | null): void {
+  if (!g) {
+    held = null;
+    return;
+  }
+  const cells = new Map<string, number[]>();
+  g.rings.forEach((r, i) => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const [x, y] of r) {
+      x0 = Math.min(x0, x);
+      y0 = Math.min(y0, y);
+      x1 = Math.max(x1, x);
+      y1 = Math.max(y1, y);
+    }
+    for (let cx = Math.floor((x0 - 1) / CELL); cx <= Math.floor((x1 + 1) / CELL); cx++) {
+      for (let cy = Math.floor((y0 - 1) / CELL); cy <= Math.floor((y1 + 1) / CELL); cy++) {
+        const k = `${cx},${cy}`;
+        const list = cells.get(k);
+        if (list) list.push(i);
+        else cells.set(k, [i]);
+      }
+    }
+  });
+  held = { ...g, kx: 111_320 * Math.cos((g.at.lat * Math.PI) / 180), cells };
+}
+
+export const celGroundReady = () => held !== null;
+
+const toLL = (h: Held, p: Pt) => ({ lon: h.at.lng + p[0] / h.kx, lat: h.at.lat + p[1] / 111_320 });
+
+function segDist(p: Pt, a: Pt, b: Pt): { d: number; q: Pt } {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const l2 = dx * dx + dy * dy;
+  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
+  const q: Pt = [a[0] + t * dx, a[1] + t * dy];
+  return { d: Math.hypot(p[0] - q[0], p[1] - q[1]), q };
+}
+
+/** Whether a point (metres round the held anchor) is inside a building or within the wall gap of one. */
+function blocked(h: Held, p: Pt): boolean {
+  const list = h.cells.get(`${Math.floor(p[0] / CELL)},${Math.floor(p[1] / CELL)}`) ?? [];
+  for (const i of list) {
+    const r = h.rings[i];
+    if (pointInRing(p, r)) return true;
+    for (let k = 0; k < r.length; k++) if (segDist(p, r[k], r[(k + 1) % r.length]).d < WALL_GAP_M) return true;
+  }
+  return false;
+}
+
+/**
+ * One walking step from `from` to `to`, kept out of buildings: the whole step if it ends clear, else
+ * only its east-west or north-south part (so the walker slides along a wall), else no step. Someone
+ * already inside (a bad start) may walk anywhere, so they can walk out.
+ */
+export function clearStep(from: { lon: number; lat: number }, to: { lon: number; lat: number }): { lon: number; lat: number } {
+  const h = held;
+  if (!h) return to;
+  const a = celLocal(from.lon, from.lat, h.at), b = celLocal(to.lon, to.lat, h.at);
+  if (blocked(h, a) || !blocked(h, b)) return to;
+  for (const c of [[b[0], a[1]], [a[0], b[1]]] as Pt[]) if (!blocked(h, c)) return toLL(h, c);
+  return from;
+}
+
+/**
+ * A camera point moved out of any building it is in or too close to: onto the nearest point at the
+ * wall gap outside the nearest wall. Used for a route followed through a building corner.
+ */
+export function outOfWalls(p: { lon: number; lat: number }): { lon: number; lat: number } {
+  const h = held;
+  if (!h) return p;
+  const x = celLocal(p.lon, p.lat, h.at);
+  if (!blocked(h, x)) return p;
+  let best: { d: number; q: Pt; out: Pt } | null = null;
+  for (const i of h.cells.get(`${Math.floor(x[0] / CELL)},${Math.floor(x[1] / CELL)}`) ?? []) {
+    const r = h.rings[i];
+    for (let k = 0; k < r.length; k++) {
+      const a = r[k], b = r[(k + 1) % r.length];
+      const s = segDist(x, a, b);
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      // Outlines run counter-clockwise, so outward is to the right of each wall.
+      const out: Pt = [(b[1] - a[1]) / l, -(b[0] - a[0]) / l];
+      if (!best || s.d < best.d) best = { d: s.d, q: s.q, out };
+    }
+  }
+  if (!best) return p;
+  const moved: Pt = [best.q[0] + best.out[0] * (WALL_GAP_M + 0.3), best.q[1] + best.out[1] * (WALL_GAP_M + 0.3)];
+  return blocked(h, moved) ? p : toLL(h, moved);
+}
+
+/**
+ * Where to stand on opening Street view: a point in the roadway moves to the middle of the nearest
+ * sidewalk, the way Google's street view puts you on the pavement. Off the road it stays.
+ */
+export function toSidewalk(p: { lon: number; lat: number }): { lon: number; lat: number } {
+  const h = held;
+  if (!h) return p;
+  const x = celLocal(p.lon, p.lat, h.at);
+  let best: { d: number; q: Pt; s: { hw: number; sw: number } } | null = null;
+  for (const s of h.segs) {
+    const r = segDist(x, s.a, s.b);
+    if (r.d < s.hw && (!best || r.d < best.d)) best = { d: r.d, q: r.q, s };
+  }
+  if (!best || best.s.sw < 1) return p;
+  const dx = x[0] - best.q[0], dy = x[1] - best.q[1];
+  const l = Math.hypot(dx, dy);
+  // Straight on the centreline: step to its right-hand side.
+  let ux = l > 0.05 ? dx / l : 0, uy = l > 0.05 ? dy / l : 0;
+  if (l <= 0.05) {
+    const seg = h.segs.find((s) => segDist(x, s.a, s.b).d === best.d)!;
+    const sl = Math.hypot(seg.b[0] - seg.a[0], seg.b[1] - seg.a[1]) || 1;
+    ux = (seg.b[1] - seg.a[1]) / sl;
+    uy = -(seg.b[0] - seg.a[0]) / sl;
+  }
+  const out: Pt = [best.q[0] + ux * (best.s.hw + best.s.sw / 2), best.q[1] + uy * (best.s.hw + best.s.sw / 2)];
+  return blocked(h, out) ? p : toLL(h, out);
+}
