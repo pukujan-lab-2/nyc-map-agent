@@ -16,10 +16,21 @@
     "scripts/**/*.ts",
     "deploy/**/*.ts"
   ],
-  "ignore": ["dist/**", ".size-build/**", "deploy/dashboard/**"],
+  "ignore": [
+    "dist/**",
+    ".size-build/**",
+    "deploy/dashboard/**",
+    "dist-app/**",
+    "ios/**",
+    "android/**"
+  ],
   "rules": {
     "exports": "warn",
     "types": "warn",
     "duplicates": "warn"
-  }
+  },
+  "ignoreDependencies": [
+    "@capacitor/ios",
+    "@nyc-map/native-sensors"
+  ]
 }

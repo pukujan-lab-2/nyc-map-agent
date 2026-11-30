@@ -1,0 +1,9 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">NYC Map</string>
+    <string name="title_activity_main">NYC Map</string>
+    <string name="package_name">com.example.nycmapagent</string>
+    <string name="custom_url_scheme">com.example.nycmapagent</string>
+    <!-- The name of the notice Android shows while a walk keeps guiding in the background (long-press the notice to see it). -->
+    <string name="capacitor_background_geolocation_notification_channel_name">Walking guidance</string>
+</resources>

@@ -4,6 +4,8 @@
  * always use the real `navigator.geolocation`. Set VITE_FAKE_LOCATION to
  * "lon,lat" to move it, or to "off" to use the real location in development.
  */
+import { nativeGeo } from "@/lib/native/location";
+import { isNativeApp } from "@/lib/native/shell";
 import { simGeo, simMode, simRequested } from "./simWalk";
 
 type Geo = Pick<Geolocation, "watchPosition" | "clearWatch">;
@@ -30,11 +32,13 @@ export function fakeGeo(coords: { lon: number; lat: number }): Geo {
 
 let sim: Geo | null = null;
 
-/** The geolocation the app should use: the pretend trip with `?sim=walk`, the fake one in development, the browser's otherwise. */
+/** The geolocation the app should use: the pretend trip with `?sim=walk`, the fake one in development, the phone app's native one, the browser's otherwise. */
 export function appGeo(): Geo | null {
   // One instance, so clearWatch finds the watch that watchPosition started.
   if (typeof window !== "undefined" && simRequested(window.location.search)) return (sim ??= simGeo(undefined, simMode(window.location.search) ?? "walk"));
   const fake = fakeCoords(import.meta.env.VITE_FAKE_LOCATION as string | undefined, import.meta.env.DEV && import.meta.env.MODE !== "test");
   if (fake) return fakeGeo(fake);
+  // The phone app (#342): native location, which keeps a walk going with the screen locked.
+  if (isNativeApp()) return nativeGeo;
   return typeof navigator !== "undefined" && "geolocation" in navigator ? navigator.geolocation : null;
 }

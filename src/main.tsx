@@ -1,6 +1,9 @@
+import { installApiFetch } from "@/lib/native/apiOrigin";
 import { removeShell } from "@/lib/shellDraft";
 import { watchStaleBuild } from "@/lib/staleBuild";
 
+// The phone app sends /api/ requests to the live server (#342); on the website this does nothing.
+installApiFetch();
 watchStaleBuild();
 // On the VPS the trip planner sleeps when idle (#44): wake it while the person looks at the map.
 // One request per page load; the server sends at most one wake a minute, and an open tab sends nothing more.

@@ -8,12 +8,12 @@ import globals from "globals";
 import tseslint from "typescript-eslint";
 
 export default tseslint.config(
-  { ignores: ["dist/**", ".size-build/**", ".e2e-build/**", "node_modules/**", "public/**", "**/*.d.ts", "playwright-report/**", "test-results/**", "deploy/dashboard/**", ".aba-results/**", ".demo/**"] },
+  { ignores: ["dist/**", "dist-app/**", "ios/**", "android/**", ".size-build/**", ".e2e-build/**", "node_modules/**", "public/**", "**/*.d.ts", "playwright-report/**", "test-results/**", "deploy/dashboard/**", ".aba-results/**", ".demo/**"] },
   js.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
   {
     languageOptions: {
-      parserOptions: { projectService: { allowDefaultProject: ["tailwind.config.ts", "*.js", "*.cjs"] }, tsconfigRootDir: import.meta.dirname },
+      parserOptions: { projectService: { allowDefaultProject: ["tailwind.config.ts", "capacitor.config.ts", "*.js", "*.cjs"] }, tsconfigRootDir: import.meta.dirname },
       globals: { ...globals.browser, ...globals.node },
     },
   },

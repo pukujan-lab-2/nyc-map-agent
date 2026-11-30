@@ -130,17 +130,23 @@
     "limit": "140 kB"
   },
   {
-    "name": "all JS except the station walk and the live-call library",
+    "name": "all JS except the station walk, the live-call library and the phone app's Capacitor bridge",
     "path": [
       ".size-build/assets/*.js",
       "!.size-build/assets/StationWalkScene-*.js",
-      "!.size-build/assets/livekit-client.esm-*.js"
+      "!.size-build/assets/livekit-client.esm-*.js",
+      "!.size-build/assets/capacitor-*.js"
     ],
-    "limit": "1360 kB"
+    "limit": "1363 kB"
   },
   {
     "name": "feature: outage walk (lazy, opens with an elevator or escalator outage; reads the MTA's detour and names each entrance's corner)",
     "path": ".size-build/assets/OutageWalkCard-*.js",
     "limit": "15.56 kB"
+  },
+  {
+    "name": "phone app only: Capacitor's bridge (#342; the website never loads it)",
+    "path": ".size-build/assets/capacitor-*.js",
+    "limit": "6 kB"
   }
 ]

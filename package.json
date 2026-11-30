@@ -7,6 +7,9 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:app": "VITE_API_BASE=${APP_API_BASE:-https://nyc.design-bakery.com} vite build --outDir dist-app --emptyOutDir && cap sync",
+    "app:ios": "cap open ios",
+    "app:android": "cap open android",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
     "test": "vitest run --exclude 'e2e/**' --exclude '**/node_modules/**' --exclude '.demo/**'",
@@ -51,8 +54,13 @@
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "3.0.71",
+    "@capacitor-community/background-geolocation": "1.3.1",
+    "@capacitor/android": "8.6.2",
+    "@capacitor/core": "8.6.2",
+    "@capacitor/ios": "8.6.2",
     "@hono/node-server": "2.1.5",
     "@hono/zod-openapi": "1.6.3",
+    "@nyc-map/native-sensors": "link:./native/sensors",
     "@opentelemetry/api": "1.9.1",
     "@opentelemetry/exporter-trace-otlp-proto": "0.223.0",
     "@opentelemetry/resources": "2.12.0",
@@ -111,6 +119,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@capacitor/cli": "8.6.2",
     "@commitlint/cli": "21.2.4",
     "@commitlint/config-conventional": "21.2.4",
     "@dimforge/rapier3d-compat": "0.19.2",

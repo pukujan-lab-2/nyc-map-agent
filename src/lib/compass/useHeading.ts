@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useReducer, useRef, useSyncExternalStore } from "react";
 import { useSharedLocation } from "@/lib/geo/sharedLocation";
+import { watchCompass } from "@/lib/native/sensors";
+import { isNativeApp } from "@/lib/native/shell";
 import { bearing, metres, type Pt } from "@/lib/map/mapRead";
 import { loadStairs, surfacedFacing, WEAK_M, type Fix, type Stair } from "./surfacing";
 import { accuracyFromEvent, headingFromEvent, headingReducer, initialHeading, MOVE_MIN_M, type HeadingState, type OrientationLike } from "./heading";
@@ -28,26 +30,39 @@ export interface Heading extends HeadingState {
 /**
  * The phone's heading while `on`: the compass where there is one (iOS asks
  * permission on a tap), else the direction you walk. Readings stay in memory.
+ * In the phone app (#342) the compass is the native one, with no permission tap;
+ * without it the web compass takes over.
  */
 export function useHeading(on: boolean): Heading {
   const [s, dispatch] = useReducer(headingReducer, initialHeading);
-  const ios = typeof DeviceOrientationEvent !== "undefined" && typeof (DeviceOrientationEvent as IosOrientation).requestPermission === "function";
+  const native = isNativeApp();
+  const ios = !native && typeof DeviceOrientationEvent !== "undefined" && typeof (DeviceOrientationEvent as IosOrientation).requestPermission === "function";
   const iosOk = useSyncExternalStore(subscribeAllowed, () => iosAllowed, () => iosAllowed);
   const allowed = !ios || iosOk;
 
   useEffect(() => {
     if (!on) dispatch({ type: "reset" });
-    if (!on || !allowed || typeof window === "undefined" || typeof DeviceOrientationEvent === "undefined") return;
-    const onEvent = (e: Event) => {
-      const o = e as unknown as OrientationLike;
-      const h = headingFromEvent(o);
-      if (h !== null) dispatch({ type: "compass", heading: h, accuracyDeg: accuracyFromEvent(o) });
+    if (!on || !allowed || typeof window === "undefined") return;
+    const web = () => {
+      if (typeof DeviceOrientationEvent === "undefined") return () => {};
+      const onEvent = (e: Event) => {
+        const o = e as unknown as OrientationLike;
+        const h = headingFromEvent(o);
+        if (h !== null) dispatch({ type: "compass", heading: h, accuracyDeg: accuracyFromEvent(o) });
+      };
+      // Android gives an absolute heading only on deviceorientationabsolute; iOS on deviceorientation.
+      const name = "ondeviceorientationabsolute" in window ? "deviceorientationabsolute" : "deviceorientation";
+      window.addEventListener(name, onEvent);
+      return () => window.removeEventListener(name, onEvent);
     };
-    // Android gives an absolute heading only on deviceorientationabsolute; iOS on deviceorientation.
-    const name = "ondeviceorientationabsolute" in window ? "deviceorientationabsolute" : "deviceorientation";
-    window.addEventListener(name, onEvent);
-    return () => window.removeEventListener(name, onEvent);
-  }, [on, allowed]);
+    if (!native) return web();
+    let stopWeb: (() => void) | null = null;
+    const stopNative = watchCompass(
+      (r) => dispatch({ type: "compass", heading: r.heading, accuracyDeg: r.accuracy }),
+      () => { stopWeb = web(); },
+    );
+    return () => { stopNative(); stopWeb?.(); };
+  }, [on, allowed, native]);
 
   // Walking heading: the bearing from the last anchor fix once you have moved MOVE_MIN_M.
   const shared = useSharedLocation();

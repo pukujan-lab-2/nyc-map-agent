@@ -24,3 +24,6 @@ eval-runs/
 eval-snapshots/
 eval-cases/
 
+
+# Phone app build (pnpm build:app); copied into ios/ and android/ by cap sync, never committed
+dist-app/

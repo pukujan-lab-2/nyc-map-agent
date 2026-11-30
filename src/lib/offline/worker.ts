@@ -1,3 +1,5 @@
+import { isNativeApp } from "@/lib/native/shell";
+
 /**
  * Registers the offline service worker (public/sw.js) for every visit in production builds (#132):
  * below the street the signal drops, and a station seen once should work there without the server.
@@ -6,6 +8,8 @@
  */
 export function registerOfflineWorker(): void {
   if (!import.meta.env.PROD || typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+  // The phone app (#342) already holds every file on the phone, and iPhone's app web view has no service workers.
+  if (isNativeApp()) return;
   navigator.serviceWorker
     .register("/sw.js")
     .then(() => navigator.serviceWorker.ready)
