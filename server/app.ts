@@ -7,6 +7,7 @@
 import { OpenAPIHono } from "@hono/zod-openapi";
 import type { Context } from "hono";
 import { compress } from "hono/compress";
+import { cors } from "hono/cors";
 import { apiRateLimit } from "./lib/apiRateLimit";
 import { AGENT_ROUTE, FINISH_ROUTE, PLAN_ROUTE, LIVE_STATE_ROUTE, LIVE_WATCH_ROUTE, PART_ROUTE, RESTROOM_ANSWER_ROUTE, SEE_SIGN_ROUTE, START_ROUTE, STT_ROUTE, TRANSLATE_ROUTE, TTS_CLIP_ROUTE, TTS_ROUTE, TTS_VOICE_ROUTE, VOICE_TOKEN_ROUTE, API_INFO, ROUTES, legacyAlias, toV1, toV1Route } from "./openapi";
 import * as aggregate from "../api/aggregate";
@@ -123,6 +124,11 @@ export const app = new OpenAPIHono({
     }
   },
 });
+// The phone app (#342) serves its page from the phone, so its requests come from another origin:
+// capacitor://localhost on iPhone, https://localhost on Android. Only those two get CORS; no cookies are
+// involved. First, so a refused (429) answer still reaches the app. The tile ranges need their headers exposed.
+export const APP_ORIGINS = ["capacitor://localhost", "https://localhost"];
+app.use("/api/*", cors({ origin: APP_ORIGINS, exposeHeaders: ["content-range", "accept-ranges", "content-length", "etag", "retry-after"], maxAge: 86_400 }));
 // Refresh spam and scripts get a 429 before any handler runs (#369).
 app.use("/api/*", apiRateLimit());
 // Rollups and boundaries are 0.2-2 MB of JSON; gzip cuts them ~5x.

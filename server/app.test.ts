@@ -41,3 +41,25 @@ describe("API versioning", () => {
     expect(await a.json()).toEqual(await b.json());
   });
 });
+
+describe("phone app origins (#342)", () => {
+  it("lets the iPhone and Android app read the API, and nobody else", async () => {
+    for (const origin of ["capacitor://localhost", "https://localhost"]) {
+      const r = await app.request("/api/v1/nope", { headers: { origin } });
+      expect(r.headers.get("access-control-allow-origin")).toBe(origin);
+      expect(r.headers.get("access-control-allow-credentials")).toBeNull();
+    }
+    const other = await app.request("/api/v1/nope", { headers: { origin: "https://example.com" } });
+    expect(other.headers.get("access-control-allow-origin")).toBeNull();
+  });
+  it("answers the preflight for a ranged tile read and exposes the range headers", async () => {
+    const r = await app.request("/api/v1/city-tiles", {
+      method: "OPTIONS",
+      headers: { origin: "capacitor://localhost", "access-control-request-method": "GET", "access-control-request-headers": "range" },
+    });
+    expect(r.status).toBe(204);
+    expect(r.headers.get("access-control-allow-headers")).toContain("range");
+    const got = await app.request("/api/v1/nope", { headers: { origin: "capacitor://localhost" } });
+    expect(got.headers.get("access-control-expose-headers")).toContain("content-range");
+  });
+});
