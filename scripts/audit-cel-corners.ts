@@ -92,6 +92,9 @@ async function goTo(page: Page, s: Spot): Promise<boolean> {
   await page.waitForTimeout(1500);
   const cel = FLAGS.includes("+celCity");
   if (cel) {
+    // Right after the page loads the layer has not switched on yet: let it, or the wait below ends at once
+    // and the first spot is shot in today's look.
+    await page.waitForFunction(() => !!(window as unknown as W).__celCity?.stats.active, null, { timeout: 15_000 }).catch(() => {});
     await page.waitForFunction((s) => {
       const st = (window as unknown as W).__celCity?.stats;
       if (!st?.active) return true; // outside the areas: nothing to wait for
