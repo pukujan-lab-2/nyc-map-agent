@@ -91,6 +91,8 @@ Heavy code is reached only through dynamic `import()` so each feature is its own
 | Camera height (#47), mobile panel (#66) | in flight | — | — | — | — | — |
 
 Octo itself: `OCTO_BASE_URL`, `OCTO_API_KEY`, `OCTO_WORKSPACE_ID` (server and GitHub Actions only).
+
+Shared restroom places (`/api/place-toilets/shared`, `server/features/place-toilets/shared.ts`): `OCTO_RESTROOMS_API_KEY`, `OCTO_RESTROOMS_WORKSPACE_ID`, a friend's Octo workspace with a Google Maps scrape, read only by the app server. Without them the route serves an empty list.
 Dev/ops: `VITE_API_BASE`, `PORT`, `OCTO_ENV_FILE`, `INGEST_MONTHS`, `LIVE_SOCRATA`, `CITY`,
 `CITY_TILES_FILE`, `PART_MB`, `AREA_SIMPLIFY`, `SOCRATA_BASE`, `SABLIER_URL` (VPS only: wakes the
 sleeping trip planner and walking routes, see "Sleeping when idle" in `deploy/README.md`).
