@@ -42,16 +42,17 @@ describe("answerLine", () => {
 describe("nearbyOptions", () => {
   const here = { lon: -74.009, lat: 40.7095 };
   const f = (id: string, lon: number, lat: number, props: Record<string, unknown> = {}): GeoJSON.Feature => ({ type: "Feature", id, geometry: { type: "Point", coordinates: [lon, lat] }, properties: { id, name: id, ...props } });
-  it("mixes public and business restrooms near the rider, nearest first, and leaves far ones out", () => {
+  it("mixes public and business restrooms near the rider, a free public one first, and leaves far ones out", () => {
     const list = nearbyOptions(
       [f("nyc:Park", -74.0085, 40.7101), f("nyc:Bronx", -73.9, 40.85)],
       [f("osm:node/1", -74.0091, 40.7097, { kind: "cafe", brandWikidata: "Q37158", open: { status: "open", until: null, opensAt: null, reason: null } })],
       here,
       new Date(),
     );
-    expect(list.map((o) => [o.id, o.business, o.kind])).toEqual([["osm:node/1", true, "cafe"], ["nyc:Park", false, "public"]]);
-    expect(list[0]).toMatchObject({ brandWikidata: "Q37158", open: { status: "open" } });
-    expect(list[1].open.status).toBe("unknown");
+    // The park is a little further than the café, but free: it ranks first (pick.ts rankMinutes).
+    expect(list.map((o) => [o.id, o.business, o.kind])).toEqual([["nyc:Park", false, "public"], ["osm:node/1", true, "cafe"]]);
+    expect(list[1]).toMatchObject({ brandWikidata: "Q37158", open: { status: "open" } });
+    expect(list[0].open.status).toBe("unknown");
   });
 });
 
