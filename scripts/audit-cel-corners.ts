@@ -46,7 +46,8 @@ export const SPOTS: Spot[] = [
   {area: "knickerbocker", name: "Knickerbocker Avenue & Harman Street", lon: -73.919187, lat: 40.699363, headings: [307, 217]},
   {area: "joju", name: "Joju, from across Broadway", lon: -73.879476, lat: 40.740578, headings: [44, 314]},
   {area: "joju", name: "Broadway mid-block by Joju (wide street)", lon: -73.879312, lat: 40.740708, headings: [314, 134]},
-  {area: "joju", name: "Moore Homestead Playground", lon: -73.880843, lat: 40.741899, headings: [270, 90]},
+  // On the lawn by its two courts, facing them. The basemap has no playground shape here, only these.
+  {area: "joju", name: "Moore Homestead Playground", lon: -73.88175, lat: 40.74196, headings: [265, 85]},
   {area: "knickerbocker", name: "Maria Hernandez Park", lon: -73.9242, lat: 40.70345, headings: [37, 217]},
   {area: "knickerbocker", name: "Starr Street row houses (dense row)", lon: -73.924942, lat: 40.703177, headings: [37, 217]},
 ];
@@ -55,6 +56,11 @@ if (process.env.AUDIT_MIDTOWN) {
   SPOTS.push(
     { area: "midtown", name: "Times Square, 7 Av & W 45 St", lon: -73.98563, lat: 40.758, headings: [200, 110] },
     { area: "midtown", name: "Midtown block, W 44 St between 6 & 7 Av", lon: -73.9840, lat: 40.7568, headings: [299, 119] },
+    { area: "midtown", name: "Bryant Park lawn", lon: -73.98370, lat: 40.75362, headings: [90, 270] },
+    { area: "midtown", name: "Herald Square, Broadway & W 34 St", lon: -73.98785, lat: 40.75040, headings: [200, 20] },
+    { area: "midtown", name: "Grand Central front, E 42 St at Park Av", lon: -73.97720, lat: 40.75160, headings: [10, 280] },
+    { area: "midtown", name: "5th Avenue at W 47 St (wide avenue)", lon: -73.978387, lat: 40.756897, headings: [29, 209] },
+    { area: "midtown", name: "W 46 St between 5 & 6 Av (narrow street)", lon: -73.98060, lat: 40.75740, headings: [299, 119] },
   );
 }
 
@@ -152,8 +158,10 @@ try {
       const active = await goTo(page, s);
       for (const [k, h] of s.headings.entries()) {
         if (k) {
-          await page.evaluate((h) => (window as unknown as W).__map.jumpTo({ bearing: h }), h);
-          await page.waitForTimeout(2000);
+          // Open Street view again facing the new way: turning the map itself would swing the camera round
+          // the point it looks at, 10 m ahead, and could put it inside a building.
+          await page.evaluate(([s, h]) => (window as unknown as W).__showView?.("street", { lon: s.lon, lat: s.lat }, h, { exact: true }), [s, h] as const);
+          await page.waitForTimeout(3000);
         }
         const file = join(OUT, "tiles", `${s.area}-${size}-${s.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}-${h}.jpg`);
         await page.screenshot({ path: file, type: "jpeg", quality: 75 });

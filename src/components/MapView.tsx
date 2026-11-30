@@ -1574,7 +1574,8 @@ export function MapView({
     const stations = stationFinder();
     let station: NearStation | null = null;
     let placed = false;
-    let placedAt: { lon: number; lat: number } | null = null;
+    // The eye the walker was last placed for: Street view makes a new one each time it opens.
+    let placedFor: typeof eyeRef.current = null;
     // The ground the walker was placed on, and whether they have stepped since: a newer plan for
     // the same spot (the one for where Street view opened) places them again until they walk.
     let placedOn = -1;
@@ -1604,12 +1605,12 @@ export function MapView({
       }
       // Opening Street view in the roadway puts you on the nearest sidewalk instead, once the
       // cartoon city has planned the streets here (#341).
-      // Opening Street view somewhere new (a jump, not a step) places the walker again.
-      if (placedAt && Math.hypot((eye.lon - placedAt.lon) * 84_000, (eye.lat - placedAt.lat) * 111_320) > 30) {
+      // Each time Street view opens (a new eye, even at the same spot) the walker is placed again.
+      if (eye !== placedFor) {
+        placedFor = eye;
         placed = false;
         stepped = false;
       }
-      placedAt = { lon: eye.lon, lat: eye.lat };
       if (celGroundReady() && (!placed || (!stepped && celGroundVersion() !== placedOn))) {
         placed = true;
         placedOn = celGroundVersion();

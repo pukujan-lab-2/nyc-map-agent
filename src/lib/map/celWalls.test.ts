@@ -43,6 +43,22 @@ describe("cel walls", () => {
     expect(Math.abs(p[1] - 8)).toBeGreaterThanOrEqual(0.3 + OPEN_GAP_M - 0.01);
   });
 
+  it("gets out of a building whose nearest wall backs onto a neighbour, through another wall", () => {
+    // Two buildings side by side; the camera stands in the left one, nearest the wall they share.
+    setCelGround({ at, rings: [[[0, 10], [10, 10], [10, 30], [0, 30]], [[10, 10], [20, 10], [20, 30], [10, 30]]], segs: [] });
+    const p = xy(outOfWalls(ll(9, 20)));
+    const inside = (q: number[], x0: number, x1: number) => q[0] > x0 && q[0] < x1 && q[1] > 10 && q[1] < 30;
+    expect(inside(p, 0, 10) || inside(p, 10, 20)).toBe(false);
+  });
+
+  it("steps out onto the street rather than into a gap between buildings", () => {
+    // A building north of the street, with a 3 m gap behind it and another building past that. The camera
+    // stands nearer the back wall, but the way out is the front, onto the sidewalk.
+    setCelGround({ at, rings: [[[0, 10], [20, 10], [20, 22], [0, 22]], [[0, 25], [20, 25], [20, 40], [0, 40]]], segs: [{ a: [-100, 0], b: [100, 0], hw: 6, sw: 4 }] });
+    const p = xy(outOfWalls(ll(10, 20.5)));
+    expect(p[1]).toBeLessThan(10);
+  });
+
   it("opens Street view on the sidewalk, not in the road", () => {
     ground();
     const p = xy(toSidewalk(ll(20, 2)));
