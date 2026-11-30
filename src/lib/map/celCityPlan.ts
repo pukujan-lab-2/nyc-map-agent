@@ -558,16 +558,21 @@ export interface CelDetail { pieces: Placement[]; signs: CelSign[]; ink: Array<[
 /** The frame every plan is drawn in: metres east and north of the pilot block. */
 export const celLocal = (lng: number, lat: number, at: CelAnchor = CEL_PILOT): Pt => toLocal(lng, lat, at);
 
+/** A lawn at least this big, in square metres, is part of a park. */
+const PARK_LAWN_M2 = 1200;
+
+/** A NYC Parks property in metres round the anchor: an outline and its holes (scripts/build-city-parks.ts). */
+interface CityParkLocal { kind: "park" | "playground"; rings: Pt[][] }
+
 /**
  * What a park or playground holds (#341: the owner found Moore Homestead Playground an empty plate):
  * paths, a fence round the edge with gaps where paths go in, trees scattered over the lawn, benches,
  * play equipment, and lines on sports courts. Only parks and playgrounds the street surface reaches.
- * Writes into `base`. Pure apart from that.
+ * `cityParks` are NYC Parks' own outlines, for parks the basemap leaves out or shows only as a lawn and
+ * courts; they place a fence, play equipment and trees but are not drawn as ground. Writes into `base`.
+ * Pure apart from that.
  */
-/** A lawn at least this big, in square metres, is part of a park. */
-const PARK_LAWN_M2 = 1200;
-
-function planParks(base: CelBase, roads: Array<CelRoadIn & { local: Pt[] }>, benches: Pt[], footprints: Pt[][]): void {
+function planParks(base: CelBase, roads: Array<CelRoadIn & { local: Pt[] }>, benches: Pt[], footprints: Pt[][], cityParks: readonly CityParkLocal[] = []): void {
   const inside = (p: Pt, kinds: ReadonlySet<GreenKind>) => base.green.some((g) => kinds.has(g.kind) && pointInPolygon(p, g.rings));
   const PARKS: ReadonlySet<GreenKind> = new Set(["park", "playground"]);
   // Many parks come only as lawns (Maria Hernandez Park is seven grass shapes between its paths), so a
@@ -654,6 +659,75 @@ function planParks(base: CelBase, roads: Array<CelRoadIn & { local: Pt[] }>, ben
         const inward: Pt = ccw ? [-t[1], t[0]] : [t[1], -t[0]];
         const a1 = add(a, inward, 0.8), b1 = add(b, inward, 0.8);
         base.markings.push({ pts: [add(a1, inward, -0.06), add(b1, inward, -0.06), add(b1, inward, 0.06), add(a1, inward, 0.06)], yellow: false, color: CEL.stripe });
+      }
+    }
+  }
+  // NYC Parks properties.
+  const placedOf = (piece: Piece) => base.pieces.filter((p) => p.piece === piece).map((p): Pt => [p.p[0], p.p[1]]);
+  const fences = placedOf("fence"), trees = placedOf("tree");
+  const play = [...placedOf("climber"), ...placedOf("slide"), ...placedOf("swing")];
+  const within = (list: readonly Pt[], p: Pt, r: number) => list.some((q) => len(sub(p, q)) < r);
+  const inFootprint = (p: Pt) => footprints.some((f) => pointInRing(p, f));
+  for (const cp of cityParks) {
+    const outer = cp.rings[0];
+    if (!outer.some(near)) continue;
+    const ccw = ringArea(outer) > 0;
+    const edgeDist = (p: Pt) => Math.min(...cp.rings.flatMap((r) => r.map((q, i) => segDist(p, q, r[(i + 1) % r.length]))));
+    // A fence round the property, open at paths, and not along a building's wall or where one is already.
+    for (let i = 0; i < outer.length; i++) {
+      const a = outer[i], b = outer[(i + 1) % outer.length];
+      const L = len(sub(b, a));
+      if (L < 2) continue;
+      const t = unit(sub(b, a));
+      const n: Pt = ccw ? [t[1], -t[0]] : [-t[1], t[0]];
+      for (let k = 0; k + 2 <= L; k += 2) {
+        const c = add(a, t, k + 1);
+        if (!near(c) || onPath(c, 2.5) || within(fences, c, 1.2) || inFootprint(add(c, n, 1.5)) || inFootprint(add(c, n, -1.5))) continue;
+        fences.push(c);
+        base.pieces.push({ piece: "fence", p: [...c, KERB_H], t: [-n[1], n[0]], n, s: [1, 1, 1] });
+      }
+    }
+    // Play equipment on the playground's paving: clear of courts, lawns, paths and buildings, 3 m in from
+    // its edge, as near its middle as that allows. Not where the basemap's playground already has some.
+    if (cp.kind === "playground") {
+      const c0 = outer.reduce((sum, p) => add(sum, p, 1 / outer.length), [0, 0] as Pt);
+      if (within(play, c0, 40)) continue;
+      const open = (p: Pt) => near(p) && pointInPolygon(p, cp.rings) && !base.green.some((g) => pointInPolygon(p, g.rings)) && !onPath(p, 2) && !inFootprint(p) && edgeDist(p) >= 3;
+      const xs = outer.map((p) => p[0]), ys = outer.map((p) => p[1]);
+      const spots: Pt[] = [];
+      for (let x = Math.min(...xs); x <= Math.max(...xs); x += 3) for (let y = Math.min(...ys); y <= Math.max(...ys); y += 3) if (open([x, y])) spots.push([x, y]);
+      spots.sort((u, v) => len(sub(u, c0)) - len(sub(v, c0)));
+      const at = spots[0];
+      if (at) {
+        let long: Pt = [1, 0], best = 0;
+        outer.forEach((p, i) => {
+          const d = sub(outer[(i + 1) % outer.length], p);
+          if (len(d) > best) {
+            best = len(d);
+            long = unit(d);
+          }
+        });
+        const nrm: Pt = [long[1], -long[0]];
+        for (const [piece, off] of [["climber", 0], ["slide", 6], ["swing", -6]] as Array<[Piece, number]>) {
+          const p = add(at, long, off);
+          if (!open(p)) continue;
+          play.push(p);
+          base.pieces.push({ piece, p: [...p, KERB_H], t: long, n: nrm, s: [1, 1, 1] });
+        }
+      }
+    }
+    // Trees in a park: the same jittered 12 m grid as the lawns, not within 6 m of a tree already there.
+    if (cp.kind === "park" && Math.abs(ringArea(outer)) > 400) {
+      const xs = outer.map((p) => p[0]), ys = outer.map((p) => p[1]);
+      for (let x = Math.ceil(Math.min(...xs) / 12) * 12; x < Math.max(...xs); x += 12) {
+        for (let y = Math.ceil(Math.min(...ys) / 12) * 12; y < Math.max(...ys); y += 12) {
+          const h = hashRing([[x, y]]);
+          const p: Pt = [x + ((h % 100) / 100 - 0.5) * 6, y + (((h >> 8) % 100) / 100 - 0.5) * 6];
+          if (!near(p) || !pointInPolygon(p, cp.rings) || onPath(p, 3) || inside(p, COURTS) || inFootprint(p) || edgeDist(p) < 3 || within(trees, p, 6)) continue;
+          trees.push(p);
+          const k = 0.85 + ((h >> 16) % 50) / 100;
+          base.pieces.push({ piece: "tree", p: [...p, KERB_H], t: [1, 0], n: [0, -1], s: [k, k, k] });
+        }
       }
     }
   }
@@ -812,7 +886,7 @@ export function resolveOverlaps<T extends { b: CelBuildingIn; ring: Pt[] }>(cand
   return out;
 }
 
-export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]; trees: CelTreeIn[]; green?: Array<{ kind: GreenKind; rings: Pt[][] }>; benches?: Pt[] }, at: CelAnchor = CEL_PILOT): CelBase {
+export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]; trees: CelTreeIn[]; green?: Array<{ kind: GreenKind; rings: Pt[][] }>; benches?: Pt[]; parks?: Array<{ kind: "park" | "playground"; rings: Pt[][] }> }, at: CelAnchor = CEL_PILOT): CelBase {
   const kx = kxAt(at.lat);
   const loc = (p: Pt): Pt => [(p[0] - at.lng) * kx, (p[1] - at.lat) * M_PER_DEG_LAT];
 
@@ -942,7 +1016,7 @@ export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]
   });
 
   shadowWalls(base.buildings);
-  planParks(base, input.roads.map((r) => ({ ...r, local: r.line.map(loc) })), (input.benches ?? []).map(loc), raws.map((r) => r.rings[0]));
+  planParks(base, input.roads.map((r) => ({ ...r, local: r.line.map(loc) })), (input.benches ?? []).map(loc), raws.map((r) => r.rings[0]), (input.parks ?? []).map((p) => ({ kind: p.kind, rings: p.rings.map((r) => r.map(loc)) })));
 
   // Street trees from the tree census, standing on the sidewalk.
   const treeSeen: Pt[] = [];

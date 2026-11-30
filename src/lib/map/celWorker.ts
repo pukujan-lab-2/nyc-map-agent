@@ -68,8 +68,52 @@ function take(list: RawTile[], into: Map<string, unknown>, decode: (b: ArrayBuff
   trim(into);
 }
 
-/** Every tile the anchor needs is here, or known to be unobtainable. */
+// ---- NYC Parks properties (public/parks/nyc-parks.json, scripts/build-city-parks.ts) ----
+
+interface CityParkFile { fetched: string; parks: Array<{ id: string; name: string; kind: "park" | "playground"; polys: Pt[][][] }> }
+type CityPark = CityParkFile["parks"][number] & { box: [number, number, number, number] };
+/** Every park and playground outline; null until loaded, empty if it could not be. */
+let cityParks: CityPark[] | null = null;
+let parksLoading: Promise<void> | null = null;
+const PARKS_URL = "/parks/nyc-parks.json";
+/** A copy older than this is worth refreshing (the owner's rule: city data never goes stale unnoticed). */
+const PARKS_STALE_DAYS = 365;
+
+function loadParks(): Promise<void> {
+  parksLoading ??= fetch(new URL(PARKS_URL, self.location.origin))
+    .then((r) => (r.ok ? (r.json() as Promise<CityParkFile>) : Promise.reject(new Error(String(r.status)))))
+    .then((f) => {
+      const ageDays = (Date.now() - Date.parse(f.fetched)) / 86_400_000;
+      if (ageDays > PARKS_STALE_DAYS) console.warn(`NYC Parks outlines are ${Math.round(ageDays)} days old: run scripts/build-city-parks.ts`);
+      cityParks = f.parks.map((p) => {
+        let w = Infinity, s = Infinity, e = -Infinity, n = -Infinity;
+        for (const poly of p.polys) for (const [lng, lat] of poly[0]) {
+          w = Math.min(w, lng);
+          s = Math.min(s, lat);
+          e = Math.max(e, lng);
+          n = Math.max(n, lat);
+        }
+        return { ...p, box: [w, s, e, n] as [number, number, number, number] };
+      });
+    })
+    .catch(() => {
+      // Without them the cartoon city still draws, with the basemap's parks alone.
+      cityParks = [];
+    });
+  return parksLoading;
+}
+
+/** The parks and playgrounds whose outline comes within the anchor's plate. */
+function parksNear(a: CelAnchor): Array<{ kind: "park" | "playground"; name: string; rings: Pt[][] }> {
+  const dLat = (CEL_ZONE_M + 100) / 111_320, dLng = dLat / Math.cos((a.lat * Math.PI) / 180);
+  return (cityParks ?? [])
+    .filter((p) => p.box[0] < a.lng + dLng && p.box[2] > a.lng - dLng && p.box[1] < a.lat + dLat && p.box[3] > a.lat - dLat)
+    .flatMap((p) => p.polys.map((rings) => ({ kind: p.kind, name: p.name, rings })));
+}
+
+/** Every tile the anchor needs is here, or known to be unobtainable, and the parks file has been read. */
 const complete = () =>
+  cityParks !== null &&
   wantCity.every((t) => city.has(tileKey(t)) || missing.has(`c${tileKey(t)}`)) && wantRoads.every((t) => roads.has(tileKey(t)) || missing.has(`r${tileKey(t)}`));
 
 /**
@@ -81,7 +125,7 @@ function plan(): BaseBuffers | undefined {
   const t0 = performance.now();
   const tiles = wantCity.map((t) => city.get(tileKey(t))).filter((t): t is CityTile => !!t);
   const ground = wantRoads.map((t) => roads.get(tileKey(t))).filter((t): t is RoadTile => !!t);
-  base = planBase({ buildings: tiles.flatMap((t) => t.buildings), roads: ground.flatMap((t) => t.roads), trees: tiles.flatMap((t) => t.trees), green: ground.flatMap((t) => t.green), benches: tiles.flatMap((t) => t.benches) }, at);
+  base = planBase({ buildings: tiles.flatMap((t) => t.buildings), roads: ground.flatMap((t) => t.roads), trees: tiles.flatMap((t) => t.trees), green: ground.flatMap((t) => t.green), benches: tiles.flatMap((t) => t.benches), parks: parksNear(at) }, at);
   shops = snapShops(base, tiles.flatMap((t) => t.shops));
   const out = baseBuffers(base);
   baseMs = performance.now() - t0;
@@ -123,6 +167,7 @@ async function fetchMissing(cityUrl: string | undefined, roadUrl: string | undef
   fetching = true;
   try {
     const jobs: Array<Promise<void>> = [];
+    if (cityParks === null) jobs.push(loadParks());
     if (cityUrl) {
       if (archiveUrl !== cityUrl) {
         archive = new PMTiles(cityUrl);

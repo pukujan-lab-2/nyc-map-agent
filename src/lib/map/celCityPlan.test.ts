@@ -131,6 +131,27 @@ describe("cel city plan", () => {
     }
   });
 
+  it("puts play equipment on a NYC Parks playground the basemap shows only as a lawn and a court", () => {
+    const sq = (x0: number, y0: number, x1: number, y1: number) => [ll(x0, y0), ll(x1, y0), ll(x1, y1), ll(x0, y1)];
+    // Moore Homestead's shape: the city's playground outline holds a court and a lawn; a building backs onto its east side.
+    const base = planBase({
+      buildings: [{ ring: sq(40, 10, 60, 50), h: 10 }], trees: [], roads: [],
+      green: [{ kind: "pitch", rings: [sq(2, 12, 18, 30)] }, { kind: "grass", rings: [sq(2, 35, 18, 48)] }],
+      parks: [{ kind: "playground", rings: [sq(0, 10, 40, 50)] }],
+    });
+    const play = base.pieces.filter((p) => ["climber", "slide", "swing"].includes(p.piece));
+    expect(play.length).toBeGreaterThanOrEqual(1);
+    for (const q of play) {
+      expect(q.p[0] > 3 && q.p[0] < 37 && q.p[1] > 13 && q.p[1] < 47).toBe(true); // inside, 3 m from the edge
+      expect(q.p[0] > 2 && q.p[0] < 18 && q.p[1] > 12 && q.p[1] < 30).toBe(false); // not on the court
+      expect(q.p[0] > 2 && q.p[0] < 18 && q.p[1] > 35 && q.p[1] < 48).toBe(false); // not on the lawn
+    }
+    const fences = base.pieces.filter((p) => p.piece === "fence");
+    expect(fences.length).toBeGreaterThan(20);
+    // None along the building's wall at x = 40.
+    expect(fences.some((f) => Math.abs(f.p[0] - 40) < 0.5)).toBe(false);
+  });
+
   it("treats a park mapped only as lawns as a park: trees and an outer fence, none between its lawns", () => {
     const sq = (x0: number, y0: number, x1: number, y1: number) => [ll(x0, y0), ll(x1, y0), ll(x1, y1), ll(x0, y1)];
     // Two lawns either side of a path, the way Maria Hernandez Park is mapped, and a small verge.
