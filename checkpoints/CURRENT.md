@@ -10,6 +10,8 @@ Older state: [`history/2026-11.md`](history/2026-11.md) and earlier months in `h
 
 ## In flight
 
+**In Elmhurst on 2026-11-30 the restroom list headed "Open now, nearest first" put a 16-minute station above a 1-minute playground, and playgrounds that had opened read "Hours may have changed" (task NMA-0143, branch `fix/restroom-order-spec`).** The order is now specified in `docs/PDD.md` ("Restroom list order"): open, unknown, reported, closed, each nearest first, kind and riders' confirmations only breaking ties of the same whole minute, at most 8 guesses among 20. The phone fetches the public, business and shared lists again every 5 minutes. The chat ranks the same way. Checked by metamorphic tests (8 relations over 300 generated lists) and a hidden holdout of 25 cases written from the owner's evidence by an agent that never saw the code. Next: let it merge, then open the list in Elmhurst.
+
 ## Next
 
 - **Hands-free voice takes one turn at a time, and nobody has measured how long a turn takes (owner, 2026-11-28; issue 299, task NMA-0096).** `docs/PLAN-livekit-hands-free.md` plans a live LiveKit call behind a `liveCall` flag, reusing design-bakery's worker and the speech gateway's existing `nyc-map` route, with no routing change and no cloud speech. First move: measure today's hands-free turn end to end. Two questions wait for the owner: where the worker lives, and whose LiveKit server it uses.

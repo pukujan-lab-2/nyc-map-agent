@@ -227,6 +227,32 @@ This file was written for the agent-first app: the map, the chat and its screens
 
 **Remaining work, in order:** the four pieces on #223, then storage for uploads once the owner picks it, then automatic clean-up of an arriving walk, then the barometer app.
 
+## Restroom list order (added 2026-11-30)
+
+**Why this section exists.** On 2026-11-30 in Elmhurst the restroom list headed "Open now, nearest first" showed, in this order: a station restroom 16 minutes away, a playground 1 minute away, a café 4 minutes away, a library 8 minutes away, a playground 8 minutes away, a shop 4 minutes away, a restaurant 8 minutes away. Two causes: the phone kept the public list from when the page opened, so places that had opened since read "Hours may have changed"; and a ranking that added and subtracted minutes (free, confirmed, guessed) broke "nearest first". The owner's words: get the sorting right, specify it, and check it with metamorphic tests and a hidden holdout.
+
+**The rule.** The list does what its heading says.
+
+1. **Tiers, in this order:** open now; hours unknown; reported (several riders lately could not use it or found none, and it is not closed); closed. A reported place is never in the first two tiers.
+2. **Within a tier, nearest first** by walking minutes. Nothing moves a place above one that is nearer in the same tier: no bonuses, no penalties.
+3. **Ties** (the same whole minute): a free public restroom (public list or subway station, no fee), then a business, then a guess ("Likely has a restroom"); then one a rider confirmed in the last 30 days; then by name, A to Z.
+4. **Which places are listed:** within 1,600 m (about a 25-minute walk), at most 20, nearest first; guesses take at most 8 of those 20, the nearest 8.
+5. **The pick at the top** ("Closest") is the nearest open, unreported place; the free public offer beside a business is the nearest open, unreported free public place at most 5 minutes further.
+6. **Fresh hours.** The phone fetches the public list and the business list again when its copy is over 5 minutes old, so a place that opened since never reads "Hours may have changed". That label means only that the source's own record is over 30 days old.
+
+**Contract the tests use.** `listOrder(options, answers)` in `src/features/restrooms/pick.ts` takes options `{ id, name, minutes, open: { status: "open" | "unknown" | "closed" }, business, likely?, fee }` and answers `{ [id]: { confirmedAt: string | null, warn: boolean } }`, and returns the options in list order. `pickRestroom(options, answers)` returns `{ closest, free }`. `chooseShown(options)` returns the up-to-20 listed.
+
+**Metamorphic checks** (`src/features/restrooms/order.metamorphic.test.ts`): relations that must hold for any input, run over generated lists.
+
+- Shuffling the input never changes the output.
+- Making one place farther never moves it earlier; making it nearer never moves it later.
+- Adding a place never changes the order of the others.
+- Closing a place never moves it earlier; reporting a place never moves it earlier.
+- Within each tier the minutes never go down.
+- The same rider and places, all moved by the same offset, give the same order.
+
+**Hidden holdout** (`src/features/restrooms/holdout/`): cases written from the owner's evidence (the Elmhurst list above, Times Square on 2026-11-29, Bryant Park) by an agent that has not seen the ranking code, each with the expected order. Whoever changes the ranking runs them and does not read or tune to them; a failing case is either a bug in the code or a question for the owner, and the case itself is never edited to pass.
+
 ## Checking
 
 Run from the preview worktree. CI requires check, lint, api, e2e, deps, size and gitleaks to pass before `main` accepts a merge. The commands are in `package.json` and `.github/workflows/ci.yml`:

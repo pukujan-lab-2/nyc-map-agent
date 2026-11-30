@@ -36,40 +36,43 @@ export interface RestroomOption {
 
 export const FREE_EXTRA_MIN = 5;
 
-const byMinutes = (a: RestroomOption, b: RestroomOption) => a.minutes - b.minutes || a.name.localeCompare(b.name);
-
 /** Free means a public restroom that does not charge. */
 export const isFree = (o: RestroomOption) => !o.business && o.fee !== true;
 
-/** What riders said lately, as /api/v1/restroom-answers summarises it (only what ranking reads). */
+/** What riders said lately, as /api/v1/restroom-answers summarises it (only what ordering reads). */
 export interface RankAnswer { confirmedAt: string | null; warn: boolean }
 
-/** A guess (only the kind of place suggests a restroom) counts as this many minutes further. */
-export const GUESS_EXTRA_MIN = 3;
-/** A free public restroom counts as this many minutes nearer. */
-export const FREE_BONUS_MIN = 3;
-/** A restroom a rider confirmed in the last month counts as this many minutes nearer. */
-export const CONFIRMED_BONUS_MIN = 2;
-
-/**
- * The minutes a restroom ranks by (owner, 2026-11-30: "how does it rank the best choices?"): its walk, plus
- * {@link GUESS_EXTRA_MIN} for a guess, minus {@link FREE_BONUS_MIN} for a free public one and
- * {@link CONFIRMED_BONUS_MIN} for one riders confirmed lately. So a free or confirmed one a few minutes further
- * comes before a guess next door.
+/*
+ * The order of the restroom list, as docs/PDD.md "Restroom list order" specifies it (owner, Elmhurst, 2026-11-30:
+ * a 16-minute station came before a 1-minute playground). The list does what its heading says: open now first, then
+ * unknown hours, then places riders lately reported, then closed; within each, nearest first. Nothing jumps a nearer
+ * place: kind and riders' confirmations only break ties of the same whole minute.
  */
-export function rankMinutes(o: Pick<RestroomOption, "minutes" | "likely" | "business" | "fee">, a?: RankAnswer): number {
-  let m = o.minutes;
-  if (o.likely) m += GUESS_EXTRA_MIN;
-  if (!o.business && o.fee !== true) m -= FREE_BONUS_MIN;
-  if (a?.confirmedAt && !a.warn) m -= CONFIRMED_BONUS_MIN;
-  return m;
-}
 
-/** Several riders lately could not use it, or found no restroom: it goes below the unknowns, above the closed. */
+/** Several riders lately could not use it, or found no restroom. */
 const reported = (a?: RankAnswer) => a?.warn === true;
 
+const TIER = { open: 0, unknown: 1, reported: 2, closed: 3 } as const;
+const tier = (o: RestroomOption, a?: RankAnswer) => TIER[o.open.status === "closed" ? "closed" : reported(a) ? "reported" : o.open.status];
+
+/** On a tie: a free public restroom, then a business, then a guess. */
+const kindRank = (o: RestroomOption) => (o.likely ? 2 : isFree(o) ? 0 : 1);
+/** A rider confirmed it in the last 30 days (and it is not reported since). */
+const CONFIRMED_MS = 30 * 86_400_000;
+const confirmed = (a?: RankAnswer) => {
+  const at = a?.confirmedAt ? Date.parse(a.confirmedAt) : NaN;
+  return Number.isFinite(at) && Date.now() - at <= CONFIRMED_MS && !reported(a) ? 0 : 1;
+};
+
+/** Minutes as the row shows them: a whole minute. Two places in the same whole minute are a tie. */
+const wholeMinutes = (o: RestroomOption) => Math.round(o.minutes);
+
+/** Nearest first; on the same whole minute, by kind, then rider-confirmed, then name. */
+const nearest = (answers: Record<string, RankAnswer>) => (a: RestroomOption, b: RestroomOption) =>
+  wholeMinutes(a) - wholeMinutes(b) || kindRank(a) - kindRank(b) || confirmed(answers[a.id]) - confirmed(answers[b.id]) || a.name.localeCompare(b.name);
+
 export function pickRestroom(options: RestroomOption[], answers: Record<string, RankAnswer> = {}): { closest: RestroomOption | null; free: RestroomOption | null } {
-  const open = options.filter((o) => o.open.status === "open" && !reported(answers[o.id])).sort(byMinutes);
+  const open = options.filter((o) => o.open.status === "open" && !reported(answers[o.id])).sort(nearest(answers));
   const closest = open[0] ?? null;
   if (!closest?.business) return { closest, free: null };
   const free = open.find((o) => isFree(o) && o.minutes - closest.minutes <= FREE_EXTRA_MIN) ?? null;
@@ -79,15 +82,29 @@ export function pickRestroom(options: RestroomOption[], answers: Record<string, 
 /** Closed restrooms cannot be picked; open and unknown ones can. */
 export const pickable = (o: RestroomOption) => o.open.status !== "closed";
 
-const RANK = { open: 0, unknown: 1, reported: 2, closed: 3 } as const;
-const tier = (o: RestroomOption, a?: RankAnswer) => RANK[o.open.status === "closed" ? "closed" : reported(a) ? "reported" : o.open.status];
-
-/**
- * The full list: open ones first, then unknown, then ones riders lately said they could not use, then closed; each
- * by {@link rankMinutes}.
- */
+/** The full list: open, then unknown, then reported, then closed; each nearest first. */
 export function listOrder(options: RestroomOption[], answers: Record<string, RankAnswer> = {}): RestroomOption[] {
-  return [...options].sort((a, b) => tier(a, answers[a.id]) - tier(b, answers[b.id]) || rankMinutes(a, answers[a.id]) - rankMinutes(b, answers[b.id]) || byMinutes(a, b));
+  const by = nearest(answers);
+  return [...options].sort((a, b) => tier(a, answers[a.id]) - tier(b, answers[b.id]) || by(a, b));
+}
+
+/** How many restrooms the list holds, and how many of them may be guesses. */
+export const SHOWN = 20;
+export const MAX_GUESSES = 8;
+
+/** The places listed: the nearest {@link SHOWN}, with at most the nearest {@link MAX_GUESSES} guesses among them. */
+export function chooseShown(options: RestroomOption[]): RestroomOption[] {
+  const out: RestroomOption[] = [];
+  let guesses = 0;
+  for (const o of [...options].sort(nearest({}))) {
+    if (out.length >= SHOWN) break;
+    if (o.likely) {
+      if (guesses >= MAX_GUESSES) continue;
+      guesses += 1;
+    }
+    out.push(o);
+  }
+  return out;
 }
 
 /**
