@@ -281,6 +281,29 @@ Blocked/uncertain:
 Next:
 - Delete the textured-city street-view code; then the first-open grey world, the 217 degree close walls, and polish
 
+### 2026-11-30 19:01:58 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Textured street view removed: walls, roofs, shop floors, props and facade images (PR #370)"],"decisions":["no new decisions"],"evidence":["Type check, lint, knip and 444 map, daylight and component tests pass"],"next_action":"First-open grey world, camera facing walls at some corners, then sidewalks, trees, far windows and the first seconds","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T19:01:58Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"75437a4aa9f4f9333e2a4de983dae869adabaa3bda8e9b4f6f9cd75440aba0d0","request_id":"8cb99507df7843f4bdbb49b5a9deca10","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- Textured street view removed: walls, roofs, shop floors, props and facade images (PR #370)
+
+Evidence:
+- Type check, lint, knip and 444 map, daylight and component tests pass
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- First-open grey world, camera facing walls at some corners, then sidewalks, trees, far windows and the first seconds
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
