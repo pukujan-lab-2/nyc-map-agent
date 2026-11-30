@@ -1,7 +1,7 @@
 .env
 .env.*
 !.env.example
-node_modules/
+node_modules
 .dyad/
 public/tiles/nyc-city.pmtiles
 public/tiles/nyc-blocks.*

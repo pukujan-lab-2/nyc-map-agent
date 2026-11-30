@@ -6,9 +6,8 @@ import { categoryOf, css, effectiveLighting, mix, NIGHT, parseColor, shade, skyC
 
 /**
  * Time-of-day lighting: recolours the basemap (fill, line, extrusion, labels),
- * sets MapLibre 5 light + sky/fog, adds a warm streetlight wash on roads at
- * night and swaps the city3d facade textures for night versions with random
- * lit windows. Eco mode skips the glow (streetlights, lit windows).
+ * sets MapLibre 5 light + sky/fog, and adds a warm streetlight wash on roads at
+ * night. Eco mode skips the glow.
  */
 const COLOR_PROPS: Record<string, string[]> = {
   background: ["background-color"],
@@ -18,19 +17,12 @@ const COLOR_PROPS: Record<string, string[]> = {
   symbol: ["text-color", "text-halo-color"],
 };
 const GLOW_LAYER = "daylight-streetlights";
-const SHADOW_LAYER = "daylight-street-shadows";
-/** The textured street-level buildings the shadows are cut from (lib/map/city3d). */
-const CITY_SOURCE = "city3d";
-const FACADES = ["modern", "prewar", "rowhouse", "storefront", "tower", "walkup"].map((f) => `facade-${f}`);
 
 type Saved = { base: unknown; written: string | null };
 
 export function mount(map: MapLibreMap): () => void {
   const own = new Set<string>(Object.values(SOURCE_IDS));
   const saved = new Map<string, Saved>();
-  const facadeDay = new Map<string, ImageData>();
-  const facadeNight = new Map<string, ImageData>();
-  let facadesAt: "day" | "night" = "day";
   let lastKey = "";
 
   const recolor = (sun: Sun) => {
@@ -137,65 +129,11 @@ export function mount(map: MapLibreMap): () => void {
     map.setLayoutProperty(GLOW_LAYER, "visibility", on ? "visible" : "none");
   };
 
-  // Street view only: each footprint again, shifted away from the sun and faint, under the walls. One flat
-  // layer from tiles already loaded, so it costs next to nothing (owner, 2026-10-27). All footprints shift
-  // the same distance whatever their height; kept faint, nobody reads it as wrong.
-  let shadowSun: Sun | null = null;
-  const shadows = (sun: Sun) => {
-    shadowSun = sun;
-    const { walking, weather } = getAmbient();
-    const walls = map.getLayer("city3d-walls") ? "city3d-walls" : undefined;
-    if (!map.getLayer(SHADOW_LAYER)) {
-      if (!walking || !walls || !map.getSource(CITY_SOURCE)) return;
-      map.addLayer(
-        {
-          id: SHADOW_LAYER,
-          type: "fill",
-          source: CITY_SOURCE,
-          "source-layer": "buildings",
-          minzoom: 16,
-          paint: { "fill-color": "#0b1220", "fill-opacity": 0, "fill-translate-anchor": "map", "fill-antialias": false },
-        },
-        walls,
-      );
-    }
-    const strength = (1 - Math.min(1, sun.night * 2)) * (weather === "clear" ? 1 : 0.4);
-    const on = walking && strength > 0.02 && sun.altitudeDeg > 2;
-    map.setLayoutProperty(SHADOW_LAYER, "visibility", on ? "visible" : "none");
-    if (!on) return;
-    const metres = Math.min(20, 6 / Math.max(Math.tan((sun.altitudeDeg * Math.PI) / 180), 0.3));
-    // fill-translate is in screen pixels at the map's scale (512 px tiles): metres per pixel at this zoom.
-    const perPx = (78_271.517 * Math.cos((map.getCenter().lat * Math.PI) / 180)) / 2 ** map.getZoom();
-    const away = ((sun.azimuthDeg + 180) * Math.PI) / 180;
-    const px = metres / perPx;
-    map.setPaintProperty(SHADOW_LAYER, "fill-translate", [Math.sin(away) * px, -Math.cos(away) * px]);
-    map.setPaintProperty(SHADOW_LAYER, "fill-opacity", 0.18 * strength);
-  };
-  const onZoom = () => { if (shadowSun && map.getLayer(SHADOW_LAYER)) shadows(shadowSun); };
-
-  const facades = async (sun: Sun) => {
-    const want = sun.night > 0.55 && !getAmbient().eco ? "night" : "day";
-    if (want === facadesAt || !map.hasImage(FACADES[0])) return;
-    facadesAt = want;
-    for (const id of FACADES) {
-      if (!map.hasImage(id)) continue;
-      if (!facadeDay.has(id)) {
-        const day = await loadImageData(`/textures/${id}.png`);
-        facadeDay.set(id, day);
-        facadeNight.set(id, litWindows(day));
-      }
-      map.updateImage(id, (want === "night" ? facadeNight : facadeDay).get(id)!);
-    }
-  };
-
   const apply = (force = false) => {
     const a = getAmbient();
     const lighting = effectiveLighting(a.lighting, getThemeChoice());
     const sun = sunFor(new Date(), lighting);
     const key = `${sun.night.toFixed(2)}|${a.weather}|${a.walking}|${a.eco}|${lighting}`;
-    void facades(sun).catch(() => {});
-    // The street buildings load after the walk starts, so the shadows retry on every tick.
-    shadows(sun);
     if (!force && key === lastKey) return;
     lastKey = key;
     recolor(sun);
@@ -210,73 +148,11 @@ export function mount(map: MapLibreMap): () => void {
   const timer = window.setInterval(() => apply(), 5_000);
   const onStyle = () => apply(true);
   map.on("style.load", onStyle);
-  map.on("zoomend", onZoom);
   return () => {
-    map.off("zoomend", onZoom);
-    if (map.getLayer(SHADOW_LAYER)) map.removeLayer(SHADOW_LAYER);
     unsub();
     unsubTheme();
     window.clearInterval(timer);
     map.off("style.load", onStyle);
     if (map.getLayer(GLOW_LAYER)) map.removeLayer(GLOW_LAYER);
   };
-}
-
-async function loadImageData(url: string): Promise<ImageData> {
-  const img = new Image();
-  img.src = url;
-  await img.decode();
-  const c = document.createElement("canvas");
-  c.width = img.width;
-  c.height = img.height;
-  const g = c.getContext("2d", { willReadFrequently: true })!;
-  g.drawImage(img, 0, 0);
-  return g.getImageData(0, 0, c.width, c.height);
-}
-
-/** Night facade: dark walls, window panes found by flood fill, ~45% lit warm. */
-function litWindows(day: ImageData): ImageData {
-  const { width: w, height: h, data } = day;
-  const out = new ImageData(new Uint8ClampedArray(data), w, h);
-  const isPane = (i: number) => {
-    const r = data[i], g = data[i + 1], b = data[i + 2];
-    return 0.299 * r + 0.587 * g + 0.114 * b < 95 && b >= r;
-  };
-  const label = new Int32Array(w * h).fill(-1);
-  let n = 0;
-  const lit: boolean[] = [];
-  for (let p = 0; p < w * h; p++) {
-    if (label[p] !== -1 || !isPane(p * 4)) continue;
-    // Deterministic per-window "random" so the texture is stable.
-    lit[n] = ((Math.sin((n + 1) * 12.9898) * 43758.5453) % 1 + 1) % 1 < 0.45;
-    const stack = [p];
-    label[p] = n;
-    while (stack.length) {
-      const q = stack.pop()!;
-      const x = q % w, y = (q / w) | 0;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = x + dx, ny = y + dy;
-        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-        const nq = ny * w + nx;
-        if (label[nq] === -1 && isPane(nq * 4)) {
-          label[nq] = n;
-          stack.push(nq);
-        }
-      }
-    }
-    n++;
-  }
-  for (let p = 0; p < w * h; p++) {
-    const i = p * 4;
-    if (label[p] >= 0 && lit[label[p]]) {
-      out.data[i] = 255;
-      out.data[i + 1] = 205;
-      out.data[i + 2] = 120;
-    } else {
-      out.data[i] = data[i] * 0.2 + 6;
-      out.data[i + 1] = data[i + 1] * 0.22 + 10;
-      out.data[i + 2] = data[i + 2] * 0.28 + 22;
-    }
-  }
-  return out;
 }

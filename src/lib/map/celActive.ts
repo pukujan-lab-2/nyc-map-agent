@@ -10,13 +10,13 @@ export function setCelActive(on: boolean): void {
   active = on;
 }
 
-/** Today's layers the cartoon city draws its own version of, and what replaces each. */
+/**
+ * Today's layers the cartoon city draws its own version of, and what replaces each. The textured walls,
+ * roofs, shop floors and props it replaced are gone from the app; the basemap's 3D buildings are switched
+ * off with these (`hideOld` in three/celCity.ts).
+ */
 export const CEL_REPLACES: Record<string, string> = {
-  "city3d-walls": "cartoon walls from the same footprints, overlaps cut",
-  "city3d-roofs": "cartoon roofs",
-  "city3d-storefront": "kit shop fronts",
   "city3d-storefront-signs": "cartoon shop signs on the kit fronts",
-  "city3d-props": "kit trees, lamps and water tanks",
   // The basemap's flat building footprints: drawn after the cartoon city, they showed as a pale band
   // across the street at eye level.
   building: "cartoon buildings",

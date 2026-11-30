@@ -247,7 +247,7 @@ function setLayout(map: MapLibreMap, layer: string, prop: string, value: unknown
   }
 }
 
-/** Sidewalk texture (generated in-repo by scripts/make-facade-textures.py, CC0). */
+/** Sidewalk texture (generated in-repo by scripts/make-concrete-texture.py, CC0). */
 const CONCRETE = "street-concrete";
 /** Lawn texture for parks at street level (ambientCG Grass001, CC0); a flat green reads as paint. */
 const GRASS = "street-grass";
