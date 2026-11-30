@@ -304,6 +304,29 @@ Blocked/uncertain:
 Next:
 - Fix the missing walls on West 44th Street, then delete the textured-city code the cartoon city replaced
 
+### 2026-11-30 19:22:01 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Today's buildings stay until the cartoon city has drawn at a spot (no empty grey street on a first visit); shop taps pinned with the signboards off (PR #360)"],"decisions":["no new decisions"],"evidence":["e2e/cel-first-open.spec.ts fails without the fix and passes with it; street-shops spec 5 passed in Brave"],"next_action":"After #360 merges, rebase #369 then #370 onto main; then Moore Homestead from NYC Parks Properties","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T19:22:01Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"1e2d0c7dab59dac8ec420fe2b1e38e039c9fa54fa9187e4f107836adf29cce0f","request_id":"c13d606f89624121a5fe503e0dea6825","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- Today's buildings stay until the cartoon city has drawn at a spot (no empty grey street on a first visit); shop taps pinned with the signboards off (PR #360)
+
+Evidence:
+- e2e/cel-first-open.spec.ts fails without the fix and passes with it; street-shops spec 5 passed in Brave
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- After #360 merges, rebase #369 then #370 onto main; then Moore Homestead from NYC Parks Properties
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
