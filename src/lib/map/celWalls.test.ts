@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { CEL_KERB_H, KERB_SETBACK_M, OPEN_GAP_M, ROOM_AHEAD_M, WALL_GAP_M, backOff, clearStep, roomAhead, onCelRoad, outOfWalls, setCelGround, toKerb, toSidewalk } from "./celWalls";
+import { CEL_KERB_H, KERB_SETBACK_M, OPEN_GAP_M, ROOM_AHEAD_M, WALL_GAP_M, backOff, clearStep, roomAhead, setPropPosts, onCelRoad, outOfWalls, setCelGround, toKerb, toSidewalk } from "./celWalls";
 
 const at = { lng: -73.9, lat: 40.7 };
 const kx = 111_320 * Math.cos((40.7 * Math.PI) / 180);
@@ -7,7 +7,10 @@ const ll = (x: number, y: number) => ({ lon: at.lng + x / kx, lat: at.lat + y / 
 const xy = (p: { lon: number; lat: number }) => [(p.lon - at.lng) * kx, (p.lat - at.lat) * 111_320];
 
 describe("cel walls", () => {
-  afterEach(() => setCelGround(null));
+  afterEach(() => {
+    setPropPosts("test", []);
+    setCelGround(null);
+  });
   // A building from x 0..10, y 10..20, north of a street along y = 0 (12 m road, 4 m sidewalks).
   const ground = () =>
     setCelGround({ at, rings: [[[0, 10], [10, 10], [10, 20], [0, 20]]], segs: [{ a: [-100, 0], b: [100, 0], hw: 6, sw: 4 }] });
@@ -73,6 +76,21 @@ describe("cel walls", () => {
     expect(29.8 - q[0]).toBeGreaterThanOrEqual(ROOM_AHEAD_M - 0.01);
     // With room already (the wall 8 m ahead), it stays.
     expect(xy(backOff(ll(5, 2), 0))[1]).toBeCloseTo(2, 3);
+  });
+
+  it("keeps clear of a sign pole a prop layer registers, and of a trunk at the edge of the view", () => {
+    ground();
+    // A corner sign pole 2 m straight ahead (east) along the sidewalk.
+    const pole = ll(22, 7);
+    setPropPosts("test", [[pole.lon, pole.lat]]);
+    expect(roomAhead(ll(20, 7), 90)).toBeCloseTo(1.8, 1);
+    expect(21.8 - xy(backOff(ll(20, 7), 90))[0]).toBeGreaterThanOrEqual(ROOM_AHEAD_M - 0.01);
+    // A trunk 1.5 m ahead and 0.7 m to the left: outside 10° of the view, inside 20°.
+    setPropPosts("test", []);
+    const trunk = ll(41.5, 7.7);
+    setPropPosts("test", [[trunk.lon, trunk.lat]]);
+    const q = xy(backOff(ll(40, 7), 90));
+    expect(q[0]).toBeLessThan(40);
   });
 
   it("opens Street view on the sidewalk, not in the road", () => {

@@ -41,17 +41,27 @@ interface Held extends CelGround {
 const CELL = 20;
 let held: Held | null = null;
 
-/** Gives the walk code the ground the cartoon city just planned (or null when it stops drawing). */
-export function setCelGround(g: CelGround | null): void {
-  if (!g) {
-    if (held) {
-      held = null;
-      changed();
-    }
+/** The ground as the cartoon city planned it, and the posts today's prop layers stand on it. */
+let planned: CelGround | null = null;
+const posts = new Map<string, Array<[number, number]>>();
+
+/** Indexes the planned outlines and the props' posts (0.4 m squares) together. */
+function index(): void {
+  if (!planned) {
+    held = null;
     return;
   }
+  const g = planned;
+  const kx = 111_320 * Math.cos((g.at.lat * Math.PI) / 180);
+  const rings: Pt[][] = [...g.rings];
+  for (const list of posts.values()) {
+    for (const [lng, lat] of list) {
+      const [x, y] = [(lng - g.at.lng) * kx, (lat - g.at.lat) * 111_320];
+      rings.push([[x - 0.2, y - 0.2], [x + 0.2, y - 0.2], [x + 0.2, y + 0.2], [x - 0.2, y + 0.2]]);
+    }
+  }
   const cells = new Map<string, number[]>();
-  g.rings.forEach((r, i) => {
+  rings.forEach((r, i) => {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const [x, y] of r) {
       x0 = Math.min(x0, x);
@@ -68,9 +78,32 @@ export function setCelGround(g: CelGround | null): void {
       }
     }
   });
-  held = { ...g, kx: 111_320 * Math.cos((g.at.lat * Math.PI) / 180), cells };
+  held = { ...g, rings, kx, cells };
+}
+
+/** Gives the walk code the ground the cartoon city just planned (or null when it stops drawing). */
+export function setCelGround(g: CelGround | null): void {
+  if (!g && !planned) return;
+  planned = g;
+  index();
   changed();
 }
+
+/**
+ * Today's prop layers register where their poles stand (corner signs, bus stop signs), so Street view
+ * does not open with one in your face and a walk does not pass through one (Times Square, 110°). Does
+ * not tell the prop layers the ground changed: they call this when they place themselves.
+ */
+export function setPropPosts(layer: string, at: Array<[number, number]>): void {
+  const was = posts.get(layer);
+  if (was && was.length === at.length && was.every((q, i) => q[0] === at[i][0] && q[1] === at[i][1])) return;
+  posts.set(layer, at);
+  postsVersion++;
+  index();
+}
+let postsVersion = 0;
+/** Changes when a prop layer's posts do: Street view places the walker again until the first step. */
+export const celPostsVersion = () => postsVersion;
 
 export const celGroundReady = () => held !== null;
 
@@ -157,9 +190,16 @@ export function outOfWalls(p: { lon: number; lat: number }, gap = WALL_GAP_M): {
  * the whole picture (Joju, from across Broadway, facing 314°: 3.3 m), so the eye looks for 6.
  */
 export const ROOM_AHEAD_M = 6;
-/** Room is measured along the view and 10° either side of it: a wall just off centre fills the view too. */
-const FAN_DEG = [-10, 0, 10];
-const roomFan = (p: { lon: number; lat: number }, bearing: number) => Math.min(...FAN_DEG.map((d) => roomAhead(p, bearing + d)));
+/**
+ * Room is measured along the view and 10° either side of it, where a wall just off centre still fills
+ * the view, and 20° either side, where only something closer than 2.5 m does (a trunk at the edge of
+ * the picture, 5th Avenue at 47th Street). Returns how far short of that the eye is: 0 when it has room.
+ */
+function roomShort(p: { lon: number; lat: number }, bearing: number, need: number): number {
+  const centre = Math.min(...[-10, 0, 10].map((d) => roomAhead(p, bearing + d)));
+  const side = Math.min(...[-20, 20].map((d) => roomAhead(p, bearing + d)));
+  return Math.max(0, need - centre) + Math.max(0, 2.5 - side);
+}
 
 /**
  * How far the eye at `p` can look along `bearing` (degrees from north) before it meets a wall, a tree
@@ -196,21 +236,21 @@ export function roomAhead(p: { lon: number; lat: number }, bearing: number, max 
 /**
  * Where Street view opens when the eye would face something at arm's length (a wall, a trunk, a pole,
  * a bench; owner's audit review, #341): stepped back, away from it, half a metre at a time up to 8 m,
- * until `need` metres are clear ahead and 10° either side, never into a building. Otherwise the clearest
+ * until `need` metres are clear ahead (see roomShort), never into a building. Otherwise the clearest
  * of those spots.
  */
 export function backOff(p: { lon: number; lat: number }, bearing: number, need = ROOM_AHEAD_M): { lon: number; lat: number } {
   const h = held;
-  if (!h || roomFan(p, bearing) >= need) return p;
+  if (!h || roomShort(p, bearing, need) === 0) return p;
   const o = celLocal(p.lon, p.lat, h.at);
   const r = (bearing * Math.PI) / 180, dx = Math.sin(r), dy = Math.cos(r);
-  let best = { p, room: roomFan(p, bearing) };
+  let best = { p, short: roomShort(p, bearing, need) };
   for (let k = 0.5; k <= 8; k += 0.5) {
     const q: Pt = [o[0] - dx * k, o[1] - dy * k];
     if (blocked(h, q)) continue;
-    const ll = toLL(h, q), room = roomFan(ll, bearing);
-    if (room >= need) return ll;
-    if (room > best.room) best = { p: ll, room };
+    const ll = toLL(h, q), short = roomShort(ll, bearing, need);
+    if (short === 0) return ll;
+    if (short < best.short) best = { p: ll, short };
   }
   return best.p;
 }
