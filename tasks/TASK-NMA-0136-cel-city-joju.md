@@ -327,6 +327,29 @@ Blocked/uncertain:
 Next:
 - After #360 merges, rebase #369 then #370 onto main; then Moore Homestead from NYC Parks Properties
 
+### 2026-11-30 21:05:46 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["#360 rebased onto main after #371; the cartoon city hides the basemap footprints one way (CEL_REPLACES), #371's second list dropped"],"decisions":["no new decisions"],"evidence":["Cartoon-city code identical to the tested #360; 430 map unit tests pass; typecheck and lint pass"],"next_action":"After #360 merges, rebase #369 then #370 onto main","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T21:05:46Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"99558be011c615182f19282096bf1dc617da6e36082bf55a166ede0020de4046","request_id":"4876d4ee728c4721871df229c1aeb54c","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- #360 rebased onto main after #371; the cartoon city hides the basemap footprints one way (CEL_REPLACES), #371's second list dropped
+
+Evidence:
+- Cartoon-city code identical to the tested #360; 430 map unit tests pass; typecheck and lint pass
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- After #360 merges, rebase #369 then #370 onto main
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
