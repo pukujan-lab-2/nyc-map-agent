@@ -74,6 +74,29 @@ Blocked/uncertain:
 Next:
 - Let pull request 338 merge; coinciding building walls in the city tiles need a tile rebuild
 
+### 2026-11-30 01:03:23 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Merged main after the street widths landed (#334); kept both checkpoint entries; total JS limit to 1358.6 kB with both changes in"],"decisions":["no new decisions"],"evidence":["tsc clean; map unit tests 396 passed; size budget passes"],"next_action":"Let pull request 338 merge; coinciding building walls in the city tiles need a tile rebuild","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0128","timestamp":"2026-11-30T01:03:23Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"5dcf77787c9166da8421b7f669f713092e364473fae86441516be5bc5750fcc5","request_id":"cfd29f2f9a144990b2f4743717a1b999","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0128"} -->
+
+Completed:
+- Merged main after the street widths landed (#334); kept both checkpoint entries; total JS limit to 1358.6 kB with both changes in
+
+Evidence:
+- tsc clean; map unit tests 396 passed; size budget passes
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let pull request 338 merge; coinciding building walls in the city tiles need a tile rebuild
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
