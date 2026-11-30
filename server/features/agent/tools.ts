@@ -2,7 +2,7 @@ import { tool } from "ai";
 import { findEvent, readPage } from "./webLookup";
 import { z } from "zod";
 import { command, LAYER_HELP_IDS, playbackSpeed, type AgentCommand, type LngLatTuple, type MapAction, type Trip } from "../../../src/features/agent/schema";
-import { elevatorOutages, elevatorStatus, geocode, lineOutages, hazardsAt, nearestRestrooms, publicRestrooms, routeWalk, serviceAlerts, subwayAlertEntities, subwayVehicles, troubleStations, weatherAt, type Place, type RestroomRow, type WalkResult } from "./services";
+import { elevatorOutages, elevatorStatus, geocode, lineOutages, hazardsAt, nearestRestrooms, publicRestrooms, rankedRestrooms, routeWalk, serviceAlerts, subwayAlertEntities, subwayVehicles, troubleStations, weatherAt, type Place, type RestroomRow, type WalkResult } from "./services";
 import { exitActions, LAYER_HELP, layerAction, lineAction, placeActions, restroomActions, troubleActions, tripActions } from "./mapActions";
 import { buildDriveTrip } from "./drive/trip";
 import type { DriveRouter } from "./drive/router";
@@ -305,18 +305,18 @@ function allTools(ctx: ToolContext) {
       }),
     }),
     nearest_restroom: tool({
-      description: "Closest public restrooms (NYC Open Data) to a place, skipping ones closed right now by their listed hours: name, distance in meters, status, hours, accessibility, and walkToNearest (minutes, turns, tripId) for the first one.",
+      description: "The best restrooms near a place, as the app's restroom list ranks them: public restrooms, restrooms inside subway stations, businesses with a toilet, and places likely to have one. Open ones first, free public and rider-confirmed ones ahead, never one closed right now when another is near. Each has name, distance in meters, access (who can use it), kind, hours, openNow; walkToNearest (minutes, turns, tripId) is for the first one.",
       inputSchema: args.nearest_restroom,
       execute: sourced(async ({ place }: z.infer<typeof args.nearest_restroom>) => {
         const from = await resolve(place);
-        const spots = nearestRestrooms(await (ctx.deps?.restrooms ?? publicRestrooms)(), at(from), 3, now());
+        const spots = (ctx.deps?.restrooms ? null : await safe(rankedRestrooms(at(from), 3, now()), null)) ?? nearestRestrooms(await (ctx.deps?.restrooms ?? publicRestrooms)(), at(from), 3, now());
         offer(restroomActions(spots));
         // The way to the nearest one, so the answer gives directions rather than just a name.
         const first = spots[0];
         const w = first ? await safe((ctx.deps?.walk ?? routeWalk)(at(from), [first.lon, first.lat]), null) : null;
         const walk = first && w ? await walkBrief(walkTrip(from, { label: first.name, at: [first.lon, first.lat] }, w)) : null;
         // Coordinates stay out of the model's view; the button carries them.
-        return { restrooms: spots.map((r) => ({ name: r.name, distanceM: r.distanceM, status: r.status, hours: r.hours, openNow: r.openNow, accessibility: r.accessibility, operator: r.operator })), walkToNearest: walk };
+        return { restrooms: spots.map((r) => ({ name: r.name, distanceM: r.distanceM, access: r.access, kind: r.kind, status: r.status, hours: r.hours, openNow: r.openNow, accessibility: r.accessibility, operator: r.operator })), walkToNearest: walk };
       }),
     }),
     station_exit: tool({

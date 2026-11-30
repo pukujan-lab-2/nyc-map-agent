@@ -23,6 +23,7 @@ import { CITY_Z, ROAD_Z, tileKey, type TileId } from "../celTileIds";
 import type { PlanReply, PlanRequest, RawTile } from "../celWorker";
 import { MercatorCoordinate, type MapLibreMap, LEGACY_LIGHT, sharedRenderer } from "./core";
 import { STOREFRONT_LAYER } from "./storefronts";
+import { hideRoadNames } from "./roadNames";
 import { cameraTransform } from "../cameraTransform";
 import { CEL_KIT_VERSION } from "../celKitVersion";
 
@@ -133,7 +134,7 @@ function inkMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
       resolution: { value: new THREE.Vector2(1, 1) },
-      width: { value: 2.2 },
+      width: { value: 3.4 },
       eye: { value: new THREE.Vector3() },
       color: { value: lin(CEL.ink) },
     },
@@ -155,7 +156,7 @@ function inkMaterial(): THREE.ShaderMaterial {
         float l = length(dir);
         dir = l > 1e-6 ? dir / l : vec2(1.0, 0.0);
         vec3 mid = mix(instanceStart, instanceEnd, position.x);
-        float px = width * clamp(30.0 / max(distance(mid, eye), 1.0), 0.45, 1.0);
+        float px = width * clamp(40.0 / max(distance(mid, eye), 1.0), 0.4, 1.0);
         vec2 off = vec2(-dir.y, dir.x) * position.y + dir * (position.x * 2.0 - 1.0);
         vec4 p = position.x < 0.5 ? a : b;
         p.xy += off * px / resolution * p.w;
@@ -251,7 +252,9 @@ export function celBeforeId(map: MapLibreMap): string | undefined {
   const order = map.getLayersOrder();
   let last = -1;
   order.forEach((id, i) => {
-    if (/^(road|bridge|tunnel)_/.test(id)) last = i;
+    // Only the basemap's street lines and areas: its road shields and names are labels near the top.
+    const l = map.getLayer(id) as { type?: string; source?: string } | undefined;
+    if (/^(road|bridge|tunnel)_/.test(id) && (l?.type === "line" || l?.type === "fill") && l.source === "openmaptiles") last = i;
   });
   return last >= 0 ? order[last + 1] : order.find((id) => id.startsWith("building"));
 }
@@ -329,6 +332,7 @@ export function createCelCityLayer(): CustomLayerInterface {
 
   /** The textured city's walls, roofs, fronts and props step aside while the cartoon city is here. */
   const hideOld = (on: boolean) => {
+    hideRoadNames(on);
     for (const id of OLD_EXTRUSIONS) if (map.getLayer(id)) map.setPaintProperty(id, "fill-extrusion-opacity", on ? 0 : 1);
     if (map.getLayer(STOREFRONT_LAYER)) {
       if (on) {
