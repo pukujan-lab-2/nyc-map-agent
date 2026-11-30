@@ -22,6 +22,7 @@ import { PullSheet } from "@/components/PullSheet";
 import { useNavBanner } from "@/lib/sheet/sheet";
 import type { SheetLevel } from "@/components/sheetSwipe";
 import { appGeo } from "@/lib/geo/devGeo";
+import { useBackgroundLocation } from "@/lib/native/location";
 import { useMapState } from "@/lib/store/MapStateContext";
 import { useActiveTrip } from "@/lib/transit/activeTrip";
 import { useLostHelper } from "@/lib/underground/lostHelper";
@@ -97,6 +98,8 @@ export default function RouteGuide() {
   });
 
   const active = Boolean(route) && (walking || navigating || (home && followingRoute));
+  // A real walk (not the street-view camera) keeps guiding with the screen locked in the phone app (#342).
+  useBackgroundLocation(active && !walking);
   // The rest of a train or bus trip, waiting at the end of this walk.
   const tripStep = useTripStep();
   const banner = useCssHeight("--task-top-h", 12);
