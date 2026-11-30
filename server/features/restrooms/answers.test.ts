@@ -51,16 +51,22 @@ describe("POST /api/restroom-answers", () => {
     const res = await post({ restroomId: "osm:node/42", available: true, paid: false, customersOnly: true, codeNeeded: null });
     expect(res.status).toBe(204);
     const [sql, params] = octoQuery.mock.calls[0];
-    expect(sql).toContain("INSERT INTO core.restroom_answers (restroom_id, available, paid, customers_only, code_needed, problem, on_site)");
-    expect(params).toEqual(["osm:node/42", true, false, true, null, null, true]);
+    expect(sql).toContain("INSERT INTO core.restroom_answers (restroom_id, available, paid, customers_only, code_needed, problem, on_site, staff_let_in)");
+    expect(params).toEqual(["osm:node/42", true, false, true, null, null, true, null]);
   });
   it("a No keeps only what happened", async () => {
     await post({ restroomId: "nyc:Bryant Park", available: false, paid: true, problem: "closed" });
-    expect(octoQuery.mock.calls[0][1]).toEqual(["nyc:Bryant Park", false, null, null, null, "closed", true]);
+    expect(octoQuery.mock.calls[0][1]).toEqual(["nyc:Bryant Park", false, null, null, null, "closed", true, null]);
   });
   it("keeps an answer from a Street view arrival apart, so cards never count it", async () => {
     await post({ restroomId: "osm:node/7", available: true, onSite: false });
-    expect(octoQuery.mock.calls[0][1]).toEqual(["osm:node/7", true, null, null, null, null, false]);
+    expect(octoQuery.mock.calls[0][1]).toEqual(["osm:node/7", true, null, null, null, null, false, null]);
+  });
+  it("takes the reminder's answers: no restroom at all, and staff letting someone in (owner, 2026-11-30)", async () => {
+    await post({ restroomId: "shared:starbucks|1500 broadway", available: false, problem: "no_restroom", onSite: true });
+    expect(octoQuery.mock.calls[0][1]).toEqual(["shared:starbucks|1500 broadway", false, null, null, null, "no_restroom", true, null]);
+    await post({ restroomId: "shared:jollibee|1500 broadway street, times sq", available: true, staffLetIn: true });
+    expect(octoQuery.mock.calls[1][1]).toEqual(["shared:jollibee|1500 broadway street, times sq", true, null, null, null, null, true, true]);
   });
   it("refuses an id that is not a restroom and extra kinds of answer", async () => {
     expect((await post({ restroomId: "javascript:alert(1)", available: true })).status).toBe(400);

@@ -137,7 +137,7 @@ export interface AnswerSummary {
   free: boolean | null;
   recentNo: number;
   warn: boolean;
-  problem: "closed" | "customers_only" | "out_of_order" | "not_found" | null;
+  problem: "closed" | "customers_only" | "out_of_order" | "not_found" | "no_restroom" | null;
 }
 
 /** Recent answers for these restrooms; empty when the route fails. */
@@ -157,6 +157,8 @@ export interface Answer {
   paid?: boolean | null;
   customersOnly?: boolean | null;
   codeNeeded?: boolean | null;
+  /** Staff let them use it without buying anything. */
+  staffLetIn?: boolean | null;
   problem?: AnswerSummary["problem"];
   /** false when the walk arrived only in Street view: kept apart on the server, never shown. */
   onSite?: boolean;
@@ -175,7 +177,7 @@ export function sendAnswer(a: Answer): void {
 /** "Free, confirmed 2 days ago" / "Confirmed today"; a warning when several people could not use it lately. */
 export function answerLine(a: AnswerSummary | undefined, now: Date): { text: string; warn: boolean } | null {
   if (!a) return null;
-  if (a.warn) return { text: `${a.recentNo} people couldn't use it lately`, warn: true };
+  if (a.warn) return { text: a.problem === "no_restroom" ? `${a.recentNo} people found no restroom here lately` : `${a.recentNo} people couldn't use it lately`, warn: true };
   if (!a.confirmedAt) return null;
   const days = Math.floor((now.getTime() - Date.parse(a.confirmedAt)) / 86_400_000);
   const when = days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`;

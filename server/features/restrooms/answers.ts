@@ -3,8 +3,8 @@ import { octoQuery } from "../../../api/_lib/octo";
 import { fail, json } from "../../../api/_lib/http";
 
 /**
- * What riders found when a walk ended at a restroom (#249): "Was the restroom
- * available to use?" and up to three skippable follow-ups. Anonymous: the row
+ * What riders found when a walk ended at a restroom (#249): one reminder after the
+ * visit, "Did you get to use the restroom?", and a few optional chips after "Used it". Anonymous: the row
  * holds the restroom id, the answers and a timestamp, nothing about who or
  * where. The phone checks it is near the restroom before it asks.
  */
@@ -14,7 +14,7 @@ const RestroomId = z
   .regex(/^(osm:(node|way|relation)\/\d+|nyc:.+|shared:.+)$/)
   .openapi({ example: "osm:node/123" });
 
-const Problem = z.enum(["closed", "customers_only", "out_of_order", "not_found"]);
+const Problem = z.enum(["closed", "customers_only", "out_of_order", "not_found", "no_restroom"]);
 
 export const AnswerBody = z
   .object({
@@ -23,7 +23,8 @@ export const AnswerBody = z
     paid: z.boolean().nullable().optional().openapi({ description: "Had to pay or buy something" }),
     customersOnly: z.boolean().nullable().optional(),
     codeNeeded: z.boolean().nullable().optional().openapi({ description: "Needed a code or key" }),
-    problem: Problem.nullable().optional().openapi({ description: "After No: what happened" }),
+    staffLetIn: z.boolean().nullable().optional().openapi({ description: "After Used it: staff let them in without buying anything" }),
+    problem: Problem.nullable().optional().openapi({ description: "After No: what happened; no_restroom when the place has none" }),
     onSite: z.boolean().optional().openapi({ description: "false when the walk arrived only in Street view, so the phone was not at the restroom; such answers are kept but never shown. Default true." }),
   })
   .openapi("RestroomAnswer");
@@ -87,9 +88,9 @@ export async function POST(request: Request): Promise<Response> {
   const a = parsed.data;
   try {
     await octoQuery(
-      `INSERT INTO core.restroom_answers (restroom_id, available, paid, customers_only, code_needed, problem, on_site)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [a.restroomId, a.available, a.available ? (a.paid ?? null) : null, a.available ? (a.customersOnly ?? null) : null, a.available ? (a.codeNeeded ?? null) : null, a.available ? null : (a.problem ?? null), a.onSite ?? true],
+      `INSERT INTO core.restroom_answers (restroom_id, available, paid, customers_only, code_needed, problem, on_site, staff_let_in)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`,
+      [a.restroomId, a.available, a.available ? (a.paid ?? null) : null, a.available ? (a.customersOnly ?? null) : null, a.available ? (a.codeNeeded ?? null) : null, a.available ? null : (a.problem ?? null), a.onSite ?? true, a.available ? (a.staffLetIn ?? null) : null],
     );
     return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
   } catch (err) {

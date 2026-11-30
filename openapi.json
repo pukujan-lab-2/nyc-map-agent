@@ -444,6 +444,7 @@
               "customers_only",
               "out_of_order",
               "not_found",
+              "no_restroom",
               null
             ],
             "description": "What the latest of those No answers said happened"
@@ -1394,6 +1395,13 @@
             ],
             "description": "Needed a code or key"
           },
+          "staffLetIn": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "After Used it: staff let them in without buying anything"
+          },
           "problem": {
             "type": [
               "string",
@@ -1404,9 +1412,10 @@
               "customers_only",
               "out_of_order",
               "not_found",
+              "no_restroom",
               null
             ],
-            "description": "After No: what happened"
+            "description": "After No: what happened; no_restroom when the place has none"
           },
           "onSite": {
             "type": "boolean",
@@ -2363,7 +2372,7 @@
         }
       },
       "post": {
-        "summary": "Store one anonymous answer to Was the restroom available to use? (restroom id, answers and a timestamp; no account, device or position)",
+        "summary": "Store one anonymous answer to Did you get to use the restroom?, asked once after a restroom walk (restroom id, answers and a timestamp; no account, device or position)",
         "requestBody": {
           "required": true,
           "content": {
@@ -2452,7 +2461,7 @@
         }
       },
       "post": {
-        "summary": "Store one anonymous answer to Was the restroom available to use? (restroom id, answers and a timestamp; no account, device or position) (alias of /api/v1/restroom-answers)",
+        "summary": "Store one anonymous answer to Did you get to use the restroom?, asked once after a restroom walk (restroom id, answers and a timestamp; no account, device or position) (alias of /api/v1/restroom-answers)",
         "deprecated": true,
         "requestBody": {
           "required": true,
