@@ -51,6 +51,31 @@ Starting revision, material inputs/configuration, runtime, exact command or prom
 
 No checkpoints yet.
 
+### 2026-11-30 10:16:54 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":["src/features/liveview/RouteGuide.tsx","src/features/liveview/checkpoints.ts","src/lib/guide/photoCredit.ts"],"completed":["Walk banner says the turn and Arrive at the place; landmark hints within 400 m; photo credits cleaned"],"decisions":["no new decisions"],"evidence":["The walking guidance layout test shows Turn slight left, In 150 m, and Times Square ahead in 250 m, Photo: Terabass, at 390 and 1280 px; 38 guide and walk unit tests pass, including 11 real credits"],"evidence_class":"observed","next_action":"Merge, then walk a restroom route on a phone","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0138","timestamp":"2026-11-30T10:16:54Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"b747498317ecb8015b2e481802c426328b6fddbed0f32bb5565b771810872ecd","request_id":"d35e1f805ad14e458faa1afec1b0c734","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0138"} -->
+
+Completed:
+- Walk banner says the turn and Arrive at the place; landmark hints within 400 m; photo credits cleaned
+
+Evidence:
+- The walking guidance layout test shows Turn slight left, In 150 m, and Times Square ahead in 250 m, Photo: Terabass, at 390 and 1280 px; 38 guide and walk unit tests pass, including 11 real credits
+
+Decisions:
+- no new decisions
+
+Changed:
+- src/features/liveview/RouteGuide.tsx
+- src/features/liveview/checkpoints.ts
+- src/lib/guide/photoCredit.ts
+
+Blocked/uncertain:
+- none
+
+Next:
+- Merge, then walk a restroom route on a phone
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
