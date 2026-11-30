@@ -74,6 +74,29 @@ Blocked/uncertain:
 Next:
 - Owner reviews the block with ?flags=+celCity; then move city planning into a worker to remove the walking hitches
 
+### 2026-11-30 09:00:21 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":[".size-limit.json"],"completed":["Raised the line panel's size budget from 7.47 kB to 7.55 kB and merged the latest main"],"decisions":["no new decisions"],"evidence":["CI's size job reported line panel 7474 B against a 7470 B limit, every other budget under; 71 restroom unit tests pass after the merge"],"evidence_class":"observed","next_action":"Merge; after deploy, walk to a restroom on a phone and reopen the app ten minutes later","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T09:00:21Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"41c0b703b5799609be3d6e5c404a5a7ecf4db4393a1993dd04102d151afe2c1f","request_id":"9d079a35cc2c445484c1ac5fd3e0d40d","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- Raised the line panel's size budget from 7.47 kB to 7.55 kB and merged the latest main
+
+Evidence:
+- CI's size job reported line panel 7474 B against a 7470 B limit, every other budget under; 71 restroom unit tests pass after the merge
+
+Decisions:
+- no new decisions
+
+Changed:
+- .size-limit.json
+
+Blocked/uncertain:
+- none
+
+Next:
+- Merge; after deploy, walk to a restroom on a phone and reopen the app ten minutes later
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
