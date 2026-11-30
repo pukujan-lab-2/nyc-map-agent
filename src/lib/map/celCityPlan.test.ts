@@ -131,6 +131,28 @@ describe("cel city plan", () => {
     }
   });
 
+  it("paves the sidewalk: joints across it every 1.5 m, a pit round each street tree, none in buildings", () => {
+    const sq = (x0: number, y0: number, x1: number, y1: number) => [ll(x0, y0), ll(x1, y0), ll(x1, y1), ll(x0, y1)];
+    const base = planBase({
+      buildings: [{ ring: sq(-20, 12, 20, 30), h: 10 }],
+      roads: [{ line: [ll(-60, 0), ll(60, 0)], cls: "secondary" }],
+      trees: [{ lng: ll(30, 9)[0], lat: ll(30, 9)[1], top: 8 }],
+    });
+    const joints = base.walkMarks.filter((m) => m.pts.length === 4 && Math.hypot(m.pts[1][0] - m.pts[0][0], m.pts[1][1] - m.pts[0][1]) < 0.1);
+    expect(joints.length).toBeGreaterThan(40);
+    // Every joint lies across the sidewalk, off the road, and none inside the building north of it.
+    for (const j of joints) {
+      const mid = [(j.pts[0][0] + j.pts[2][0]) / 2, (j.pts[0][1] + j.pts[2][1]) / 2];
+      expect(Math.abs(mid[1])).toBeGreaterThan(4);
+      expect(mid[0] > -20 && mid[0] < 20 && mid[1] > 12).toBe(false);
+    }
+    // One pit, 1.3 m square, round the tree.
+    const pits = base.walkMarks.filter((m) => Math.hypot(m.pts[1][0] - m.pts[0][0], m.pts[1][1] - m.pts[0][1]) > 1.2);
+    expect(pits).toHaveLength(1);
+    const c = pits[0].pts.reduce((a, q) => [a[0] + q[0] / 4, a[1] + q[1] / 4], [0, 0]);
+    expect(Math.hypot(c[0] - 30, c[1] - 9)).toBeLessThan(0.1);
+  });
+
   it("puts play equipment on a NYC Parks playground the basemap shows only as a lawn and a court", () => {
     const sq = (x0: number, y0: number, x1: number, y1: number) => [ll(x0, y0), ll(x1, y0), ll(x1, y1), ll(x0, y1)];
     // Moore Homestead's shape: the city's playground outline holds a court and a lawn; a building backs onto its east side.

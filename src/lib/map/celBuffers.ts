@@ -58,9 +58,14 @@ const GREEN = { park: 0x8cc46a, grass: 0x9ccc7c, wood: 0x6fae5a, playground: 0xe
 const GREEN_ORDER = { grass: 0, wood: 0, park: 0, playground: 1, pitch: 2 } as const;
 
 /** Parks, lawns and woods, holes kept, at height z. */
-function greenArrays(green: CelBase["green"], z: number): MeshArrays {
+function greenArrays(green: CelBase["green"], z: number, walkMarks: CelBase["walkMarks"] = []): MeshArrays {
   const w = new Writer();
   const up = [0, 0, 1];
+  // The sidewalk's joints and tree pits first: drawn after the plate, on it.
+  for (const { pts, color } of walkMarks) {
+    const c = linear(color);
+    for (let i = 1; i < pts.length - 1; i++) for (const q of [pts[0], pts[i], pts[i + 1]]) w.vert([q[0], q[1], z], up, c);
+  }
   for (const g of [...green].sort((a, b) => GREEN_ORDER[a.kind] - GREEN_ORDER[b.kind])) {
     const c = linear(GREEN[g.kind]);
     const flat: number[] = [], holes: number[] = [];
@@ -145,7 +150,7 @@ export function pieceArrays(pieces: readonly Placement[]): Partial<Record<Piece,
 export function baseBuffers(base: CelBase): BaseBuffers {
   return {
     plate: flatArrays([{ pts: base.plate, color: CEL.walk }], KERB_H),
-    green: greenArrays(base.green, KERB_H),
+    green: greenArrays(base.green, KERB_H, base.walkMarks),
     roads: flatArrays(base.roads.map((pts) => ({ pts, color: CEL.road })), 0),
     markings: flatArrays(base.markings.map((m) => ({ pts: m.pts, color: m.color ?? (m.yellow ? CEL.centre : CEL.stripe) })), 0),
     kerbs: kerbArrays(base),

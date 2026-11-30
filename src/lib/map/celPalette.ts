@@ -5,7 +5,12 @@
  */
 export const CEL = {
   road: 0x5b5f6b,
-  walk: 0xe9dfc9,
+  // Concrete: darker and greyer than the kerb's top, so the kerb reads as a lip and the sidewalk does
+  // not fill the frame with one bright cream (owner's audit review, #341).
+  walk: 0xcdc6b6,
+  /** Joints between sidewalk flags, and the soil of a street tree's pit. */
+  joint: 0xa69e8d,
+  pit: 0x6e5a44,
   curb: 0xfff6e6,
   stripe: 0xfff6e6,
   centre: 0xffc21a,

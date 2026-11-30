@@ -547,6 +547,8 @@ export interface CelBase {
   plate: Pt[];
   roads: Pt[][];
   markings: Array<{ pts: Pt[]; yellow: boolean; color?: number }>;
+  /** On the sidewalk plate: the joints between its flags and the pits round street trees. */
+  walkMarks: Array<{ pts: Pt[]; color: number }>;
   /** Kerb stones: from the road edge outward, KERB_H tall. */
   kerbs: Array<[Pt, Pt, Pt]>;
   /** Lamps and trees. */
@@ -912,6 +914,7 @@ export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]
     plate: circle([0, 0], CEL_ZONE_M, 96),
     roads: st.roads,
     markings: st.markings,
+    walkMarks: [],
     kerbs: st.kerbs,
     ink: st.kerbInk.map(([a, b]) => [[...a, KERB_H + 0.01], [...b, KERB_H + 0.01]]),
   };
@@ -1027,6 +1030,45 @@ export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]
     treeSeen.push(p);
     const k = Math.max(0.7, Math.min(1.7, (tr.top ?? 7) / 6.5));
     base.pieces.push({ piece: "tree", p: [...p, KERB_H], t: [1, 0], n: [0, -1], s: [k, k, k] });
+  }
+
+  // The sidewalk's paving: a joint across it every 1.5 m from the kerb to its back, and a soil pit round
+  // each street tree, square to the street. Not on the road, in a building or on a lawn.
+  const inBuilding = (p: Pt) => {
+    let hit = false;
+    fgrid.some(p[0], p[1], 0, (j) => (hit = raws[j].rings.length > 0 && pointInPolygon(p, raws[j].rings)));
+    return hit;
+  };
+  const onLawn = (p: Pt) => base.green.some((g) => pointInPolygon(p, g.rings));
+  for (const sg of st.segs) {
+    if (sg.sw < 1.2) continue;
+    const d = sub(sg.b, sg.a), L = len(d);
+    if (L < 2) continue;
+    const u = unit(d), nrm: Pt = [-u[1], u[0]];
+    for (const side of [1, -1]) {
+      for (let t = 0.75; t < L; t += 1.5) {
+        const c = add(sg.a, u, t);
+        if (len(c) > CEL_ZONE_M - 5) continue;
+        const inner = add(c, nrm, side * (sg.hw + 0.35)), outer = add(c, nrm, side * (sg.hw + sg.sw - 0.05));
+        const mid = add(inner, sub(outer, inner), 0.5);
+        if (st.paved(mid) || inBuilding(mid) || onLawn(mid)) continue;
+        base.walkMarks.push({ pts: [add(inner, u, -0.025), add(inner, u, 0.025), add(outer, u, 0.025), add(outer, u, -0.025)], color: CEL.joint });
+      }
+    }
+  }
+  for (const p of treeSeen) {
+    let best: Seg | null = null, bd = Infinity;
+    segGrid.some(p[0], p[1], 20, (sg) => {
+      const dd = segDist(p, sg.a, sg.b);
+      if (dd < bd) {
+        bd = dd;
+        best = sg;
+      }
+      return false;
+    });
+    if (!best || st.paved(p) || onLawn(p)) continue;
+    const u = unit(sub((best as Seg).b, (best as Seg).a)), nrm: Pt = [-u[1], u[0]];
+    base.walkMarks.push({ pts: [add(add(p, u, -0.65), nrm, -0.65), add(add(p, u, 0.65), nrm, -0.65), add(add(p, u, 0.65), nrm, 0.65), add(add(p, u, -0.65), nrm, 0.65)], color: CEL.pit });
   }
   return base;
 }
