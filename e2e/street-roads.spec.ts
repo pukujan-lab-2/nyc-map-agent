@@ -3,9 +3,12 @@ import { expectLayout } from "./layout";
 import { mockNetwork } from "./mocks";
 
 /**
- * Street view paints roads at their real width in ground metres (an 11 m side
- * street with 3.75 m sidewalks), and does not paint a raised overpass flat on
- * the street under it: the three.js overpass layer draws it in the air.
+ * Street view paints roads at their real width in ground metres (a two-way
+ * side street 11 m kerb to kerb with 3 m sidewalks, a one-way one 9 m), and
+ * does not paint a raised overpass flat on the street under it: the three.js
+ * overpass layer draws it in the air. Widths are read back through MapLibre's
+ * own paint evaluation and projection, so a wrong pixel scale fails here
+ * (owner, 2026-11-29: the roads were drawn at half their width).
  */
 const ROAD = (id: string) => ({ id, type: "line", source: "roads", paint: { "line-color": "#fff", "line-width": 2 } });
 const STYLE = JSON.stringify({
@@ -32,16 +35,27 @@ for (const size of [{ width: 1280, height: 800 }]) {
     await page.getByTestId("view-switcher").getByRole("button", { name: "Street", exact: true }).click();
     await page.waitForTimeout(2500);
     const paint = await page.evaluate(() => {
-      const map = (window as unknown as { __map: { getPaintProperty: (l: string, p: string) => unknown } }).__map;
+      type Layer = { paint: { get: (p: string) => { evaluate: (f: unknown, s: unknown) => number } } };
+      const map = (window as unknown as { __map: { getPaintProperty: (l: string, p: string) => unknown; getZoom: () => number; getPitch: () => number; getCenter: () => { lng: number; lat: number }; jumpTo: (o: unknown) => void; project: (p: [number, number]) => { x: number; y: number }; style: { _layers: Record<string, Layer> } } }).__map;
+      const pitch = map.getPitch();
+      map.jumpTo({ pitch: 0 });
+      const c = map.getCenter();
+      const a = map.project([c.lng, c.lat]);
+      const b = map.project([c.lng + 50 / (111_320 * Math.cos((c.lat * Math.PI) / 180)), c.lat]);
+      const pxPerM = Math.hypot(b.x - a.x, b.y - a.y) / 50;
+      map.jumpTo({ pitch });
+      const metres = (layer: string, properties: Record<string, unknown>) =>
+        map.style._layers[layer].paint.get("line-width").evaluate({ type: 2, properties }, {}) / pxPerM;
       return {
-        road: map.getPaintProperty("road_minor", "line-width") as [string, unknown, unknown, number, number, number, number],
-        casing: map.getPaintProperty("road_minor_casing", "line-width") as [string, unknown, unknown, number, number, number, number],
+        twoWay: metres("road_minor", { class: "minor", oneway: 0 }),
+        twoWayPaved: metres("road_minor_casing", { class: "minor", oneway: 0 }),
+        oneWay: metres("road_minor", { class: "minor", oneway: 1 }),
         bridge: map.getPaintProperty("bridge_motorway", "line-opacity"),
       };
     });
-    // Ground metres at z15: metres × 2^15 / 118 700.
-    expect(paint.road[4]).toBeCloseTo((11 * 2 ** 15) / 118_700, 3);
-    expect(paint.casing[4]).toBeCloseTo((18.5 * 2 ** 15) / 118_700, 3);
+    expect(paint.twoWay).toBeCloseTo(11, 0);
+    expect(paint.twoWayPaved).toBeCloseTo(17, 0);
+    expect(paint.oneWay).toBeCloseTo(9, 0);
     expect(JSON.stringify(paint.bridge)).toContain("motorway");
     expect(errors).toEqual([]);
     await expectLayout(page);
