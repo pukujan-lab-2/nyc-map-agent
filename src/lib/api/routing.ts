@@ -69,9 +69,11 @@ export async function fetchWalkingRoute(
 }
 
 export function useWalkingRoute(a: LngLat | null, b: LngLat | null) {
-  return useQuery({
+  return useQuery<WalkingRoute | null>({
     queryKey: ["walk-route", a?.lon, a?.lat, b?.lon, b?.lat],
     enabled: a !== null && b !== null,
+    // A new start to the same place (a reroute mid-walk) keeps the old line up until the new one comes.
+    placeholderData: (prev, q) => (q && q.queryKey[3] === b?.lon && q.queryKey[4] === b?.lat ? prev : undefined),
     staleTime: Number.POSITIVE_INFINITY,
     retry: 1,
     queryFn: ({ signal }) => fetchWalkingRoute(a as LngLat, b as LngLat, signal),
