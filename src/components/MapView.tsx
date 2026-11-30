@@ -56,6 +56,7 @@ import {
 import {
   applyAtmosphere,
   applyStreetPalette,
+  CONCRETE,
   loadStreetTextures,
   BASEMAP_STYLE_URL,
   VECTOR_SOURCE,
@@ -75,6 +76,8 @@ import { fetchNearestStreet, type WalkingRoute } from "@/lib/api/routing";
 import { useDataView } from "@/lib/store/DataViewContext";
 import type { CameraOptions, Map as MaplibreMapInstance } from "maplibre-gl";
 import { sendCamera } from "@/lib/map/cameraMode";
+import { WallIndex } from "@/lib/map/walkWalls";
+import { setStreetGround } from "@/lib/map/streetGround";
 import { setStreetSpot, showView, useViewRequest, type ViewRequest } from "@/lib/map/viewChange";
 import {
   approachBearing,
@@ -1218,6 +1221,8 @@ export function MapView({
     // it stays pinned to the ground as usual.
     map.setCenterClampedToGround(!walking);
     applyStreetPalette(map, street);
+    // The ground at eye level: roads, curbs and sidewalks as flat polygons that stay put as tiles load.
+    setStreetGround(map, street, map.hasImage(CONCRETE) ? CONCRETE : undefined);
     // Flat footprints are already the map option. Re-apply here: this effect
     // runs after the city load, and the street texture arrives a moment later.
     const flat = walking ? flatBuildings : previewEye ? !extrude : flatBuildings;
@@ -1228,6 +1233,7 @@ export function MapView({
     if (street) {
       void loadStreetTextures(map).then(() => {
         applyStreetPalette(map, true);
+        setStreetGround(map, true, CONCRETE);
         applyBuildings(map, flat, t.building, buildingEdge(t));
       }).catch(() => {});
     }
@@ -1559,6 +1565,7 @@ export function MapView({
     window.addEventListener("pointercancel", onPointerUp);
     let routeDistance = 0;
     const stations = stationFinder();
+    const walls = new WallIndex();
     let station: NearStation | null = null;
     let below = false;
     const tick = (now: number) => {
@@ -1614,8 +1621,8 @@ export function MapView({
           eye.z = at.z;
           eye.inside = at.inside;
         } else {
-          eye.lon = next.lon;
-          eye.lat = next.lat;
+          // Building walls stop you, or you slide along them (walkWalls.ts).
+          [eye.lon, eye.lat] = walls.step(map, [eye.lon, eye.lat], [next.lon, next.lat]);
         }
         eye.bearing = next.bearing;
         if (near !== station) {

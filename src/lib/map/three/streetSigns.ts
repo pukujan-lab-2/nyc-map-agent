@@ -16,9 +16,14 @@ const BLADE_W = 1.25;
 const BLADE_H = 0.26;
 const BLADE_T = 0.03;
 const BLADE_Z = [POLE_H - 0.42, POLE_H - 0.12]; // street A lower, street B on top, crossed
-/** Road-surface name: metres across the street, along it, and back from the crossing. */
-const ROAD_W = 7;
-const ROAD_H = 3.5;
+/**
+ * Road-surface name: metres across the street, along it, and back from the crossing. 7 by 3.5 m
+ * painted "Knickerbocker Av" across the whole roadway (owner, 2026-11-30); 3.2 m is one lane, and
+ * 2.4 m along the road stretches the letters about 4 times, as road markings are, so they read
+ * at a normal shape from eye height a few metres off.
+ */
+const ROAD_W = 3.2;
+const ROAD_H = 2.4;
 const ROAD_BACK_M = 14;
 // Atlas: 2048 x 2048, 4 columns x 21 rows of 512 x 96 blade faces.
 const ATLAS = 2048;
@@ -227,11 +232,17 @@ export function createStreetSignsLayer(): CustomLayerInterface {
             .setPosition(pole.x + nn.x * (BLADE_T / 2 + 0.004), pole.y + nn.y * (BLADE_T / 2 + 0.004), z);
           faces.setMatrixAt(nf, m);
           faceSlot.setXY(nf++, slot % COLS, Math.floor(slot / COLS));
-          // Name painted on the asphalt on each approach, reading toward the crossing.
-          const look = new THREE.Vector3(-side * ux, -side * uy, 0);
+          // Name painted on the asphalt on each approach, upright for the walker: its top points away
+          // from where they stand along the street. A fixed "toward the crossing" read upside down,
+          // as if mirrored, to anyone walking the other way (owner, 2026-11-30). The layer rebuilds
+          // every REBUILD_M walked, so a name still ahead always faces the walker.
+          const px = cx + side * ux * ROAD_BACK_M, py = cy + side * uy * ROAD_BACK_M;
+          const along = px * ux + py * uy; // the eye is the origin
+          const s = Math.abs(along) > 1 ? Math.sign(along) : -side;
+          const look = new THREE.Vector3(s * ux, s * uy, 0);
           const r = new THREE.Vector3(look.y, -look.x, 0);
           m.makeBasis(r.multiplyScalar(ROAD_W), look.multiplyScalar(ROAD_H), Z)
-            .setPosition(cx + side * ux * ROAD_BACK_M, cy + side * uy * ROAD_BACK_M, 0.05);
+            .setPosition(px, py, 0.05);
           roads.setMatrixAt(nr, m);
           roadSlot.setXY(nr++, slot % COLS, Math.floor(slot / COLS));
         }

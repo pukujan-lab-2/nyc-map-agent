@@ -130,8 +130,9 @@ describe("street-level road widths", () => {
     expect(metres("road_path_pedestrian", { class: "path" })).toBeCloseTo(0.8, 5); // a slim footway line, not a band
   });
 
-  it("shows the sidewalk casings the pale overhead look hides, and hides them again on leaving", () => {
-    const visibility = new Map<string, unknown>([["road_minor_casing", "none"], ["road_minor", "visible"]]);
+  it("hides the road lines at street level, where the ground is drawn as polygons, and gives them back on leaving", () => {
+    // Owner, Knickerbocker Av, 2026-11-30: metres-wide lines landed metres off at eye level (streetGround.ts).
+    const visibility = new Map<string, unknown>([["road_minor_casing", "none"], ["road_minor", "visible"], ["road_path_pedestrian", "visible"]]);
     const map = {
       getStyle: () => ({ layers: [...visibility.keys()].map((id) => ({ id, type: "line" })) }),
       getLayer: (id: string) => visibility.has(id),
@@ -142,10 +143,11 @@ describe("street-level road widths", () => {
       hasImage: () => false,
     };
     applyStreetPalette(map as never, true);
-    expect(visibility.get("road_minor_casing")).toBe("visible");
+    expect([...visibility.values()]).toEqual(["none", "none", "none"]);
     applyStreetPalette(map as never, true); // the theme effect re-applies it mid-walk
     applyStreetPalette(map as never, false);
     expect(visibility.get("road_minor_casing")).toBe("none");
     expect(visibility.get("road_minor")).toBe("visible");
+    expect(visibility.get("road_path_pedestrian")).toBe("visible");
   });
 });

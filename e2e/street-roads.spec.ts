@@ -51,11 +51,14 @@ for (const size of [{ width: 1280, height: 800 }]) {
         twoWayPaved: metres("road_minor_casing", { class: "minor", oneway: 0 }),
         oneWay: metres("road_minor", { class: "minor", oneway: 1 }),
         bridge: map.getPaintProperty("bridge_motorway", "line-opacity"),
+        // At eye level the ground is drawn as polygons from the tiles (streetGround.ts), not these lines.
+        hidden: (map as unknown as { getLayoutProperty: (l: string, p: string) => unknown }).getLayoutProperty("road_minor", "visibility"),
       };
     });
     expect(paint.twoWay).toBeCloseTo(11, 0);
     expect(paint.twoWayPaved).toBeCloseTo(17, 0);
     expect(paint.oneWay).toBeCloseTo(9, 0);
+    expect(paint.hidden).toBe("none");
     expect(JSON.stringify(paint.bridge)).toContain("motorway");
     expect(errors).toEqual([]);
     await expectLayout(page);

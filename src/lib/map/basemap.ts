@@ -248,7 +248,7 @@ function setLayout(map: MapLibreMap, layer: string, prop: string, value: unknown
 }
 
 /** Sidewalk texture (generated in-repo by scripts/make-facade-textures.py, CC0). */
-const CONCRETE = "street-concrete";
+export const CONCRETE = "street-concrete";
 /** Lawn texture for parks at street level (ambientCG Grass001, CC0); a flat green reads as paint. */
 const GRASS = "street-grass";
 
@@ -285,9 +285,9 @@ export function applyStreetPalette(map: MapLibreMap, street: boolean): void {
     if (!STREET_LAYER.test(id)) continue;
     const casing = id.endsWith("_casing");
     const pedestrian = /path_pedestrian/.test(id);
-    // The pale overhead look hides casings (readable.ts), which left no sidewalk at eye level, only
-    // bare concrete ground from the asphalt to the buildings and across yards and lots (#331).
-    if (casing) setLayout(map, id, "visibility", "visible", street);
+    // At street level the ground is drawn as flat polygons instead (streetGround.ts): a line many metres
+    // wide is placed metres off at eye level, and moved as you walked (owner, Knickerbocker Av, 2026-11-30).
+    setLayout(map, id, "visibility", "none", street);
     if (casing) setPaint(map, id, "line-pattern", map.hasImage(CONCRETE) ? CONCRETE : undefined, street);
     setPaint(map, id, "line-color", casing ? STREET_COLORS.sidewalk : pedestrian ? STREET_COLORS.path : STREET_COLORS.asphalt, street);
     setPaint(map, id, "line-width", metresWidth(streetWidthExpression(casing)), street);
