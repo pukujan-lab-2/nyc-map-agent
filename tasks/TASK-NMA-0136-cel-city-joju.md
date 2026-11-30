@@ -1,0 +1,79 @@
+# TASK-NMA-0136 — Cel City Joju
+
+<!-- continuity:task {"acceptance":["replace this with observable, task-specific acceptance checks"],"depends_on":[],"goal":"Draw the block around Joju on Broadway in Elmhurst as a cel-shaded cartoon city behind the celCity flag, measured against issue 341's speed and size targets","id":"NMA-0136","issue_url":"https://github.com/pukujan-lab-2/nyc-map-agent/issues/341","next_action":"define scope and observable acceptance checks, then begin bounded work","owner":"claude","priority":"P1","protocol_version":"0.1.0-draft","schema":"project-continuity.task.v1","status":"active","why":"The owner called today's street view ugly on 2026-11-29 and picked the cel-shaded look from a four-look prototype on 2026-11-30"} -->
+
+- Status: active
+- Owner: claude
+- Priority: P1
+- Depends on: none
+
+## Goal
+
+Draw the block around Joju on Broadway in Elmhurst as a cel-shaded cartoon city behind the celCity flag, measured against issue 341's speed and size targets
+
+## Why
+
+The owner called today's street view ugly on 2026-11-29 and picked the cel-shaded look from a four-look prototype on 2026-11-30
+
+## Allowed files
+
+- define bounded paths before implementation.
+
+## Human outcome
+
+Describe what becomes easier, safer, clearer, or possible when this task is complete.
+
+## Scope and boundaries
+
+- In scope:
+- Out of scope:
+- Dependencies/uncertainty:
+
+## Acceptance criteria
+
+- [ ] state observable, task-specific outcomes.
+
+## Evidence and sources
+
+Link repository state at a revision and cite external factual claims directly. Record commands and results for claims that need verification.
+
+## Reproduction details (only when needed)
+
+Starting revision, material inputs/configuration, runtime, exact command or prompt, observed result, and limitations.
+
+## Related records
+
+- Required leaf owning issue, parent ancestry and dependencies (or explicitly none):
+- Primary writer / branch / source issue revision / as-of status:
+- Related PR/CI evidence and push receipt (request ID / SHA):
+
+## Checkpoint log
+
+No checkpoints yet.
+
+### 2026-11-30 08:35:26 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["The block around Joju draws as a cel-shaded cartoon city behind the celCity flag, with before and after frames and measured tiers in docs/design/cel-city"],"decisions":["no new decisions"],"evidence":["Unit tests 2,770 passed; with the CPU slowed 4x the cartoon city keeps pace with today's look (25-29 fps dragging, 31-32 walking) and has 235-304 ms worst walking frames"],"next_action":"Owner reviews the block with ?flags=+celCity; then move city planning into a worker to remove the walking hitches","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T08:35:26Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"fde3a0c12e02d349e6badc1bfd280a406e267e469002231a6d5b11bbc82d4d96","request_id":"ca0f3bce8bb24687ad2701eb91c96154","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- The block around Joju draws as a cel-shaded cartoon city behind the celCity flag, with before and after frames and measured tiers in docs/design/cel-city
+
+Evidence:
+- Unit tests 2,770 passed; with the CPU slowed 4x the cartoon city keeps pace with today's look (25-29 fps dragging, 31-32 walking) and has 235-304 ms worst walking frames
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Owner reviews the block with ?flags=+celCity; then move city planning into a worker to remove the walking hitches
+
+## Handoff
+
+Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
