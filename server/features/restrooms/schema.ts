@@ -49,3 +49,26 @@ export const RestroomsResponse = z
   })
   .openapi("RestroomsResponse");
 export type RestroomsResponse = z.infer<typeof RestroomsResponse>;
+
+/** A restroom inside a subway station, from the MTA's station amenities (stations.ts), shaped like {@link Restroom}. */
+export const StationRestroom = Restroom.omit({ source: true })
+  .extend({
+    source: z.literal("mta"),
+    lines: z.string().openapi({ description: "The lines at the station, as the MTA lists them (\"1 2 3 7 A C E N Q R W S\")" }),
+  })
+  .openapi("StationRestroom");
+
+export const StationRestroomsResponse = z
+  .object({
+    type: z.literal("FeatureCollection"),
+    features: z.array(
+      z.object({
+        type: z.literal("Feature"),
+        id: z.string(),
+        geometry: z.object({ type: z.literal("Point"), coordinates: z.tuple([z.number(), z.number()]) }),
+        properties: StationRestroom,
+      }),
+    ),
+  })
+  .openapi("StationRestroomsResponse");
+export type StationRestroomsResponse = z.infer<typeof StationRestroomsResponse>;

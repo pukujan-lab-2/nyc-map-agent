@@ -25,7 +25,7 @@ import { PlaceToiletsResponse, SharedPlacesResponse } from "./features/place-toi
 import { PhotoQuery as PlacePhotoQuery, PlacePhoto } from "./features/place-toilets/photo";
 import { IndoorPlanQuery } from "./features/restrooms/indoorPlan";
 import { IndoorPlanResponse } from "./lib/indoorFloor";
-import { RestroomsResponse } from "./features/restrooms/schema";
+import { RestroomsResponse, StationRestroomsResponse } from "./features/restrooms/schema";
 import { AnswerBody as RestroomAnswerBody, SummaryQuery as RestroomAnswerQuery, SummaryResponse as RestroomAnswerSummaries } from "./features/restrooms/answers";
 
 const Json = z.record(z.string(), z.unknown()).openapi("Json");
@@ -376,6 +376,12 @@ export const ROUTES = {
   "/api/blocks": jsonRoute("/api/blocks", "One row per area for a source", BlocksQuery),
   "/api/city-tiles": binaryRoute("/api/city-tiles", "Citywide 3D-city PMTiles", "application/vnd.pmtiles"),
   "/api/vehicle-models/:mode": binaryRoute("/api/vehicle-models/{mode}", "Live-vehicle glTF model (subway, bus, rail)", "model/gltf-binary"),
+  "/api/restrooms/stations": createRoute({
+    method: "get",
+    path: "/api/restrooms/stations",
+    summary: "Restrooms inside subway stations (GeoJSON, same shape as /api/restrooms): the MTA's monthly station amenities on data.ny.gov, one per station, with the MTA's stated hours",
+    responses: { 200: { description: "OK", content: { "application/json": { schema: StationRestroomsResponse } } }, ...errors },
+  }),
   "/api/restrooms": createRoute({
     method: "get",
     path: "/api/restrooms",

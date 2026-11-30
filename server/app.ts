@@ -53,6 +53,7 @@ import * as placePhoto from "./features/place-toilets/photo";
 import * as placeShared from "./features/place-toilets/shared";
 import * as indoorPlan from "./features/restrooms/indoorPlan";
 import * as restroomAnswers from "./features/restrooms/answers";
+import * as stationRestrooms from "./features/restrooms/stations";
 import * as storefronts from "./features/storefronts/routes";
 import * as recording from "./features/recordings/upload";
 import * as live from "./features/live/routes";
@@ -86,7 +87,13 @@ async function featuresOf(group: RestroomGroup, res: Promise<Response>): Promise
   }
 }
 setRestroomSources(
-  async () => (await Promise.all([featuresOf("public", restrooms.GET()), featuresOf("business", placeToilets.GET()), featuresOf("shared", placeShared.GET())])).flat(),
+  async () => {
+    const [pub, stations, biz, shared] = await Promise.all([featuresOf("public", restrooms.GET()), featuresOf("station", stationRestrooms.GET()), featuresOf("business", placeToilets.GET()), featuresOf("shared", placeShared.GET())]);
+    // A station the city list already has ("Fulton St (A-C) MTA Restroom") counts once, as the city's (as the app does).
+    const transit = pub.filter((p) => /\b(MTA|LIRR)\b/.test(typeof p.props.name === "string" ? p.props.name : ""));
+    const near = (a: RestroomPlace, b: RestroomPlace) => Math.hypot((a.lon - b.lon) * 84_400, (a.lat - b.lat) * 111_320) < 150;
+    return [...pub, ...stations.filter((s) => !transit.some((t) => near(s, t))), ...biz, ...shared];
+  },
   async (ids) => {
     const r = await restroomAnswers.GET(new Request(`http://local/api/restroom-answers?ids=${encodeURIComponent(ids.join(","))}`));
     return r.ok ? ((await r.json()) as { answers: Record<string, { confirmedAt: string | null; warn: boolean }> }).answers : {};
@@ -100,6 +107,7 @@ const routes: Array<[string, Handler]> = [
   ["/api/block-tiles", blockTiles],
   ["/api/blocks", blocks],
   ["/api/city-tiles", cityTiles],
+  ["/api/restrooms/stations", { GET: stationRestrooms.GET }],
   ["/api/restrooms", restrooms],
   ["/api/restroom-answers", restroomAnswers],
   ["/api/sources", sources],

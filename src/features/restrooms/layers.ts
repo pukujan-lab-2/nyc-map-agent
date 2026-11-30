@@ -31,7 +31,7 @@ export interface RestroomInfo {
   lon: number;
   lat: number;
   /** Which list the record comes from (/api/restrooms merges NYC Open Data and OpenStreetMap). */
-  source?: "nyc-open-data" | "openstreetmap";
+  source?: "nyc-open-data" | "openstreetmap" | "mta";
   /** When that source last updated the record (ISO). */
   asOf?: string | null;
   fee?: boolean | null;
@@ -204,7 +204,7 @@ export function restroomInfo(f: GeoJSON.Feature): RestroomInfo | null {
     operator: s("operator"),
     lon,
     lat,
-    source: p.source === "openstreetmap" ? "openstreetmap" : "nyc-open-data",
+    source: p.source === "openstreetmap" || p.source === "mta" ? p.source : "nyc-open-data",
     asOf: s("asOf"),
     fee: b("fee"),
     changingTable: b("changingTable"),
@@ -282,10 +282,30 @@ const wired = new WeakSet<MapLibreMap>();
 
 /** The city-wide list, fetched once per page. */
 export function loadRestrooms(): Promise<GeoJSON.FeatureCollection> {
-  cityWide ??= fetch(`${window.location.origin}/api/restrooms`)
-    .then((r) => (r.ok ? (r.json() as Promise<GeoJSON.FeatureCollection>) : EMPTY))
-    .catch(() => EMPTY);
+  const get = (path: string) =>
+    fetch(`${window.location.origin}${path}`)
+      .then((r) => (r.ok ? (r.json() as Promise<GeoJSON.FeatureCollection>) : EMPTY))
+      .catch(() => EMPTY);
+  // With the restrooms inside subway stations (the MTA's list), on the map and in the list alike.
+  cityWide ??= Promise.all([get("/api/restrooms"), get("/api/v1/restrooms/stations")]).then(([pub, stations]) => ({
+    ...pub,
+    features: [...pub.features, ...withoutCityCopies(stations.features, pub.features)],
+  }));
   return cityWide;
+}
+
+/** A station the city list already has (its "Fulton St (A-C) MTA Restroom") shows once, as the city's. */
+export function withoutCityCopies(stations: GeoJSON.Feature[], city: GeoJSON.Feature[]): GeoJSON.Feature[] {
+  const nameOf = (f: GeoJSON.Feature) => {
+    const n = (f.properties as { name?: unknown } | null)?.name;
+    return typeof n === "string" ? n : "";
+  };
+  const transit = city.filter((f) => /\b(MTA|LIRR)\b/.test(nameOf(f)) && f.geometry?.type === "Point");
+  return stations.filter((s) => {
+    if (s.geometry?.type !== "Point") return false;
+    const [lon, lat] = s.geometry.coordinates as [number, number];
+    return !transit.some((t) => metresBetween([lon, lat], (t.geometry as GeoJSON.Point).coordinates as [number, number]) < 150);
+  });
 }
 
 function viewBounds(map: MapLibreMap): LngLatBounds {
