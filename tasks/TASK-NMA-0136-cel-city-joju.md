@@ -166,6 +166,29 @@ Blocked/uncertain:
 Next:
 - Coverage that follows the camera instead of the 350 m Joju circle, shown on Knickerbocker Av at the owner's corners
 
+### 2026-11-30 11:59:56 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Cartoon city follows the camera in two roll-out areas (Joju, Knickerbocker Av), with lawns, crosswalks at untied crossings and outlines that no longer show through walls"],"decisions":["no new decisions"],"evidence":["Before/after at the owner's six Knickerbocker corners in docs/design/cel-city/knickerbocker; on Knickerbocker it costs the same as today's look (18 fps dragging, 157 vs 168 ms worst walking frame, CPU 4x)"],"next_action":"Drop CEL_AREAS so it draws everywhere, keeping ?flags=-celCity","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T11:59:56Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"95f058bf8b3b0bfbd82d69ddbab3da3e53342e459c2956a2abea6d4380289a73","request_id":"3cbb085e349e4aff8ed17ff26a6c8b59","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- Cartoon city follows the camera in two roll-out areas (Joju, Knickerbocker Av), with lawns, crosswalks at untied crossings and outlines that no longer show through walls
+
+Evidence:
+- Before/after at the owner's six Knickerbocker corners in docs/design/cel-city/knickerbocker; on Knickerbocker it costs the same as today's look (18 fps dragging, 157 vs 168 ms worst walking frame, CPU 4x)
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Drop CEL_AREAS so it draws everywhere, keeping ?flags=-celCity
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
