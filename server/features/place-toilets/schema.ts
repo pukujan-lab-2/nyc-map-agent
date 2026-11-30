@@ -76,3 +76,36 @@ export const PlaceToiletsResponse = z
   })
   .openapi("PlaceToiletsResponse");
 export type PlaceToiletsResponse = z.infer<typeof PlaceToiletsResponse>;
+
+/** A place from the shared Google Maps scrape (server/features/place-toilets/shared.ts) that we do not already have. */
+export const SharedPlace = z
+  .object({
+    id: z.string().openapi({ example: "shared:jollibee|1500 broadway street, times sq" }),
+    name: z.string(),
+    kind: z.string().openapi({ description: "cafe, fast_food, bar, restaurant or shop, from Google's category" }),
+    category: z.string().nullable().openapi({ description: "Google's category, as listed (\"Fast food restaurant\")" }),
+    access: z.literal("customers"),
+    restroom: z.enum(["confirmed", "likely"]).openapi({ description: "confirmed: Google lists a restroom; likely: only the kind of place suggests one" }),
+    source: z.literal("shared"),
+    address: z.string().nullable(),
+    openingHours: z.string().nullable().openapi({ description: "Google's weekday hours as opening_hours; null until the scrape has read them" }),
+    checkedAt: z.string().nullable().openapi({ description: "When the scrape last read the place's details (ISO); open now is hidden once this is over 7 days old" }),
+    open: OpenStateSchema.optional().openapi({ description: "Left out when there are no hours" }),
+  })
+  .openapi("SharedPlace");
+export type SharedPlace = z.infer<typeof SharedPlace>;
+
+export const SharedPlacesResponse = z
+  .object({
+    type: z.literal("FeatureCollection"),
+    features: z.array(
+      z.object({
+        type: z.literal("Feature"),
+        id: z.string(),
+        geometry: z.object({ type: z.literal("Point"), coordinates: z.tuple([z.number(), z.number()]) }),
+        properties: SharedPlace,
+      }),
+    ),
+  })
+  .openapi("SharedPlacesResponse");
+export type SharedPlacesResponse = z.infer<typeof SharedPlacesResponse>;

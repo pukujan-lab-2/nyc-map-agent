@@ -1515,6 +1515,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/place-toilets/shared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Places likely to have a restroom from a shared Google Maps scrape, refreshed every 15 minutes, without the ones /api/v1/place-toilets already lists (GeoJSON) (alias of /api/v1/place-toilets/shared)
+         * @deprecated
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SharedPlacesResponse"];
+                    };
+                };
+                /** @description Invalid query */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Upstream (Octo / R2) error */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/recordings": {
         parameters: {
             query?: never;
@@ -4890,6 +4947,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/place-toilets/shared": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Places likely to have a restroom from a shared Google Maps scrape, refreshed every 15 minutes, without the ones /api/v1/place-toilets already lists (GeoJSON) */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["SharedPlacesResponse"];
+                    };
+                };
+                /** @description Invalid query */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Upstream (Octo / R2) error */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/recordings": {
         parameters: {
             query?: never;
@@ -7565,6 +7676,48 @@ export interface components {
                 count: number;
                 /** @enum {string} */
                 id: "nyc-open-data" | "openstreetmap";
+            }[];
+            /** @enum {string} */
+            type: "FeatureCollection";
+        };
+        SharedPlace: {
+            /** @enum {string} */
+            access: "customers";
+            address: string | null;
+            /** @description Google's category, as listed ("Fast food restaurant") */
+            category: string | null;
+            /** @description When the scrape last read the place's details (ISO); open now is hidden once this is over 7 days old */
+            checkedAt: string | null;
+            /** @example shared:jollibee|1500 broadway street, times sq */
+            id: string;
+            /** @description cafe, fast_food, bar, restaurant or shop, from Google's category */
+            kind: string;
+            name: string;
+            open?: components["schemas"]["OpenState"] & unknown;
+            /** @description Google's weekday hours as opening_hours; null until the scrape has read them */
+            openingHours: string | null;
+            /**
+             * @description confirmed: Google lists a restroom; likely: only the kind of place suggests one
+             * @enum {string}
+             */
+            restroom: "confirmed" | "likely";
+            /** @enum {string} */
+            source: "shared";
+        };
+        SharedPlacesResponse: {
+            features: {
+                geometry: {
+                    coordinates: [
+                        number,
+                        number
+                    ];
+                    /** @enum {string} */
+                    type: "Point";
+                };
+                id: string;
+                properties: components["schemas"]["SharedPlace"];
+                /** @enum {string} */
+                type: "Feature";
             }[];
             /** @enum {string} */
             type: "FeatureCollection";

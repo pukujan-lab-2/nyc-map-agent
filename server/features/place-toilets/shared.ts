@@ -1,0 +1,303 @@
+import { octoOrigin, octoQuery, type OctoConfig } from "../../../api/_lib/octo";
+import { fail, json } from "../../../api/_lib/http";
+import { openState } from "../../lib/openingHours";
+import type { SharedPlacesResponse, SharedPlace } from "./schema";
+
+/**
+ * Places with a restroom from a shared scrape of Google Maps (owner, 2026-11-30): a friend's Octo workspace
+ * ("scraper", table meta.business_current) that their own job keeps filling and updating. This server only reads it,
+ * with its own key (OCTO_RESTROOMS_API_KEY, OCTO_RESTROOMS_WORKSPACE_ID); without them the route answers an empty list.
+ *
+ * - Every {@link REFRESH_MS} it asks only for rows changed since the last read, and every {@link FULL_MS} for all of
+ *   them (so rows they removed go too). A failed read keeps the last good copy.
+ * - Most rows say a restroom is likely only from the kind of place (a diner usually has one), so those are labelled
+ *   "likely"; Google's own restroom tag makes one "confirmed". Places their scrape thinks unlikely are left out.
+ * - Places we already have from OpenStreetMap (same name, a few doors apart) are left out, so nothing shows twice.
+ * - Hours come as Google's weekday lines ("Monday: 10 AM–11 PM") and are turned into opening_hours; open now is
+ *   worked out at request time and hidden once the row's details are over {@link STALE_DAYS} days old.
+ */
+const REFRESH_MS = 15 * 60_000;
+const FULL_MS = 6 * 3_600_000;
+const STALE_DAYS = 7;
+/** A shared place this close to one of ours with the same name is the same place. */
+const SAME_PLACE_M = 80;
+/** New York City, roughly: the scrape has a few rows from elsewhere. */
+const NYC = { south: 40.49, north: 40.92, west: -74.27, east: -73.68 };
+const KEPT = new Set(["confirmed", "high", "likely"]);
+
+export function sharedConfig(env: Record<string, string | undefined> = process.env): OctoConfig | null {
+  const apiKey = env.OCTO_RESTROOMS_API_KEY;
+  const workspaceId = env.OCTO_RESTROOMS_WORKSPACE_ID;
+  return apiKey && workspaceId ? { apiKey, workspaceId, baseUrl: octoOrigin(env) } : null;
+}
+
+// ---- Google's weekday lines → opening_hours -----------------------------------------------------------------------
+
+const DAY: Record<string, string> = { monday: "Mo", tuesday: "Tu", wednesday: "We", thursday: "Th", friday: "Fr", saturday: "Sa", sunday: "Su" };
+const ORDER = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"];
+const TIME = /^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?$/i;
+
+function minutes(text: string, meridiem: string | undefined): number | null {
+  const m = TIME.exec(text.trim());
+  if (!m) return null;
+  let h = Number(m[1]);
+  const min = Number(m[2] ?? 0);
+  const mer = (m[3] ?? meridiem)?.toUpperCase();
+  if (!mer || h < 1 || h > 12 || min > 59) return null;
+  if (h === 12) h = 0;
+  if (mer === "PM") h += 12;
+  return h * 60 + min;
+}
+const hhmm = (mins: number) => `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`;
+
+/** "10 AM–11 PM" → "10:00-23:00"; "6–10 PM" takes the end's PM; ending at 12 AM is "24:00"; past midnight keeps its clock ("10:00-02:00"). */
+function rangeOf(text: string): string | null {
+  const parts = text.split(/[–-]/);
+  if (parts.length !== 2) return null;
+  const endMer = /(AM|PM)\s*$/i.exec(parts[1].trim())?.[1];
+  const start = minutes(parts[0], endMer);
+  const end = minutes(parts[1], undefined);
+  if (start === null || end === null) return null;
+  return `${hhmm(start)}-${end === 0 ? "24:00" : hhmm(end)}`;
+}
+
+/**
+ * Google's weekday lines as opening_hours ("Mo 10:00-23:00; Tu …; Su off"), or null when they say nothing usable.
+ * "—" is a closed day, unless every day is "—", which the scrape writes when Google showed no hours at all.
+ */
+export function weekdayLinesToOsm(lines: unknown): string | null {
+  if (!Array.isArray(lines) || !lines.length) return null;
+  const byDay = new Map<string, string>();
+  for (const raw of lines) {
+    if (typeof raw !== "string") return null;
+    const line = raw.replace(/[\u202f\u2009\u00a0]/g, " ");
+    const at = line.indexOf(":");
+    const day = DAY[line.slice(0, at).trim().toLowerCase()];
+    if (!day) return null;
+    const value = line.slice(at + 1).trim();
+    if (value === "—" || /^closed$/i.test(value)) byDay.set(day, "off");
+    else if (/^open 24 hours$/i.test(value)) byDay.set(day, "00:00-24:00");
+    else {
+      const ranges = value.split(/,\s*/).map(rangeOf);
+      if (ranges.some((r) => r === null)) return null;
+      byDay.set(day, ranges.join(","));
+    }
+  }
+  if (byDay.size !== 7 || [...byDay.values()].every((v) => v === "off")) return null;
+  return ORDER.map((d) => `${d} ${byDay.get(d)}`).join("; ");
+}
+
+// ---- Kind of place ------------------------------------------------------------------------------------------------
+
+/** Google's category as the kinds our icons know: cafe, fast_food, bar, restaurant or shop. */
+export function kindOf(category: string | null): string {
+  const c = (category ?? "").toLowerCase();
+  if (/coffee|caf[eé]|tea house|bakery|donut|dessert|ice cream|juice|bubble tea|patisserie/.test(c)) return "cafe";
+  if (/\bbar\b|pub|brewery|lounge|wine|cocktail|beer/.test(c)) return "bar";
+  if (/fast food|pizza|burger|sandwich|chicken|taco|bagel|deli|hot dog/.test(c)) return "fast_food";
+  if (/restaurant|diner|bistro|grill|steak|sushi|noodle|ramen|eatery|food court|buffet|brasserie/.test(c)) return "restaurant";
+  return "shop";
+}
+
+// ---- Same place as one of ours ------------------------------------------------------------------------------------
+
+const M_PER_DEG = 111_320;
+function metres(a: [number, number], b: [number, number]): number {
+  const cos = Math.cos((((a[1] + b[1]) / 2) * Math.PI) / 180);
+  return Math.hypot((b[0] - a[0]) * M_PER_DEG * cos, (b[1] - a[1]) * M_PER_DEG);
+}
+const norm = (s: string) =>
+  s
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .replace(/&/g, " and ")
+    .replace(/\b(the|nyc|new york|restaurant|cafe|bar)\b/g, " ")
+    .replace(/[^a-z0-9]+/g, "");
+
+export interface Known { name: string; lon: number; lat: number }
+
+/** True when one of ours with the same name (or one name inside the other) is within {@link SAME_PLACE_M}. */
+export function isKnown(p: { name: string; lon: number; lat: number }, known: Known[]): boolean {
+  const n = norm(p.name);
+  if (!n) return false;
+  return known.some((k) => {
+    if (Math.abs(k.lat - p.lat) > 0.001 || metres([k.lon, k.lat], [p.lon, p.lat]) > SAME_PLACE_M) return false;
+    const m = norm(k.name);
+    return !!m && (m === n || (m.length >= 4 && n.includes(m)) || (n.length >= 4 && m.includes(n)));
+  });
+}
+
+// ---- Reading their table ------------------------------------------------------------------------------------------
+
+interface Row {
+  natural_key: string;
+  name: string;
+  category: string | null;
+  address: string | null;
+  latitude: number | string;
+  longitude: number | string;
+  hours: unknown;
+  amenities: unknown;
+  restroom_confidence: string | null;
+  detailed_at: string | Date | null;
+  changed_at: string | Date;
+}
+
+export interface Stored {
+  id: string;
+  name: string;
+  kind: string;
+  category: string | null;
+  address: string | null;
+  lon: number;
+  lat: number;
+  restroom: "confirmed" | "likely";
+  openingHours: string | null;
+  detailedAt: string | null;
+}
+
+const iso = (v: string | Date | null): string | null => {
+  if (!v) return null;
+  const d = v instanceof Date ? v : new Date(String(v).replace(" ", "T").replace(/([+-]\d\d)$/, "$1:00"));
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+};
+const parsed = (v: unknown): unknown => {
+  if (typeof v !== "string") return v;
+  try {
+    return JSON.parse(v);
+  } catch {
+    return null;
+  }
+};
+
+/** One row as we keep it, or null when it is outside the city or their scrape thinks a restroom unlikely. */
+export function storedFrom(r: Row): Stored | null {
+  const lat = Number(r.latitude);
+  const lon = Number(r.longitude);
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < NYC.south || lat > NYC.north || lon < NYC.west || lon > NYC.east) return null;
+  if (!r.name || !KEPT.has(r.restroom_confidence ?? "")) return null;
+  const amenities = parsed(r.amenities);
+  const tagged = Array.isArray(amenities) && amenities.some((a) => typeof a === "string" && /restroom|toilet/i.test(a));
+  return {
+    id: `shared:${r.natural_key}`.slice(0, 160),
+    name: r.name,
+    kind: kindOf(r.category),
+    category: r.category,
+    address: r.address,
+    lon,
+    lat,
+    restroom: r.restroom_confidence === "confirmed" || tagged ? "confirmed" : "likely",
+    openingHours: weekdayLinesToOsm(parsed(r.hours)),
+    detailedAt: iso(r.detailed_at),
+  };
+}
+
+const COLUMNS = `natural_key, name, category, address, latitude, longitude, hours, amenities, restroom_confidence, detailed_at,
+  greatest(last_seen_at, coalesce(detailed_at, last_seen_at), coalesce(restroom_checked_at, last_seen_at)) AS changed_at`;
+
+interface Cache {
+  places: Map<string, Stored>;
+  since: string | null;
+  readAt: number;
+  fullAt: number;
+  /** When the last read was started, so a failing workspace is retried every {@link RETRY_MS}, not on every request. */
+  triedAt: number;
+  reading: Promise<void> | null;
+}
+const RETRY_MS = 60_000;
+const cache: Cache = { places: new Map(), since: null, readAt: 0, fullAt: 0, triedAt: 0, reading: null };
+
+/** Reads what changed (or everything, every {@link FULL_MS}) into the cache; a failure leaves the cache as it was. */
+async function read(config: OctoConfig, now: number): Promise<void> {
+  const full = !cache.since || now - cache.fullAt > FULL_MS;
+  const { rows } = await octoQuery<Row>(
+    full
+      ? `SELECT ${COLUMNS} FROM meta.business_current ORDER BY natural_key`
+      : `SELECT ${COLUMNS} FROM meta.business_current
+         WHERE greatest(last_seen_at, coalesce(detailed_at, last_seen_at), coalesce(restroom_checked_at, last_seen_at)) > $1::timestamptz`,
+    full ? [] : [cache.since],
+    { config, rowLimit: 60_000 },
+  );
+  const places = full ? new Map<string, Stored>() : new Map(cache.places);
+  let since = full ? null : cache.since;
+  for (const r of rows) {
+    const s = storedFrom(r);
+    const key = `shared:${r.natural_key}`.slice(0, 160);
+    if (s) places.set(key, s);
+    else places.delete(key);
+    const at = iso(r.changed_at);
+    if (at && (!since || at > since)) since = at;
+  }
+  cache.places = places;
+  cache.since = since;
+  cache.readAt = now;
+  if (full) cache.fullAt = now;
+}
+
+/** The shared places, read again when the copy is over {@link REFRESH_MS} old. The first read is waited for; later ones run behind the answer. */
+export async function sharedPlaces(config: OctoConfig, now = Date.now()): Promise<Stored[]> {
+  const due = cache.readAt ? now - cache.readAt > REFRESH_MS : true;
+  if (due && (!cache.triedAt || now - cache.triedAt >= RETRY_MS) && !cache.reading) {
+    cache.triedAt = now;
+    cache.reading = read(config, now)
+      .catch((err: unknown) => console.error(`place-toilets/shared: kept the last copy (${err instanceof Error ? err.message : String(err)})`))
+      .finally(() => {
+        cache.reading = null;
+      });
+  }
+  if (!cache.readAt && cache.reading) await cache.reading;
+  return [...cache.places.values()];
+}
+
+/** For tests. */
+export function resetSharedCache(): void {
+  Object.assign(cache, { places: new Map(), since: null, readAt: 0, fullAt: 0, triedAt: 0, reading: null });
+}
+
+// ---- Ours, to leave out -------------------------------------------------------------------------------------------
+
+let ours: { at: number; list: Known[] } | null = null;
+async function ourPlaces(now: number): Promise<Known[]> {
+  if (ours && now - ours.at < REFRESH_MS) return ours.list;
+  try {
+    const { rows } = await octoQuery<{ name: string; lon: number | string; lat: number | string }>("SELECT name, lon, lat FROM core.place_toilets", [], { rowLimit: 10_000 });
+    ours = { at: now, list: rows.map((r) => ({ name: String(r.name ?? ""), lon: Number(r.lon), lat: Number(r.lat) })) };
+  } catch (err) {
+    console.error(`place-toilets/shared: our places unavailable, nothing left out (${err instanceof Error ? err.message : String(err)})`);
+    if (!ours) return [];
+  }
+  return ours.list;
+}
+
+export function toFeature(s: Stored, now: Date): SharedPlacesResponse["features"][number] {
+  const open = s.openingHours ? openState(s.openingHours, { now, fetchedAt: s.detailedAt, staleDays: STALE_DAYS }) : null;
+  const properties: SharedPlace = {
+    id: s.id,
+    name: s.name,
+    kind: s.kind,
+    category: s.category,
+    access: "customers",
+    restroom: s.restroom,
+    source: "shared",
+    address: s.address,
+    openingHours: s.openingHours,
+    checkedAt: s.detailedAt,
+    ...(open ? { open } : {}),
+  };
+  return { type: "Feature", id: s.id, geometry: { type: "Point", coordinates: [s.lon, s.lat] }, properties };
+}
+
+/** GET /api/v1/place-toilets/shared: the shared places we do not already have, as GeoJSON, city-wide. */
+export async function GET(): Promise<Response> {
+  try {
+    const config = sharedConfig();
+    const now = new Date();
+    if (!config) return json({ type: "FeatureCollection", features: [] } satisfies SharedPlacesResponse, { maxAge: 300, browserMaxAge: 300 });
+    const [shared, known] = await Promise.all([sharedPlaces(config, now.getTime()), ourPlaces(now.getTime())]);
+    const body: SharedPlacesResponse = { type: "FeatureCollection", features: shared.filter((s) => !isKnown(s, known)).map((s) => toFeature(s, now)) };
+    return json(body, { maxAge: 600, browserMaxAge: 900 });
+  } catch (err) {
+    return fail(err);
+  }
+}
