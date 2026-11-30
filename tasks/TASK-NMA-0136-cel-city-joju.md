@@ -97,6 +97,29 @@ Blocked/uncertain:
 Next:
 - Merge; after deploy, walk to a restroom on a phone and reopen the app ten minutes later
 
+### 2026-11-30 10:07:30 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["work completed"],"decisions":["no new decisions"],"evidence":["no external evidence recorded"],"next_action":"Move cel planning into a worker to remove the stutter, then strengthen outlines and fix the Joju framing","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T10:07:30Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"a4819c91b4d42bb0862ba3ded4030aeb1eef7d97dcc1c5850bcea86b70e6748a","request_id":"2e1eedbe3f98440e831120d740bcf94e","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- work completed
+
+Evidence:
+- no external evidence recorded
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Move cel planning into a worker to remove the stutter, then strengthen outlines and fix the Joju framing
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.

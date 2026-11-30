@@ -40,8 +40,8 @@ export const FLAGS = {
   signs: { tier: "basic", default: true, label: "Street signs", owner: "@Pukujan", expires: "2027-04-30" },
   streetLevel: { tier: "basic", default: true, label: "Street level", owner: "@Pukujan", expires: "2027-04-30" },
   city3d: { tier: "basic", default: true, label: "Textured 3D city", owner: "@Pukujan", expires: "2027-04-30" },
-  // The cel-shaded cartoon city (#341): the block around Joju in Elmhurst first, for the owner to judge.
-  celCity: { tier: "basic", default: false, label: "Cartoon city at street level around Joju, Broadway in Elmhurst (prototype)", owner: "@Pukujan", expires: "2027-03-31" },
+  // The cel-shaded cartoon city (#341): the block around Joju in Elmhurst, on for everyone since the owner said ship it (2026-11-30).
+  celCity: { tier: "basic", default: true, label: "Cartoon city at street level around Joju, Broadway in Elmhurst", owner: "@Pukujan", expires: "2027-03-31" },
   detailedCity: { tier: "advanced", default: false, label: "Detailed 3D city above street level (textured buildings, skyline, landmark models)", owner: "@Pukujan", expires: "2027-04-30" },
   noise: { tier: "advanced", default: true, label: "Noise layer", owner: "@Pukujan", expires: "2027-04-30" },
   blockDensity: { tier: "basic", default: true, label: "Shade blocks per hectare", owner: "@Pukujan", expires: "2027-04-30" },
