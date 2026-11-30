@@ -335,6 +335,7 @@ export function MapView({
   const parksPlaces = useQuickLayer("parksPlaces");
   const citibike = useQuickLayer("citibike");
   const storefrontsFlag = useFlag("storefronts");
+  const celCityOn = useFlag("celCity");
   usePanelChip(schoolsOn ? { id: "schools", label: "Schools", active: schoolIcons, onToggle: toggleSchools } : null);
   const restroomsMod = useRef<typeof import("@/lib/map/restrooms") | null>(null);
   /** So leaving walk mode can restore the overhead camera exactly once. */
@@ -1113,6 +1114,12 @@ export function MapView({
         if (storefrontsOn && !map.getLayer(signs.STOREFRONT_LAYER)) map.addLayer(signs.createStorefrontLayer());
         // Quick Layers > Businesses off takes the sign bands away.
         if (!storefrontsOn && map.getLayer(signs.STOREFRONT_LAYER)) map.removeLayer(signs.STOREFRONT_LAYER);
+        // The cartoon city around the pilot block (#341), its own chunk; drawn just above the basemap's streets.
+        if (celCityOn) {
+          const cel = await import("@/lib/map/three/celCity");
+          if (cancelled) return;
+          if (!map.getLayer(cel.CEL_LAYER)) map.addLayer(cel.createCelCityLayer(), cel.celBeforeId(map));
+        } else if (map.getLayer("city3d-cel")) map.removeLayer("city3d-cel");
         // Basemap buildings only step aside where textured tiles exist.
         let covered: boolean | null = null;
         const sync = () => {
@@ -1131,7 +1138,7 @@ export function MapView({
       cancelled = true;
       cleanup?.();
     };
-  }, [ready, styleEpoch, skylineOn, texturedOn, schoolIcons, storefrontsOn]);
+  }, [ready, styleEpoch, skylineOn, texturedOn, schoolIcons, storefrontsOn, celCityOn]);
 
   useEffect(() => {
     if (!ready) return;

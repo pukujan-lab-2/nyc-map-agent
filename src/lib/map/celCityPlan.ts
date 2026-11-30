@@ -1,0 +1,692 @@
+/**
+ * The cel-shaded city's plan (#341): from the city tiles' footprints, the basemap's road lines and the
+ * placed shop signs, where every wall, roof, kit piece, street surface, crosswalk, kerb and ink line
+ * goes. Pure (no three.js), in local metres around an origin: x east, y north, z up.
+ * `three/celCity.ts` turns the plan into meshes.
+ */
+import { streetWidth } from "./basemap";
+import { WALLS, roofOf } from "./celPalette";
+
+export type Pt = [number, number];
+export type P3 = [number, number, number];
+
+/** The pilot block: Broadway at Dongan Avenue, Elmhurst, around Joju (83-25 Broadway). */
+export const CEL_PILOT = { lng: -73.879222, lat: 40.7407803, name: "Joju, Broadway at Dongan Av" } as const;
+/** The cartoon city replaces today's look while the camera is this close to the pilot block. */
+export const CEL_ZONE_M = 350;
+/** Buildings are drawn this far from the camera; windows, shops and props only within `CEL_NEAR_M`. */
+const CEL_FAR_M = 600;
+const CEL_NEAR_M = 160;
+/** Storey height used to count floors from a roof height. */
+const FLOOR_H = 3.2;
+/** Ground floor of a shop building: the kit's shop front is 3.75 m tall. */
+const SHOP_H = 3.75;
+const KERB_H = 0.15;
+
+const M_PER_DEG_LAT = 111_320;
+function kxAt(lat: number): number {
+  return M_PER_DEG_LAT * Math.cos((lat * Math.PI) / 180);
+}
+function toLocal(lng: number, lat: number, o: { lng: number; lat: number }): Pt {
+  return [(lng - o.lng) * kxAt(o.lat), (lat - o.lat) * M_PER_DEG_LAT];
+}
+export function inCelZone(lng: number, lat: number): boolean {
+  const [x, y] = toLocal(lng, lat, CEL_PILOT);
+  return Math.hypot(x, y) < CEL_ZONE_M;
+}
+
+// ---- Inputs ----
+
+export interface CelBuildingIn { ring: Pt[]; h: number; base?: number; facade?: string; store?: number }
+export interface CelRoadIn { line: Pt[]; cls: string; oneway?: number; ramp?: number; brunnel?: string }
+export interface CelTreeIn { lng: number; lat: number; top?: number }
+interface CelShopIn { name: string; lng: number; lat: number; brg: number; fw?: number; w?: number; sw: number; cat: string; kind?: string; fl: number; main?: number }
+
+// ---- Outputs ----
+
+export type Piece =
+  | "window" | "window_wide" | "door" | "stoop" | "fire_escape" | "water_tower" | "shop_frame" | "shop_glass" | "shop_pier"
+  | "shop_door" | "awning" | "gate_box" | "cross" | "produce" | "cafe_table" | "cornice" | "tree" | "lamp";
+/** Pieces the weakest tier leaves out. */
+export const PROP_PIECES: ReadonlySet<Piece> = new Set(["stoop", "fire_escape", "water_tower", "produce", "cafe_table", "tree", "lamp"]);
+
+/** One kit piece: at `p`, its +X along `t`, +Z out along `n` (both unit, horizontal), scaled by `s`. */
+export interface Placement { piece: Piece; p: P3; t: Pt; n: Pt; s: P3; tint?: number }
+interface CelBuilding { ring: Pt[]; h: number; base: number; wall: number; roof: number; style: CelStyle }
+interface CelSign { name: string; cat: string; p: P3; t: Pt; n: Pt; w: number; h: number }
+
+// ---- Buildings ----
+
+type CelStyle = "brownstone" | "rowhouse" | "walkup" | "modern" | "tower";
+
+const floorsOf = (h: number) => Math.max(1, Math.round(h / FLOOR_H));
+
+/** A building's look from the tiles' facade class (PLUTO class, floors and year) and its height. */
+export function celStyle(facade: string | undefined, h: number): CelStyle {
+  const floors = floorsOf(h);
+  if (facade === "glass" || facade === "tower" || h > 40) return "tower";
+  if (facade === "brownstone") return "brownstone";
+  if (facade === "rowhouse" && floors <= 4) return "rowhouse";
+  if (facade === "modern" || facade === "school" || facade === "rowhouse") return floors > 8 ? "tower" : "modern";
+  return floors > 9 ? "tower" : "walkup";
+}
+
+/** A stable small number from a footprint, so colours and choices never change between rebuilds. */
+function hashRing(ring: readonly Pt[]): number {
+  let h = 2166136261;
+  for (const [x, y] of ring.slice(0, 4)) {
+    for (const v of [Math.round(x * 1e6), Math.round(y * 1e6)]) h = Math.imul(h ^ v, 16777619) >>> 0;
+  }
+  return h;
+}
+
+function ringArea(r: readonly Pt[]): number {
+  let a = 0;
+  for (let i = 0; i < r.length; i++) {
+    const [x1, y1] = r[i], [x2, y2] = r[(i + 1) % r.length];
+    a += x1 * y2 - x2 * y1;
+  }
+  return a / 2;
+}
+
+function pointInRing([x, y]: Pt, r: readonly Pt[]): boolean {
+  let inside = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [xi, yi] = r[i], [xj, yj] = r[j];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** Whether an edge lies on a z16 tile's border, where the tiles cut a footprint in two: not a wall. */
+export function onTileBorder(a: Pt, b: Pt): boolean {
+  const n = 2 ** 16;
+  const tx = (lng: number) => ((lng + 180) / 360) * n;
+  const ty = (lat: number) => ((1 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / Math.PI) / 2) * n;
+  const near = (v: number) => Math.abs(v - Math.round(v)) < 0.003; // about 1.4 m at z16
+  if (Math.abs(a[0] - b[0]) < 1e-9) return near(tx(a[0]));
+  if (Math.abs(a[1] - b[1]) < 1e-9) return near(ty(a[1]));
+  return false;
+}
+
+/** Distance from p to segment ab, and how far along it (0..1) the nearest point is. */
+function segDist(p: Pt, a: Pt, b: Pt): number {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const l2 = dx * dx + dy * dy;
+  const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
+  return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+}
+
+/** A uniform grid over segments or boxes, so "what is near here" never scans the whole city. */
+class Grid<T> {
+  private cells = new Map<string, T[]>();
+  constructor(private size: number) {}
+  private key(i: number, j: number) {
+    return `${i},${j}`;
+  }
+  add(item: T, minX: number, minY: number, maxX: number, maxY: number) {
+    for (let i = Math.floor(minX / this.size); i <= Math.floor(maxX / this.size); i++) {
+      for (let j = Math.floor(minY / this.size); j <= Math.floor(maxY / this.size); j++) {
+        const k = this.key(i, j);
+        const list = this.cells.get(k);
+        if (list) list.push(item);
+        else this.cells.set(k, [item]);
+      }
+    }
+  }
+  /** Calls `f` for each item in the cells within `r` of (x, y), possibly more than once; stops when `f` returns true. */
+  some(x: number, y: number, r: number, f: (item: T) => boolean): boolean {
+    for (let i = Math.floor((x - r) / this.size); i <= Math.floor((x + r) / this.size); i++) {
+      for (let j = Math.floor((y - r) / this.size); j <= Math.floor((y + r) / this.size); j++) {
+        const list = this.cells.get(this.key(i, j));
+        if (list) for (const it of list) if (f(it)) return true;
+      }
+    }
+    return false;
+  }
+}
+
+// ---- Streets ----
+
+/** Roads drawn as street: no footways (OSM maps sidewalks again down their middle), rail, tunnels or raised decks. */
+const DRIVEN = new Set(["motorway", "trunk", "primary", "secondary", "tertiary", "minor", "service"]);
+const CROSSWALK = new Set(["primary", "secondary", "tertiary", "minor"]);
+const CENTRE_LINE = new Set(["primary", "secondary", "tertiary"]);
+
+interface Seg { a: Pt; b: Pt; hw: number; sw: number; cls: string; road: number; two: boolean }
+
+function keepRoad(r: CelRoadIn): boolean {
+  return DRIVEN.has(r.cls) && r.brunnel !== "tunnel" && !(r.brunnel === "bridge" && (r.cls === "motorway" || r.cls === "trunk"));
+}
+
+/** Cuts a polyline to the part inside a circle of radius `rad` around the origin. */
+export function clipToCircle(line: readonly Pt[], rad: number): Pt[][] {
+  const out: Pt[][] = [];
+  let cur: Pt[] = [];
+  const inside = (p: Pt) => Math.hypot(p[0], p[1]) <= rad;
+  const cross = (a: Pt, b: Pt): Pt => {
+    // Solve |a + t(b - a)| = rad for the t in [0, 1] where the segment leaves or enters.
+    const dx = b[0] - a[0], dy = b[1] - a[1];
+    const A = dx * dx + dy * dy, B = 2 * (a[0] * dx + a[1] * dy), C = a[0] ** 2 + a[1] ** 2 - rad * rad;
+    const disc = Math.sqrt(Math.max(0, B * B - 4 * A * C));
+    const ts = [(-B - disc) / (2 * A), (-B + disc) / (2 * A)].filter((t) => t >= 0 && t <= 1);
+    const t = inside(a) ? Math.max(...ts) : Math.min(...ts);
+    return [a[0] + t * dx, a[1] + t * dy];
+  };
+  for (let i = 0; i < line.length; i++) {
+    const p = line[i];
+    if (i === 0) {
+      if (inside(p)) cur.push(p);
+      continue;
+    }
+    const q = line[i - 1];
+    if (inside(q) && inside(p)) cur.push(p);
+    else if (inside(q) && !inside(p)) {
+      cur.push(cross(q, p));
+      out.push(cur);
+      cur = [];
+    } else if (!inside(q) && inside(p)) cur = [cross(q, p), p];
+    else if (segDist([0, 0], q, p) < rad) {
+      out.push([cross(q, p), cross(p, q)]);
+    }
+  }
+  if (cur.length > 1) out.push(cur);
+  return out.filter((l) => l.length > 1);
+}
+
+function circle(c: Pt, r: number, n: number): Pt[] {
+  return Array.from({ length: n }, (_, i) => [c[0] + r * Math.cos((i / n) * Math.PI * 2), c[1] + r * Math.sin((i / n) * Math.PI * 2)] as Pt);
+}
+
+const sub = (a: Pt, b: Pt): Pt => [a[0] - b[0], a[1] - b[1]];
+const add = (a: Pt, b: Pt, k = 1): Pt => [a[0] + b[0] * k, a[1] + b[1] * k];
+const len = (a: Pt) => Math.hypot(a[0], a[1]);
+const unit = (a: Pt): Pt => {
+  const l = len(a) || 1;
+  return [a[0] / l, a[1] / l];
+};
+const left = (a: Pt): Pt => [-a[1], a[0]];
+
+interface Leg { dir: Pt; hw: number; cls: string; room: number }
+
+/** Lines meet at a shared vertex; three or more distinct directions make an intersection. */
+function intersections(segs: Seg[]): Array<{ at: Pt; legs: Leg[] }> {
+  const nodes = new Map<string, { at: Pt; legs: Leg[] }>();
+  const key = (p: Pt) => `${Math.round(p[0] * 4)},${Math.round(p[1] * 4)}`;
+  const push = (p: Pt, q: Pt, s: Seg) => {
+    const k = key(p);
+    const n = nodes.get(k) ?? { at: p, legs: [] };
+    const dir = unit(sub(q, p));
+    // The same road seen twice (tile buffers) or a straight line through: one leg per direction.
+    if (!n.legs.some((l) => l.dir[0] * dir[0] + l.dir[1] * dir[1] > 0.97)) n.legs.push({ dir, hw: s.hw, cls: s.cls, room: len(sub(q, p)) });
+    nodes.set(k, n);
+  };
+  for (const s of segs) {
+    push(s.a, s.b, s);
+    push(s.b, s.a, s);
+  }
+  return [...nodes.values()].filter((n) => n.legs.length >= 3);
+}
+
+/**
+ * The rounded kerb corner between two neighbouring legs: the patch of road between the two kerb lines
+ * and an arc of radius `r` tangent to both, as a polygon, plus the arc itself.
+ */
+export function fillet(at: Pt, l1: Leg, l2: Leg, r: number): { patch: Pt[]; arc: Pt[]; centre: Pt } | null {
+  // l2 is counter-clockwise of l1. The kerb lines facing each other: l1's left edge, l2's right edge.
+  const e1 = add(at, left(l1.dir), l1.hw), e2 = add(at, left(l2.dir), -l2.hw);
+  const cross = l1.dir[0] * l2.dir[1] - l1.dir[1] * l2.dir[0];
+  if (cross < 0.2) return null; // nearly straight or reflex: no corner to round
+  // Corner P = e1 + u l1.dir = e2 + v l2.dir.
+  const d = sub(e2, e1);
+  const u = (d[0] * l2.dir[1] - d[1] * l2.dir[0]) / cross;
+  const P = add(e1, l1.dir, u);
+  const half = Math.acos(Math.max(-1, Math.min(1, l1.dir[0] * l2.dir[0] + l1.dir[1] * l2.dir[1]))) / 2;
+  const centre = add(P, unit(add(l1.dir, l2.dir)), r / Math.sin(half));
+  const along = r / Math.tan(half);
+  if (along + Math.max(0, u) > Math.min(l1.room, l2.room) * 0.8) return null;
+  const T1 = add(P, l1.dir, along), T2 = add(P, l2.dir, along);
+  const a1 = Math.atan2(T1[1] - centre[1], T1[0] - centre[0]);
+  let da = Math.atan2(T2[1] - centre[1], T2[0] - centre[0]) - a1;
+  // The short way round is the side facing the corner P.
+  while (da > Math.PI) da -= Math.PI * 2;
+  while (da < -Math.PI) da += Math.PI * 2;
+  const steps = 8;
+  const arc: Pt[] = [];
+  for (let i = 0; i <= steps; i++) arc.push([centre[0] + r * Math.cos(a1 + (da * i) / steps), centre[1] + r * Math.sin(a1 + (da * i) / steps)]);
+  return { patch: [P, ...arc], arc, centre };
+}
+
+interface StreetPlan { roads: Pt[][]; markings: Array<{ pts: Pt[]; yellow: boolean }>; kerbs: Array<[Pt, Pt, Pt]>; kerbInk: Array<[Pt, Pt]>; lamps: Array<{ p: Pt; n: Pt }>; segs: Seg[]; paved: (p: Pt, pad?: number) => boolean }
+
+/** Streets within `rad` of the origin as one surface: roads, rounded corners, crosswalks, centre lines and kerbs. */
+export function planStreets(roads: Array<CelRoadIn & { local: Pt[] }>, rad: number): StreetPlan {
+  const segs: Seg[] = [];
+  roads.forEach((r, road) => {
+    if (!keepRoad(r)) return;
+    const w = streetWidth(r.cls, r.oneway ?? 0, r.ramp ?? 0);
+    for (const part of clipToCircle(r.local, rad)) {
+      for (let i = 1; i < part.length; i++) {
+        if (len(sub(part[i], part[i - 1])) < 0.05) continue;
+        segs.push({ a: part[i - 1], b: part[i], hw: w.road / 2, sw: w.sidewalk, cls: r.cls, road, two: Math.abs(r.oneway ?? 0) !== 1 });
+      }
+    }
+  });
+  const grid = new Grid<Seg>(20);
+  for (const s of segs) grid.add(s, Math.min(s.a[0], s.b[0]) - s.hw, Math.min(s.a[1], s.b[1]) - s.hw, Math.max(s.a[0], s.b[0]) + s.hw, Math.max(s.a[1], s.b[1]) + s.hw);
+
+  const out: StreetPlan = { roads: [], markings: [], kerbs: [], kerbInk: [], lamps: [], segs, paved: () => false };
+  for (const s of segs) {
+    const u = unit(sub(s.b, s.a)), nn = left(u);
+    out.roads.push([add(s.a, nn, s.hw), add(s.a, nn, -s.hw), add(s.b, nn, -s.hw), add(s.b, nn, s.hw)]);
+    out.roads.push(circle(s.b, s.hw, 16), circle(s.a, s.hw, 16));
+  }
+
+  // Rounded corners at each intersection, between each pair of neighbouring legs.
+  const nodes = intersections(segs);
+  const patches: Pt[][] = [];
+  const arcs: Array<{ arc: Pt[]; centre: Pt }> = [];
+  for (const n of nodes) {
+    const legs = [...n.legs].sort((p, q) => Math.atan2(p.dir[1], p.dir[0]) - Math.atan2(q.dir[1], q.dir[0]));
+    legs.forEach((l, i) => {
+      const f = fillet(n.at, l, legs[(i + 1) % legs.length], 4);
+      if (!f) return;
+      patches.push(f.patch);
+      arcs.push(f);
+      out.roads.push(f.patch);
+    });
+  }
+  const patchGrid = new Grid<Pt[]>(20);
+  for (const poly of patches) {
+    const xs = poly.map((q) => q[0]), ys = poly.map((q) => q[1]);
+    patchGrid.add(poly, Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys));
+  }
+  const inPatch = (p: Pt) => patchGrid.some(p[0], p[1], 0, (poly) => pointInRing(p, poly));
+  const paved = (p: Pt, pad = 0) => grid.some(p[0], p[1], 1, (s) => segDist(p, s.a, s.b) < s.hw + pad) || inPatch(p);
+  out.paved = paved;
+
+  // Crosswalks: zebra bars along each leg, just outside the crossing road's kerb line.
+  const crossAt: Array<{ c: Pt; r: number }> = [];
+  for (const n of nodes) {
+    for (const l of n.legs) {
+      if (!CROSSWALK.has(l.cls) || l.hw < 3) continue;
+      let clear = 0;
+      for (const o of n.legs) {
+        if (o === l) continue;
+        const sin = Math.abs(l.dir[0] * o.dir[1] - l.dir[1] * o.dir[0]);
+        if (sin < 0.3) continue; // the same street carrying on
+        clear = Math.max(clear, o.hw / Math.max(sin, 0.5));
+      }
+      const d = clear + 4 + 1.6;
+      if (d + 1.6 > l.room) continue;
+      const c = add(n.at, l.dir, d), across = left(l.dir);
+      crossAt.push({ c, r: Math.max(l.hw, 3) + 1 });
+      for (let k = -l.hw + 0.5; k <= l.hw - 0.5; k += 1.2) {
+        const m = add(c, across, k);
+        const p0 = add(add(m, l.dir, -1.5), across, -0.3), p1 = add(add(m, l.dir, -1.5), across, 0.3);
+        const p2 = add(add(m, l.dir, 1.5), across, 0.3), p3 = add(add(m, l.dir, 1.5), across, -0.3);
+        out.markings.push({ pts: [p0, p1, p2, p3], yellow: false });
+      }
+    }
+  }
+  const nearCrossing = (p: Pt) => crossAt.some((x) => len(sub(p, x.c)) < x.r + 1.5);
+
+  // Double yellow centre lines on two-way main streets, stopped short of crossings and other roads.
+  for (const s of segs) {
+    if (!s.two || !CENTRE_LINE.has(s.cls)) continue;
+    const u = unit(sub(s.b, s.a)), nn = left(u), L = len(sub(s.b, s.a));
+    for (let k = 0; k < L; k += 1) {
+      const m0 = add(s.a, u, k), m1 = add(s.a, u, Math.min(L, k + 1));
+      const mid = add(m0, u, 0.5);
+      if (nearCrossing(mid) || grid.some(mid[0], mid[1], 1, (o) => o.road !== s.road && segDist(mid, o.a, o.b) < o.hw + 1)) continue;
+      for (const off of [-0.18, 0.18]) {
+        const q0 = add(m0, nn, off - 0.06), q1 = add(m0, nn, off + 0.06), q2 = add(m1, nn, off + 0.06), q3 = add(m1, nn, off - 0.06);
+        out.markings.push({ pts: [q0, q1, q2, q3], yellow: true });
+      }
+    }
+  }
+
+  // Kerbs: every 0.5 m along each road edge and corner arc; a sample counts when the ground just
+  // outside it is not road. Runs of counted samples become kerb stones with an ink line on top.
+  // A straight edge becomes one stone per unbroken run; a curve one per sample step.
+  const kerbRun = (pts: Pt[], outward: (i: number) => Pt, straight: boolean) => {
+    let start: { p: Pt; n: Pt } | null = null, prev: Pt | null = null;
+    const flush = () => {
+      if (start && prev && prev !== start.p) {
+        out.kerbs.push([start.p, prev, start.n]);
+        out.kerbInk.push([start.p, prev]);
+      }
+    };
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i], n = outward(i);
+      const ok = !paved(add(p, n, 0.12)) && len(p) < rad - 1;
+      if (!ok) {
+        flush();
+        start = prev = null;
+        continue;
+      }
+      if (!start) start = { p, n };
+      else if (!straight) {
+        out.kerbs.push([prev!, p, n]);
+        out.kerbInk.push([prev!, p]);
+        start = { p, n };
+      }
+      prev = p;
+    }
+    if (straight) flush();
+  };
+  for (const s of segs) {
+    const u = unit(sub(s.b, s.a)), nn = left(u), L = len(sub(s.b, s.a));
+    for (const side of [1, -1]) {
+      const pts: Pt[] = [];
+      for (let k = 0; k <= L; k += 0.5) pts.push(add(add(s.a, u, k), nn, side * s.hw));
+      pts.push(add(s.b, nn, side * s.hw));
+      kerbRun(pts, () => [nn[0] * side, nn[1] * side], true);
+    }
+    // Bends: the round joint's rim, where it is not covered by the road either side.
+    const rim = circle(s.b, s.hw, 32);
+    rim.push(rim[0]);
+    kerbRun(rim, (i) => unit(sub(rim[i], s.b)), false);
+  }
+  // Corners: the kerb follows the arc, and the sidewalk lies toward the arc's centre.
+  for (const { arc, centre } of arcs) kerbRun(arc, (i) => unit(sub(centre, arc[i])), false);
+
+  // Street lights every 32 m along both sides of streets with a real sidewalk, facing the road.
+  for (const s of segs) {
+    if (s.sw < 2 || s.cls === "service") continue;
+    const u = unit(sub(s.b, s.a)), nn = left(u), L = len(sub(s.b, s.a));
+    for (const side of [1, -1]) {
+      for (let k = 10; k < L - 6; k += 32) {
+        const p = add(add(s.a, u, k), nn, side * (s.hw + 0.7));
+        if (paved(p, 0.5) || nearCrossing(p) || len(p) > rad - 2) continue;
+        out.lamps.push({ p, n: [-nn[0] * side, -nn[1] * side] });
+      }
+    }
+  }
+  return out;
+}
+
+// ---- The whole plan: a base built once per visit, and the detail around the walker ----
+
+/** Which of a footprint's edges are walls you can see, and which one faces the street. */
+interface Edge { a: Pt; b: Pt; t: Pt; n: Pt; len: number; party: boolean; cut: boolean; street: number }
+interface Foot { b: CelBuildingIn; ring: Pt[]; edges: Edge[]; centre: Pt; style: CelStyle; hash: number; area: number }
+
+/** Everything that does not depend on where the walker stands, in metres around the pilot block. */
+export interface CelBase {
+  buildings: CelBuilding[];
+  foot: Foot[];
+  /** Ground, drawn in this order with no depth writes: the sidewalk plate, roads, then markings. */
+  plate: Pt[];
+  roads: Pt[][];
+  markings: Array<{ pts: Pt[]; yellow: boolean }>;
+  /** Kerb stones: from the road edge outward, KERB_H tall. */
+  kerbs: Array<[Pt, Pt, Pt]>;
+  /** Lamps and trees. */
+  pieces: Placement[];
+  ink: Array<[P3, P3]>;
+}
+interface CelDetail { pieces: Placement[]; signs: CelSign[]; ink: Array<[P3, P3]> }
+
+/** The frame every plan is drawn in: metres east and north of the pilot block. */
+export const celLocal = (lng: number, lat: number): Pt => toLocal(lng, lat, CEL_PILOT);
+
+export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]; trees: CelTreeIn[] }): CelBase {
+  const kx = kxAt(CEL_PILOT.lat);
+  const loc = (p: Pt): Pt => [(p[0] - CEL_PILOT.lng) * kx, (p[1] - CEL_PILOT.lat) * M_PER_DEG_LAT];
+
+  // Streets first: building fronts are the walls that face them.
+  const st = planStreets(input.roads.map((r) => ({ ...r, local: r.line.map(loc) })), CEL_ZONE_M);
+  const segGrid = new Grid<Seg>(25);
+  for (const s of st.segs) segGrid.add(s, Math.min(s.a[0], s.b[0]), Math.min(s.a[1], s.b[1]), Math.max(s.a[0], s.b[0]), Math.max(s.a[1], s.b[1]));
+  const streetness = (p: Pt) => {
+    let best = Infinity;
+    segGrid.some(p[0], p[1], 30, (s) => {
+      best = Math.min(best, segDist(p, s.a, s.b) - s.hw - s.sw);
+      return false;
+    });
+    return best;
+  };
+  const base: CelBase = {
+    buildings: [], foot: [], pieces: [],
+    plate: circle([0, 0], CEL_ZONE_M, 96),
+    roads: st.roads,
+    markings: st.markings,
+    kerbs: st.kerbs,
+    ink: st.kerbInk.map(([a, b]) => [[...a, KERB_H + 0.01], [...b, KERB_H + 0.01]]),
+  };
+  for (const l of st.lamps) base.pieces.push({ piece: "lamp", p: [...l.p, KERB_H], t: left(l.n), n: l.n, s: [1, 1, 1] });
+
+  // Footprints: deduplicated (tiles repeat them), counter-clockwise, in local metres.
+  const reach = CEL_ZONE_M + CEL_FAR_M / 2;
+  const seen = new Set<string>();
+  const raws: Array<{ b: CelBuildingIn; ring: Pt[]; raw: Pt[]; box: [number, number, number, number] }> = [];
+  for (const b of input.buildings) {
+    let raw = b.ring;
+    if (raw.length > 1 && raw[0][0] === raw[raw.length - 1][0] && raw[0][1] === raw[raw.length - 1][1]) raw = raw.slice(0, -1);
+    if (raw.length < 3 || !(b.h > 2)) continue;
+    // Most of the loaded tiles lie far down the view: drop those before any real work.
+    const p0 = loc(raw[0]);
+    if (Math.abs(p0[0]) > reach + 50 || Math.abs(p0[1]) > reach + 50) continue;
+    const key = `${raw.length}|${raw.slice(0, 3).map(([x, y]) => `${x.toFixed(7)},${y.toFixed(7)}`).join(";")}|${b.h}|${b.base ?? 0}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    let ring = raw.map(loc);
+    if (ringArea(ring) < 0) {
+      ring = ring.reverse();
+      raw = [...raw].reverse();
+    }
+    if (len(ring[0]) > reach || ringArea(ring) < 4) continue;
+    const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]);
+    raws.push({ b, ring, raw, box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] });
+  }
+  const fgrid = new Grid<number>(25);
+  raws.forEach((f, i) => fgrid.add(i, ...f.box));
+  const insideOther = (p: Pt, self: number) => fgrid.some(p[0], p[1], 0, (j) => j !== self && pointInRing(p, raws[j].ring));
+
+  raws.forEach((f, i) => {
+    const b = f.b;
+    const bottom = b.base ?? 0;
+    const style = celStyle(b.facade, b.h);
+    const hash = hashRing(f.raw);
+    const pal = WALLS[style];
+    const wall = pal[hash % pal.length];
+    base.buildings.push({ ring: f.ring, h: b.h, base: bottom, wall, roof: roofOf(wall), style });
+    const edges: Edge[] = f.ring.map((a, k) => {
+      const bb = f.ring[(k + 1) % f.ring.length];
+      const d = sub(bb, a), L = len(d), t = unit(d), n: Pt = [t[1], -t[0]];
+      const mid = add(a, d, 0.5);
+      const cut = onTileBorder(f.raw[k], f.raw[(k + 1) % f.raw.length]);
+      const party = !cut && insideOther(add(mid, n, 0.7), i);
+      return { a, b: bb, t, n, len: L, party, cut, street: party || cut ? Infinity : streetness(add(mid, n, 4)) };
+    });
+    // Ink: the roof line, the corners that turn, and the foot of each outside wall; never along a tile cut.
+    // Past the block only the roof line, or the far streets turn into a tangle of lines.
+    const inside = len(f.ring[0]) < CEL_ZONE_M;
+    edges.forEach((e, k) => {
+      if (e.cut) return;
+      base.ink.push([[...e.a, b.h], [...e.b, b.h]]);
+      if (!inside) return;
+      const prev = edges[(k + edges.length - 1) % edges.length];
+      const turn = Math.abs(prev.t[0] * e.t[1] - prev.t[1] * e.t[0]);
+      if (turn > 0.35 && !(prev.party && e.party) && !prev.cut) base.ink.push([[...e.a, bottom || KERB_H], [...e.a, b.h]]);
+      if (!e.party && !bottom) base.ink.push([[...e.a, KERB_H + 0.01], [...e.b, KERB_H + 0.01]]);
+    });
+    const centre = f.ring.reduce((s, p) => add(s, p, 1 / f.ring.length), [0, 0] as Pt);
+    base.foot.push({ b, ring: f.ring, edges, centre, style, hash, area: ringArea(f.ring) });
+  });
+
+  // Street trees from the tree census, standing on the sidewalk.
+  const treeSeen: Pt[] = [];
+  for (const tr of input.trees) {
+    const p = loc([tr.lng, tr.lat]);
+    if (len(p) > CEL_ZONE_M - 2) continue;
+    if (treeSeen.some((q) => len(sub(p, q)) < 1.5)) continue;
+    treeSeen.push(p);
+    const k = Math.max(0.7, Math.min(1.7, (tr.top ?? 7) / 6.5));
+    base.pieces.push({ piece: "tree", p: [...p, KERB_H], t: [1, 0], n: [0, -1], s: [k, k, k] });
+  }
+  return base;
+}
+
+/** Windows, doors, stoops, fire escapes, tanks, cornices, shop fronts and signs for the buildings near `eye`. */
+export function planDetail(base: CelBase, shops: CelShopIn[], eye: Pt, near = CEL_NEAR_M): CelDetail {
+  const plan: CelDetail = { pieces: [], signs: [], ink: [] };
+  // Shops on walls: their fronts, awnings and signs. Generic fronts fill the rest of a shop building's front.
+  const shopSpans: Array<{ c: Pt; half: number }> = [];
+  const ground: Array<{ s: CelShopIn; c: Pt; t: Pt; n: Pt; fw: number }> = [];
+  for (const s of shops) {
+    if (s.main) continue;
+    const [x, y] = celLocal(s.lng, s.lat);
+    if (len(sub([x, y], eye)) > near || len([x, y]) > CEL_ZONE_M) continue;
+    const b = (s.brg * Math.PI) / 180;
+    const n: Pt = [Math.sin(b), Math.cos(b)], t: Pt = [-Math.cos(b), Math.sin(b)];
+    // A front as wide as the storefront layer's placement found, else the shop's sign plus a margin.
+    const fw = Math.max(2.4, Math.min(s.fw ?? Math.min(Math.max(s.sw + 1.2, 2.4), s.w ?? 8, 8), 12));
+    if (s.fl) {
+      plan.signs.push({ name: s.name, cat: s.cat, p: [x + n[0] * 0.08, y + n[1] * 0.08, FLOOR_H * s.fl + 2.2], t, n, w: Math.min(fw - 0.4, 6), h: 0.7 });
+      continue;
+    }
+    ground.push({ s, c: [x, y], t, n, fw });
+  }
+  for (const g of splitFronts(ground)) {
+    shopSpans.push({ c: g.c, half: g.fw / 2 });
+    shopFront(plan, g.c, g.t, g.n, g.fw, g.s.kind, g.s.cat, g.s.name);
+  }
+
+  for (const f of base.foot) {
+    const b = f.b;
+    if (len(sub(f.centre, eye)) > near || b.h < 3) continue;
+    const bottom = b.base ?? 0;
+    const style = f.style;
+    const floors = floorsOf(b.h - bottom);
+    const open = f.edges.filter((e) => !e.party && !e.cut && e.len >= 2.2);
+    const street = open.filter((e) => e.street < 4);
+    const front = street.length ? street.reduce((p, q) => (q.len > p.len ? q : p)) : null;
+    const isShop = !bottom && (b.store === 1 || shopSpans.some((sp) => front && segDist(sp.c, front.a, front.b) < 2));
+
+    // Cornices along the street walls of older buildings.
+    if (style !== "modern" && style !== "tower") {
+      // The kit's cornice is centred on its origin: place it at the middle of the wall.
+      for (const e of street) plan.pieces.push({ piece: "cornice", p: [...add(e.a, e.t, e.len / 2), b.h - 0.3], t: e.t, n: e.n, s: [e.len + 0.3, 1, 1] });
+    }
+
+    // Windows on every open wall, floor by floor; the ground floor of a shop front is the shop.
+    const wide = style === "tower" || style === "modern";
+    const bay = wide ? 3.4 : 2.6;
+    const doorAt = front ? front.len * (style === "brownstone" || style === "rowhouse" ? 0.25 : 0.5) : 0;
+    for (const e of open) {
+      const cols = Math.floor((e.len - 0.6) / bay);
+      if (cols < 1) continue;
+      const step = e.len / cols;
+      for (let c = 0; c < cols; c++) {
+        const along = step * (c + 0.5);
+        for (let fl = 0; fl < floors; fl++) {
+          const z = bottom + fl * FLOOR_H + 0.9 + (style === "brownstone" && fl === 0 ? 0.6 : 0);
+          if (z + 2 > b.h) continue;
+          if (fl === 0 && e === front && (isShop || Math.abs(along - doorAt) < step / 2)) continue;
+          if (fl === 0 && isShop && e.street < 4) continue;
+          plan.pieces.push({ piece: wide ? "window_wide" : "window", p: [...add(e.a, e.t, along), z], t: e.t, n: e.n, s: [1, 1, 1] });
+        }
+      }
+    }
+    if (!front) continue;
+
+    // Front door: on a stoop for brownstones and row houses, at the sidewalk for walk-ups.
+    if (!isShop && front.len >= 3) {
+      const at = add(front.a, front.t, doorAt);
+      const stoop = (style === "brownstone" || style === "rowhouse") && floors >= 2;
+      const rise = style === "rowhouse" ? 0.6 : 1;
+      if (stoop) plan.pieces.push({ piece: "stoop", p: [...at, 0], t: front.t, n: front.n, s: [1, rise, style === "rowhouse" ? 0.7 : 1] });
+      plan.pieces.push({ piece: "door", p: [...at, stoop ? rise : KERB_H], t: front.t, n: front.n, s: [1, 1, 1] });
+    }
+
+    // Generic shop fronts where no named shop stands on this building's front.
+    if (isShop && front.len >= 3) {
+      const units = Math.max(1, Math.round(front.len / 6));
+      const w = front.len / units;
+      for (let u = 0; u < units; u++) {
+        const c = add(front.a, front.t, w * (u + 0.5));
+        if (shopSpans.some((sp) => len(sub(sp.c, c)) < sp.half + w / 2 - 0.5)) continue;
+        shopFront(plan, c, front.t, front.n, w, undefined, "generic");
+      }
+    }
+
+    // Fire escapes on the front of walk-ups three floors and up.
+    if (style === "walkup" && floors >= 3 && front.len >= 6) {
+      const at = add(front.a, front.t, front.len * 0.3);
+      for (let fl = 1; fl < floors; fl++) plan.pieces.push({ piece: "fire_escape", p: [...at, fl * FLOOR_H + 0.1], t: front.t, n: front.n, s: [1, 1, 1] });
+    }
+
+    // Water tanks on about a third of the pre-war roofs five floors and up.
+    if ((style === "walkup" || (style === "tower" && b.facade !== "glass")) && floors >= 5 && f.area > 120 && f.hash % 3 === 0) {
+      plan.pieces.push({ piece: "water_tower", p: [...add(f.centre, front.n, -2), b.h], t: front.t, n: front.n, s: [1, 1, 1] });
+    }
+  }
+  return plan;
+}
+
+/**
+ * Neighbouring shops on one wall never overlap: where two fronts would, they meet halfway between
+ * their own ends, and each is narrowed and re-centred to fit. Pure.
+ */
+export function splitFronts<T extends { c: Pt; t: Pt; n: Pt; fw: number }>(fronts: readonly T[]): T[] {
+  const out = fronts.map((f) => ({ ...f }));
+  const same = (a: T, b: T) => a.t[0] * b.t[0] + a.t[1] * b.t[1] > 0.995 && Math.abs((b.c[0] - a.c[0]) * a.n[0] + (b.c[1] - a.c[1]) * a.n[1]) < 1;
+  for (let i = 0; i < out.length; i++) {
+    for (let j = i + 1; j < out.length; j++) {
+      const a = out[i], b = out[j];
+      if (!same(a, b)) continue;
+      const along = (b.c[0] - a.c[0]) * a.t[0] + (b.c[1] - a.c[1]) * a.t[1];
+      const [lo, hi] = along >= 0 ? [a, b] : [b, a];
+      const gap = Math.abs(along) - (lo.fw + hi.fw) / 2;
+      if (gap >= 0.1) continue;
+      // The edges facing each other move to the middle of the overlap.
+      const loEnd = lo.fw / 2 + gap / 2 - 0.05, hiStart = hi.fw / 2 + gap / 2 - 0.05;
+      for (const [f, keep, sign] of [[lo, loEnd, 1], [hi, hiStart, -1]] as const) {
+        const far = -f.fw / 2; // the end that stays, measured from the centre away from the neighbour
+        const width = Math.max(1.2, keep - far);
+        const shift = (keep + far) / 2;
+        f.c = add(f.c, a.t, sign * (along >= 0 ? 1 : -1) * shift);
+        f.fw = width;
+      }
+    }
+  }
+  return out;
+}
+
+/** Which dressing a shop front gets, by its OSM kind: only a shop of that very kind gets a themed front. */
+export function frontKind(kind: string | undefined): "food" | "cafe" | "deli" | "pharmacy" | "bank" | "bar" | "plain" {
+  const k = (kind ?? "").toLowerCase();
+  if (/^(restaurant|fast_food|food_court)$/.test(k)) return "food";
+  if (/^(cafe|bakery|coffee|ice_cream|tea|pastry|confectionery)$/.test(k)) return "cafe";
+  if (/^(convenience|deli|greengrocer|kiosk|supermarket|grocery)$/.test(k)) return "deli";
+  if (/^(pharmacy|chemist)$/.test(k)) return "pharmacy";
+  if (/^(bank|bureau_de_change)$/.test(k)) return "bank";
+  if (/^(bar|pub|nightclub|biergarten)$/.test(k)) return "bar";
+  return "plain";
+}
+
+const FRAME_TINT: Record<string, number> = { bank: 0xd8d0c0, bar: 0x4a2f24, plain: 0xfff1d6, generic: 0xe9dfc9 };
+
+function shopFront(plan: CelDetail, c: Pt, t: Pt, n: Pt, w: number, kind: string | undefined, cat: string, name?: string) {
+  const dress = name ? frontKind(kind) : "plain";
+  const colour = { food: 0xd9352b, shop: 0x2f6fd1, health: 0x2e9a57, money: 0x3d3f4a, service: 0x8a4fd1, mall: 0x1d1f2a }[cat] ?? 0x8a8f99;
+  const a = add(c, t, -w / 2);
+  const P = (along: number, z = KERB_H): P3 => [...add(a, t, along), z];
+  const door = w >= 4 ? 1.1 : 0;
+  plan.pieces.push({ piece: "shop_frame", p: P(w / 2), t, n, s: [w, 1, 1], tint: FRAME_TINT[dress] ?? (name ? colour : FRAME_TINT.generic) });
+  plan.pieces.push({ piece: "shop_glass", p: P((w - door) / 2), t, n, s: [w - door - 0.3, 1, 1] });
+  if (door) plan.pieces.push({ piece: "shop_door", p: P(w - 0.75), t, n, s: [1, 1, 1] });
+  plan.pieces.push({ piece: "shop_pier", p: P(0.15), t, n, s: [1, 1, 1] }, { piece: "shop_pier", p: P(w - 0.15), t, n, s: [1, 1, 1] });
+  if (dress === "food" || dress === "cafe" || dress === "deli") plan.pieces.push({ piece: "awning", p: P(w / 2), t, n, s: [w - 0.4, 1, 1], tint: colour });
+  if (dress === "deli" || dress === "plain") plan.pieces.push({ piece: "gate_box", p: P(w / 2), t, n, s: [w - 0.6, 1, 1] });
+  if (dress === "pharmacy") plan.pieces.push({ piece: "cross", p: P(0.4, 4.6), t, n, s: [1, 1, 1] });
+  if (dress === "deli" && w >= 4) plan.pieces.push({ piece: "produce", p: P(w * 0.3), t, n, s: [1, 1, 1] });
+  if (dress === "cafe" && w >= 4) plan.pieces.push({ piece: "cafe_table", p: [...add(add(a, t, w * 0.3), n, 1.6), KERB_H], t, n, s: [1, 1, 1] });
+  // Ink: the front's outline.
+  const z0 = KERB_H, z1 = KERB_H + SHOP_H, out = 0.3;
+  const q = (along: number, z: number): P3 => [...add(add(a, t, along), n, out), z];
+  plan.ink.push([q(0, z0), q(0, z1)], [q(w, z0), q(w, z1)], [q(0, z1), q(w, z1)]);
+  if (name) plan.signs.push({ name, cat, p: [...add(c, n, 0.32), KERB_H + 3.35], t, n, w: Math.max(1.6, w - 0.5), h: 0.62 });
+}

@@ -1,0 +1,131 @@
+import { describe, expect, it } from "vitest";
+import { CEL_PILOT, celLocal, celStyle, clipToCircle, fillet, frontKind, inCelZone, onTileBorder, planBase, planDetail, planStreets, splitFronts, type Pt } from "./celCityPlan";
+
+const M = 111_320, KX = M * Math.cos((CEL_PILOT.lat * Math.PI) / 180);
+/** A lng/lat point `x` m east and `y` m north of the pilot block. */
+const ll = (x: number, y: number): Pt => [CEL_PILOT.lng + x / KX, CEL_PILOT.lat + y / M];
+const box = (x0: number, y0: number, x1: number, y1: number): Pt[] => [ll(x0, y0), ll(x1, y0), ll(x1, y1), ll(x0, y1), ll(x0, y0)];
+
+describe("cel city plan", () => {
+  it("is active only around the pilot block", () => {
+    expect(inCelZone(CEL_PILOT.lng, CEL_PILOT.lat)).toBe(true);
+    expect(inCelZone(...ll(0, 340))).toBe(true);
+    expect(inCelZone(...ll(400, 0))).toBe(false);
+  });
+
+  it("picks a style from the tiles' facade class and height", () => {
+    expect(celStyle("brownstone", 12)).toBe("brownstone");
+    expect(celStyle("rowhouse", 9)).toBe("rowhouse");
+    expect(celStyle("walkup", 18)).toBe("walkup");
+    expect(celStyle("walkup", 40)).toBe("tower");
+    expect(celStyle("glass", 20)).toBe("tower");
+    expect(celStyle("modern", 15)).toBe("modern");
+  });
+
+  it("knows a tile's cut edge from a wall", () => {
+    // x = 19319 at z16 is a tile border; a wall a few metres off it is not.
+    const border = (19319 / 2 ** 16) * 360 - 180;
+    expect(onTileBorder([border, 40.74], [border, 40.741])).toBe(true);
+    expect(onTileBorder([border + 0.00005, 40.74], [border + 0.00005, 40.741])).toBe(false);
+    expect(onTileBorder([-73.88, 40.74], [-73.879, 40.741])).toBe(false);
+  });
+
+  it("clips a street to the zone's circle", () => {
+    const parts = clipToCircle([[-500, 0], [500, 0]], 100);
+    expect(parts).toHaveLength(1);
+    expect(parts[0][0][0]).toBeCloseTo(-100, 5);
+    expect(parts[0][1][0]).toBeCloseTo(100, 5);
+    expect(clipToCircle([[-500, 200], [500, 200]], 100)).toHaveLength(0);
+  });
+
+  it("rounds a right-angle corner with an arc tangent to both kerbs", () => {
+    const f = fillet([0, 0], { dir: [1, 0], hw: 5, cls: "minor", room: 50 }, { dir: [0, 1], hw: 5, cls: "minor", room: 50 }, 4)!;
+    // The kerbs meet at (5, 5); the arc's ends sit 4 m along each, and its centre 4 m from both.
+    expect(f.patch[0][0]).toBeCloseTo(5);
+    expect(f.patch[0][1]).toBeCloseTo(5);
+    expect(f.arc[0]).toEqual([expect.closeTo(9), expect.closeTo(5)]);
+    expect(f.arc[f.arc.length - 1]).toEqual([expect.closeTo(5), expect.closeTo(9)]);
+    expect(f.centre).toEqual([expect.closeTo(9), expect.closeTo(9)]);
+  });
+
+  it("draws a crossroads as one surface with crosswalks on every leg and kerbs that stop at the corners", () => {
+    const st = planStreets([
+      { line: [], local: [[-80, 0], [0, 0], [80, 0]], cls: "secondary" },
+      { line: [], local: [[0, -80], [0, 0], [0, 80]], cls: "minor" },
+    ], 300);
+    // Four rounded corners.
+    expect(st.roads.length).toBeGreaterThan(8);
+    // Zebra bars on all four legs; a double yellow line only on the two-way secondary.
+    const bars = st.markings.filter((m) => !m.yellow);
+    const legs = new Set(bars.map((m) => `${Math.sign(Math.round(m.pts[0][0]))},${Math.sign(Math.round(m.pts[0][1]))}`));
+    expect(bars.length).toBeGreaterThan(20);
+    expect(legs.size).toBeGreaterThanOrEqual(4);
+    expect(st.markings.some((m) => m.yellow)).toBe(true);
+    // No kerb stone lies across the middle of the junction.
+    for (const [a, b] of st.kerbs) for (const p of [a, b]) expect(Math.hypot(p[0], p[1])).toBeGreaterThan(5);
+    expect(st.paved([0, 0])).toBe(true);
+    expect(st.paved([20, 20])).toBe(false);
+    // Street lights stand on the sidewalks, facing the road.
+    expect(st.lamps.length).toBeGreaterThan(0);
+    for (const l of st.lamps) expect(st.paved(l.p)).toBe(false);
+  });
+
+  it("assembles a walk-up with windows, a door, a fire escape and a cornice, and leaves party walls blank", () => {
+    const base = planBase({
+      buildings: [
+        { ring: box(-10, 15, 0, 35), h: 18, facade: "walkup" },
+        { ring: box(0, 15, 10, 35), h: 18, facade: "walkup" },
+      ],
+      roads: [{ line: [ll(-100, 0), ll(100, 0)], cls: "secondary" }],
+      trees: [{ lng: ll(5, 9)[0], lat: ll(5, 9)[1], top: 8 }],
+    });
+    expect(base.buildings).toHaveLength(2);
+    const d = planDetail(base, [], [0, 0]);
+    const count = (piece: string) => d.pieces.filter((p) => p.piece === piece).length;
+    expect(count("window")).toBeGreaterThan(10);
+    expect(count("door")).toBe(2);
+    expect(count("fire_escape")).toBeGreaterThan(0);
+    expect(count("cornice")).toBe(2);
+    // No window sits on the shared wall at x = 0.
+    expect(d.pieces.filter((p) => p.piece === "window" && Math.abs(p.p[0]) < 0.01 && p.p[1] > 16)).toHaveLength(0);
+    // The shared wall faces east from the west house and west from the east one: no window on it.
+    for (const w of d.pieces.filter((p) => p.piece === "window")) expect(Math.abs(w.p[0]) > 0.01 || Math.abs(w.n[0]) < 0.01).toBe(true);
+    expect(base.pieces.some((p) => p.piece === "tree")).toBe(true);
+  });
+
+  it("gives a named shop its own front and sign, and generic fronts the rest of a shop building", () => {
+    const base = planBase({ buildings: [{ ring: box(-12, 15, 12, 30), h: 7, facade: "walkup", store: 1 }], roads: [{ line: [ll(-100, 0), ll(100, 0)], cls: "secondary" }], trees: [] });
+    const [lng, lat] = ll(-6, 15);
+    const d = planDetail(base, [{ name: "Joju", lng, lat, brg: 180, sw: 3, w: 24, cat: "food", kind: "restaurant", fl: 0 }], [0, 0]);
+    expect(d.signs.map((s) => s.name)).toEqual(["Joju"]);
+    expect(d.pieces.filter((p) => p.piece === "awning")).toHaveLength(1);
+    expect(d.pieces.filter((p) => p.piece === "shop_frame").length).toBeGreaterThan(1);
+    // The ground floor facing the street is all shop; the back keeps its windows.
+    expect(d.pieces.filter((p) => p.piece === "window" && p.p[2] < 3 && p.n[1] < -0.9)).toHaveLength(0);
+  });
+
+  it("dresses a front by the shop's own kind only", () => {
+    expect(frontKind("pharmacy")).toBe("pharmacy");
+    expect(frontKind("optician")).toBe("plain");
+    expect(frontKind("cafe")).toBe("cafe");
+    expect(frontKind(undefined)).toBe("plain");
+  });
+
+  it("never lets two shop fronts on one wall overlap", () => {
+    const t: Pt = [1, 0], n: Pt = [0, -1];
+    const out = splitFronts([{ c: [0, 0], t, n, fw: 7 }, { c: [3, 0], t, n, fw: 7 }]);
+    const [a, b] = out;
+    expect(a.c[0] + a.fw / 2).toBeLessThanOrEqual(b.c[0] - b.fw / 2 + 1e-9);
+    // The outer ends stay where they were.
+    expect(a.c[0] - a.fw / 2).toBeCloseTo(-3.5);
+    expect(b.c[0] + b.fw / 2).toBeCloseTo(6.5);
+    // Shops on the far side of the street are left alone.
+    expect(splitFronts([{ c: [0, 0], t, n, fw: 7 }, { c: [2, 20], t: [-1, 0] as Pt, n: [0, 1] as Pt, fw: 7 }])[0].fw).toBe(7);
+  });
+
+  it("puts the plan in metres around the pilot block", () => {
+    const [x, y] = celLocal(...ll(30, -40));
+    expect(x).toBeCloseTo(30, 6);
+    expect(y).toBeCloseTo(-40, 6);
+  });
+});

@@ -50,7 +50,8 @@
     "build:elevated": "tsx scripts/build-elevated.ts",
     "build:station-shell": "tsx scripts/build-station-shell.ts",
     "build:corners": "tsx scripts/build-corners.ts",
-    "build:xray-overrides": "tsx scripts/xray-overrides.ts"
+    "build:xray-overrides": "tsx scripts/xray-overrides.ts",
+    "build:cel-kit": "tsx scripts/build-cel-kit.ts"
   },
   "dependencies": {
     "@ai-sdk/openai-compatible": "3.0.71",
@@ -125,6 +126,9 @@
     "@dimforge/rapier3d-compat": "0.19.2",
     "@duckdb/node-api": "1.5.6-r.1",
     "@eslint/js": "9.39.1",
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "@gltf-transform/functions": "4.5.1",
     "@playwright/test": "1.56.1",
     "@size-limit/file": "11.2.0",
     "@types/node": "22.10.2",
@@ -139,6 +143,7 @@
     "knip": "5.66.0",
     "manifold-3d": "3.5.4",
     "mapshaper": "0.7.89",
+    "meshoptimizer": "1.1.1",
     "openapi-typescript": "7.10.1",
     "size-limit": "11.2.0",
     "three-mesh-bvh": "0.8.3",
