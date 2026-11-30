@@ -10,6 +10,8 @@ Older state: [`history/2026-11.md`](history/2026-11.md) and earlier months in `h
 
 ## In flight
 
+**In a light theme the bottom sheet's grey lines ("Public · free", "Open now…", the heading's subtitle) were unreadable: the sheet is dark glass in every theme, but the text on it took the light theme's dark greys, and over a pale map the 55% glass turned mid-grey (owner, 2026-11-30; task NMA-0144, branch `fix/restroom-sheet-light-text`).** `.task-panel` now gives its contents the dark-glass text colours in every theme, and in the light themes (ivory, dusk, MTA) the glass is 90% solid with dark surfaces and a light button colour. The restroom pick's layout test checks every line reads at 4.5:1 or better over a white map. Next: let it merge.
+
 **In Elmhurst on 2026-11-30 the restroom list headed "Open now, nearest first" put a 16-minute station above a 1-minute playground, and playgrounds that had opened read "Hours may have changed" (task NMA-0143, branch `fix/restroom-order-spec`).** The order is now specified in `docs/PDD.md` ("Restroom list order"): open, unknown, reported, closed, each nearest first, kind and riders' confirmations only breaking ties of the same whole minute, at most 8 guesses among 20. The phone fetches the public, business and shared lists again every 5 minutes. The chat ranks the same way. Checked by metamorphic tests (8 relations over 300 generated lists) and a hidden holdout of 25 cases written from the owner's evidence by an agent that never saw the code. Next: let it merge, then open the list in Elmhurst.
 
 
