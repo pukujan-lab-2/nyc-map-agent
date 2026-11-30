@@ -56,7 +56,7 @@ describe("labels", () => {
   it("never calls unknown hours closed", () => {
     expect(hoursLabel(UNKNOWN, now)).toBe("No hours listed");
     expect(hoursLabel({ ...UNKNOWN, reason: "stale" }, now)).toBe("Hours may have changed");
-    expect(hoursLabel({ ...UNKNOWN, reason: "unclear" }, now)).toBe("Hours may have changed");
+    expect(hoursLabel({ ...UNKNOWN, reason: "unclear" }, now)).toBe("Hours unclear");
     expect(clockLabel("2026-11-28T13:00:00Z", now)).toBe("8 AM");
   });
   it("a cached open state past its closing time reads as closed", () => {

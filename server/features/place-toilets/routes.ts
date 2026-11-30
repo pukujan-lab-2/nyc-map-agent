@@ -3,6 +3,7 @@ import { fail, json } from "../../../api/_lib/http";
 import type { Floor } from "../../lib/indoorFloor";
 import { openState } from "../../lib/openingHours";
 import type { PlaceToiletsResponse } from "./schema";
+import { indexShared, sharedConfig, sharedMatch, sharedPlaces, type SharedIndex } from "./shared";
 
 /**
  * GET /api/v1/place-toilets: restaurants, cafés, bars and shops with a toilet
@@ -69,8 +70,15 @@ const iso = (v: string | Date | null): string | null => {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 };
 
-/** Open now from OpenStreetMap's hours, else Google's, and which one it was. */
-export function placeOpen(r: Pick<Row, "opening_hours" | "refreshed_at" | "google_hours" | "google_fetched_at">, now: Date) {
+/**
+ * Open now from Google's hours as the shared scrape read them this week, else OpenStreetMap's, else our own Google
+ * copy, and which one it was. Google's come first because businesses keep them up to date (owner, 2026-11-29:
+ * OpenStreetMap said Brooklyn Diner was open until 11 PM on a Sunday night; Google said closed).
+ */
+export function placeOpen(r: Pick<Row, "opening_hours" | "refreshed_at" | "google_hours" | "google_fetched_at">, now: Date, shared?: { openingHours: string | null; detailedAt: string | null } | null) {
+  if (shared?.openingHours && shared.detailedAt && now.getTime() - Date.parse(shared.detailedAt) <= GOOGLE_STALE_DAYS * 86_400_000) {
+    return { hoursSource: "google" as const, open: openState(shared.openingHours, { now, fetchedAt: shared.detailedAt, staleDays: GOOGLE_STALE_DAYS }) };
+  }
   const osm = r.opening_hours?.trim() ? r.opening_hours : null;
   if (osm) return { hoursSource: "openstreetmap" as const, open: openState(osm, { now, fetchedAt: iso(r.refreshed_at) }) };
   const google = iso(r.google_fetched_at);
@@ -91,12 +99,23 @@ export async function GET(): Promise<Response> {
       { rowLimit: 10000 },
     );
     const now = new Date();
+    // The shared scrape's Google hours, when it is set up and has read the place this week. Never waits long.
+    const config = sharedConfig();
+    let index: SharedIndex | null = null;
+    if (config) {
+      try {
+        index = indexShared(await sharedPlaces(config, now.getTime()));
+      } catch {
+        index = null;
+      }
+    }
     const body: PlaceToiletsResponse = {
       type: "FeatureCollection",
       features: rows.map((r) => {
         const fetchedAt = iso(r.refreshed_at);
         const googleAt = iso(r.google_fetched_at);
-        const { hoursSource, open } = placeOpen(r, now);
+        const match = index ? sharedMatch({ name: r.name, lon: Number(r.lon), lat: Number(r.lat) }, index) : null;
+        const { hoursSource, open } = placeOpen(r, now, match);
         return {
           type: "Feature" as const,
           id: r.id,
