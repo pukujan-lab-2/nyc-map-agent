@@ -3,6 +3,7 @@ import { DirectionsFromHere } from "@/components/DirectionsFromHere";
 import { placeUrl, shopLine, streetPhotoUrl } from "@/lib/map/storefrontLinks";
 import type { StorefrontSign } from "@/lib/map/storefrontPick";
 import type { PanelContent } from "@/lib/store/PanelContext";
+import { arrivedNear } from "@/lib/store/restroomWalk";
 
 const LINK = "inline-flex h-7 items-center gap-1 rounded-full border border-border px-2.5 text-[12px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
@@ -16,6 +17,8 @@ const LINK = "inline-flex h-7 items-center gap-1 rounded-full border border-bord
  */
 export function storefrontPanel(shop: StorefrontSign): PanelContent {
   const shops = (shop.dir ?? "").split("|").filter(Boolean);
+  // Just arrived at this shop's restroom: no directions to where you stand, nothing to save (owner, 2026-11-29).
+  const here = arrivedNear({ lon: shop.lng, lat: shop.lat });
   return {
     id: `storefront:${shop.lng},${shop.lat}:${shop.name}`,
     title: shop.name,
@@ -33,7 +36,7 @@ export function storefrontPanel(shop: StorefrontSign): PanelContent {
       <div className="space-y-2">
         {shopLine(shop) ? <p data-testid="shop-kind" className="text-sm text-muted-foreground">{shopLine(shop)}</p> : null}
         {shops.length ? <ul data-testid="shop-directory" className="space-y-1 text-sm">{shops.map((name) => <li key={name}>{name}</li>)}</ul> : null}
-        <DirectionsFromHere lon={shop.lng} lat={shop.lat} label={shop.name} />
+        {here ? null : <DirectionsFromHere lon={shop.lng} lat={shop.lat} label={shop.name} />}
         <p className="text-[11px] text-muted-foreground">© OpenStreetMap contributors</p>
       </div>
     ),

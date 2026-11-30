@@ -235,6 +235,29 @@ Blocked/uncertain:
 Next:
 - let pull request 328 merge, then try a Street view walk to Joju and a real one
 
+### 2026-11-30 01:54:05 UTC — agent:claude-code/94ef3e28-8d0f-4048-93f6-0adc43bf4845
+
+<!-- continuity:checkpoint {"agent":"agent:claude-code/94ef3e28-8d0f-4048-93f6-0adc43bf4845","blocked":[],"changed":["src/features/restrooms/RestroomPick.tsx, ArrivalQuestion.tsx, RestroomPlace.tsx, arrival.ts, src/lib/geo/mapsLink.ts, src/lib/api/geosearch.ts, src/components/StorefrontCard.tsx"],"completed":["Restroom rows have Preview and Walk buttons; the card drops Website and Call and is trimmed after the question; the Google Maps link lands on the right Joju; Street view arrival frames the storefront from 22 m"],"decisions":["no new decisions"],"evidence":["link builder, address format and framing unit tests pass; 20 restroom browser cases pass at four sizes; Joju's link opened in a browser lands on 83-25 Broadway, Elmhurst"],"evidence_class":"observed","next_action":"let pull request 339 merge, then replay the Joju walk","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0080","timestamp":"2026-11-30T01:54:05Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"76b66fe1ed86eab045e5128e9087ae1fb6539bd1f62764c4c3a63b5e5130c7ee","request_id":"6301c5b674254b288119c8475094f6fa","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0080"} -->
+
+Completed:
+- Restroom rows have Preview and Walk buttons; the card drops Website and Call and is trimmed after the question; the Google Maps link lands on the right Joju; Street view arrival frames the storefront from 22 m
+
+Evidence:
+- link builder, address format and framing unit tests pass; 20 restroom browser cases pass at four sizes; Joju's link opened in a browser lands on 83-25 Broadway, Elmhurst
+
+Decisions:
+- no new decisions
+
+Changed:
+- src/features/restrooms/RestroomPick.tsx, ArrivalQuestion.tsx, RestroomPlace.tsx, arrival.ts, src/lib/geo/mapsLink.ts, src/lib/api/geosearch.ts, src/components/StorefrontCard.tsx
+
+Blocked/uncertain:
+- none
+
+Next:
+- let pull request 339 merge, then replay the Joju walk
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.

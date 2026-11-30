@@ -67,12 +67,12 @@
   {
     "name": "feature: transit layers (lazy)",
     "path": ".size-build/assets/layers-*.js",
-    "limit": "31.6 kB"
+    "limit": "31.65 kB"
   },
   {
     "name": "feature: line panel (lazy)",
     "path": ".size-build/assets/LinePanel-*.js",
-    "limit": "7.45 kB"
+    "limit": "7.47 kB"
   },
   {
     "name": "feature: notice diagram (lazy, opens with the first notice; reads the notice's facts on the phone; names each step's pre-made clip)",
@@ -136,7 +136,7 @@
       "!.size-build/assets/StationWalkScene-*.js",
       "!.size-build/assets/livekit-client.esm-*.js"
     ],
-    "limit": "1357.5 kB"
+    "limit": "1358.5 kB"
   },
   {
     "name": "feature: outage walk (lazy, opens with an elevator or escalator outage; reads the MTA's detour and names each entrance's corner)",

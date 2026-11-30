@@ -21,3 +21,22 @@ export function bearingTo(from: { lon: number; lat: number }, to: { lon: number;
   const deg = (Math.atan2((to.lon - from.lon) * k, to.lat - from.lat) * 180) / Math.PI;
   return (deg + 360) % 360;
 }
+
+/** Street view steps back this far from the storefront on arrival: across the street, the whole front and its sign in view. */
+export const FRAME_M = 22;
+
+/**
+ * Where Street view stands to show the restroom's storefront (owner,
+ * 2026-11-29: at the door the store filled the screen). From the storefront,
+ * back along the way the rider came, {@link FRAME_M} metres, facing it.
+ */
+export function framingSpot(target: { lon: number; lat: number }, eye: { lon: number; lat: number }, back = FRAME_M): { lon: number; lat: number; heading: number } {
+  const away = bearingTo(target, eye);
+  const r = (away * Math.PI) / 180;
+  const k = Math.cos(target.lat * (Math.PI / 180));
+  return {
+    lon: target.lon + (back * Math.sin(r)) / (111_320 * k),
+    lat: target.lat + (back * Math.cos(r)) / 110_540,
+    heading: (away + 180) % 360,
+  };
+}

@@ -7,6 +7,7 @@ import { startSharing } from "@/lib/geo/sharedLocation";
 import { useDataView } from "@/lib/store/DataViewContext";
 import type { RestroomInfo } from "./layers";
 import { RestroomPhoto } from "@/components/RestroomPhoto";
+import { arrivedNear } from "@/lib/store/restroomWalk";
 import { hoursLabel, stateAt } from "@/lib/openHours";
 import { floorLine } from "@/lib/restroomFloor";
 import { restroomRows, restroomSourceLine } from "./source";
@@ -38,6 +39,7 @@ export function RestroomDetails({ restroom, distanceLabel }: { restroom: Restroo
   };
 
   const open = stateAt(restroom.open, new Date());
+  const arrived = arrivedNear(restroom);
   return (
     <div>
       {/* Public · free and its hours, as the restroom pick says them (#249). */}
@@ -59,17 +61,22 @@ export function RestroomDetails({ restroom, distanceLabel }: { restroom: Restroo
           ))}
       </dl>
       <RestroomPhoto lon={restroom.lon} lat={restroom.lat} name={restroom.name} />
-      <DirectionsFromHere lon={restroom.lon} lat={restroom.lat} />
-      <Button
-        type="button"
-        size="sm"
-        className="mt-2 h-8 w-full text-[11px]"
-        disabled={busy}
-        onClick={simulate}
-      >
-        <Footprints className="h-3.5 w-3.5" />
-        Simulate trip
-      </Button>
+      {/* Just arrived here: no directions to where you stand (owner, 2026-11-29). */}
+      {arrived ? null : (
+        <>
+          <DirectionsFromHere lon={restroom.lon} lat={restroom.lat} />
+          <Button
+            type="button"
+            size="sm"
+            className="mt-2 h-8 w-full text-[11px]"
+            disabled={busy}
+            onClick={simulate}
+          >
+            <Footprints className="h-3.5 w-3.5" />
+            Simulate trip
+          </Button>
+        </>
+      )}
       {note ? <p className="mt-1 text-[11px] leading-snug text-muted-foreground">{note}</p> : null}
       <div className="mt-2 text-[10px] text-muted-foreground">{restroomSourceLine(restroom)}</div>
     </div>

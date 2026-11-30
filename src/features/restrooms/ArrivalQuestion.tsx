@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { RestroomPhoto } from "@/components/RestroomPhoto";
+import { hoursLabel, stateAt } from "@/lib/openHours";
 import type { RestroomWalkTarget } from "@/lib/store/restroomWalk";
 import { floorStep } from "@/lib/restroomFloor";
-import { usePanel } from "@/lib/store/PanelContext";
 import { sendAnswer, type Answer } from "./data";
 
 type Key = "paid" | "customersOnly" | "codeNeeded";
@@ -25,7 +25,6 @@ const PROBLEMS: Array<[NonNullable<Answer["problem"]>, string]> = [
  * be skipped. The answer goes once, anonymously, with the restroom id.
  */
 export function ArrivalQuestion({ restroom, onSite = true }: { restroom: RestroomWalkTarget; onSite?: boolean }) {
-  const { closePanel } = usePanel();
   const [answer, setAnswer] = useState<Answer | null>(null);
   const [step, setStep] = useState(0);
   const sent = useRef(false);
@@ -73,11 +72,17 @@ export function ArrivalQuestion({ restroom, onSite = true }: { restroom: Restroo
     );
   }
 
+  // Answered: the card keeps only what helps at the door (owner, 2026-11-29): its hours or the
+  // warning, what the store looks like, and its Google Maps page.
   if (done) {
+    const open = stateAt(restroom.open, new Date());
     return (
-      <div className="flex flex-col gap-3" data-testid="restroom-arrival">
-        <p className="text-base font-semibold text-foreground">Thanks</p>
-        <Button type="button" variant="secondary" className="h-11 rounded-full" onClick={closePanel}>Done</Button>
+      <div className="flex flex-col gap-2" data-testid="restroom-arrival-done">
+        <div className="flex flex-wrap items-center gap-1.5 text-[12px] font-medium">
+          <span className={open.status === "open" ? "rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-900" : "rounded-full bg-stone-200 px-2 py-0.5 text-stone-800"}>{hoursLabel(open, new Date())}</span>
+          <span className={restroom.business ? "rounded-full bg-amber-100 px-2 py-0.5 text-amber-900" : "rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-900"}>{restroom.business ? "May be customers only" : restroom.fee === true ? "Public · fee" : "Public · free"}</span>
+        </div>
+        <RestroomPhoto lon={restroom.lon} lat={restroom.lat} name={restroom.name} address={restroom.address} placeId={restroom.googlePlaceId} photoId={restroom.business && restroom.googlePlaceId ? restroom.id : null} />
       </div>
     );
   }
