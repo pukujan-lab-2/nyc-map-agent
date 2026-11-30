@@ -74,6 +74,29 @@ Blocked/uncertain:
 Next:
 - Read the app shell CI screenshots and console logs, record what broke on issue 342, then the owner picks the app id and creates the store accounts
 
+### 2026-11-30 06:32:05 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Size budget: Capacitor's bridge in its own chunk and budget; the all-JS total raised 3 kB for the native adapters"],"decisions":["no new decisions"],"evidence":["Full unit suite passes locally (2748 tests); pnpm size passes"],"next_action":"Read the app shell CI screenshots and console logs, record what broke on issue 342, then the owner picks the app id and creates the store accounts","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0134","timestamp":"2026-11-30T06:32:05Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"0cd5b268c1e1efb5b8e58c9c32e237f384d4e8ebbaf03a314c759a652757c935","request_id":"e587c924568c455ba20fbb17892522fe","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0134"} -->
+
+Completed:
+- Size budget: Capacitor's bridge in its own chunk and budget; the all-JS total raised 3 kB for the native adapters
+
+Evidence:
+- Full unit suite passes locally (2748 tests); pnpm size passes
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Read the app shell CI screenshots and console logs, record what broke on issue 342, then the owner picks the app id and creates the store accounts
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
