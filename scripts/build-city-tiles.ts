@@ -205,7 +205,7 @@ export function schoolFootprints(footprints: Row[], schools: Row[]): Map<number,
   }));
 }
 
-/** Facades drawn in several materials (textures facade-<name>-2, -3). */
+/** Facades drawn in several materials (the `v` property: 2, 3). */
 export const VARIANT_FACADES = new Set<Facade>(["rowhouse", "walkup", "prewar", "modern"]);
 
 /** Stable 1..3 material variant for a building (by BBL/footprint), or 0 when the facade has one look. */

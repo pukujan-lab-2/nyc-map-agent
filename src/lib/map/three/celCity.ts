@@ -349,7 +349,9 @@ export function createCelCityLayer(): CustomLayerInterface {
     stats.oldHidden = on;
     hideRoadNames(on);
     setCelActive(on);
-    for (const id of Object.keys(CEL_REPLACES)) {
+    // The basemap's own 3D buildings too, whatever the style calls them.
+    const extruded = (map.getStyle().layers ?? []).filter((l) => l.type === "fill-extrusion" && "source-layer" in l && l["source-layer"] === "building").map((l) => l.id);
+    for (const id of [...Object.keys(CEL_REPLACES), ...extruded]) {
       if (!map.getLayer(id)) continue;
       const v = map.getLayoutProperty(id, "visibility") as string | undefined;
       if (on) {

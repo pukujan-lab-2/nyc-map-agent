@@ -79,8 +79,7 @@ export function nearbyHydrants(map: MaplibreMap): HydrantInstance[] {
 
 /**
  * Instanced NYC hydrants, drawn in MapLibre's canvas and depth buffer like the
- * vehicles. Replaces the red hexagonal stubs the `city3d-props` extrusion draws
- * (that layer gets a filter dropping kind = hydrant once this one is added).
+ * vehicles, at the hydrant points in the city tiles.
  */
 export function createHydrantLayer(): CustomLayerInterface {
   let map: MaplibreMap | null = null;
