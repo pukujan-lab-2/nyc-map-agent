@@ -7,6 +7,7 @@ import { metres } from "@/lib/map/mapRead";
 import { useFlag } from "@/lib/flags";
 import { loadGuideLandmarks, type GuideLandmark } from "@/lib/guide/landmarkGuide";
 import { nextCheckpoint } from "./checkpoints";
+import { photoCredit } from "@/lib/guide/photoCredit";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUp, CornerUpLeft, CornerUpRight, Flag, LocateFixed, Navigation, Square, Undo2 } from "lucide-react";
 import type { Map as MapLibreMap } from "maplibre-gl";
@@ -308,12 +309,19 @@ export default function RouteGuide() {
     const end = () => { stopNav(); stopWalk(); clearRoute(); setTripStep(null); };
     // Near the station the next step of the trip wins over a landmark hint.
     const hint = checkpoint?.landmark.picture && !(tripStep && left < 150) ? checkpoint : null;
+    // The banner says the turn, as Google and Apple Maps do; the last one names the place (owner, 2026-11-29:
+    // "Walk toward Chrysler Building" stood where "Turn left" should).
+    const place = walkTo ? walkTo.split(",")[0] : null;
+    const headline = arrived
+      ? place ? `You're at ${place}` : "You're here"
+      : progress ? (progress.next.type === "arrive" && place ? `Arrive at ${place}` : progress.instruction) : "Follow the walking route";
+    const credit = hint ? photoCredit(hint.landmark.picture!.artist) : null;
     return <>
       {/* The turn banner, as Apple Maps navigates: the next turn or landmark, at the top. */}
       {bannerUp ? <section ref={banner} className="task-panel task-top flex items-center gap-3 px-3.5 py-3 min-[380px]:gap-3.5 min-[380px]:px-4 min-[380px]:py-3.5" aria-label="Walking guidance">
         <TurnIcon step={arrived ? { type: "arrive" } as RouteStep : progress?.next ?? null} />
-        <div className="min-w-0 flex-1"><h2 className="text-base font-bold leading-tight min-[380px]:text-xl"><span className="line-clamp-2">{arrived ? (walkTo ? `You're at ${walkTo.split(",")[0]}` : "You're here") : checkpoint ? `Walk toward ${checkpoint.landmark.name}` : progress?.instruction ?? "Follow the walking route"}</span></h2>
-          {away ? <p className="mt-0.5 truncate text-sm font-semibold text-amber-300" role="alert" data-testid="wrong-way">{turnAroundLine(awayFrom ?? "")}</p> : !arrived ? <p className="mt-0.5 truncate text-sm text-slate-300">{[progress && !checkpoint ? `In ${formatMetres(progress.metresToNext)}` : progress?.instruction, street].filter(Boolean).join(" · ")}</p> : null}</div>
+        <div className="min-w-0 flex-1"><h2 className="text-base font-bold leading-tight min-[380px]:text-xl"><span className="line-clamp-2">{headline}</span></h2>
+          {away ? <p className="mt-0.5 truncate text-sm font-semibold text-amber-300" role="alert" data-testid="wrong-way">{turnAroundLine(awayFrom ?? "")}</p> : !arrived ? <p className="mt-0.5 truncate text-sm text-slate-300">{[progress ? `In ${formatMetres(progress.metresToNext)}` : null, street].filter(Boolean).join(" · ")}</p> : null}</div>
         {arFlag && progress ? (
           <Suspense fallback={null}>
             <LiveViewBeta
@@ -343,7 +351,7 @@ export default function RouteGuide() {
             <img src={hint.landmark.picture!.url} alt="" className="h-12 w-12 shrink-0 rounded-xl border border-slate-400/25 object-cover" />
             <div className="min-w-0 flex-1">
               <p className="line-clamp-2 text-[15px] font-semibold leading-snug">{hint.landmark.name} {hint.direction}</p>
-              <p className="text-[13px] text-slate-300">in {formatMetres(hint.distanceM)} · <a href={hint.landmark.picture!.page} target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">Photo: {hint.landmark.picture!.artist}</a></p>
+              <p className="truncate text-[13px] text-slate-300">in {formatMetres(hint.distanceM)}{credit ? <> · <a href={hint.landmark.picture!.page} target="_blank" rel="noreferrer" className="underline-offset-2 hover:underline">Photo: {credit}</a></> : null}</p>
             </div>
           </div> : null}
           {tripStep ? <div className="flex items-center gap-2.5" data-testid="walk-next">
