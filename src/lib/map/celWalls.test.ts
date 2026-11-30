@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { CEL_KERB_H, KERB_SETBACK_M, OPEN_GAP_M, WALL_GAP_M, clearStep, onCelRoad, outOfWalls, setCelGround, toKerb, toSidewalk } from "./celWalls";
+import { CEL_KERB_H, KERB_SETBACK_M, OPEN_GAP_M, ROOM_AHEAD_M, WALL_GAP_M, backOff, clearStep, roomAhead, onCelRoad, outOfWalls, setCelGround, toKerb, toSidewalk } from "./celWalls";
 
 const at = { lng: -73.9, lat: 40.7 };
 const kx = 111_320 * Math.cos((40.7 * Math.PI) / 180);
@@ -57,6 +57,22 @@ describe("cel walls", () => {
     setCelGround({ at, rings: [[[0, 10], [20, 10], [20, 22], [0, 22]], [[0, 25], [20, 25], [20, 40], [0, 40]]], segs: [{ a: [-100, 0], b: [100, 0], hw: 6, sw: 4 }] });
     const p = xy(outOfWalls(ll(10, 20.5)));
     expect(p[1]).toBeLessThan(10);
+  });
+
+  it("measures the room ahead to the first wall or post, and backs a camera off one at arm's length", () => {
+    // The building's south wall is at y = 10; a 0.4 m post stands at (30, 7).
+    setCelGround({ at, rings: [[[0, 10], [10, 10], [10, 20], [0, 20]], [[29.8, 6.8], [30.2, 6.8], [30.2, 7.2], [29.8, 7.2]]], segs: [{ a: [-100, 0], b: [100, 0], hw: 6, sw: 4 }] });
+    expect(roomAhead(ll(5, 8), 0)).toBeCloseTo(2, 3); // facing north, the wall 2 m off
+    expect(roomAhead(ll(5, 8), 180)).toBe(12); // facing south, the open street
+    // Facing the wall from 1 m: backed off south until 3 m are clear.
+    const p = xy(backOff(ll(5, 9), 0));
+    expect(p[0]).toBeCloseTo(5, 3);
+    expect(10 - p[1]).toBeGreaterThanOrEqual(ROOM_AHEAD_M - 0.01);
+    // Facing the post from 1 m (looking east along the sidewalk): backed off west, not left behind it.
+    const q = xy(backOff(ll(28.8, 7), 90));
+    expect(29.8 - q[0]).toBeGreaterThanOrEqual(ROOM_AHEAD_M - 0.01);
+    // With room already (the wall 8 m ahead), it stays.
+    expect(xy(backOff(ll(5, 2), 0))[1]).toBeCloseTo(2, 3);
   });
 
   it("opens Street view on the sidewalk, not in the road", () => {

@@ -153,7 +153,12 @@ function reply(id: number) {
     const r = ([[-0.95, -0.3], [0.95, -0.3], [0.95, 0.3], [-0.95, 0.3]] as Pt[]).map(([u, v]): Pt => [px + tx * u + nx * v, py + ty * u + ny * v]);
     return tx * ny - ty * nx > 0 ? r : r.reverse(); // counter-clockwise, like the buildings
   });
-  const walls = b ? { rings: [...base.buildings.filter((x) => Math.hypot(...x.rings[0][0]) < 350).map((x) => x.rings[0]), ...trunks, ...benches], segs: base.segs } : undefined;
+  // Lamp and traffic-light posts as 0.4 m squares: Street view does not open with one in your face.
+  const posts = base.pieces.filter((x) => x.piece === "lamp" || x.piece === "traffic_light").map((x) => {
+    const [px, py] = x.p;
+    return [[px - 0.2, py - 0.2], [px + 0.2, py - 0.2], [px + 0.2, py + 0.2], [px - 0.2, py + 0.2]] as Pt[];
+  });
+  const walls = b ? { rings: [...base.buildings.filter((x) => Math.hypot(...x.rings[0][0]) < 350).map((x) => x.rings[0]), ...trunks, ...benches, ...posts], segs: base.segs } : undefined;
   const msg: PlanReply = {
     type: "plan", id, at, base: b, walls, detail,
     stats: { baseMs: b ? baseMs : 0, detailMs: performance.now() - t0, buildings: base.buildings.length, pieces: base.pieces.length + d.pieces.length, ink: base.ink.length + d.ink.length, tiles: city.size + roads.size },

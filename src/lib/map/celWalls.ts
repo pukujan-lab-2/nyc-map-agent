@@ -153,6 +153,69 @@ export function outOfWalls(p: { lon: number; lat: number }, gap = WALL_GAP_M): {
 }
 
 /**
+ * How much room Street view wants ahead of the eye when it opens, in metres. A wall 3 m off still fills
+ * the whole picture (Joju, from across Broadway, facing 314°: 3.3 m), so the eye looks for 6.
+ */
+export const ROOM_AHEAD_M = 6;
+/** Room is measured along the view and 10° either side of it: a wall just off centre fills the view too. */
+const FAN_DEG = [-10, 0, 10];
+const roomFan = (p: { lon: number; lat: number }, bearing: number) => Math.min(...FAN_DEG.map((d) => roomAhead(p, bearing + d)));
+
+/**
+ * How far the eye at `p` can look along `bearing` (degrees from north) before it meets a wall, a tree
+ * trunk, a bench, a lamp or a traffic light the cartoon city holds, up to `max` metres.
+ */
+export function roomAhead(p: { lon: number; lat: number }, bearing: number, max = 12): number {
+  const h = held;
+  if (!h) return max;
+  const o = celLocal(p.lon, p.lat, h.at);
+  const r = (bearing * Math.PI) / 180, dx = Math.sin(r), dy = Math.cos(r);
+  let best = max;
+  const seen = new Set<number>();
+  for (let k = 0; k <= Math.ceil(max / CELL); k++) {
+    const q: Pt = [o[0] + dx * k * CELL, o[1] + dy * k * CELL];
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      for (const idx of h.cells.get(`${Math.floor(q[0] / CELL) + i},${Math.floor(q[1] / CELL) + j}`) ?? []) {
+        if (seen.has(idx)) continue;
+        seen.add(idx);
+        const ring = h.rings[idx];
+        for (let e = 0; e < ring.length; e++) {
+          const a = ring[e], b = ring[(e + 1) % ring.length];
+          // Ray o + t (dx, dy) against the segment a + u (b - a).
+          const ex = b[0] - a[0], ey = b[1] - a[1], den = dx * ey - dy * ex;
+          if (Math.abs(den) < 1e-9) continue;
+          const t = ((a[0] - o[0]) * ey - (a[1] - o[1]) * ex) / den, u = ((a[0] - o[0]) * dy - (a[1] - o[1]) * dx) / den;
+          if (t > 0 && u >= 0 && u <= 1 && t < best) best = t;
+        }
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Where Street view opens when the eye would face something at arm's length (a wall, a trunk, a pole,
+ * a bench; owner's audit review, #341): stepped back, away from it, half a metre at a time up to 8 m,
+ * until `need` metres are clear ahead and 10° either side, never into a building. Otherwise the clearest
+ * of those spots.
+ */
+export function backOff(p: { lon: number; lat: number }, bearing: number, need = ROOM_AHEAD_M): { lon: number; lat: number } {
+  const h = held;
+  if (!h || roomFan(p, bearing) >= need) return p;
+  const o = celLocal(p.lon, p.lat, h.at);
+  const r = (bearing * Math.PI) / 180, dx = Math.sin(r), dy = Math.cos(r);
+  let best = { p, room: roomFan(p, bearing) };
+  for (let k = 0.5; k <= 8; k += 0.5) {
+    const q: Pt = [o[0] - dx * k, o[1] - dy * k];
+    if (blocked(h, q)) continue;
+    const ll = toLL(h, q), room = roomFan(ll, bearing);
+    if (room >= need) return ll;
+    if (room > best.room) best = { p: ll, room };
+  }
+  return best.p;
+}
+
+/**
  * Where to stand on opening Street view: a point in the roadway moves to the middle of the nearest
  * sidewalk, the way Google's street view puts you on the pavement. Off the road it stays.
  */
@@ -240,3 +303,6 @@ export function onCelRoad(lng: number, lat: number): boolean {
   const x = celLocal(lng, lat, h.at);
   return h.segs.some((s) => segDist(x, s.a, s.b).d < s.hw);
 }
+
+// The corner audit (scripts/audit-cel-corners.ts) checks the room ahead of every view it shoots.
+if ((import.meta.env.DEV || import.meta.env.VITE_E2E) && typeof window !== "undefined") Object.assign(window, { __celRoomAhead: roomAhead });

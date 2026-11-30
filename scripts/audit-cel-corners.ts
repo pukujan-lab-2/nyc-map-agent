@@ -46,6 +46,8 @@ export const SPOTS: Spot[] = [
   {area: "knickerbocker", name: "Knickerbocker Avenue & Harman Street", lon: -73.919187, lat: 40.699363, headings: [307, 217]},
   {area: "joju", name: "Joju, from across Broadway", lon: -73.879476, lat: 40.740578, headings: [44, 314]},
   {area: "joju", name: "Broadway mid-block by Joju (wide street)", lon: -73.879312, lat: 40.740708, headings: [314, 134]},
+  // The owner's screenshot (2026-11-30, 22:14Z): floating windows, a tall blank wall, the camera boxed in.
+  {area: "joju", name: "Grand Av & Simonson St", lon: -73.881109, lat: 40.735572, headings: [90, 270]},
   // On the lawn by its two courts, facing them. The basemap has no playground shape here, only these.
   {area: "joju", name: "Moore Homestead Playground", lon: -73.88175, lat: 40.74196, headings: [265, 85]},
   {area: "knickerbocker", name: "Maria Hernandez Park", lon: -73.9242, lat: 40.70345, headings: [37, 217]},
@@ -141,6 +143,8 @@ try {
     process.exit(0);
   }
   mkdirSync(join(OUT, "tiles"), { recursive: true });
+  /** Views that open with something solid under 3 m ahead (fails the run). */
+  const tooClose: string[] = [];
   const areas = [...new Set(SPOTS.map((s) => s.area))];
   for (const [size, viewport] of Object.entries(SIZES)) {
     const context = await browser.newContext({ viewport, deviceScaleFactor: 1 });
@@ -168,7 +172,17 @@ try {
         }
         const file = join(OUT, "tiles", `${s.area}-${size}-${s.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}-${h}.jpg`);
         await page.screenshot({ path: file, type: "jpeg", quality: 75 });
-        (done[s.area] ??= []).push({ file, label: `${s.name}, facing ${h}°${active || !FLAGS.includes("+celCity") ? "" : " (outside the cartoon city)"}` });
+        // Room ahead of the eye: under ROOM_AHEAD_M the view opens on something at arm's length.
+        const room = await page.evaluate(() => {
+          const w = window as unknown as { __map: { _camera: { transform: { getCameraLngLat(): { lng: number; lat: number } } }; getBearing(): number }; __celRoomAhead?: (p: { lon: number; lat: number }, b: number) => number };
+          const c = w.__map._camera.transform.getCameraLngLat();
+          return w.__celRoomAhead ? w.__celRoomAhead({ lon: c.lng, lat: c.lat }, w.__map.getBearing()) : null;
+        });
+        // Under 3 m fails the run; under the 6 m Street view looks for, the tile says so in amber.
+        const close = room !== null && room < 3, near = room !== null && room < 6;
+        if (close) tooClose.push(`${size} ${s.name} ${h}°: ${room.toFixed(1)} m ahead`);
+        const flag = close ? `<span style="color:#ff5a4f">TOO CLOSE, ${room.toFixed(1)} m: </span>` : near ? `<span style="color:#ffb84f">${room.toFixed(1)} m ahead: </span>` : "";
+        (done[s.area] ??= []).push({ file, label: `${flag}${s.name}, facing ${h}°${active || !FLAGS.includes("+celCity") ? "" : " (outside the cartoon city)"}` });
         console.log(size, s.area, s.name, h, active ? "" : "(inactive)");
       }
     }
@@ -178,6 +192,10 @@ try {
     }
     await context.close();
   }
+  if (tooClose.length) {
+    console.log(`\n${tooClose.length} view(s) open with something under 3 m ahead:\n  ${tooClose.join("\n  ")}`);
+    process.exitCode = 1;
+  } else console.log("\nEvery view opens with at least 3 m of room ahead.");
 } finally {
   await browser.close();
 }

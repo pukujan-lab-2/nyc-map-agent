@@ -190,7 +190,7 @@ import { StreetMiniMap } from "./StreetMiniMap";
 import { nearestCorner, type CornerSign } from "@/lib/map/corner";
 import { pickAt as pickFurniture } from "@/lib/map/streetPick";
 import { formatStreetPair, formatStreetText } from "@/lib/streetName";
-import { OPEN_GAP_M, celGroundReady, celGroundVersion, clearStep, outOfWalls, toSidewalk } from "@/lib/map/celWalls";
+import { OPEN_GAP_M, backOff, celGroundReady, celGroundVersion, clearStep, outOfWalls, toSidewalk } from "@/lib/map/celWalls";
 import { parseAt, streetLabel, streetPosition, type NamedLine } from "@/lib/map/streetPos";
 import { MAX_HEIGHT_M, pitchForHeight, STREET_LEVEL_M } from "@/lib/map/cameraHeight";
 import { hoverBlocked } from "@/lib/map/hover";
@@ -1616,7 +1616,8 @@ export function MapView({
         placedOn = celGroundVersion();
         if (!followed) {
           // On the sidewalk, and never inside a building.
-          const side = outOfWalls(toSidewalk(eye), OPEN_GAP_M);
+          // Then a few metres of room ahead: never facing a wall, trunk, pole or bench at arm's length.
+          const side = backOff(outOfWalls(toSidewalk(eye), OPEN_GAP_M), eye.bearing);
           if (side.lon !== eye.lon || side.lat !== eye.lat) {
             eye.lon = side.lon;
             eye.lat = side.lat;
