@@ -167,6 +167,10 @@ export const restroomSpot = z.object({
   operator: z.string().nullable().default(null),
   /** Open at the time asked, from the listed hours; null when the hours can't be read. */
   openNow: z.boolean().nullable().default(null),
+  /** Who can use it, as the app's list says it: "Public · free", "May be customers only", "Likely has a restroom". */
+  access: z.string().nullable().default(null),
+  /** Where the place comes from: the public list, a subway station, a business, or a guess from the shared scrape. */
+  kind: z.enum(["public", "station", "business", "likely"]).nullable().default(null),
 });
 export type RestroomSpot = z.infer<typeof restroomSpot>;
 
