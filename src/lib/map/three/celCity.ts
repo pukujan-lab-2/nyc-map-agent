@@ -58,6 +58,8 @@ interface CelStats {
   at?: CelAnchor | null;
   /** How many times the streets and buildings were planned (once per visit, plus when new tiles arrive). */
   baseBuilds: number;
+  /** Whether today's buildings and ground are switched off: only once a drawn plan covers the camera. */
+  oldHidden: boolean;
 }
 
 // ---- Colours: the palette is sRGB, three's lighting works in linear ----
@@ -328,7 +330,7 @@ export function createCelCityLayer(): CustomLayerInterface {
   const sunDir = new THREE.Vector3(0, 0, 1), eye = new THREE.Vector3();
   let sunAt = -Infinity, sunMoved = true, day = true, pinned = false;
   let kit: Map<string, THREE.BufferGeometry> | null = null;
-  const stats: CelStats = { tier: "full", active: false, buildMs: 0, detailMs: 0, buildings: 0, pieces: 0, ink: 0, firstFrameAt: 0, activeAt: 0, steppedDown: 0, baseBuilds: 0, longestApplyMs: 0 };
+  const stats: CelStats = { tier: "full", active: false, buildMs: 0, detailMs: 0, buildings: 0, pieces: 0, ink: 0, firstFrameAt: 0, activeAt: 0, steppedDown: 0, baseBuilds: 0, longestApplyMs: 0, oldHidden: false };
 
   const setTier = (t: CelTier) => {
     stats.tier = t;
@@ -346,6 +348,7 @@ export function createCelCityLayer(): CustomLayerInterface {
    * (if the textured city itself is on; the walls layer's own visibility before we touched it says so).
    */
   const hideOld = (on: boolean) => {
+    stats.oldHidden = on;
     hideRoadNames(on);
     setCelActive(on);
     for (const id of Object.keys(CEL_REPLACES)) {
@@ -501,6 +504,7 @@ export function createCelCityLayer(): CustomLayerInterface {
       frameAt(r.at);
       hideOldGround(r.at);
       if (r.walls) setCelGround({ at: r.at, rings: r.walls.rings, segs: r.walls.segs });
+      if (stats.active) hideOld(covers());
     }
     // Detail planned round an anchor no longer drawn would land in the wrong place.
     if (r.base || same) applyDetail(r.detail);
@@ -554,6 +558,8 @@ export function createCelCityLayer(): CustomLayerInterface {
     return at ? celLocal(ll.lng, ll.lat, at) : [0, 0];
   };
   const metresTo = (a: { lng: number; lat: number }) => Math.hypot(...celLocal(eyeLngLat().lng, eyeLngLat().lat, a));
+  /** Whether the drawn plan reaches the camera with room to spare, so the cartoon city fills the view. */
+  const covers = () => !!drawnAt && metresTo(drawnAt) < CEL_ZONE_M - 60;
 
   const request = () => {
     if (!worker || !kit) return;
@@ -592,7 +598,9 @@ export function createCelCityLayer(): CustomLayerInterface {
     const want = map.getZoom() >= MIN_ZOOM && inCelCoverage(c.lng, c.lat);
     if (want !== stats.active) {
       stats.active = want;
-      hideOld(want);
+      // Today's buildings and ground stay until cartoon content is drawn here: switched off any sooner,
+      // a first visit showed an empty grey street while the plan was still on its way (#341, Elmhurst Av).
+      hideOld(want && covers());
       if (!want) {
         hideOldGround(null);
         setCelGround(null);
@@ -608,7 +616,7 @@ export function createCelCityLayer(): CustomLayerInterface {
       map.triggerRepaint();
     }
     if (!want || !worker) return;
-    hideOld(true); // the textured city's own visibility sync may have run since
+    hideOld(covers()); // the textured city's own visibility sync may have run since
     const moved = !detailAt || metresTo(detailAt) > REBUILD_M || (!!askAt && metresTo(askAt) > CEL_REANCHOR_M);
     // New tiles around the block go to the worker, which plans again by itself.
     if (moved || hasNewTiles("city3d", CITY_Z) || hasNewTiles("openmaptiles", ROAD_Z)) request();
