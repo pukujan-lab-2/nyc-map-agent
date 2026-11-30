@@ -185,11 +185,18 @@ for (const width of [390, 1280]) {
     await page.goto("/");
     await ask(page, "Walk from 7 Av to Times Square");
     await page.getByTestId("trip-go").click();
-    await expect(page.getByRole("region", { name: "Walking guidance", exact: true })).toBeVisible();
+    const banner = page.getByRole("region", { name: "Walking guidance", exact: true });
+    await expect(banner).toBeVisible();
+    // The banner says the turn, never a far landmark (owner, 2026-11-29: "Walk toward Chrysler Building").
+    await expect(banner.getByRole("heading")).toHaveText(/^(Head out|Turn|Continue|Keep|Arrive at|Go)/);
+    await expect(banner).not.toContainText("Walk toward");
     // The tray: time and distance left, the next landmark as a hint with its photo, and End.
     const tray = page.getByTestId("walk-tray");
     await expect(tray.getByTestId("walk-left")).toContainText("min ·");
     await expect(tray.getByTestId("walk-hint")).toBeVisible();
+    // A short credit, never wiki markup.
+    await expect(tray.getByTestId("walk-hint")).not.toContainText(/User:|\(talk\)|derivative work/);
+    if (process.env.CAPTURE_OUT) await page.screenshot({ path: `${process.env.CAPTURE_OUT}-walk-${width}.png` });
     await expect(tray.getByRole("button", { name: "Yes, I see it" })).toHaveCount(0);
     const panel = await tray.boundingBox();
     const bar = await page.getByTestId("agent-bar").boundingBox();

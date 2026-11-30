@@ -17,9 +17,12 @@ import SunCalc from "suncalc";
 import type { CustomLayerInterface } from "maplibre-gl";
 import { getAmbient } from "../../ambient";
 import { CEL, SHOP } from "../celPalette";
-import { CEL_PILOT, CEL_ZONE_M, PROP_PIECES, celLocal, inCelZone, planBase, planDetail, type CelBase, type CelBuildingIn, type CelRoadIn, type CelTreeIn, type P3, type Piece, type Placement, type Pt } from "../celCityPlan";
+import { CEL_PILOT, PROP_PIECES, celLocal, inCelZone, type Piece, type Pt } from "../celCityPlan";
+import type { BaseBuffers, DetailBuffers, InkArrays, MeshArrays, PieceArrays } from "../celBuffers";
+import { CITY_Z, ROAD_Z, tileKey, type TileId } from "../celTileIds";
+import type { PlanReply, PlanRequest, RawTile } from "../celWorker";
 import { MercatorCoordinate, type MapLibreMap, LEGACY_LIGHT, sharedRenderer } from "./core";
-import { STOREFRONT_LAYER, nearbyStorefronts } from "./storefronts";
+import { STOREFRONT_LAYER } from "./storefronts";
 import { cameraTransform } from "../cameraTransform";
 import { CEL_KIT_VERSION } from "../celKitVersion";
 
@@ -28,7 +31,6 @@ const CEL_KIT_URL = `/models/cel-kit/cel-kit.glb?v=${CEL_KIT_VERSION}`;
 const CEL_KIT_CACHE = "cel-kit";
 const MIN_ZOOM = 16;
 const REBUILD_M = 30;
-const KERB_H = 0.15;
 /** The textured city's layers the cartoon city stands in for near the pilot block. */
 const OLD_EXTRUSIONS = ["city3d-walls", "city3d-roofs", "city3d-storefront", "city3d-props"] as const;
 
@@ -49,6 +51,8 @@ interface CelStats {
   firstFrameAt: number;
   activeAt: number;
   steppedDown: number;
+  /** The longest the main thread spent turning one worker reply into meshes, in milliseconds. */
+  longestApplyMs: number;
   /** How many times the streets and buildings were planned (once per visit, plus when new tiles arrive). */
   baseBuilds: number;
 }
@@ -164,99 +168,17 @@ function inkMaterial(): THREE.ShaderMaterial {
   });
 }
 
-function inkMesh(segs: Array<[P3, P3]>, mat: THREE.ShaderMaterial): THREE.Mesh {
+function inkMesh(a: InkArrays, mat: THREE.ShaderMaterial): THREE.Mesh {
   const g = new THREE.InstancedBufferGeometry();
   g.setAttribute("position", new THREE.Float32BufferAttribute([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0], 3));
   g.setIndex([0, 1, 2, 0, 2, 3]);
-  const a = new Float32Array(segs.length * 3), b = new Float32Array(segs.length * 3);
-  segs.forEach(([p, q], i) => {
-    a.set(p, i * 3);
-    b.set(q, i * 3);
-  });
-  g.setAttribute("instanceStart", new THREE.InstancedBufferAttribute(a, 3));
-  g.setAttribute("instanceEnd", new THREE.InstancedBufferAttribute(b, 3));
-  g.instanceCount = segs.length;
+  g.setAttribute("instanceStart", new THREE.InstancedBufferAttribute(a.start, 3));
+  g.setAttribute("instanceEnd", new THREE.InstancedBufferAttribute(a.end, 3));
+  g.instanceCount = a.start.length / 3;
   const m = new THREE.Mesh(g, mat);
   m.frustumCulled = false;
   m.renderOrder = 20;
   return m;
-}
-
-// ---- Geometry from the plan ----
-
-/** Flat polygons (convex or star-shaped from their first point) at height z, one colour each. */
-function flatMesh(polys: Array<{ pts: Pt[]; color: number }>, z: number): THREE.BufferGeometry {
-  const pos: number[] = [], col: number[] = [], nor: number[] = [];
-  for (const { pts, color } of polys) {
-    const c = lin(color);
-    for (let i = 1; i < pts.length - 1; i++) {
-      for (const p of [pts[0], pts[i], pts[i + 1]]) {
-        pos.push(p[0], p[1], z);
-        nor.push(0, 0, 1);
-        col.push(c.r, c.g, c.b);
-      }
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-  return g;
-}
-
-/** Every building's walls and roof in one geometry, coloured per building. */
-function buildingMesh(plan: CelBase): THREE.BufferGeometry {
-  const pos: number[] = [], col: number[] = [], nor: number[] = [];
-  const tri = (p: number[][], n: number[], c: THREE.Color) => {
-    for (const v of p) {
-      pos.push(v[0], v[1], v[2]);
-      nor.push(n[0], n[1], n[2]);
-      col.push(c.r, c.g, c.b);
-    }
-  };
-  for (const b of plan.buildings) {
-    const wall = lin(b.wall), roof = lin(b.roof);
-    const r = b.ring;
-    for (let i = 0; i < r.length; i++) {
-      const a = r[i], c = r[(i + 1) % r.length];
-      const dx = c[0] - a[0], dy = c[1] - a[1], l = Math.hypot(dx, dy) || 1;
-      const n = [dy / l, -dx / l, 0];
-      tri([[a[0], a[1], b.base], [c[0], c[1], b.base], [c[0], c[1], b.h]], n, wall);
-      tri([[a[0], a[1], b.base], [c[0], c[1], b.h], [a[0], a[1], b.h]], n, wall);
-    }
-    const contour = r.map(([x, y]) => new THREE.Vector2(x, y));
-    for (const [i, j, k] of THREE.ShapeUtils.triangulateShape(contour, [])) {
-      tri([[r[i][0], r[i][1], b.h], [r[j][0], r[j][1], b.h], [r[k][0], r[k][1], b.h]], [0, 0, 1], roof);
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-  return g;
-}
-
-/** Kerb stones: the face toward the road and the top, KERB_H tall and 0.25 m deep. */
-function kerbMesh(plan: CelBase): THREE.BufferGeometry {
-  const pos: number[] = [], nor: number[] = [], col: number[] = [];
-  const c = lin(CEL.curb);
-  const quad = (q: number[][], n: number[]) => {
-    for (const i of [0, 1, 2, 0, 2, 3]) {
-      pos.push(...q[i]);
-      nor.push(...n);
-      col.push(c.r, c.g, c.b);
-    }
-  };
-  for (const [a, b, n] of plan.kerbs) {
-    const a2 = [a[0] + n[0] * 0.25, a[1] + n[1] * 0.25], b2 = [b[0] + n[0] * 0.25, b[1] + n[1] * 0.25];
-    quad([[a[0], a[1], 0], [b[0], b[1], 0], [b[0], b[1], KERB_H], [a[0], a[1], KERB_H]], [-n[0], -n[1], 0]);
-    quad([[a[0], a[1], KERB_H], [b[0], b[1], KERB_H], [b2[0], b2[1], KERB_H], [a2[0], a2[1], KERB_H]], [0, 0, 1]);
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
-  return g;
 }
 
 // ---- Signs: shop names painted into one atlas, one instanced draw ----
@@ -334,23 +256,6 @@ export function celBeforeId(map: MapLibreMap): string | undefined {
   return last >= 0 ? order[last + 1] : order.find((id) => id.startsWith("building"));
 }
 
-/** The tiles around the block in view now. MapLibre lets go of tiles behind the camera, so this changes as you turn. */
-function tilesInView(map: MapLibreMap): string[] {
-  const managers = (map as unknown as { style?: { tileManagers?: Record<string, { getVisibleCoordinates?: () => Array<{ canonical: { x: number; y: number; z: number } }> }> } }).style?.tileManagers;
-  const keys: string[] = [];
-  for (const src of ["city3d", "openmaptiles"]) {
-    for (const { canonical: t } of managers?.[src]?.getVisibleCoordinates?.() ?? []) {
-      const n = 2 ** t.z;
-      const lng = (x: number) => (x / n) * 360 - 180;
-      const lat = (y: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI;
-      const [x0, y1] = celLocal(lng(t.x), lat(t.y)), [x1, y0] = celLocal(lng(t.x + 1), lat(t.y + 1));
-      const dx = Math.max(x0, 0, -x1), dy = Math.max(y0, 0, -y1);
-      if (Math.hypot(dx, dy) < CEL_ZONE_M + 300) keys.push(`${src}/${t.z}/${t.x}/${t.y}`);
-    }
-  }
-  return keys;
-}
-
 // ---- The layer ----
 
 export function createCelCityLayer(): CustomLayerInterface {
@@ -396,23 +301,21 @@ export function createCelCityLayer(): CustomLayerInterface {
   scene.add(content);
   let props: THREE.Object3D[] = [];
   let inks: THREE.Mesh[] = [];
-  let base: CelBase | null = null;
+  let haveBase = false;
   let detailAt: Pt | null = null;
-  let building = false;
-  let dirtyTiles = false;
-  let replan = false, newTileAt = 0, plannedAt = 0;
-  let replanTimer: ReturnType<typeof setTimeout> | undefined;
-  // Everything read so far, kept across rebuilds: a tile that slipped out of view still has its
-  // buildings drawn, and only a tile never seen before is worth planning the city again.
-  const seenTiles = new Set<string>();
-  const kept = { buildings: new Map<string, CelBuildingIn>(), roads: new Map<string, CelRoadIn>(), trees: new Map<string, CelTreeIn>() };
+  // The worker plans; this thread only turns its arrays into meshes. One request at a time.
+  let worker: Worker | null = null;
+  let inFlight = false, again = false, nextId = 1, appliedAt = 0;
+  /** Tiles already handed to the worker, so each is copied over once. */
+  const sentTiles = new Set<string>();
   let shadowsDirty = true;
   let lastCheck = 0;
   let saved: { signs?: string } = {};
   const governor = frameGovernor();
   const sunDir = new THREE.Vector3(0, 0, 1), eye = new THREE.Vector3();
   let sunAt = -Infinity, sunMoved = true, day = true, pinned = false;
-  const stats: CelStats = { tier: "full", active: false, buildMs: 0, detailMs: 0, buildings: 0, pieces: 0, ink: 0, firstFrameAt: 0, activeAt: 0, steppedDown: 0, baseBuilds: 0 };
+  let kit: Map<string, THREE.BufferGeometry> | null = null;
+  const stats: CelStats = { tier: "full", active: false, buildMs: 0, detailMs: 0, buildings: 0, pieces: 0, ink: 0, firstFrameAt: 0, activeAt: 0, steppedDown: 0, baseBuilds: 0, longestApplyMs: 0 };
 
   const setTier = (t: CelTier) => {
     stats.tier = t;
@@ -451,72 +354,27 @@ export function createCelCityLayer(): CustomLayerInterface {
     }
   };
 
-  const near = (p: number[]) => Math.hypot(...celLocal(p[0], p[1])) < CEL_ZONE_M + 400;
-  const read = () => {
-    for (const f of map.querySourceFeatures("city3d", { sourceLayer: "buildings" })) {
-      const p = f.properties as { h?: number; base?: number; facade?: string; store?: number };
-      const polys = f.geometry.type === "Polygon" ? [f.geometry.coordinates] : f.geometry.type === "MultiPolygon" ? f.geometry.coordinates : [];
-      for (const poly of polys) {
-        const ring = poly[0] as Pt[];
-        if (!ring.length || !near(ring[0])) continue;
-        const key = `${ring.length}|${ring[0][0].toFixed(7)},${ring[0][1].toFixed(7)}|${ring[1]?.[0].toFixed(7)}|${p.h}|${p.base ?? 0}`;
-        if (!kept.buildings.has(key)) kept.buildings.set(key, { ring, h: Number(p.h ?? 0), base: Number(p.base ?? 0), facade: p.facade, store: p.store });
-      }
-    }
-    if (map.getSource("openmaptiles")) {
-      for (const f of map.querySourceFeatures("openmaptiles", { sourceLayer: "transportation" })) {
-        const p = f.properties as { class?: string; oneway?: number; ramp?: number; brunnel?: string };
-        const lines = f.geometry.type === "LineString" ? [f.geometry.coordinates] : f.geometry.type === "MultiLineString" ? f.geometry.coordinates : [];
-        for (const line of lines as Pt[][]) {
-          if (!line.some(near)) continue;
-          const a = line[0], b = line[line.length - 1];
-          const key = `${p.class}|${line.length}|${a[0].toFixed(7)},${a[1].toFixed(7)}|${b[0].toFixed(7)},${b[1].toFixed(7)}`;
-          if (!kept.roads.has(key)) kept.roads.set(key, { line, cls: p.class ?? "", oneway: Number(p.oneway ?? 0), ramp: Number(p.ramp ?? 0), brunnel: p.brunnel });
-        }
-      }
-    }
-    // Trees: the census trunk under each canopy; the tallest canopy around it sets the size.
-    const trunks: Pt[] = [], tops: Array<{ c: Pt; top: number }> = [];
-    for (const f of map.querySourceFeatures("city3d", { sourceLayer: "props" })) {
-      const p = f.properties as { kind?: string; height?: number };
-      if (f.geometry.type !== "Polygon" || (p.kind !== "trunk" && p.kind !== "canopy")) continue;
-      const r = f.geometry.coordinates[0];
-      const c: Pt = [r.reduce((s, q) => s + q[0], 0) / r.length, r.reduce((s, q) => s + q[1], 0) / r.length];
-      if (Math.hypot(...celLocal(c[0], c[1])) > CEL_ZONE_M) continue;
-      if (p.kind === "trunk") trunks.push(c);
-      else tops.push({ c, top: Number(p.height ?? 7) });
-    }
-    for (const [lng, lat] of trunks) {
-      const key = `${lng.toFixed(6)},${lat.toFixed(6)}`;
-      if (kept.trees.has(key)) continue;
-      const crowns = tops.filter((t) => Math.abs(t.c[0] - lng) < 3e-5 && Math.abs(t.c[1] - lat) < 3e-5);
-      kept.trees.set(key, { lng, lat, top: crowns.length ? Math.max(...crowns.map((t) => t.top)) : undefined });
-    }
-    return { buildings: [...kept.buildings.values()], roads: [...kept.roads.values()], trees: [...kept.trees.values()] };
+  const meshOf = (a: MeshArrays, mat: THREE.Material, order: number) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(a.position, 3));
+    g.setAttribute("normal", new THREE.BufferAttribute(a.normal, 3));
+    g.setAttribute("color", new THREE.BufferAttribute(a.color, 3));
+    const m = new THREE.Mesh(g, mat);
+    m.renderOrder = order;
+    m.frustumCulled = false;
+    m.receiveShadow = true;
+    return m;
   };
 
-  /** One instanced draw per kit piece. */
-  const addPieces = (group: THREE.Group, kit: Map<string, THREE.BufferGeometry>, pieces: Placement[]) => {
-    const byPiece = new Map<Piece, Placement[]>();
-    for (const p of pieces) {
-      const list = byPiece.get(p.piece);
-      if (list) list.push(p);
-      else byPiece.set(p.piece, [p]);
-    }
-    const m4 = new THREE.Matrix4();
-    const white = new THREE.Color(1, 1, 1);
-    for (const [piece, list] of byPiece) {
-      const geo = kit.get(piece);
-      if (!geo) continue;
-      const mesh = new THREE.InstancedMesh(geo, toon, list.length);
-      list.forEach((pl, i) => {
-        const t = new THREE.Vector3(pl.t[0] * pl.s[0], pl.t[1] * pl.s[0], 0);
-        const up = new THREE.Vector3(0, 0, pl.s[1]);
-        const n = new THREE.Vector3(pl.n[0] * pl.s[2], pl.n[1] * pl.s[2], 0);
-        m4.makeBasis(t, up, n).setPosition(pl.p[0], pl.p[1], pl.p[2]);
-        mesh.setMatrixAt(i, m4);
-        mesh.setColorAt(i, pl.tint === undefined ? white : lin(pl.tint));
-      });
+  /** One instanced draw per kit piece, straight from the worker's matrices. */
+  const addPieces = (group: THREE.Group, pieces: Partial<Record<Piece, PieceArrays>>) => {
+    for (const [piece, a] of Object.entries(pieces) as Array<[Piece, PieceArrays]>) {
+      const geo = kit?.get(piece);
+      if (!geo || !a.colors.length) continue;
+      const n = a.colors.length / 3;
+      const mesh = new THREE.InstancedMesh(geo, toon, n);
+      mesh.instanceMatrix = new THREE.InstancedBufferAttribute(a.matrices, 16);
+      mesh.instanceColor = new THREE.InstancedBufferAttribute(a.colors, 3);
       mesh.frustumCulled = false;
       mesh.renderOrder = 6;
       mesh.castShadow = piece === "tree" || piece === "water_tower" || piece === "lamp" || piece === "awning";
@@ -526,53 +384,31 @@ export function createCelCityLayer(): CustomLayerInterface {
     }
   };
 
-  const addInk = (group: THREE.Group, segs: Array<[P3, P3]>) => {
-    if (!segs.length) return;
-    const m = inkMesh(segs, ink);
+  const addInk = (group: THREE.Group, a: InkArrays) => {
+    if (!a.start.length) return;
+    const m = inkMesh(a, ink);
     group.add(m);
     inks.push(m);
   };
 
-  /** The streets, every building's walls and roof, lamps, trees and their outlines: once per visit, again when tiles arrive. */
-  const buildBase = (kit: Map<string, THREE.BufferGeometry>) => {
-    const t0 = performance.now();
-    base = planBase(read());
+  /** The streets, every building's walls and roof, lamps, trees and their outlines, as the worker made them. */
+  const applyBase = (b: BaseBuffers) => {
     clear(baseGroup);
-    dirtyTiles = false;
-    const plate = new THREE.Mesh(flatMesh([{ pts: base.plate, color: CEL.walk }], KERB_H), ground);
-    const roads = new THREE.Mesh(flatMesh(base.roads.map((pts) => ({ pts, color: CEL.road })), 0), ground);
-    const marks = new THREE.Mesh(flatMesh(base.markings.map((m) => ({ pts: m.pts, color: m.yellow ? CEL.centre : CEL.stripe })), 0), ground);
-    [plate, roads, marks].forEach((m, i) => {
-      m.renderOrder = i;
-      m.receiveShadow = true;
-      m.frustumCulled = false;
-      baseGroup.add(m);
-    });
-    const kerbs = new THREE.Mesh(kerbMesh(base), toon);
-    const walls = new THREE.Mesh(buildingMesh(base), toon);
-    for (const m of [kerbs, walls]) {
-      m.renderOrder = 5;
-      m.frustumCulled = false;
-      m.receiveShadow = true;
-      baseGroup.add(m);
-    }
+    [b.plate, b.roads, b.markings].forEach((a, i) => baseGroup.add(meshOf(a, ground, i)));
+    baseGroup.add(meshOf(b.kerbs, toon, 5));
+    const walls = meshOf(b.walls, toon, 5);
     walls.castShadow = true;
-    addPieces(baseGroup, kit, base.pieces);
-    addInk(baseGroup, base.ink);
-    stats.buildMs = performance.now() - t0;
+    baseGroup.add(walls);
+    addPieces(baseGroup, b.pieces);
+    addInk(baseGroup, b.ink);
+    haveBase = true;
     stats.baseBuilds++;
-    stats.buildings = base.buildings.length;
-    shadowsDirty = true;
   };
 
-  /** Windows, doors, shop fronts, signs and roof tanks for the buildings near the walker. */
-  const buildDetail = (kit: Map<string, THREE.BufferGeometry>, eye: Pt) => {
-    if (!base) return;
-    const t0 = performance.now();
-    const d = planDetail(base, nearbyStorefronts(map, 220, 64), eye);
+  /** Windows, doors, shop fronts, signs and roof tanks near the walker. */
+  const applyDetail = (d: DetailBuffers) => {
     clear(detailGroup);
-    detailAt = eye;
-    addPieces(detailGroup, kit, d.pieces);
+    addPieces(detailGroup, d.pieces);
     g2d.clearRect(0, 0, 1024, 1024);
     const signs = d.signs.slice(0, SLOTS);
     if (signs.length) {
@@ -594,10 +430,56 @@ export function createCelCityLayer(): CustomLayerInterface {
       detailGroup.add(sm);
     }
     addInk(detailGroup, d.ink);
-    stats.detailMs = performance.now() - t0;
-    stats.pieces = (base.pieces.length) + d.pieces.length;
-    stats.ink = base.ink.length + d.ink.length;
-    shadowsDirty = true;
+  };
+
+  const onReply = (e: MessageEvent<PlanReply>) => {
+    const r = e.data;
+    if (r.type !== "plan" || !kit) return;
+    const t0 = performance.now();
+    if (r.base) applyBase(r.base);
+    applyDetail(r.detail);
+    stats.longestApplyMs = Math.max(stats.longestApplyMs, performance.now() - t0);
+    appliedAt = performance.now();
+    if (r.base) stats.buildMs = r.stats.baseMs;
+    stats.detailMs = r.stats.detailMs;
+    Object.assign(stats, { buildings: r.stats.buildings, pieces: r.stats.pieces, ink: r.stats.ink });
+    if (!stats.ready && haveBase) {
+      stats.ready = true;
+      performance.mark("cel-city:built", { detail: { baseMs: stats.buildMs } });
+    }
+    setTier(stats.tier);
+    inFlight = false;
+    if (again) {
+      again = false;
+      request();
+    }
+    map.triggerRepaint();
+  };
+
+  /** MapLibre's loaded tiles of one source at one zoom (MapLibre keeps each tile's raw bytes). */
+  const loaded = (src: string, z: number) => {
+    const tm = (map as unknown as { style?: { tileManagers?: Record<string, { getIds(): string[]; getTileByID(id: string): { tileID: { canonical: TileId }; latestRawTileData?: ArrayBuffer } | undefined }> } }).style?.tileManagers?.[src];
+    const out: Array<{ key: string; c: TileId; bytes: ArrayBuffer }> = [];
+    for (const id of tm?.getIds() ?? []) {
+      const tile = tm?.getTileByID(id);
+      const c = tile?.tileID.canonical;
+      if (c && c.z === z && tile?.latestRawTileData) out.push({ key: `${src}/${tileKey(c)}`, c, bytes: tile.latestRawTileData });
+    }
+    return out;
+  };
+  const hasNewTiles = (src: string, z: number) => loaded(src, z).some((t) => !sentTiles.has(t.key));
+  /** Copies of the tiles MapLibre holds that the worker has not had yet; it ignores any outside the block. */
+  const newTiles = (src: string, z: number): RawTile[] => {
+    const out: RawTile[] = [];
+    for (const t of loaded(src, z)) {
+      if (sentTiles.has(t.key)) continue;
+      sentTiles.add(t.key);
+      // A copy the worker can own; MapLibre may hold the bytes as a view into a bigger buffer.
+      const raw = t.bytes as ArrayBuffer | ArrayBufferView;
+      const bytes = ArrayBuffer.isView(raw) ? new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength).slice().buffer : raw.slice(0);
+      out.push({ ...t.c, bytes });
+    }
+    return out;
   };
 
   const eyeLocal = (): Pt => {
@@ -605,27 +487,32 @@ export function createCelCityLayer(): CustomLayerInterface {
     return celLocal(ll.lng, ll.lat);
   };
 
-  const build = async () => {
-    if (building) return;
-    building = true;
-    try {
-      const kit = await loadCelKit();
-      if (!stats.active) return;
-      if (!base || replan) {
-        buildBase(kit);
-        plannedAt = performance.now();
-      }
-      buildDetail(kit, eyeLocal());
-      if (!stats.ready) {
-        stats.ready = true;
-        performance.mark("cel-city:built", { detail: { baseMs: stats.buildMs, detailMs: stats.detailMs } });
-      }
-      setTier(stats.tier);
-    } catch (err) {
-      console.warn("cartoon city failed to build", err);
-    } finally {
-      building = false;
+  const request = () => {
+    if (!worker || !kit) return;
+    if (inFlight) {
+      again = true;
+      return;
     }
+    const city = newTiles("city3d", CITY_Z), roads = newTiles("openmaptiles", ROAD_Z);
+    const cityUrl = (map.getSource("city3d") as { url?: string } | undefined)?.url?.replace(/^pmtiles:\/\//, "");
+    const roadUrl = (map.getSource("openmaptiles") as { tiles?: string[] } | undefined)?.tiles?.[0];
+    detailAt = eyeLocal();
+    inFlight = true;
+    const msg: PlanRequest = { type: "plan", id: nextId++, eye: detailAt, cityUrl, roadUrl, city, roads };
+    worker.postMessage(msg, [...city, ...roads].map((t) => t.bytes));
+  };
+
+  const start = async () => {
+    if (worker) return;
+    worker = new Worker(new URL("../celWorker.ts", import.meta.url), { type: "module" });
+    worker.onmessage = onReply;
+    try {
+      kit = await loadCelKit();
+    } catch (err) {
+      console.warn("cartoon city kit failed to load", err);
+      return;
+    }
+    request();
   };
 
   const check = () => {
@@ -640,29 +527,16 @@ export function createCelCityLayer(): CustomLayerInterface {
         stats.activeAt = performance.now();
         stats.firstFrameAt = 0;
         if (getAmbient().eco && stats.tier !== "low") setTier("low");
+        void start();
       }
       map.triggerRepaint();
     }
-    if (!want) return;
+    if (!want || !worker) return;
     hideOld(true); // the textured city's own visibility sync may have run since
-    for (const t of tilesInView(map)) {
-      if (seenTiles.has(t)) continue;
-      seenTiles.add(t);
-      dirtyTiles = true;
-      newTileAt = performance.now();
-    }
     const eye = eyeLocal();
     const moved = !detailAt || Math.hypot(eye[0] - detailAt[0], eye[1] - detailAt[1]) > REBUILD_M;
-    // Tiles arrive in bursts: plan again once they have stopped coming for a moment, and not too often,
-    // because each plan is a long task on a slow phone. The first plan never waits.
-    const now = performance.now();
-    replan = dirtyTiles && (!base || (now - newTileAt > 1500 && now - plannedAt > 5000));
-    if ((moved || replan || !base) && !building) void build().then(() => map.triggerRepaint());
-    // A map at rest draws no frames, so come back for a waiting plan.
-    else if (dirtyTiles && !replanTimer) replanTimer = setTimeout(() => {
-      replanTimer = undefined;
-      check();
-    }, 1600);
+    // New tiles around the block go to the worker, which plans again by itself.
+    if (moved || hasNewTiles("city3d", CITY_Z) || hasNewTiles("openmaptiles", ROAD_Z)) request();
   };
 
   return {
@@ -678,8 +552,7 @@ export function createCelCityLayer(): CustomLayerInterface {
       map.on("moveend", check);
       map.on("idle", check);
       if (import.meta.env.DEV || import.meta.env.VITE_E2E) {
-        (window as unknown as { __celCity?: unknown }).__celCity = { stats, setTier, rebuild: () => { base = null; detailAt = null; check(); },
-          kept: () => ({ buildings: kept.buildings.size, roads: kept.roads.size, trees: kept.trees.size, tiles: seenTiles.size }),
+        (window as unknown as { __celCity?: unknown }).__celCity = { stats, setTier,
           // A tier picked by hand (measurements, screenshots) stays: the governor stops judging.
           pinTier: (t: CelTier) => { pinned = true; setTier(t); } };
       }
@@ -688,7 +561,8 @@ export function createCelCityLayer(): CustomLayerInterface {
     onRemove() {
       map.off("moveend", check);
       map.off("idle", check);
-      clearTimeout(replanTimer);
+      worker?.terminate();
+      worker = null;
       if (stats.active) hideOld(false);
       clear(baseGroup);
       clear(detailGroup);
@@ -702,8 +576,10 @@ export function createCelCityLayer(): CustomLayerInterface {
         lastCheck = now;
         check();
       }
-      if (!stats.active || !base) return;
-      if (!pinned && governor(now) && stats.tier !== "low") {
+      if (!stats.active || !haveBase) return;
+      // Frames while tiles load or a new plan is being uploaded say nothing about the device.
+      const busy = now - appliedAt < 2000 || !map.areTilesLoaded();
+      if (!pinned && !busy && governor(now) && stats.tier !== "low") {
         stats.steppedDown++;
         setTier(TIERS[TIERS.indexOf(stats.tier) + 1]);
       }
