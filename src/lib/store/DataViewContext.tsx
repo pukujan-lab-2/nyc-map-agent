@@ -40,6 +40,8 @@ interface DataViewValue {
   routePicking: RoutePickTarget | null;
   setRoutePicking: (target: RoutePickTarget | null) => void;
   setRoutePoint: (target: RoutePickTarget, point: LngLat | null) => void;
+  /** A new route from where the rider is now, to the same place, without ending the walk (off the route). */
+  rerouteFrom: (start: LngLat) => void;
   clearRoute: () => void;
   /** True while the street camera follows the route. */
   followingRoute: boolean;
@@ -179,6 +181,8 @@ export function DataViewProvider({ children }: { children: ReactNode }) {
     setRestroomWalkPending(false);
   }, []);
 
+  const rerouteFrom = useCallback((start: LngLat) => setRouteStart(start), []);
+
   const clearRoute = useCallback(() => {
     setRouteStart(null);
     setRouteEnd(null);
@@ -213,6 +217,7 @@ export function DataViewProvider({ children }: { children: ReactNode }) {
       routePicking,
       setRoutePicking,
       setRoutePoint,
+      rerouteFrom,
       clearRoute,
       followingRoute,
       setFollowingRoute,
@@ -234,6 +239,7 @@ export function DataViewProvider({ children }: { children: ReactNode }) {
       routeEnd,
       routePicking,
       setRoutePoint,
+      rerouteFrom,
       clearRoute,
       followingRoute,
       restroomWalkPending,

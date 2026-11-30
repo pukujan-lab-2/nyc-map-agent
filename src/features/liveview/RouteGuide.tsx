@@ -2,6 +2,7 @@ import "./nav.css";
 import "@/components/task-screens.css";
 import { useSharedLocation } from "@/lib/geo/sharedLocation";
 import { turnAroundLine, useWrongWay } from "@/lib/geo/wrongWay";
+import { initialOff, initialSteady, nearestOnRoute, offRouteStep, snapToRoute, steadyFix, type Reading } from "@/lib/geo/walkFix";
 import { metres } from "@/lib/map/mapRead";
 import { useFlag } from "@/lib/flags";
 import { loadGuideLandmarks, type GuideLandmark } from "@/lib/guide/landmarkGuide";
@@ -9,7 +10,7 @@ import { nextCheckpoint } from "./checkpoints";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowUp, CornerUpLeft, CornerUpRight, Flag, LocateFixed, Navigation, Square, Undo2 } from "lucide-react";
 import type { Map as MapLibreMap } from "maplibre-gl";
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { onMapInstance } from "@/lib/map/mapInstance";
 import { keepInView } from "@/lib/map/keepInView";
@@ -26,7 +27,7 @@ import { useActiveTrip } from "@/lib/transit/activeTrip";
 import { useLostHelper } from "@/lib/underground/lostHelper";
 import { bearingTo } from "./heading";
 import { installNavLayers, readNavColors, removeNavLayers, roadNameAt, updateNavLayers } from "./layers";
-import { distanceAlong, fetchGuidedRoute, formatMetres, metresLeft, progressAt, type RouteStep } from "./steps";
+import { distanceAlong, fetchGuidedRoute, formatMetres, metresLeft, progressAt, type GuidedRoute, type RouteStep } from "./steps";
 import { sendCamera, useCameraMode } from "@/lib/map/cameraMode";
 
 const MILE = 1609.344;
@@ -48,6 +49,8 @@ interface Fix {
   lat: number;
   accuracy: number;
   heading: number | null;
+  /** When the phone took the reading (ms since 1970). */
+  at: number;
 }
 
 /**
@@ -59,7 +62,7 @@ interface Fix {
  */
 export default function RouteGuide() {
   const home = useFlag("agentHome");
-  const { routeStart, routeEnd, clearRoute, followingRoute } = useDataView();
+  const { routeStart, routeEnd, clearRoute, followingRoute, rerouteFrom } = useDataView();
   const { walking, stopWalk } = useMapState();
   // Where am I opens the where-am-I helper with this walk's destination and landmark (#131).
   const walkTo = useActiveTrip()?.destination.label ?? null;
@@ -83,9 +86,11 @@ export default function RouteGuide() {
 
   useEffect(() => onMapInstance(setMap), []);
 
-  const { data: route } = useQuery({
+  const { data: route } = useQuery<GuidedRoute | null>({
     queryKey: ["walk-steps", routeStart?.lon, routeStart?.lat, routeEnd?.lon, routeEnd?.lat],
     enabled: routeStart !== null && routeEnd !== null,
+    // A reroute to the same place keeps guiding on the old route until the new one comes.
+    placeholderData: (prev, q) => (q && q.queryKey[3] === routeEnd?.lon && q.queryKey[4] === routeEnd?.lat ? prev : undefined),
     staleTime: Number.POSITIVE_INFINITY,
     retry: 1,
     queryFn: ({ signal }) => fetchGuidedRoute(routeStart!, routeEnd!, signal),
@@ -170,6 +175,7 @@ export default function RouteGuide() {
           lat: p.coords.latitude,
           accuracy: p.coords.accuracy,
           heading: p.coords.speed && p.coords.speed > 0.5 ? p.coords.heading : null,
+          at: p.timestamp || Date.now(),
         }),
       (e) => setGeoError(e.code === e.PERMISSION_DENIED ? "Location permission was declined." : "Location is unavailable."),
       { enableHighAccuracy: true, maximumAge: 1000, timeout: 20_000 },
@@ -196,7 +202,24 @@ export default function RouteGuide() {
     if (!routeStart || !routeEnd) stopNav();
   }, [routeStart, routeEnd]);
 
-  const here = walking ? pos : fix ?? (home && followingRoute ? shared.coords ?? routeStart : null);
+  // The phone's reading, believed only when it is sure enough or a walk away from the last good one (walkFix.ts):
+  // coming back from another app, iPhone's first readings are often hundreds of metres off (owner, 2026-11-29).
+  const raw: Reading | null = fix
+    ? { lon: fix.lon, lat: fix.lat, accuracy: fix.accuracy, at: fix.at }
+    : home && followingRoute && shared.coords
+      ? { lon: shared.coords.lon, lat: shared.coords.lat, accuracy: shared.accuracy ?? 30, at: shared.fixAt ?? Date.now() }
+      : null;
+  const steady = useRef(initialSteady);
+  const believed = useMemo(() => {
+    if (!raw) return null;
+    steady.current = steadyFix(steady.current, raw);
+    return steady.current.good;
+  }, [raw?.lon, raw?.lat, raw?.accuracy, raw?.at]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { steady.current = initialSteady; }, [routeEnd?.lon, routeEnd?.lat]);
+  // On the route when walking it, as Google and Apple Maps draw the dot.
+  const onRoute = believed && route ? snapToRoute(route.coordinates, [believed.lon, believed.lat], believed.accuracy) : null;
+  const real = onRoute ? { lon: onRoute[0], lat: onRoute[1] } : believed ? { lon: believed.lon, lat: believed.lat } : null;
+  const here = walking ? pos : real ?? (home && followingRoute ? routeStart : null);
   const along = route && here ? distanceAlong(route.coordinates, here) : 0;
   const routeBearing = route ? poseAlongRoute(route.coordinates, along + 1)?.bearing ?? 0 : 0;
   const heading = walking ? pos?.bearing ?? 0 : fix?.heading ?? routeBearing;
@@ -206,9 +229,23 @@ export default function RouteGuide() {
   const probe = here && walking ? poseAlongRoute(route?.coordinates ?? [], along + 15) : here;
   const street = stepStreet || (map && active && probe ? roadNameAt(map, probe.lon, probe.lat) : "");
   // Real walking only (not the street-view camera): warn when you head away from the next turn.
-  const accuracy = fix ? fix.accuracy : home && followingRoute ? shared.accuracy ?? null : null;
+  const accuracy = believed ? believed.accuracy : null;
   const awayFrom = active && !walking && progress && here ? progress.next.name || street : null;
   const away = useWrongWay(awayFrom !== null && progress && here ? { key: String(progress.nextIndex), metres: metres([here.lon, here.lat], progress.next.location), accuracy, place: awayFrom } : null);
+
+  // Off the route, or still walking away from the next turn after a few seconds: a new route from where the rider
+  // is, to the same place, as Google and Apple Maps do (owner, Elmhurst, 2026-11-29: it only said to walk back).
+  const offState = useRef(initialOff);
+  useEffect(() => { offState.current = initialOff; }, [routeEnd?.lon, routeEnd?.lat]);
+  useEffect(() => {
+    if (!active || walking || !route || !believed || !routeEnd) return;
+    const p: [number, number] = [believed.lon, believed.lat];
+    // Nearly there: the last few metres are the rider's own.
+    if (metres(p, [routeEnd.lon, routeEnd.lat]) < 30) return;
+    const r = offRouteStep(offState.current, { offBy: nearestOnRoute(route.coordinates, p).metres, away, accuracy: believed.accuracy, at: believed.at });
+    offState.current = r.state;
+    if (r.reroute) rerouteFrom({ lon: believed.lon, lat: believed.lat });
+  }, [believed, away]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Draw the frame.
   useEffect(() => {

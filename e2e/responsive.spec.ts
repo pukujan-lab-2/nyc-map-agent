@@ -427,6 +427,57 @@ for (const size of SIZES) {
       await expectLayout(page, { focus: [CAFE.lon, CAFE.lat] });
     });
 
+    test.describe("walking off the route", () => {
+      // The app's service worker answers route requests itself, past the test's route service.
+      test.use({ serviceWorkers: "block" });
+      // Owner, Elmhurst, 2026-11-29: walking past the turn only said to walk back, and after switching apps the dot
+      // jumped. Off the route for a few seconds, the walk asks for a new route from where the rider is; a coarse
+      // reading far away (what iPhone gives back from the background) does not move the dot.
+      test("a walk off the route gets a new route from there, and a coarse jump is ignored", async ({ page }) => {
+        await openRestroomPick(page);
+        const starts: Array<[number, number]> = [];
+        const answer = (r: import("@playwright/test").Route) => {
+          const m = /foot\/(-?[\d.]+),(-?[\d.]+);(-?[\d.]+),(-?[\d.]+)/.exec(r.request().url());
+          const [a, b]: Array<[number, number]> = m ? [[Number(m[1]), Number(m[2])], [Number(m[3]), Number(m[4])]] : [[0, 0], [0, 0]];
+          if (r.request().url().includes("steps=true")) starts.push(a);
+          const d = Math.hypot((b[0] - a[0]) * 84_000, (b[1] - a[1]) * 111_320);
+          return r.fulfill({ json: { code: "Ok", routes: [{ distance: d, duration: d / 1.3, geometry: { type: "LineString", coordinates: [a, b] }, legs: [{ distance: d, duration: d / 1.3, steps: [
+            { distance: d, duration: d / 1.3, name: "Dey Street", maneuver: { type: "depart", location: a, bearing_after: 90 } },
+            { distance: 0, duration: 0, name: "", maneuver: { type: "arrive", location: b, bearing_after: 0 } },
+          ] }] }] } });
+        };
+        await page.route(/\/route\/v1\/foot\//, answer);
+        await page.getByRole("button", { name: "Walk to Dey St Café", exact: true }).click();
+        await expect(page.getByTestId("walk-left")).toBeVisible({ timeout: slow(15_000) });
+        await expect.poll(() => starts.length, { timeout: slow(10_000) }).toBeGreaterThanOrEqual(1);
+        const first = starts.length;
+        const dot = () => page.evaluate(async () => {
+          const src = (window as unknown as { __map?: { getSource: (id: string) => { getData: () => Promise<{ features?: Array<{ geometry: { coordinates: [number, number] } }> }> } | undefined } }).__map?.getSource("nav-puck");
+          return (src ? await src.getData() : null)?.features?.[0]?.geometry.coordinates ?? null;
+        });
+        // A reading 250 m north, 200 m sure: the dot stays where it was.
+        const before = await dot();
+        await page.context().setGeolocation({ latitude: HERE.latitude + 0.00225, longitude: HERE.longitude, accuracy: 200 });
+        await page.waitForTimeout(1500);
+        const after = await dot();
+        if (before && after) expect(Math.abs(after[1] - before[1])).toBeLessThan(0.0003);
+        expect(starts.length).toBe(first);
+        // Walk 60 m south of the route and stay there: after a few seconds, one new route starts from there.
+        const off = { latitude: HERE.latitude - 0.00055, longitude: HERE.longitude, accuracy: 8 };
+        for (let i = 0; i < 8; i++) {
+          await page.context().setGeolocation({ ...off, longitude: off.longitude + i * 0.000005 });
+          await page.waitForTimeout(1000);
+        }
+        await expect.poll(() => starts.length, { timeout: slow(10_000) }).toBe(first + 1);
+        const from = starts[starts.length - 1];
+        expect(Math.abs(from[1] - off.latitude)).toBeLessThan(0.0002);
+        // The walk carries on, on the new route: no "turn around".
+        await expect(page.getByTestId("walk-left")).toBeVisible();
+        await mapSettled(page);
+        await expectLayout(page);
+      });
+    });
+
     test("the arrival question", async ({ page }) => {
       await openRestroomPick(page);
       await page.getByRole("button", { name: "Walk to Dey St Café", exact: true }).click();
