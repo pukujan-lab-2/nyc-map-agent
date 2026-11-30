@@ -1377,6 +1377,9 @@ export function MapView({
       : { lon: target[0], lat: target[1], bearing: heading ?? map.getBearing(), pitch: WALK_PITCH };
     eyeRef.current = eye;
     setWalkEye(eye);
+    // Unclamped before the camera moves: while the centre is clamped, MapLibre puts it back on the ground every
+    // frame, and the eye lands 1 m low (0.7 m instead of 1.7 m).
+    map.setCenterClampedToGround(false);
     map.easeTo({ ...eyeCamera(map, eye), duration: reducedMotion ? 0 : 900 });
     if (!snapped && !walkRequest?.exact) {
       // No road tiles in view yet (e.g. entering from the citywide map): ask OSRM.
@@ -1638,6 +1641,9 @@ export function MapView({
         below = under;
         setUnderground(under);
       }
+      // Anything that put the map's centre back on the ground (the ground clamp, a camera ease) leaves the eye
+      // below 1.7 m until the next step: re-place it as soon as the camera is still.
+      if (!moved && !map.isMoving() && Math.abs(map.getCenterElevation() - (eyeCamera(map, eye).elevation ?? 0)) > 0.05) moved = true;
       if (moved) {
         // The camera is re-derived from the eye every frame: moving cancels
         // any camera animation in flight, and the eye never drifts upward.
