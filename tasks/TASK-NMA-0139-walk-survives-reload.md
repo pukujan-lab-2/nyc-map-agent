@@ -103,6 +103,29 @@ Blocked/uncertain:
 Next:
 - Merge, then switch apps for a few minutes during a real walk
 
+### 2026-11-30 10:55:19 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":["checkpoints/CURRENT.md"],"completed":["Merged the latest main into fix/walk-resume"],"decisions":["no new decisions"],"evidence":["Only checkpoints/CURRENT.md conflicted; both sides' entries kept"],"evidence_class":"observed","next_action":"Merge","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0139","timestamp":"2026-11-30T10:55:19Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"6066d13c679b2f085ae7393be3dd74964a0caee1576d6e317e7ced6fe96de3f1","request_id":"3446b3a3e3f6478da9cd8c24b8309c17","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0139"} -->
+
+Completed:
+- Merged the latest main into fix/walk-resume
+
+Evidence:
+- Only checkpoints/CURRENT.md conflicted; both sides' entries kept
+
+Decisions:
+- no new decisions
+
+Changed:
+- checkpoints/CURRENT.md
+
+Blocked/uncertain:
+- none
+
+Next:
+- Merge
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.

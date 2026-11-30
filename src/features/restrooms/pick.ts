@@ -86,7 +86,7 @@ export function accessLine(o: RestroomOption): string {
 
 /**
  * The hours line on a list row: "Open now · until 7 PM", "Closed · opens 8 AM",
- * "Hours may have changed", or nothing when no hours are listed at all, which the
+ * "Hours unclear", "Hours may have changed", or nothing when no hours are listed at all, which the
  * heading already says once for the whole list (owner, 2026-11-29).
  */
 export function rowHoursLine(o: Pick<RestroomOption, "open">, now: Date): string | null {
