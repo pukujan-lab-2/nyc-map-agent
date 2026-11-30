@@ -51,6 +51,29 @@ Starting revision, material inputs/configuration, runtime, exact command or prom
 
 No checkpoints yet.
 
+### 2026-11-30 02:52:23 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":["src/lib/geo/walkFix.ts, src/features/liveview/RouteGuide.tsx, src/lib/store/DataViewContext.tsx, src/lib/api/routing.ts, e2e/responsive.spec.ts"],"completed":["Walking guidance reroutes from where the rider is once clearly off the route (35 m, or walking away from the next turn, for 5 s; at most every 15 s), keeps the old line until the new one comes, holds the last good spot through coarse or impossible GPS readings for up to 12 s, and draws the dot on the route within 20 m."],"decisions":["no new decisions"],"evidence":["12 unit tests on walkFix.ts; a new browser test at all four layout sizes walks off the route and sees one new route from there and a coarse 250 m jump ignored; 90 unit and 57 walking browser tests pass."],"evidence_class":"observed","next_action":"Open the pull request with auto-merge; the compass direction is pull request 333's, which needs its owner to resolve a conflict with main.","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0133","timestamp":"2026-11-30T02:52:23Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"ffa43ceb95eeb398088f22cb095922bce3f7ff20e008d8d7e59a29a8077f4b6b","request_id":"60875dc4e5dd4c1282c221adefc3a876","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0133"} -->
+
+Completed:
+- Walking guidance reroutes from where the rider is once clearly off the route (35 m, or walking away from the next turn, for 5 s; at most every 15 s), keeps the old line until the new one comes, holds the last good spot through coarse or impossible GPS readings for up to 12 s, and draws the dot on the route within 20 m.
+
+Evidence:
+- 12 unit tests on walkFix.ts; a new browser test at all four layout sizes walks off the route and sees one new route from there and a coarse 250 m jump ignored; 90 unit and 57 walking browser tests pass.
+
+Decisions:
+- no new decisions
+
+Changed:
+- src/lib/geo/walkFix.ts, src/features/liveview/RouteGuide.tsx, src/lib/store/DataViewContext.tsx, src/lib/api/routing.ts, e2e/responsive.spec.ts
+
+Blocked/uncertain:
+- none
+
+Next:
+- Open the pull request with auto-merge; the compass direction is pull request 333's, which needs its owner to resolve a conflict with main.
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
