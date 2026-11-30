@@ -34,11 +34,14 @@ export function clockLabel(iso: string, now: Date): string {
 
 /**
  * "Open now · until 9 PM", "Open now · 24 hours", "Closed · opens 10 AM";
- * "No hours listed" when no source has hours, and "Hours may have changed"
- * when our copy is old or unreadable. Never open without known hours.
+ * "No hours listed" when no source has hours, "Hours unclear" when they are
+ * there but unreadable, and "Hours may have changed" when our copy is old.
+ * Never open without known hours.
  */
 export function hoursLabel(s: OpenState, now: Date): string {
   if (s.status === "open") return s.until ? `Open now · until ${clockLabel(s.until, now)}` : "Open now · 24 hours";
   if (s.status === "closed") return s.opensAt ? `Closed · opens ${clockLabel(s.opensAt, now)}` : "Closed";
-  return s.reason === "missing" ? "No hours listed" : "Hours may have changed";
+  // "Unclear": the source's hours are there but say something we cannot read ("open during games"); "stale": our copy is old.
+  if (s.reason === "missing") return "No hours listed";
+  return s.reason === "unclear" ? "Hours unclear" : "Hours may have changed";
 }

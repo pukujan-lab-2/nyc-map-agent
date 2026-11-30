@@ -77,6 +77,29 @@ Blocked/uncertain:
 Next:
 - Merge, then check the station restroom on the live site
 
+### 2026-11-30 10:55:21 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":["checkpoints/CURRENT.md"],"completed":["Merged the latest main into feat/restroom-sources"],"decisions":["no new decisions"],"evidence":["Only checkpoints/CURRENT.md conflicted; both sides' entries kept"],"evidence_class":"observed","next_action":"Merge","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0140","timestamp":"2026-11-30T10:55:21Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"f0986c044513e531a441c950ba7fab69bcac18d0097d4e882b968fa1f5d6bca2","request_id":"ef728e2153964cb8adfa851b5a5cffb1","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0140"} -->
+
+Completed:
+- Merged the latest main into feat/restroom-sources
+
+Evidence:
+- Only checkpoints/CURRENT.md conflicted; both sides' entries kept
+
+Decisions:
+- no new decisions
+
+Changed:
+- checkpoints/CURRENT.md
+
+Blocked/uncertain:
+- none
+
+Next:
+- Merge
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.

@@ -117,6 +117,30 @@ const norm = (s: string) =>
 
 export interface Known { name: string; lon: number; lat: number }
 
+/** Shared places by a coarse grid cell (about 110 m), for finding one of ours among thousands quickly. */
+export type SharedIndex = Map<string, Stored[]>;
+const cell = (lon: number, lat: number) => `${Math.round(lon * 1000)},${Math.round(lat * 1000)}`;
+export function indexShared(places: Stored[]): SharedIndex {
+  const index: SharedIndex = new Map();
+  for (const p of places) {
+    const k = cell(p.lon, p.lat);
+    index.set(k, [...(index.get(k) ?? []), p]);
+  }
+  return index;
+}
+
+/** The shared place that is this one of ours (same name, within {@link SAME_PLACE_M}), if any. */
+export function sharedMatch(ours: Known, index: SharedIndex): Stored | null {
+  const lonC = Math.round(ours.lon * 1000);
+  const latC = Math.round(ours.lat * 1000);
+  for (let dx = -1; dx <= 1; dx++) {
+    for (let dy = -1; dy <= 1; dy++) {
+      for (const p of index.get(`${lonC + dx},${latC + dy}`) ?? []) if (isKnown(p, [ours])) return p;
+    }
+  }
+  return null;
+}
+
 /** True when one of ours with the same name (or one name inside the other) is within {@link SAME_PLACE_M}. */
 export function isKnown(p: { name: string; lon: number; lat: number }, known: Known[]): boolean {
   const n = norm(p.name);
