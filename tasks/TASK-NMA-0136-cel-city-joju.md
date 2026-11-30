@@ -281,16 +281,16 @@ Blocked/uncertain:
 Next:
 - Delete the textured-city street-view code; then the first-open grey world, the 217 degree close walls, and polish
 
-### 2026-11-30 19:01:58 UTC — claude-code
+### 2026-11-30 22:41:55 UTC — claude-code
 
-<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Textured street view removed: walls, roofs, shop floors, props and facade images (PR #370)"],"decisions":["no new decisions"],"evidence":["Type check, lint, knip and 444 map, daylight and component tests pass"],"next_action":"First-open grey world, camera facing walls at some corners, then sidewalks, trees, far windows and the first seconds","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T19:01:58Z"} -->
-<!-- continuity:checkpoint-operation {"payload_sha256":"75437a4aa9f4f9333e2a4de983dae869adabaa3bda8e9b4f6f9cd75440aba0d0","request_id":"8cb99507df7843f4bdbb49b5a9deca10","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["NYC Parks playgrounds and parks, concrete sidewalks with joints and tree pits, far-building windows and subway entrances on the cartoon kerb (branch feat/341-cel-city-parks)"],"decisions":["no new decisions"],"evidence":["Full corner audit in Brave in docs/design/cel-city/audit/; 438 map tests pass; Moore Homestead shows a climbing frame and swings"],"next_action":"After #370 merges, rebase this branch onto main and open its pull request","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T22:41:55Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"ed0dd93e4059763c8e9556dcd779a51c205f7774afe0d360c94538d896bbe0ff","request_id":"a2c4b3e03d524cecbdd6db6c660388ba","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
 
 Completed:
-- Textured street view removed: walls, roofs, shop floors, props and facade images (PR #370)
+- NYC Parks playgrounds and parks, concrete sidewalks with joints and tree pits, far-building windows and subway entrances on the cartoon kerb (branch feat/341-cel-city-parks)
 
 Evidence:
-- Type check, lint, knip and 444 map, daylight and component tests pass
+- Full corner audit in Brave in docs/design/cel-city/audit/; 438 map tests pass; Moore Homestead shows a climbing frame and swings
 
 Decisions:
 - no new decisions
@@ -302,30 +302,7 @@ Blocked/uncertain:
 - none
 
 Next:
-- First-open grey world, camera facing walls at some corners, then sidewalks, trees, far windows and the first seconds
-
-### 2026-11-30 19:22:05 UTC — claude-code
-
-<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["node_modules symlink taken back out of the textured-view removal, rebased onto #360 with the grey-street fix (PR #370)"],"decisions":["no new decisions"],"evidence":["No node_modules entry in the tree; head typechecks and passes 438 map and daylight tests"],"next_action":"After #360 and #369 merge, rebase #370 onto main","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T19:22:05Z"} -->
-<!-- continuity:checkpoint-operation {"payload_sha256":"52bc43f0d09ddda47d4cb2bcede2b9bf4c9b5c6ea2d1625bf400c7e19e8cddb2","request_id":"fb43f533c6de4c5192b6b37f7b939355","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
-
-Completed:
-- node_modules symlink taken back out of the textured-view removal, rebased onto #360 with the grey-street fix (PR #370)
-
-Evidence:
-- No node_modules entry in the tree; head typechecks and passes 438 map and daylight tests
-
-Decisions:
-- no new decisions
-
-Changed:
-- none
-
-Blocked/uncertain:
-- none
-
-Next:
-- After #360 and #369 merge, rebase #370 onto main
+- After #370 merges, rebase this branch onto main and open its pull request
 
 ## Handoff
 
