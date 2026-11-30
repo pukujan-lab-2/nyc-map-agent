@@ -16,25 +16,36 @@ export interface StorefrontSign {
 
 export const PLATE_H = 0.8;
 export const MAIN_PLATE_H = 1.2;
-export const BASE_M = 3.2; // plate centre above the pavement on the ground floor
-export const FLOOR_M = 3.5;
-export const WALL_GAP_M = 0.15; // clear of the storefront band so depth never hides the plate
 export const FACADE_H = 2.9;
+/** Plate centre above the pavement on the ground floor: the sign sits on top of the shop front. */
+export const BASE_M = FACADE_H + PLATE_H / 2;
+export const FLOOR_M = 3.5;
+/**
+ * The shop front and its sign lie on the building's wall, a few centimetres out, and win the
+ * depth test by polygon offset (three/storefronts.ts). At 6 and 15 cm with nothing else, a front
+ * wider than its wall hung past the corner and shimmered against the next wall as you walked.
+ */
+export const FACADE_GAP_M = 0.03;
+export const WALL_GAP_M = 0.05;
+/** A wall edge shorter than this is a corner chamfer or jog, not a shop front. */
+export const MIN_FRONT_M = 2.5;
 /** The small "Directory" board beside a mall's main sign. */
 export const BOARD = { w: 1.2, z: 1.6 };
 
-export const plateWidth = (s: { sw: number }) => Math.max(0.8, s.sw);
+const plateWidth = (s: { sw: number }) => Math.max(0.8, s.sw);
 /** Height of the plate's centre: its floor, never sunk into the pavement. */
 const plateZ = (s: { fl: number; main?: number }) => Math.max(BASE_M + s.fl * FLOOR_M, (s.main ? MAIN_PLATE_H : PLATE_H) / 2 + 0.3);
-/** Width of the painted shop front under a ground-floor sign. */
-export const facadeWidth = (s: { sw: number; w?: number }) => Math.min(Math.max(s.sw + 1.2, 3), Math.max(3, s.w ?? 8), 8);
+/** Width of the painted shop front under a ground-floor sign: never wider than its own wall. */
+export const facadeWidth = (s: { sw: number; w?: number }) => Math.min(Math.max(s.sw + 1.2, 2.4), s.w ?? 8, 8);
+/** A ground-floor shop's sign runs across its whole front, over the door; others keep their plate. */
+export const signWidth = (s: { sw: number; w?: number; fl: number; main?: number }) => (!s.fl && !s.main ? facadeWidth(s) : plateWidth(s));
 /** How far along the wall the Directory board sits from its main sign. */
 export const boardOffset = (s: { sw: number }) => plateWidth(s) / 2 + 0.9;
 
 /** The flat pieces a sign draws on its wall: offset along the wall, half width, bottom and top (metres). */
 function faces(s: StorefrontSign): Array<{ dx: number; half: number; z0: number; z1: number }> {
   const h = s.main ? MAIN_PLATE_H : PLATE_H, zc = plateZ(s);
-  const out = [{ dx: 0, half: plateWidth(s) / 2, z0: zc - h / 2, z1: zc + h / 2 }];
+  const out = [{ dx: 0, half: signWidth(s) / 2, z0: zc - h / 2, z1: zc + h / 2 }];
   if (!s.fl) out.push({ dx: 0, half: facadeWidth(s) / 2, z0: 0, z1: FACADE_H });
   if (s.main) out.push({ dx: boardOffset(s), half: BOARD.w / 2, z0: BOARD.z - PLATE_H / 2, z1: BOARD.z + PLATE_H / 2 });
   return out;
@@ -75,6 +86,59 @@ export function pickSign<T extends StorefrontSign>(ray: PickRay, signs: readonly
       // Nearest wall first; on one wall, the piece whose middle is closest to the tap.
       const score = t + 0.05 * Math.hypot(u - f.dx, z - (f.z0 + f.z1) / 2);
       if (score < bestScore) { best = s; bestScore = score; }
+    }
+  }
+  return best;
+}
+
+/** Points in local metres: east, north. */
+type Pt = [number, number];
+
+function inside(p: Pt, ring: readonly Pt[]): boolean {
+  let hit = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [xi, yi] = ring[i], [xj, yj] = ring[j];
+    if (yi > p[1] !== yj > p[1] && p[0] < ((xj - xi) * (p[1] - yi)) / (yj - yi) + xi) hit = !hit;
+  }
+  return hit;
+}
+
+/**
+ * The drawn building wall a shop front belongs on, in local metres. The city tiles snap each shop to
+ * a precise footprint, but the walls are drawn from footprints simplified for the tiles, so a front
+ * could stand tens of centimetres in front of its wall or hide behind it; and a shop snapped to a
+ * corner chamfer stood sideways on the sidewalk (Eyeglass Factory on Broadway, owner, 2026-11-29).
+ *
+ * With `facing` (the tiles' bearing), this takes the nearest wall edge within `maxD` metres whose
+ * outward side faces within 35° of it: the same wall, as drawn. Without it, the nearest wall edge at
+ * least MIN_FRONT_M long: a shop moved off a sliver. Either way a front `need` metres wide is placed
+ * on the edge, as near the point as fits, facing out of its building. `cut(a, b)` marks an edge that
+ * is only where a map tile clipped the footprint. Pure; null keeps the tiles' placement.
+ */
+export function wallFor(
+  p: Pt, rings: ReadonlyArray<readonly Pt[]>, need: number,
+  cut: (a: Pt, b: Pt) => boolean = () => false, maxD = 8, facing?: number,
+): { x: number; y: number; brg: number; w: number } | null {
+  let best: { x: number; y: number; brg: number; w: number } | null = null, bestD = maxD;
+  for (const ring of rings) {
+    for (let i = 1; i < ring.length; i++) {
+      const a = ring[i - 1], b = ring[i];
+      const ex = b[0] - a[0], ey = b[1] - a[1], len = Math.hypot(ex, ey);
+      if (len < (facing === undefined ? MIN_FRONT_M : 0.5) || cut(a, b)) continue;
+      const ux = ex / len, uy = ey / len;
+      const t = Math.max(0, Math.min(len, (p[0] - a[0]) * ux + (p[1] - a[1]) * uy));
+      const d = Math.hypot(a[0] + ux * t - p[0], a[1] + uy * t - p[1]);
+      if (d >= bestD) continue;
+      // Out of the building: the side of the edge's middle that is not inside the footprint.
+      let nx = uy, ny = -ux;
+      const mx = a[0] + ex / 2, my = a[1] + ey / 2;
+      if (inside([mx + nx * 0.3, my + ny * 0.3], ring)) { nx = -nx; ny = -ny; }
+      const brg = ((Math.atan2(nx, ny) * 180) / Math.PI + 360) % 360;
+      if (facing !== undefined && Math.abs(((brg - facing + 540) % 360) - 180) > 35) continue;
+      const half = Math.min(need, len) / 2;
+      const tc = Math.max(half, Math.min(len - half, t));
+      bestD = d;
+      best = { x: a[0] + ux * tc, y: a[1] + uy * tc, brg, w: Math.round(len * 10) / 10 };
     }
   }
   return best;

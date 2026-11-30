@@ -6,9 +6,11 @@ Older state: [`history/2026-11.md`](history/2026-11.md) and earlier months in `h
 
 ## Current projection
 
-*Updated 2026-11-28. Read this first; it says where the work stands so a new agent does not have to rebuild that from branches and pull requests.*
+*Updated 2026-11-29. Read this first; it says where the work stands so a new agent does not have to rebuild that from branches and pull requests.*
 
 ## In flight
+
+**In street view an optician on Broadway in Elmhurst wore a pharmacy's cross on a panel out on the sidewalk, short shop names were squeezed unreadable, and the wall beside Joju flickered (owner, 2026-11-29; #335, branch `fix/335-storefront-fronts`).** Only a shop of that very kind now gets a themed front, everything else the plain one; signs are drawn at their plate's shape and run across the front just above it; fronts are set into the wall as MapLibre draws it and never wider than it, and a shop the tiles put on a corner sliver moves to its building's nearest real wall. The flicker came from the noise and crash grid kept at street level as 0.5 m translucent slabs over every wall's foot, and from fronts 6 cm off the wall with no depth bias; the slabs are off at street level and fronts win by polygon offset. At Joju the flipping pixels went from 4,319 to 895. Frames and counts are in `docs/design/storefronts/`. Next: let it merge. Where two building walls in the city tiles coincide they still flicker unless a front covers them; that needs the tiles rebuilt.
 
 **A Street view walk to Joju (Elmhurst) said "Arrived" but never asked whether the restroom was available, and the card's Google Maps link opened bare coordinates (owner, 2026-11-29; #249, branch `fix/restroom-arrival`).** The end of a Street view walk cleared the restroom it was going to, so the question could not come; it now arrives within 25 m of the restroom itself (phone or Street view camera), turns Street view to face the building, and shows the store's photo (Google's when the server has a Places key, else a Mapillary photo facing it, else none). Answers from a phone that is not there are kept apart and never shown. The mini map's chip points to the restroom being walked to; the "310 m" was the nearest park restroom. Google Maps links search the name and address. Not checked in a browser: the Street view arrival itself, and Google's photo with a real key. Next: try a Street view walk to Joju and a real one.
 

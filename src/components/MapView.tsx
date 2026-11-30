@@ -897,27 +897,17 @@ export function MapView({
       boroughGeoJson,
     );
 
-    // Walking always stands on the block grid, whatever scale the drawer says,
-    // because the neighborhood volumes step aside at eye level.
+    // At eye level the block grid stepped down to a 0.5 m translucent "pavement" spanning whole
+    // grid squares, buildings included. Its light-blue and white squares sat over the walls' bottom
+    // band and shimmered as you walked (owner, Dongan Ave & Broadway, 2026-11-29), and it showed noise
+    // and crash analytics to someone just getting around. Street level draws no analytics.
     map.setLayoutProperty(
       LAYER_IDS.blocks,
       "visibility",
-      showBlocks || walking ? "visible" : "none",
+      showBlocks && !walking ? "visible" : "none",
     );
-    // At eye level a block column is 60–1800 m of wall that you are standing
-    // *inside*, so the prisms drop to a painted pavement and the basemap's own
-    // buildings supply the city you walk through. A hand's width of height
-    // keeps the pavement off the ground plane, where it would z-fight.
-    map.setPaintProperty(
-      LAYER_IDS.blocks,
-      "fill-extrusion-height",
-      walking ? 0.5 : BLOCK_HEIGHT,
-    );
-    map.setPaintProperty(
-      LAYER_IDS.blocks,
-      "fill-extrusion-opacity",
-      walking ? 0.32 : 0.45,
-    );
+    map.setPaintProperty(LAYER_IDS.blocks, "fill-extrusion-height", BLOCK_HEIGHT);
+    map.setPaintProperty(LAYER_IDS.blocks, "fill-extrusion-opacity", 0.45);
     // The square grid is the block scale's line work, and it has nothing to say
     // while you are standing on one of the squares.
     map.setLayoutProperty(
@@ -925,13 +915,8 @@ export function MapView({
       "visibility",
       showBlocks && !walking ? "visible" : "none",
     );
-    // Same for the picked block's rim: a wall standing above the column from
-    // above, a painted curb around the block you are walking through.
-    map.setPaintProperty(
-      LAYER_IDS.blockSelection,
-      "fill-extrusion-height",
-      walking ? 1.5 : ["get", "height"],
-    );
+    // The picked block's rim: a wall standing above the column. Hidden at eye level with the blocks.
+    map.setPaintProperty(LAYER_IDS.blockSelection, "fill-extrusion-height", ["get", "height"]);
     // With blocks on, neighborhoods drop to a flat glass ground so the block
     // volumes are what carries height. While walking that ground would be
     // coplanar with the flattened blocks and z-fight, so it steps aside
@@ -1003,8 +988,8 @@ export function MapView({
     }
     // Simple mode opens on a plain city map: the noise / crash analytics
     // (blocks, neighborhood volumes, heat) appear only in Advanced or from a
-    // saved `view=` link. Walking keeps its painted pavement.
-    if (!analytics && !walking) {
+    // saved `view=` link. Street level never shows them.
+    if (!analytics || walking) {
       for (const id of [
         LAYER_IDS.neighborhoods,
         LAYER_IDS.blocks,

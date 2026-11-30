@@ -70,6 +70,9 @@ for (const size of SIZES) {
       return !!map && map.getPitch() > 80 && !!map.getLayer("city3d-storefront-signs");
     }, undefined, { timeout: slow(30_000) });
     await page.waitForTimeout(800);
+    // The noise and crash grid squares stay off at eye level: as 0.5 m translucent slabs over the foot
+    // of every wall they flickered as you walked (owner, Dongan Ave & Broadway, 2026-11-29; #335).
+    expect(await page.evaluate(() => (window as unknown as { __map: { getLayoutProperty(id: string, p: string): unknown } }).__map.getLayoutProperty("block-extrusion", "visibility"))).toBe("none");
 
     const signs = await page.evaluate<Sign[]>(`(() => {
       const v = ${VIEW}, here = v.at(${AHEAD}, 0), brg = (v.bearing + 180) % 360;
@@ -82,7 +85,7 @@ for (const size of SIZES) {
     const sheet = page.getByTestId("details-sheet");
     const phone = size.width < 640;
 
-    // The café's sign plate, 3.2 m up.
+    // The café's sign, across its front just above it (2.9 to 3.7 m up).
     const plate = await tap(page, 0, 3.2);
     await expect(sheet).toContainText("Corner Cafe");
     await expect(sheet).not.toContainText("Upstairs Barber");
