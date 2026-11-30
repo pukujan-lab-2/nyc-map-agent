@@ -86,3 +86,24 @@ Three things the owner and a review of the frames pointed out, fixed together. T
 - The outlines are thicker: 3.4 px close up instead of 2.2, thinning to 40% far away.
 - At Joju a flat yellow wall filled half the view. The tiles had broken that building's 4.2 m front into two 2.1 m pieces, each too short for a window, so it had none. In-line wall pieces are now merged before windows go on, and a wall too short for a full bay still gets one window in the middle.
 - Street names were painted huge on the asphalt before every crossing, and read mirrored from the far side. They come from the corner street-sign layer. While the cartoon city is on screen they are now left off; the blades on the corner poles keep the names.
+
+## Following the camera, and Knickerbocker Avenue (2026-11-30)
+
+The cartoon city used to be one fixed 350 m circle round Joju. It is now planned round a point on a 200 m grid near the camera, and planned again round a new point once the walker is 160 m from the last one, so the street surface (400 m round that point) and the buildings (700 m) always reach well past where you stand. While it rolls out it draws in two areas only: round Joju, and along Knickerbocker Avenue in Bushwick from Melrose to Hart Street, the corners of the owner's walk.
+
+Walking Knickerbocker found three more things, fixed here:
+
+- Parks were paved over by the sidewalk colour. Parks, lawns, woods and cemeteries from the basemap are now drawn as lawn on the cartoon ground (Maria Hernandez Park).
+- Some crossings had no crosswalks: in these tiles the two streets do not share a point where they cross. Streets are now cut where they actually cross, and a side street that stops up to 2 m short of an avenue is stretched onto it.
+- Outlines behind a wall showed through it, so far buildings looked like wireframes. Each outline is now lifted a small real distance toward the eye (5 cm and 0.3% of the distance) instead of a fixed amount of depth.
+
+The frames in [`knickerbocker/`](knickerbocker/) are today's street view (before) and the cartoon city (after) at Melrose, Troutman, Starr, Willoughby, Suydam and Hart, looking south-east down the avenue, and the block from above.
+
+Measured on Knickerbocker at Starr Street with `MEASURE_AT=knickerbocker npx tsx scripts/measure-cel-city.ts http://127.0.0.1:5391 4 auto`, CPU slowed 4x, GPU not, on the dev build:
+
+| Look | Opens, first visit | Repeat visit | fps dragging | fps walking | Worst walking frame | Walking frames over 100 ms | Redraws a second, idle | Draw calls a frame |
+|---|---|---|---|---|---|---|---|---|
+| today's look | 5.0 s | 4.0 s | 18 | 20 | 168 ms | 13 | 30 | 275 |
+| cartoon city | 4.9 s | 5.6 s | 18 | 19 | 157 ms | 15 | 30 | 225 |
+
+Against #341's targets: the kit is 12 kB gzipped (under 3 MB). Neither look reaches 60 fps dragging or 30 walking on this emulated phone, and both redraw about 30 times a second when nothing is touched, which is the rest of the map, not the cartoon city. Opening times on the dev server (4 to 6 s for both looks) say nothing about the production build's 1 s and 3 s.
