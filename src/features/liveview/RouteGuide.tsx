@@ -2,7 +2,8 @@ import "./nav.css";
 import "@/components/task-screens.css";
 import { useSharedLocation } from "@/lib/geo/sharedLocation";
 import { turnAroundLine, useWrongWay } from "@/lib/geo/wrongWay";
-import { initialOff, initialSteady, nearestOnRoute, offRouteStep, snapToRoute, steadyFix, type Reading } from "@/lib/geo/walkFix";
+import { initialOff, initialSteady, nearestOnRoute, offRouteStep, snapToRoute, steadyFix, type Reading, type SteadyState } from "@/lib/geo/walkFix";
+import { loadWalk, saveLastGood } from "@/lib/store/walkResume";
 import { metres } from "@/lib/map/mapRead";
 import { useFlag } from "@/lib/flags";
 import { loadGuideLandmarks, type GuideLandmark } from "@/lib/guide/landmarkGuide";
@@ -62,6 +63,14 @@ interface Fix {
  * still, top-down, north-up map. Location is asked for only when you tap Navigate,
  * stays in this tab, and is never sent to our API.
  */
+/** The walk's saved last spot as walking guidance's starting belief, when the saved walk goes to this end. */
+function seedSteady(endLon: number | null, endLat: number | null): SteadyState {
+  if (endLon === null || endLat === null) return initialSteady;
+  const w = loadWalk();
+  const same = w && Math.abs(w.target.lon - endLon) < 1e-6 && Math.abs(w.target.lat - endLat) < 1e-6;
+  return same && w.lastGood ? { good: w.lastGood, heldSince: null } : initialSteady;
+}
+
 export default function RouteGuide() {
   const home = useFlag("agentHome");
   const { routeStart, routeEnd, clearRoute, followingRoute, rerouteFrom } = useDataView();
@@ -213,13 +222,26 @@ export default function RouteGuide() {
     : home && followingRoute && shared.coords
       ? { lon: shared.coords.lon, lat: shared.coords.lat, accuracy: shared.accuracy ?? 30, at: shared.fixAt ?? Date.now() }
       : null;
-  const steady = useRef(initialSteady);
+  const steady = useRef<SteadyState>(initialSteady);
+  // A new walk starts its belief afresh, or, after a reload mid-walk, from the last believed spot, so a coarse first
+  // reading cannot move the dot (walkResume.ts).
+  const endLon = routeEnd?.lon ?? null;
+  const endLat = routeEnd?.lat ?? null;
+  const steadyFor = useRef<string | null>(null);
   const believed = useMemo(() => {
-    if (!raw) return null;
+    const walkKey = `${endLon},${endLat}`;
+    if (steadyFor.current !== walkKey) {
+      steadyFor.current = walkKey;
+      steady.current = seedSteady(endLon, endLat);
+    }
+    if (!raw) return steady.current.good && endLon !== null ? steady.current.good : null;
     steady.current = steadyFix(steady.current, raw);
     return steady.current.good;
-  }, [raw?.lon, raw?.lat, raw?.accuracy, raw?.at]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { steady.current = initialSteady; }, [routeEnd?.lon, routeEnd?.lat]);
+  }, [raw?.lon, raw?.lat, raw?.accuracy, raw?.at, endLon, endLat]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Keep the last believed spot with the walk, for a reload.
+  useEffect(() => {
+    if (believed && routeEnd && home && followingRoute) saveLastGood(routeEnd, believed);
+  }, [believed, routeEnd, home, followingRoute]);
   // On the route when walking it, as Google and Apple Maps draw the dot.
   const onRoute = believed && route ? snapToRoute(route.coordinates, [believed.lon, believed.lat], believed.accuracy) : null;
   const real = onRoute ? { lon: onRoute[0], lat: onRoute[1] } : believed ? { lon: believed.lon, lat: believed.lat } : null;

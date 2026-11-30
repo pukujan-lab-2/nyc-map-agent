@@ -16,6 +16,7 @@ import {
 } from "@/lib/datasets/registry";
 import { DEFAULT_VIEW, parseViewMode, viewModeToParam, type ViewMode } from "@/lib/datasets/view";
 import type { LngLat } from "@/lib/api/routing";
+import { clearWalk } from "./walkResume";
 
 export type RoutePickTarget = "start" | "end";
 
@@ -174,6 +175,8 @@ export function DataViewProvider({ children }: { children: ReactNode }) {
   const [restroomWalkPending, setRestroomWalkPending] = useState(false);
 
   const setRoutePoint = useCallback((target: RoutePickTarget, point: LngLat | null) => {
+    // A new route replaces any walk a reload would have picked up again.
+    clearWalk();
     if (target === "start") setRouteStart(point);
     else setRouteEnd(point);
     setRoutePicking(null);
@@ -184,6 +187,7 @@ export function DataViewProvider({ children }: { children: ReactNode }) {
   const rerouteFrom = useCallback((start: LngLat) => setRouteStart(start), []);
 
   const clearRoute = useCallback(() => {
+    clearWalk();
     setRouteStart(null);
     setRouteEnd(null);
     setRoutePicking(null);
@@ -192,6 +196,7 @@ export function DataViewProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const beginRestroomTrip = useCallback((start: LngLat, end: LngLat) => {
+    clearWalk();
     setRouteStart(start);
     setRouteEnd(end);
     setRoutePicking(null);

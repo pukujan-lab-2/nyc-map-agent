@@ -6,7 +6,9 @@ import { appGeo } from "./devGeo";
  * My location button. Nothing asks the browser for permission before that
  * tap. The position lives in memory for this tab only: it is never written to
  * localStorage, cookies or the URL, and "Stop sharing location" clears it and
- * stops the browser watch.
+ * stops the browser watch. The one exception is a walk in progress: its last
+ * believed spot is kept in this tab's session storage until the walk ends, so a
+ * reload can carry the walk on (src/lib/store/walkResume.ts).
  */
 export type ShareStatus = "off" | "asking" | "on" | "denied" | "unavailable";
 export interface SharedLocation {

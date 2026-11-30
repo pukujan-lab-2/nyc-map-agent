@@ -196,6 +196,7 @@ import { hoverBlocked } from "@/lib/map/hover";
 import { FEATURES } from "@/features";
 import { hasMapillaryToken, MAPILLARY_TOKEN } from "@/lib/api/mapillary";
 import { showCoverage } from "@/lib/map/mapillaryCoverage";
+import { loadView, saveView } from "@/lib/store/walkResume";
 
 /**
  * How far the camera may tilt — MapLibre's own ceiling. Anything less and walk
@@ -387,9 +388,12 @@ export function MapView({
   const viewState = useMemo(
     () => {
       const at = typeof window === "undefined" ? null : parseAt(new URLSearchParams(window.location.search).get("at"));
-      return at
-        ? { longitude: at.lon, latitude: at.lat, zoom: 18, pitch: 0, bearing: at.bearing }
-        : { longitude: HOME_VIEW.lon, latitude: HOME_VIEW.lat, zoom: initialZoom(), pitch: 0, bearing: 0 };
+      if (at) return { longitude: at.lon, latitude: at.lat, zoom: 18, pitch: 0, bearing: at.bearing };
+      // A reload (iPhone throws away a tab left in the background) starts where this tab's map last was, not at the
+      // whole city (owner, Times Square, 2026-11-29).
+      const last = typeof window === "undefined" ? null : loadView();
+      if (last) return { longitude: last.lon, latitude: last.lat, zoom: last.zoom, pitch: 0, bearing: last.bearing };
+      return { longitude: HOME_VIEW.lon, latitude: HOME_VIEW.lat, zoom: initialZoom(), pitch: 0, bearing: 0 };
     },
     [],
   );
@@ -606,6 +610,11 @@ export function MapView({
     loaded.current = true;
     installDataLayers(map);
     applyAtmosphere(map);
+    // Where the map looks, for a reload in this tab (walkResume.ts).
+    map.on("moveend", () => {
+      const c = map.getCenter();
+      saveView({ lon: c.lng, lat: c.lat, zoom: map.getZoom(), bearing: map.getBearing() });
+    });
     // "load" waits for the first tiles; onSourceData below covers browsers that never send it.
     markBasemapReady();
     setMapInstance(map);

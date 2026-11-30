@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { useSharedLocation } from "@/lib/geo/sharedLocation";
+import { startSharing, useSharedLocation } from "@/lib/geo/sharedLocation";
+import { clearWalk, loadWalk } from "@/lib/store/walkResume";
+import { useRestroomGo } from "./go";
 import { useDataView } from "@/lib/store/DataViewContext";
 import { useMapState } from "@/lib/store/MapStateContext";
 import { usePanel } from "@/lib/store/PanelContext";
@@ -48,6 +50,24 @@ export default function RestroomOverlay() {
     [showPanel],
   );
 
+  // The page reloaded in the middle of a walk (iPhone throws away a tab left in the background): pick the walk up
+  // again, from the last place guidance believed if that was in the last ten minutes, else from the first fix.
+  const { walk } = useRestroomGo();
+  const resumed = useRef(false);
+  useEffect(() => {
+    if (resumed.current) return;
+    resumed.current = true;
+    const saved = loadWalk();
+    if (!saved) return;
+    // The walk was on when the tab went away, so location was already shared; ask for it again to carry on.
+    void startSharing().then((coords) => {
+      const last = saved.lastGood && Date.now() - saved.lastGood.at < 10 * 60_000 ? saved.lastGood : null;
+      const from = last ? { lon: last.lon, lat: last.lat } : coords;
+      if (from) walk(saved.target, from, saved.startedAt);
+      else clearWalk();
+    });
+  }, [walk]);
+
   // In Street view the camera is where the rider stands; the walk loop moves it without telling React, so look twice a second.
   const [eye, setEye] = useState<{ lon: number; lat: number } | null>(null);
   useEffect(() => {
@@ -91,6 +111,7 @@ export default function RestroomOverlay() {
     // Street view steps back across the street to show the whole storefront and its sign, facing it.
     if (walking) startWalk({ ...framingSpot(target, at), exact: true });
     setRestroomArrived({ lon: target.lon, lat: target.lat });
+    clearWalk();
     // Only a phone that is really there is asked later; a Street view preview never is.
     const onSite = phone !== null && hasArrived(metresBetween([phone.lon, phone.lat], [target.lon, target.lat]), shared.accuracy ?? null);
     if (onSite && !target.preview) saveVisit({ id: target.id, name: target.name, lon: target.lon, lat: target.lat, arrivedAt: Date.now() });
