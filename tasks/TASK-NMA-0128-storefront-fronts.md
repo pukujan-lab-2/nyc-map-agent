@@ -97,6 +97,29 @@ Blocked/uncertain:
 Next:
 - Let pull request 338 merge; coinciding building walls in the city tiles need a tile rebuild
 
+### 2026-11-30 02:58:20 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Second round from the owner's walk to Joju: fronts take their share of the drawn wall, signs mipmapped, glass and tower facades without the pixel staircase, slim footways, the camera eases down after a preview stops at eye level, and the city tile build has no buffer"],"decisions":["no new decisions"],"evidence":["Unit tests 2,724 passed; street-shops, street-roads, street-xray e2e pass; trip-station fails locally on main too; Joju flipping pixels 4,567 to 1,919"],"next_action":"Let pull request 338 merge, then rebuild and publish the city tiles with the owner's keys","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0128","timestamp":"2026-11-30T02:58:20Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"ad47b2d59824cbc7db623550ff702b106e2705b69f742e6f16c208aa9846db0f","request_id":"c44db24df60744779527d3c2ece933df","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0128"} -->
+
+Completed:
+- Second round from the owner's walk to Joju: fronts take their share of the drawn wall, signs mipmapped, glass and tower facades without the pixel staircase, slim footways, the camera eases down after a preview stops at eye level, and the city tile build has no buffer
+
+Evidence:
+- Unit tests 2,724 passed; street-shops, street-roads, street-xray e2e pass; trip-station fails locally on main too; Joju flipping pixels 4,567 to 1,919
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let pull request 338 merge, then rebuild and publish the city tiles with the owner's keys
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
