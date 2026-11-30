@@ -192,6 +192,29 @@ Blocked/uncertain:
 Next:
 - Merge, then check the station restroom on the live site
 
+### 2026-11-30 13:31:35 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":["server/app.ts"],"completed":["The chat's restroom search includes station restrooms, counted once where the city list has them"],"decisions":["no new decisions"],"evidence":["Against live data at Times Sq-42 St after 7 AM the chat's search puts the station restroom first (free, open, 49 m), then Brooklyn Diner, Taco Bell Cantina, Bryant Park 40th St and the 42 St-Bryant Pk station"],"evidence_class":"observed","next_action":"Merge, then check the station restroom on the live site and in the chat","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0140","timestamp":"2026-11-30T13:31:35Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"dbc0809cea161949eece1581428931889f2b75722bf850af3e7e51e9234fd50b","request_id":"9ca1c94cd2be4b1697373c1445d336ff","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0140"} -->
+
+Completed:
+- The chat's restroom search includes station restrooms, counted once where the city list has them
+
+Evidence:
+- Against live data at Times Sq-42 St after 7 AM the chat's search puts the station restroom first (free, open, 49 m), then Brooklyn Diner, Taco Bell Cantina, Bryant Park 40th St and the 42 St-Bryant Pk station
+
+Decisions:
+- no new decisions
+
+Changed:
+- server/app.ts
+
+Blocked/uncertain:
+- none
+
+Next:
+- Merge, then check the station restroom on the live site and in the chat
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
