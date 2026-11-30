@@ -567,6 +567,9 @@ export function MapView({
     const roads = opts.roads || walking;
     const streetLook = roads ? (opts.streets === "simple" || transitFocus ? "simple" : "full") : "off";
     applyReadable(map, streetLook, { street: t.street, major: t.major, label: t.label_ });
+    // The pale look hides road casings and recolours roads; at eye level they are the sidewalks and
+    // asphalt, so the street palette goes back on top whenever this runs mid-walk (#331).
+    if (walking || previewEye) applyStreetPalette(map, true);
     for (const l of map.getStyle()?.layers ?? []) {
       if (/^highway-name-major$/.test(l.id)) map.setLayoutProperty(l.id, "visibility", roads && opts.streetNames ? "visible" : "none");
       // Transit-first open: neighbourhood / quarter names only with the analytics on.
@@ -593,7 +596,7 @@ export function MapView({
     return () => {
       map.off("styledata", keep);
     };
-  }, [ready, styleEpoch, transitFocus, places, businesses, health, parksPlaces, citibike, opts, t, extrude, flatBuildings, analytics, walking]);
+  }, [ready, styleEpoch, transitFocus, places, businesses, health, parksPlaces, citibike, opts, t, extrude, flatBuildings, analytics, walking, previewEye]);
 
   const loaded = useRef(false);
   const handleLoad = useCallback(() => {
