@@ -33,7 +33,6 @@ const CEL_KIT_URL = `/models/cel-kit/cel-kit.glb?v=${CEL_KIT_VERSION}`;
 const CEL_KIT_CACHE = "cel-kit";
 const MIN_ZOOM = 16;
 const REBUILD_M = 30;
-/** The textured city's layers the cartoon city stands in for near the pilot block. */
 
 type CelTier = "full" | "lite" | "low";
 const TIERS: CelTier[] = ["full", "lite", "low"];
@@ -342,7 +341,6 @@ export function createCelCityLayer(): CustomLayerInterface {
     map?.triggerRepaint();
   };
 
-  /** The textured city's walls, roofs, fronts and props step aside while the cartoon city is here. */
   /**
    * Today's layers the cartoon city replaces are switched off while it draws, and back on when it stops
    * (if the textured city itself is on; the walls layer's own visibility before we touched it says so).
