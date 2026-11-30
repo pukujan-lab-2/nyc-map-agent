@@ -51,6 +51,52 @@ Starting revision, material inputs/configuration, runtime, exact command or prom
 
 No checkpoints yet.
 
+### 2026-11-30 20:09:15 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":["src/lib/map/three/celCity.ts"],"completed":["The cartoon city hides the basemap's flat building footprints while it shows"],"decisions":["no new decisions"],"evidence":["At Broadway and Vietor Av, facing north-east, full tier: with the footprints shown the wall bases carry a pale streaky band, with them hidden the walls meet the sidewalk cleanly; the layer is hidden while the cartoon city is active and visible again at zoom 13; 417 map unit tests pass"],"evidence_class":"observed","next_action":"Merge, then look at Broadway at Elmhurst Av in street view","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0145","timestamp":"2026-11-30T20:09:15Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"1ddb5cae9db7e680711ce3539ed1f1dc7f9772e4d9d04c654d9689a1097ec41b","request_id":"6d217a229f4d415ab67640d24b4a4cb9","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0145"} -->
+
+Completed:
+- The cartoon city hides the basemap's flat building footprints while it shows
+
+Evidence:
+- At Broadway and Vietor Av, facing north-east, full tier: with the footprints shown the wall bases carry a pale streaky band, with them hidden the walls meet the sidewalk cleanly; the layer is hidden while the cartoon city is active and visible again at zoom 13; 417 map unit tests pass
+
+Decisions:
+- no new decisions
+
+Changed:
+- src/lib/map/three/celCity.ts
+
+Blocked/uncertain:
+- none
+
+Next:
+- Merge, then look at Broadway at Elmhurst Av in street view
+
+### 2026-11-30 20:09:25 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":["src/lib/map/three/celCity.ts"],"completed":["The cartoon city hides the basemap's flat building footprints while it shows"],"decisions":["no new decisions"],"evidence":["At Broadway and Vietor Av, facing north-east, full tier: with the footprints shown the wall bases carry a pale streaky band, with them hidden the walls meet the sidewalk cleanly; the layer is hidden while the cartoon city is active and visible again at zoom 13; 417 map unit tests pass"],"evidence_class":"observed","next_action":"Merge, then look at Broadway at Elmhurst Av in street view","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0145","timestamp":"2026-11-30T20:09:25Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"1ddb5cae9db7e680711ce3539ed1f1dc7f9772e4d9d04c654d9689a1097ec41b","request_id":"70a517da1e8842d0b7ca8de5d782285b","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0145"} -->
+
+Completed:
+- The cartoon city hides the basemap's flat building footprints while it shows
+
+Evidence:
+- At Broadway and Vietor Av, facing north-east, full tier: with the footprints shown the wall bases carry a pale streaky band, with them hidden the walls meet the sidewalk cleanly; the layer is hidden while the cartoon city is active and visible again at zoom 13; 417 map unit tests pass
+
+Decisions:
+- no new decisions
+
+Changed:
+- src/lib/map/three/celCity.ts
+
+Blocked/uncertain:
+- none
+
+Next:
+- Merge, then look at Broadway at Elmhurst Av in street view
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
