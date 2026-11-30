@@ -114,6 +114,41 @@ async function openRestroomCard(page: Page, name?: string) {
 }
 
 /** Home with your location shared near Fulton St (or at one of the malls above), then the Restroom button. */
+/**
+ * The lowest contrast of any text inside the test id's element against the sheet behind it, that sheet laid over
+ * white (the palest map). WCAG's formula; the sheet is the nearest ancestor with a background colour.
+ */
+async function lowestContrast(page: Page, testId: string): Promise<number> {
+  return page.getByTestId(testId).evaluate((root) => {
+    const rgba = (s: string) => (s.match(/[\d.]+/g) ?? []).map(Number);
+    const lum = ([r, g, b]: number[]) => {
+      const c = [r, g, b].map((v) => {
+        const x = v / 255;
+        return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    };
+    let lowest = 21;
+    for (const el of root.querySelectorAll<HTMLElement>("span, p, b, h2, h3")) {
+      if (!el.childNodes.length || ![...el.childNodes].some((n) => n.nodeType === 3 && n.textContent?.trim())) continue;
+      if (el.closest("button[class*='rounded-full'], [data-overlap-ok]")) continue;
+      let bg: number[] = [255, 255, 255];
+      const layers: number[][] = [];
+      for (let up: HTMLElement | null = el; up; up = up.parentElement) {
+        const c = rgba(getComputedStyle(up).backgroundColor);
+        if (c.length >= 3 && (c[3] ?? 1) > 0) layers.unshift(c);
+        if (c.length >= 3 && (c[3] ?? 1) >= 1) break;
+      }
+      for (const [r, g, b, a = 1] of layers) bg = [r * a + bg[0] * (1 - a), g * a + bg[1] * (1 - a), b * a + bg[2] * (1 - a)];
+      const [r, g, b, a = 1] = rgba(getComputedStyle(el).color);
+      const fg = [r * a + bg[0] * (1 - a), g * a + bg[1] * (1 - a), b * a + bg[2] * (1 - a)];
+      const [hi, lo] = [lum(fg), lum(bg)].sort((x, y) => y - x);
+      lowest = Math.min(lowest, (hi + 0.05) / (lo + 0.05));
+    }
+    return lowest;
+  });
+}
+
 async function openRestroomPick(page: Page, at: keyof typeof PLACES = "fulton") {
   await page.context().grantPermissions(["geolocation"]);
   await page.context().setGeolocation({ ...PLACES[at], accuracy: 8 });
@@ -287,6 +322,9 @@ for (const size of SIZES) {
       // Three hours from now: after 9 pm that is past midnight, and the time carries the day ("until Sun 12:22 AM").
       await expect(pick.getByText(/^Open now · until (?:[A-Z][a-z]{2} )?\d/).first()).toBeVisible();
       await expect(pick.getByText("Free, confirmed 2 days ago")).toBeVisible();
+      // Every line of text reads on the sheet's glass, even over a white map (owner, 2026-11-30: in a light theme the grey
+      // lines were unreadable): at least 4.5:1 against the glass laid over white, the worst case.
+      expect(await lowestContrast(page, "restroom-pick")).toBeGreaterThanOrEqual(4.5);
       // Each row has two round buttons, as Apple and Google Maps show directions: Preview in Street view and Walk (owner, 2026-11-29).
       for (const name of ["Dey St Café", "Fulton Center"]) {
         for (const label of [`Preview the walk to ${name} in Street view`, `Walk to ${name}`]) {

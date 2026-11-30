@@ -80,7 +80,7 @@ export function RestroomPlace({ option: o, here, answer }: { option: RestroomOpt
         <span className="tabular-nums text-foreground"><b>{o.minutes}</b> min walk</span>
       </div>
       {where ? <p className="text-sm text-foreground" data-testid="restroom-floor">{where}</p> : null}
-      {said ? <p className={`text-sm ${said.warn ? "font-semibold text-amber-600 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"}`}>{said.text}</p> : null}
+      {said ? <p className={`text-sm ${said.warn ? "font-semibold text-amber-300" : "text-emerald-300"}`}>{said.text}</p> : null}
       {o.address ? <p className="text-sm text-foreground">{o.address}</p> : null}
       {o.hours ? <p className="whitespace-pre-line text-xs text-muted-foreground">Hours: {o.hours}</p> : null}
       <div className="flex flex-col gap-2">

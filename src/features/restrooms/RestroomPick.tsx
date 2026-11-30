@@ -45,7 +45,7 @@ function Row({ o, tag, answer, onOpen, onGo, onPreview, now }: { o: RestroomOpti
           {where ? <span className="block text-xs text-foreground" data-testid="restroom-floor">{where}</span> : null}
           <span className="block text-xs text-muted-foreground">{accessLine(o)}</span>
           {hours ? <span className="block text-xs text-muted-foreground">{hours}</span> : null}
-          {said ? <span className={`block text-xs ${said.warn ? "font-semibold text-amber-600 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"}`}>{said.text}</span> : null}
+          {said ? <span className={`block text-xs ${said.warn ? "font-semibold text-amber-300" : "text-emerald-300"}`}>{said.text}</span> : null}
         </span>
         <span className={`shrink-0 self-center tabular-nums text-foreground ${tag ? "text-lg" : "text-base"}`}><b>{o.minutes}</b> min</span>
       </button>

@@ -10,6 +10,8 @@ Older state: [`history/2026-11.md`](history/2026-11.md) and earlier months in `h
 
 ## In flight
 
+**In a light theme the bottom sheet's grey lines ("Public · free", "Open now…", the heading's subtitle) were unreadable: the sheet is dark glass in every theme, but the text on it took the light theme's dark greys, and over a pale map the 55% glass turned mid-grey (owner, 2026-11-30; task NMA-0144, branch `fix/restroom-sheet-light-text`).** `.task-panel` now gives its contents the dark-glass text colours in every theme, and in the light themes (ivory, dusk, MTA) the glass is 90% solid with dark surfaces and a light button colour. The restroom pick's layout test checks every line reads at 4.5:1 or better over a white map. Next: let it merge.
+
 ## Next
 
 - **Hands-free voice takes one turn at a time, and nobody has measured how long a turn takes (owner, 2026-11-28; issue 299, task NMA-0096).** `docs/PLAN-livekit-hands-free.md` plans a live LiveKit call behind a `liveCall` flag, reusing design-bakery's worker and the speech gateway's existing `nyc-map` route, with no routing change and no cloud speech. First move: measure today's hands-free turn end to end. Two questions wait for the owner: where the worker lives, and whose LiveKit server it uses.
