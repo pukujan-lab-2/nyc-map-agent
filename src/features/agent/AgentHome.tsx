@@ -11,19 +11,29 @@ import { stepLabel, type AgentStep } from "./agentSteps";
 import { plainText } from "./plainText";
 
 /**
- * "Agents working" (#370): what the agent is doing right now, from the stream's
- * step lines, instead of a spinner. The first row is the agent reading the question.
+ * What the agent is doing (#370), as one short line with a spinner (owner, 2026-11-29: the "Agents working"
+ * list was too much on a trip question). The line says the step running now; More opens the whole list.
  */
 export function WorkingPanel({ steps }: { steps: AgentStep[] }) {
   const t = useT();
+  const [more, setMore] = useState(false);
   // Something always spins while the agent works: once every step is done, the answer is being written.
   const writing = steps.length > 0 && !steps.some((s) => s.status === "start");
   const rows: AgentStep[] = [{ id: "planner", name: "", status: steps.length ? "done" : "start" }, ...steps, ...(writing ? [{ id: "writing", name: "", status: "start" as const }] : [])];
+  const words = (s: AgentStep) => (s.id === "planner" ? "Reading your question" : s.id === "writing" ? "Writing the answer" : stepLabel(s.name));
+  const current = [...rows].reverse().find((s) => s.status === "start") ?? rows[rows.length - 1];
   const slow = useSlow(SLOW_MS);
   return (
-    <div className="rounded-xl border bg-background/60 p-3" role="status" aria-live="polite" aria-label={t("agentsWorking")} data-testid="agents-working">
-      <div className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("agentsWorking")}</div>
-      <ul className="space-y-1.5 text-sm">
+    <div className="flex flex-col gap-1.5" role="status" aria-live="polite" aria-label={t("agentsWorking")} data-testid="agents-working">
+      <div className="flex min-w-0 items-center gap-2 text-sm">
+        <Loader2 className="h-4 w-4 shrink-0 animate-spin text-primary motion-reduce:animate-none" aria-hidden="true" />
+        <span className="min-w-0 flex-1 truncate" data-testid="agents-working-line">{words(current)}…</span>
+        <button type="button" aria-expanded={more} onClick={() => setMore((m) => !m)}
+          className="inline-flex h-7 shrink-0 items-center gap-0.5 rounded-full px-2 text-xs font-semibold text-muted-foreground hover:bg-slate-800/60">
+          {t("more")}<ChevronDown className={cn("h-3.5 w-3.5 transition-transform", more && "rotate-180")} aria-hidden="true" />
+        </button>
+      </div>
+      {more ? <ul className="space-y-1.5 rounded-xl border bg-background/60 p-3 text-sm" data-testid="agents-working-steps">
         {rows.map((s) => (
           <li key={s.id} className="flex items-center gap-2">
             {s.status === "start" ? (
@@ -33,12 +43,12 @@ export function WorkingPanel({ steps }: { steps: AgentStep[] }) {
             ) : (
               <AlertCircle className="h-4 w-4 shrink-0 text-destructive" aria-hidden="true" />
             )}
-            <span className={cn(s.status === "done" && "text-muted-foreground")}>{s.id === "planner" ? "Planner: reading your question" : s.id === "writing" ? "Writing the answer" : stepLabel(s.name)}</span>
+            <span className={cn(s.status === "done" && "text-muted-foreground")}>{words(s)}</span>
             <span className="sr-only">{s.status === "start" ? "in progress" : s.status === "done" ? "done" : "failed"}</span>
           </li>
         ))}
-      </ul>
-      {slow ? <p className="mt-2 text-xs text-muted-foreground">Still working. This one is taking longer than usual.</p> : null}
+      </ul> : null}
+      {slow ? <p className="text-xs text-muted-foreground">Still working. This one is taking longer than usual.</p> : null}
     </div>
   );
 }

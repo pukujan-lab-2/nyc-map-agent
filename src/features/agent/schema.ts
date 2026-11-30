@@ -87,6 +87,13 @@ export const contextNote = z.object({
   at: lngLat.optional(),
 });
 
+/**
+ * When the rider asked to go (owner, 2026-11-29, as Google and Apple Maps do): leave now, leave at a time,
+ * or be there by a time. `at` is a New York local time ("2026-11-29T09:00"), absent for now.
+ */
+export const tripWhen = z.object({ kind: z.enum(["now", "depart", "arrive"]), at: z.string().regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/).optional() });
+export type TripWhen = z.infer<typeof tripWhen>;
+
 export const tripBase = z.object({
   id: z.string(),
   mode: tripMode.default("transit"),
@@ -121,6 +128,8 @@ export const tripBase = z.object({
    * for that time. Planned work and the forecast cover it; live delays do not.
    */
   scheduled: z.object({ future: z.boolean(), note: z.string() }).optional(),
+  /** The time the rider planned for; absent on older trips, which were planned for now. */
+  when: tripWhen.optional(),
 });
 /** A trip plus up to two alternative itineraries (themselves without alternatives). */
 export const trip = tripBase.extend({ alternatives: z.array(tripBase).max(4).default([]) });

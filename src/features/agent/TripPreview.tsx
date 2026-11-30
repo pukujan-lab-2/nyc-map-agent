@@ -1,3 +1,5 @@
+import { WhenControl } from "./WhenControl";
+import { whenOfTrip } from "./tripWhen";
 import "@/components/task-screens.css";
 import { BellRing, ChevronDown, ChevronLeft, ChevronRight, Clock, MapPin, Navigation, PartyPopper, Play, TriangleAlert, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
@@ -8,7 +10,7 @@ import type { SheetLevel } from "@/components/sheetSwipe";
 import { useT } from "@/lib/i18n/appLang";
 import { plainAlertText } from "@/lib/transit/trouble";
 import { remindAt, saveReminder } from "./reminder";
-import { PLAYBACK_SPEEDS, type Leg, type PlaybackSpeed, type Trip, type TripCore } from "./schema";
+import { PLAYBACK_SPEEDS, type Leg, type PlaybackSpeed, type Trip, type TripCore, type TripWhen } from "./schema";
 import { TripRoutes } from "./TripRoutes";
 import type { PlayerState } from "./usePlayer";
 import { TRIP_CHOICES, type TripChoice } from "./tripChoices";
@@ -37,6 +39,10 @@ export function TripPreview(p: {
   onChoice?: (c: TripChoice) => void;
   /** Open the line a notice is about, e.g. "N" for "[N][R] trains are delayed". */
   onAlert?: (route: string) => void;
+  /** Plan the trip again for Leave now, Depart at or Arrive by (owner, 2026-11-29). */
+  onWhen?: (w: TripWhen) => void;
+  /** True while that new plan is on its way. */
+  replanning?: boolean;
 }) {
   const { trip, state } = p;
   const t = useT();
@@ -149,12 +155,15 @@ export function TripPreview(p: {
       </div>
       {close}
     </div>
+
     <div className="grid grid-cols-2 gap-2">
       <button type="button" className="task-action flex items-center justify-center gap-1.5" data-testid="trip-go" onClick={p.onUse}><Navigation size={16} aria-hidden />Go</button>
       <button type="button" className="task-action task-secondary flex items-center justify-center gap-1.5" data-testid="trip-preview-start" onClick={p.onPlay}><Play size={16} aria-hidden />Preview</button>
     </div>
   </div>;
   const plan = <div className="flex flex-col gap-2.5" data-testid="trip-plan">
+    {/* Above the routes, where Google Maps puts it: Leave now, Depart at or Arrive by. */}
+    {p.onWhen ? <WhenControl when={whenOfTrip(trip)} onChange={p.onWhen} busy={p.replanning} /> : null}
     {impactBox}
     <TripRoutes trip={trip} onPick={p.onPick} onLeg={p.onLeg} />
     {notice}

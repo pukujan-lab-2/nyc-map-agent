@@ -112,7 +112,8 @@ function OtherOptions({ trip, onSelect }: { trip: Trip; onSelect?: (t: TripCore)
 /** Swap the chosen alternative in as the main trip; the old main joins the alternatives. */
 export function selectAlternative(trip: Trip, alt: TripCore): Trip {
   const { alternatives, ...main } = trip;
-  return { ...alt, alternatives: [main, ...alternatives.filter((a) => a.id !== alt.id)] };
+  // The time asked for is the trip's, whichever route is picked.
+  return { ...alt, when: alt.when ?? trip.when, alternatives: [main, ...alternatives.filter((a) => a.id !== alt.id)] };
 }
 
 /** Weather chip, lines, ETA, exit, planned work, elevators, driving context. Text only, no tooltips. */
