@@ -1,5 +1,6 @@
 /** Bus stop flags and LinkNYC kiosks at street level. */
 import * as THREE from "three";
+import { celGroundVersion, onCelGround, toKerb } from "../celWalls";
 import { dirOf, onPavement, streetBearingAt, toLocal } from "../signPlacement";
 import { busStopsShown, eyeOrCenter, kioskSources, setPickTargets, subscribeBusStops, type PickTarget } from "../streetPick";
 import { drawRestroomPictogram } from "../restroomPictogram";
@@ -299,7 +300,7 @@ export function createFurnitureLayer(): CustomLayerInterface {
         .map((x) => x.s)
       : [];
     const found = kiosks(eye);
-    const key = `${showBus ? 1 : 0}|` + near.map((s) => s.id).join(",") + "|" + found.map((k) => k.id).join(",") + `|${eye.lng.toFixed(4)},${eye.lat.toFixed(4)}`;
+    const key = `${celGroundVersion()}|${showBus ? 1 : 0}|` + near.map((s) => s.id).join(",") + "|" + found.map((k) => k.id).join(",") + `|${eye.lng.toFixed(4)},${eye.lat.toFixed(4)}`;
     if (key === shown) return;
     shown = key;
     eyeAt = eye;
@@ -310,14 +311,16 @@ export function createFurnitureLayer(): CustomLayerInterface {
     const lines = near.length || found.length ? streetLines() : [];
     // The city's point is often inside the building; stand the kiosk on the pavement in front.
     const ks = found.map((k) => {
-      const [lng, lat] = onPavement(lines, k.lng, k.lat);
+      // In the cartoon city, on its own sidewalk behind its own kerb (#341).
+      const [lng, lat] = toKerb(...onPavement(lines, k.lng, k.lat));
       return { ...k, lng, lat };
     });
     bg.clearRect(0, 0, busCanvas.width, busCanvas.height);
     let nf = 0;
     near.forEach((s, i) => {
       drawBusPlate(bg, i, s.routes, s.heads);
-      const [x, y] = toLocal(s.lon, s.lat, eye);
+      const [slng, slat] = toKerb(s.lon, s.lat);
+      const [x, y] = toLocal(slng, slat, eye);
       const brg = streetBearingAt(lines, s.lon, s.lat, 40) ?? 0;
       const [ux, uy] = dirOf(brg);
       const u = new THREE.Vector3(ux, uy, 0); // along the street: the plate faces along it
@@ -371,6 +374,7 @@ export function createFurnitureLayer(): CustomLayerInterface {
     map.triggerRepaint();
   };
 
+  let unsubGround: (() => void) | undefined;
   const refresh = () => {
     if (!map || map.getZoom() < FURN_MIN_ZOOM) {
       if (shown || busPoles.count || kioskBodies.count) {
@@ -413,12 +417,15 @@ export function createFurnitureLayer(): CustomLayerInterface {
         shown = "";
         refresh();
       });
+      unsubGround?.();
+      unsubGround = onCelGround(refresh);
       refresh();
     },
     onRemove(mp) {
       mp.off("moveend", onMove);
       mp.off("sourcedata", onData);
       unsubStops?.();
+      unsubGround?.();
       unsubStops = null;
       setPickTargets([]);
       for (const x of all) {

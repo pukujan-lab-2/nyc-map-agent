@@ -48,7 +48,7 @@ export const SPOTS: Spot[] = [
   {area: "joju", name: "Broadway mid-block by Joju (wide street)", lon: -73.879312, lat: 40.740708, headings: [314, 134]},
   {area: "joju", name: "Moore Homestead Playground", lon: -73.880843, lat: 40.741899, headings: [270, 90]},
   {area: "knickerbocker", name: "Maria Hernandez Park", lon: -73.9242, lat: 40.70345, headings: [37, 217]},
-  {area: "knickerbocker", name: "Starr Street row houses (dense row)", lon: -73.92395, lat: 40.70385, headings: [37, 217]},
+  {area: "knickerbocker", name: "Starr Street row houses (dense row)", lon: -73.924942, lat: 40.703177, headings: [37, 217]},
 ];
 // Extra spots for the citywide build: AUDIT_MIDTOWN=1.
 if (process.env.AUDIT_MIDTOWN) {
@@ -58,7 +58,14 @@ if (process.env.AUDIT_MIDTOWN) {
   );
 }
 
-const SIZES = { phone: { width: 390, height: 844 }, desktop: { width: 1280, height: 800 } } as const;
+const ALL_SIZES = { phone: { width: 390, height: 844 }, desktop: { width: 1280, height: 800 } } as const;
+// AUDIT_ONLY=elmhurst,whitney keeps only the spots whose names contain one of the words (before/after pairs).
+if (process.env.AUDIT_ONLY) {
+  const keep = process.env.AUDIT_ONLY.toLowerCase().split(",");
+  for (let i = SPOTS.length - 1; i >= 0; i--) if (!keep.some((k) => SPOTS[i].name.toLowerCase().includes(k))) SPOTS.splice(i, 1);
+}
+// AUDIT_SIZES=phone runs one size only (a quick pass); both by default.
+const SIZES = Object.fromEntries(Object.entries(ALL_SIZES).filter(([k]) => !process.env.AUDIT_SIZES || process.env.AUDIT_SIZES.split(",").includes(k)));
 
 function chrome(): string | undefined {
   const root = join(homedir(), "Library/Caches/ms-playwright");
@@ -87,6 +94,8 @@ async function goTo(page: Page, s: Spot): Promise<boolean> {
     }, s, { timeout: 45_000 }).catch(() => {});
   }
   await page.waitForFunction(() => (window as unknown as W).__map.areTilesLoaded(), null, { timeout: 20_000 }).catch(() => {});
+  // Review the full look every time: the frame-rate governor may drop a tier while tiles load.
+  await page.evaluate(() => (window as unknown as { __celCity?: { pinTier(t: string): void } }).__celCity?.pinTier("full"));
   await page.waitForTimeout(2500);
   return page.evaluate(() => !!(window as unknown as W).__celCity?.stats.active);
 }

@@ -288,6 +288,56 @@ piece("lamp", (g) => {
   box(g, [0, 7.3, 1.95], 0.26, 0.05, 0.5, CEL.lens);
 });
 
+/** A traffic light: pole, a mast arm over the street (+Z), a signal head facing both ways along it, a walk signal. */
+piece("traffic_light", (g) => {
+  const pole = 0x2f4a3c;
+  cylinder(g, [0, 0, 0], 0.16, 0.13, 0.6, 8, pole);
+  cylinder(g, [0, 0.6, 0], 0.1, 0.08, 5.0, 8, pole, false);
+  box(g, [0, 5.4, 2.1], 0.12, 0.12, 4.2, pole);
+  box(g, [0, 4.75, 3.9], 0.38, 1.1, 0.38, CEL.iron);
+  for (const [y, c] of [[5.1, 0xd9352b], [4.75, 0xf2b84b], [4.4, 0x3fbf5f]] as const) {
+    box(g, [0.2, y, 3.9], 0.04, 0.24, 0.24, c);
+    box(g, [-0.2, y, 3.9], 0.04, 0.24, 0.24, c);
+  }
+  box(g, [0, 2.6, 0.2], 0.34, 0.34, 0.25, CEL.iron);
+  box(g, [0, 2.6, 0.33], 0.26, 0.26, 0.02, 0xfff2b3);
+});
+/** Two metres of park fence: top and bottom rails between posts, pickets between. */
+piece("fence", (g) => {
+  const c = 0x2f4a3c;
+  for (const x of [-1, 1]) box(g, [x, 0.6, 0], 0.08, 1.2, 0.08, c);
+  for (const y of [0.15, 1.05]) box(g, [0, y, 0], 2, 0.05, 0.04, c);
+  for (let i = 1; i < 10; i++) box(g, [-1 + i * 0.2, 0.6, 0], 0.025, 1.0, 0.025, c);
+});
+/** A park bench, 1.8 m: seat, back and two legs. */
+piece("bench", (g) => {
+  box(g, [0, 0.45, 0], 1.8, 0.06, 0.45, CEL.tankRoof);
+  box(g, [0, 0.8, -0.2], 1.8, 0.35, 0.05, CEL.tankRoof);
+  for (const x of [-0.75, 0.75]) box(g, [x, 0.22, 0], 0.08, 0.44, 0.45, CEL.iron);
+});
+/** A slide: ladder, deck and chute. */
+piece("slide", (g) => {
+  for (const x of [-0.4, 0.4]) for (const z of [-0.4, 0.4]) box(g, [x, 0.9, z], 0.08, 1.8, 0.08, 0x2f6fd1);
+  box(g, [0, 1.5, 0], 0.9, 0.08, 0.9, 0x2f6fd1);
+  for (let k = 0; k < 5; k++) box(g, [0, 0.3 * k + 0.2, -0.6], 0.6, 0.05, 0.08, 0x2f6fd1);
+  box(g, [0, 0.8, 1.4], 0.6, 0.06, 2.2, 0xf2b84b, Math.atan2(1.5, 2.0));
+});
+/** A swing set: A-frames, top bar, two seats on chains. */
+piece("swing", (g) => {
+  for (const x of [-1.6, 1.6]) for (const z of [-0.6, 0.6]) box(g, [x, 1.1, z * 0.6], 0.08, 2.3, 0.08, 0xd9352b, z * 0.35);
+  box(g, [0, 2.2, 0], 3.3, 0.1, 0.1, 0xd9352b);
+  for (const x of [-0.7, 0.7]) {
+    for (const dx of [-0.2, 0.2]) box(g, [x + dx, 1.4, 0], 0.02, 1.6, 0.02, CEL.iron);
+    box(g, [x, 0.55, 0], 0.5, 0.05, 0.2, CEL.iron);
+  }
+});
+/** A climbing frame: a cube of bars. */
+piece("climber", (g) => {
+  for (const x of [-1, 0, 1]) for (const z of [-1, 0, 1]) box(g, [x, 0.9, z], 0.07, 1.8, 0.07, 0x7cbf6b);
+  for (const y of [0.6, 1.2, 1.8]) for (const z of [-1, 0, 1]) box(g, [0, y, z], 2, 0.07, 0.07, 0x7cbf6b);
+  for (const y of [0.6, 1.2, 1.8]) for (const x of [-1, 0, 1]) box(g, [x, y, 0], 0.07, 0.07, 2, 0x7cbf6b);
+});
+
 // ---- Write ----
 
 const doc = new Document();

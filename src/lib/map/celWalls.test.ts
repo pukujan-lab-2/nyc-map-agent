@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { WALL_GAP_M, clearStep, outOfWalls, setCelGround, toSidewalk } from "./celWalls";
+import { KERB_SETBACK_M, OPEN_GAP_M, WALL_GAP_M, clearStep, onCelRoad, outOfWalls, setCelGround, toKerb, toSidewalk } from "./celWalls";
 
 const at = { lng: -73.9, lat: 40.7 };
 const kx = 111_320 * Math.cos((40.7 * Math.PI) / 180);
@@ -36,11 +36,32 @@ describe("cel walls", () => {
     expect(out[1]).toBeLessThan(10 - WALL_GAP_M);
   });
 
+  it("opens Street view clear of a bench, with more room than a walking step needs", () => {
+    // A bench, 1.9 m by 0.6 m, on the sidewalk at y = 8, and a camera opening on top of it.
+    setCelGround({ at, rings: [[[19, 7.7], [21, 7.7], [21, 8.3], [19, 8.3]]], segs: [{ a: [-100, 0], b: [100, 0], hw: 6, sw: 4 }] });
+    const p = xy(outOfWalls(ll(20, 8.1), OPEN_GAP_M));
+    expect(Math.abs(p[1] - 8)).toBeGreaterThanOrEqual(0.3 + OPEN_GAP_M - 0.01);
+  });
+
   it("opens Street view on the sidewalk, not in the road", () => {
     ground();
     const p = xy(toSidewalk(ll(20, 2)));
     expect(p[1]).toBeCloseTo(8, 1); // 6 m half road + half the 4 m sidewalk
     // Already on the sidewalk: stays.
     expect(xy(toSidewalk(ll(20, 7)))[1]).toBeCloseTo(7, 3);
+  });
+
+  it("never leaves a pole, sign, bus stop or hydrant standing on the road", () => {
+    ground();
+    // Today's layers placed these against the old, narrower road lines: some land in the cartoon roadway.
+    const props = [ll(30, 0.5), ll(31, -2), ll(32, 5.9), ll(-40, -5.5), ll(12, 3), ll(50, 7.5)];
+    for (const p of props) {
+      const [lng, lat] = toKerb(p.lon, p.lat);
+      expect(onCelRoad(lng, lat)).toBe(false);
+      const y = xy({ lon: lng, lat })[1];
+      expect(Math.abs(y)).toBeGreaterThanOrEqual(6 + KERB_SETBACK_M - 0.01);
+    }
+    // One already on the sidewalk stays where it is.
+    expect(xy({ lon: toKerb(ll(50, 7.5).lon, ll(50, 7.5).lat)[0], lat: toKerb(ll(50, 7.5).lon, ll(50, 7.5).lat)[1] })[1]).toBeCloseTo(7.5, 3);
   });
 });

@@ -190,7 +190,7 @@ import { StreetMiniMap } from "./StreetMiniMap";
 import { nearestCorner, type CornerSign } from "@/lib/map/corner";
 import { pickAt as pickFurniture } from "@/lib/map/streetPick";
 import { formatStreetPair, formatStreetText } from "@/lib/streetName";
-import { celGroundReady, clearStep, outOfWalls, toSidewalk } from "@/lib/map/celWalls";
+import { OPEN_GAP_M, celGroundReady, celGroundVersion, clearStep, outOfWalls, toSidewalk } from "@/lib/map/celWalls";
 import { parseAt, streetLabel, streetPosition, type NamedLine } from "@/lib/map/streetPos";
 import { MAX_HEIGHT_M, pitchForHeight, STREET_LEVEL_M } from "@/lib/map/cameraHeight";
 import { hoverBlocked } from "@/lib/map/hover";
@@ -1574,6 +1574,11 @@ export function MapView({
     const stations = stationFinder();
     let station: NearStation | null = null;
     let placed = false;
+    let placedAt: { lon: number; lat: number } | null = null;
+    // The ground the walker was placed on, and whether they have stepped since: a newer plan for
+    // the same spot (the one for where Street view opened) places them again until they walk.
+    let placedOn = -1;
+    let stepped = false;
     let below = false;
     const tick = (now: number) => {
       const dt = (now - last) / 1000;
@@ -1599,11 +1604,18 @@ export function MapView({
       }
       // Opening Street view in the roadway puts you on the nearest sidewalk instead, once the
       // cartoon city has planned the streets here (#341).
-      if (!placed && celGroundReady()) {
+      // Opening Street view somewhere new (a jump, not a step) places the walker again.
+      if (placedAt && Math.hypot((eye.lon - placedAt.lon) * 84_000, (eye.lat - placedAt.lat) * 111_320) > 30) {
+        placed = false;
+        stepped = false;
+      }
+      placedAt = { lon: eye.lon, lat: eye.lat };
+      if (celGroundReady() && (!placed || (!stepped && celGroundVersion() !== placedOn))) {
         placed = true;
+        placedOn = celGroundVersion();
         if (!followed) {
           // On the sidewalk, and never inside a building.
-          const side = outOfWalls(toSidewalk(eye));
+          const side = outOfWalls(toSidewalk(eye), OPEN_GAP_M);
           if (side.lon !== eye.lon || side.lat !== eye.lat) {
             eye.lon = side.lon;
             eye.lat = side.lat;
@@ -1627,6 +1639,7 @@ export function MapView({
           if (pose.done) setFollowingRoute(false);
         }
       } else if (input.forward !== 0 || input.turn !== 0) {
+        if (input.forward !== 0) stepped = true;
         const next = stepPose(
           { lon: eye.lon, lat: eye.lat, bearing: eye.bearing, zoom: 0 },
           input,

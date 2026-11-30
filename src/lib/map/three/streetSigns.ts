@@ -1,5 +1,6 @@
 /** Corner street-name signs and road-surface names at street level. */
 import * as THREE from "three";
+import { celGroundVersion, onCelGround, toKerb } from "../celWalls";
 import { roadNamesHidden } from "./roadNames";
 import { cornerOffset, crossingsNear, dirOf, toLocal, type NamedStreet } from "../signPlacement";
 import { eyeOrCenter } from "../streetPick";
@@ -175,6 +176,7 @@ export function createStreetSignsLayer(): CustomLayerInterface {
   let lastEye = { lng: 0, lat: 0 };
   let lastCheck = 0;
   let dirty = true;
+  let offGround: (() => void) | undefined;
 
   const refresh = () => {
     if (map.getZoom() < SIGNS_MIN_ZOOM) {
@@ -189,7 +191,7 @@ export function createStreetSignsLayer(): CustomLayerInterface {
     // Anchor before the scan so a look, which does not move the eye, does not scan again.
     lastEye = eye;
     const want = nearbySigns(map, eye);
-    const key = want.map((s) => s.key).join("|");
+    const key = `${celGroundVersion()}|` + want.map((s) => s.key).join("|");
     if (key === shown && !dirty) return;
     shown = key;
     dirty = false;
@@ -210,7 +212,10 @@ export function createStreetSignsLayer(): CustomLayerInterface {
       drawRoad(rg, slots[1], s.b);
       const [cx, cy] = toLocal(s.lng, s.lat, eye);
       const [ox, oy] = cornerOffset(s.ba, s.bb);
-      const pole = new THREE.Vector3(cx + ox, cy + oy, 0);
+      // In the cartoon city the pole stands on its own kerb, not on today's road lines (#341).
+      const kx = 111_320 * Math.cos((eye.lat * Math.PI) / 180);
+      const [plng, plat] = toKerb(eye.lng + (cx + ox) / kx, eye.lat + (cy + oy) / 111_320);
+      const pole = new THREE.Vector3((plng - eye.lng) * kx, (plat - eye.lat) * 111_320, 0);
       m.makeTranslation(pole.x, pole.y, 0);
       poles.setMatrixAt(i, m);
       [s.ba, s.bb].forEach((brg, k) => {
@@ -270,11 +275,16 @@ export function createStreetSignsLayer(): CustomLayerInterface {
       renderer = sharedRenderer(m, gl);
       m.on("moveend", onMove);
       m.on("sourcedata", onData);
+      offGround = onCelGround(() => {
+        dirty = true;
+        refresh();
+      });
       refresh();
     },
     onRemove(m) {
       m.off("moveend", onMove);
       m.off("sourcedata", onData);
+      offGround?.();
       for (const x of [poles, blades, faces, roads]) {
         x.geometry.dispose();
         (x.material as THREE.Material).dispose();
