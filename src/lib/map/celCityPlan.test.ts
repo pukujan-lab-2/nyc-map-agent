@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CEL_PILOT, celLocal, celStyle, straighten, clipToCircle, fillet, frontKind, inCelZone, onTileBorder, planBase, planDetail, planStreets, splitFronts, type Pt } from "./celCityPlan";
+import { CEL_PILOT, celLocal, celStyle, straighten, clipToCircle, fillet, splitAtCrossings, frontKind, anchorNear, inCelCoverage, onTileBorder, planBase, planDetail, planStreets, splitFronts, type Pt } from "./celCityPlan";
 
 const M = 111_320, KX = M * Math.cos((CEL_PILOT.lat * Math.PI) / 180);
 /** A lng/lat point `x` m east and `y` m north of the pilot block. */
@@ -7,10 +7,18 @@ const ll = (x: number, y: number): Pt => [CEL_PILOT.lng + x / KX, CEL_PILOT.lat 
 const box = (x0: number, y0: number, x1: number, y1: number): Pt[] => [ll(x0, y0), ll(x1, y0), ll(x1, y1), ll(x0, y1), ll(x0, y0)];
 
 describe("cel city plan", () => {
-  it("is active only around the pilot block", () => {
-    expect(inCelZone(CEL_PILOT.lng, CEL_PILOT.lat)).toBe(true);
-    expect(inCelZone(...ll(0, 340))).toBe(true);
-    expect(inCelZone(...ll(400, 0))).toBe(false);
+  it("draws in the roll-out areas only: Joju and Knickerbocker Avenue", () => {
+    expect(inCelCoverage(CEL_PILOT.lng, CEL_PILOT.lat)).toBe(true);
+    expect(inCelCoverage(...ll(0, 500))).toBe(true);
+    expect(inCelCoverage(-73.92539, 40.70281)).toBe(true); // Knickerbocker Av at Starr St
+    expect(inCelCoverage(-73.9855, 40.758)).toBe(false); // Times Square
+  });
+
+  it("plans round a grid point that moves in steps as the walker does", () => {
+    const a = anchorNear(...ll(0, 0)), b = anchorNear(...ll(30, 20));
+    expect(a).toEqual(b);
+    const far = anchorNear(...ll(250, 0));
+    expect(Math.round(celLocal(far.lng, far.lat, a)[0])).toBe(200);
   });
 
   it("picks a style from the tiles' facade class and height", () => {
@@ -68,6 +76,20 @@ describe("cel city plan", () => {
     // Street lights stand on the sidewalks, facing the road.
     expect(st.lamps.length).toBeGreaterThan(0);
     for (const l of st.lamps) expect(st.paved(l.p)).toBe(false);
+  });
+
+  it("finds a crossing the tiles left without a shared vertex, and a side street that stops short", () => {
+    const seg = (a: Pt, b: Pt, road: number) => ({ a, b, hw: 5, sw: 3, cls: "minor", road, two: true });
+    const out = splitAtCrossings([seg([-50, 0], [50, 0], 0), seg([0, -50], [0, 50], 1), seg([20, 50], [20, 1.2], 2)]);
+    const hasPoint = (x: number, y: number) => out.some((s) => [s.a, s.b].some((p) => Math.abs(p[0] - x) < 1e-6 && Math.abs(p[1] - y) < 1e-6));
+    expect(hasPoint(0, 0)).toBe(true);
+    // The side street ending 1.2 m short is stretched onto the avenue, which is cut there.
+    expect(hasPoint(20, 0)).toBe(true);
+    const st = planStreets([
+      { line: [], local: [[-80, 0], [80, 0]], cls: "secondary" },
+      { line: [], local: [[0, -80], [0, 80]], cls: "minor" },
+    ], 300);
+    expect(st.markings.filter((m) => !m.yellow).length).toBeGreaterThan(20);
   });
 
   it("assembles a walk-up with windows, a door, a fire escape and a cornice, and leaves party walls blank", () => {

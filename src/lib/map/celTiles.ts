@@ -134,19 +134,43 @@ export function decodeCityTile(bytes: ArrayBuffer, t: TileId): CityTile {
   return out;
 }
 
-/** One basemap tile's street lines, with the class, one-way, ramp and bridge or tunnel tags that set their width. */
-export function decodeRoadTile(bytes: ArrayBuffer, t: TileId): CelRoadIn[] {
+export interface RoadTile { roads: CelRoadIn[]; green: Green[] }
+/** A lawn, park or wood: its outline and any holes, in lng/lat. */
+interface Green { kind: "park" | "grass" | "wood"; rings: Pt[][] }
+
+/** One basemap tile's street lines (with the class, one-way, ramp and bridge or tunnel tags that set their width), and its parks, lawns and woods. */
+export function decodeRoadTile(bytes: ArrayBuffer, t: TileId): RoadTile {
   const vt = new VectorTile(new PbfReader(new Uint8Array(bytes)));
   const box = tileBounds(t);
   const layer = vt.layers.transportation;
-  const out: CelRoadIn[] = [];
+  const out: RoadTile = { roads: [], green: [] };
   for (let i = 0; layer && i < layer.length; i++) {
     const f = layer.feature(i);
     const g = f.toGeoJSON(t.x, t.y, t.z).geometry as Geo;
     const lines = g.type === "LineString" ? [g.coordinates as Pt[]] : g.type === "MultiLineString" ? (g.coordinates as Pt[][]) : [];
     const p = f.properties;
     for (const line of lines.flatMap((l) => clipLine(l, box))) {
-      out.push({ line, cls: String(p.class ?? ""), oneway: Number(p.oneway ?? 0), ramp: Number(p.ramp ?? 0), brunnel: typeof p.brunnel === "string" ? p.brunnel : undefined });
+      out.roads.push({ line, cls: String(p.class ?? ""), oneway: Number(p.oneway ?? 0), ramp: Number(p.ramp ?? 0), brunnel: typeof p.brunnel === "string" ? p.brunnel : undefined });
+    }
+  }
+  const greens: Array<[string, (p: Record<string, unknown>) => Green["kind"] | null]> = [
+    ["park", () => "park"],
+    ["landcover", (p) => (p.class === "grass" ? "grass" : p.class === "wood" ? "wood" : null)],
+    ["landuse", (p) => (p.class === "cemetery" ? "grass" : null)],
+  ];
+  for (const [name, kindOf] of greens) {
+    const l = vt.layers[name];
+    for (let i = 0; l && i < l.length; i++) {
+      const f = l.feature(i);
+      const kind = kindOf(f.properties);
+      if (!kind) continue;
+      const g = f.toGeoJSON(t.x, t.y, t.z).geometry as Geo;
+      const polys = g.type === "Polygon" ? [g.coordinates as Pt[][]] : g.type === "MultiPolygon" ? (g.coordinates as Pt[][][]) : [];
+      for (const poly of polys) {
+        const rings = poly.map((r) => clipRing(r, box)).filter((r) => r.length >= 3);
+        // Clipping can leave a hole without its outline: then the shape is gone from this tile.
+        if (rings.length && clipRing(poly[0], box).length >= 3) out.green.push({ kind, rings });
+      }
     }
   }
   return out;

@@ -12,13 +12,26 @@ export type P3 = [number, number, number];
 
 /** The pilot block: Broadway at Dongan Avenue, Elmhurst, around Joju (83-25 Broadway). */
 export const CEL_PILOT = { lng: -73.879222, lat: 40.7407803, name: "Joju, Broadway at Dongan Av" } as const;
-/** The cartoon city replaces today's look while the camera is this close to the pilot block. */
-export const CEL_ZONE_M = 350;
+/** Where the cartoon city is planned round: a point on a 200 m grid near the camera. */
+export interface CelAnchor { lng: number; lat: number }
+/**
+ * Where the cartoon city draws while it rolls out (#341): around Joju, and along Knickerbocker
+ * Avenue in Bushwick from Melrose to Hart Street, the corners of the owner's walk on 2026-11-30.
+ */
+const CEL_AREAS: ReadonlyArray<{ name: string; lng: number; lat: number; r: number }> = [
+  { name: "Joju, Broadway in Elmhurst", lng: CEL_PILOT.lng, lat: CEL_PILOT.lat, r: 600 },
+  { name: "Knickerbocker Avenue, Bushwick", lng: -73.92539, lat: 40.70281, r: 800 },
+];
+/** The street surface reaches this far round the anchor; the anchor moves before the walker gets near its edge. */
+export const CEL_ZONE_M = 400;
 /** Buildings are drawn this far from the camera; windows, shops and props only within `CEL_NEAR_M`. */
 const CEL_FAR_M = 600;
 const CEL_NEAR_M = 160;
-/** How far round the block its buildings are planned: the tiles the worker needs cover this circle. */
+/** How far round the anchor buildings are planned: the tiles the worker needs cover this circle. */
 export const CEL_PLAN_REACH_M = CEL_ZONE_M + CEL_FAR_M / 2;
+/** The anchor grid, and how far the camera may wander from its anchor before the city is planned round a new one. */
+const ANCHOR_GRID_M = 200;
+export const CEL_REANCHOR_M = 160;
 /** Storey height used to count floors from a roof height. */
 const FLOOR_H = 3.2;
 /** Ground floor of a shop building: the kit's shop front is 3.75 m tall. */
@@ -32,9 +45,15 @@ function kxAt(lat: number): number {
 function toLocal(lng: number, lat: number, o: { lng: number; lat: number }): Pt {
   return [(lng - o.lng) * kxAt(o.lat), (lat - o.lat) * M_PER_DEG_LAT];
 }
-export function inCelZone(lng: number, lat: number): boolean {
-  const [x, y] = toLocal(lng, lat, CEL_PILOT);
-  return Math.hypot(x, y) < CEL_ZONE_M;
+/** Whether the camera is where the cartoon city draws. */
+export function inCelCoverage(lng: number, lat: number): boolean {
+  return CEL_AREAS.some((a) => Math.hypot(...toLocal(lng, lat, a)) < a.r);
+}
+/** The grid point nearest a place: the city is planned round it, so it moves in steps, not with every step taken. */
+export function anchorNear(lng: number, lat: number): CelAnchor {
+  // One fixed east-west scale for the whole city, so the grid lines never shift.
+  const stepLat = ANCHOR_GRID_M / M_PER_DEG_LAT, stepLng = ANCHOR_GRID_M / kxAt(40.7);
+  return { lng: Math.round(lng / stepLng) * stepLng, lat: Math.round(lat / stepLat) * stepLat };
 }
 
 // ---- Inputs ----
@@ -284,21 +303,70 @@ export function fillet(at: Pt, l1: Leg, l2: Leg, r: number): { patch: Pt[]; arc:
   return { patch: [P, ...arc], arc, centre };
 }
 
+/**
+ * Streets that cross, or end on another street, without sharing a vertex there (common once tiles are
+ * simplified) are cut at the crossing point, so both carry the same vertex and the crossing gets its
+ * crosswalks and rounded corners. A street ending within 2 m of another is snapped onto it. Pure.
+ */
+export function splitAtCrossings(segs: readonly Seg[]): Seg[] {
+  const grid = new Grid<number>(30);
+  segs.forEach((s, i) => grid.add(i, Math.min(s.a[0], s.b[0]) - 2, Math.min(s.a[1], s.b[1]) - 2, Math.max(s.a[0], s.b[0]) + 2, Math.max(s.a[1], s.b[1]) + 2));
+  const cuts: Array<Array<{ t: number; p: Pt }>> = segs.map(() => []);
+  const snapA: Array<Pt | null> = segs.map(() => null), snapB: Array<Pt | null> = segs.map(() => null);
+  segs.forEach((s, i) => {
+    const r = sub(s.b, s.a), L = len(r);
+    const seen = new Set<number>();
+    const x0 = Math.min(s.a[0], s.b[0]), x1 = Math.max(s.a[0], s.b[0]), y0 = Math.min(s.a[1], s.b[1]), y1 = Math.max(s.a[1], s.b[1]);
+    grid.some((x0 + x1) / 2, (y0 + y1) / 2, Math.max(x1 - x0, y1 - y0) / 2 + 2, (j) => {
+      if (j <= i || seen.has(j)) return false;
+      seen.add(j);
+      const o = segs[j];
+      if (o.road === s.road) return false;
+      const q = sub(o.b, o.a), M = len(q);
+      const den = r[0] * q[1] - r[1] * q[0];
+      if (Math.abs(den) < 1e-9) return false;
+      const d = sub(o.a, s.a);
+      const t = (d[0] * q[1] - d[1] * q[0]) / den, u = (d[0] * r[1] - d[1] * r[0]) / den;
+      // A real crossing, or one street ending on the other (up to 2 m short or over).
+      const et = 2 / L, eu = 2 / M;
+      if (!(t > -et && t < 1 + et && u > -eu && u < 1 + eu)) return false;
+      // Where the two lines meet: on both, so each street can be cut or stretched to it.
+      const p: Pt = add(s.a, r, t);
+      const mark = (k: number, w: number) => {
+        if (w > 1e-6 && w < 1 - 1e-6) cuts[k].push({ t: w, p });
+        else if (w <= 1e-6) snapA[k] = p;
+        else snapB[k] = p;
+      };
+      mark(i, t);
+      mark(j, u);
+      return false;
+    });
+  });
+  const out: Seg[] = [];
+  segs.forEach((s, i) => {
+    const a = snapA[i] ?? s.a, b = snapB[i] ?? s.b;
+    const pts = [a, ...cuts[i].sort((x, y) => x.t - y.t).map((c) => c.p), b];
+    for (let k = 1; k < pts.length; k++) if (len(sub(pts[k], pts[k - 1])) > 0.05) out.push({ ...s, a: pts[k - 1], b: pts[k] });
+  });
+  return out;
+}
+
 interface StreetPlan { roads: Pt[][]; markings: Array<{ pts: Pt[]; yellow: boolean }>; kerbs: Array<[Pt, Pt, Pt]>; kerbInk: Array<[Pt, Pt]>; lamps: Array<{ p: Pt; n: Pt }>; segs: Seg[]; paved: (p: Pt, pad?: number) => boolean }
 
 /** Streets within `rad` of the origin as one surface: roads, rounded corners, crosswalks, centre lines and kerbs. */
 export function planStreets(roads: Array<CelRoadIn & { local: Pt[] }>, rad: number): StreetPlan {
-  const segs: Seg[] = [];
+  const raw: Seg[] = [];
   roads.forEach((r, road) => {
     if (!keepRoad(r)) return;
     const w = streetWidth(r.cls, r.oneway ?? 0, r.ramp ?? 0);
     for (const part of clipToCircle(r.local, rad)) {
       for (let i = 1; i < part.length; i++) {
         if (len(sub(part[i], part[i - 1])) < 0.05) continue;
-        segs.push({ a: part[i - 1], b: part[i], hw: w.road / 2, sw: w.sidewalk, cls: r.cls, road, two: Math.abs(r.oneway ?? 0) !== 1 });
+        raw.push({ a: part[i - 1], b: part[i], hw: w.road / 2, sw: w.sidewalk, cls: r.cls, road, two: Math.abs(r.oneway ?? 0) !== 1 });
       }
     }
   });
+  const segs = splitAtCrossings(raw);
   const grid = new Grid<Seg>(20);
   for (const s of segs) grid.add(s, Math.min(s.a[0], s.b[0]) - s.hw, Math.min(s.a[1], s.b[1]) - s.hw, Math.max(s.a[0], s.b[0]) + s.hw, Math.max(s.a[1], s.b[1]) + s.hw);
 
@@ -441,6 +509,10 @@ interface Foot { b: CelBuildingIn; ring: Pt[]; edges: Edge[]; centre: Pt; style:
 
 /** Everything that does not depend on where the walker stands, in metres around the pilot block. */
 export interface CelBase {
+  /** The anchor every coordinate is measured from. */
+  at: CelAnchor;
+  /** Parks, lawns and woods: an outline and its holes each, drawn over the sidewalk plate. */
+  green: Array<{ kind: "park" | "grass" | "wood"; rings: Pt[][] }>;
   buildings: CelBuilding[];
   foot: Foot[];
   /** Ground, drawn in this order with no depth writes: the sidewalk plate, roads, then markings. */
@@ -456,11 +528,11 @@ export interface CelBase {
 export interface CelDetail { pieces: Placement[]; signs: CelSign[]; ink: Array<[P3, P3]> }
 
 /** The frame every plan is drawn in: metres east and north of the pilot block. */
-export const celLocal = (lng: number, lat: number): Pt => toLocal(lng, lat, CEL_PILOT);
+export const celLocal = (lng: number, lat: number, at: CelAnchor = CEL_PILOT): Pt => toLocal(lng, lat, at);
 
-export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]; trees: CelTreeIn[] }): CelBase {
-  const kx = kxAt(CEL_PILOT.lat);
-  const loc = (p: Pt): Pt => [(p[0] - CEL_PILOT.lng) * kx, (p[1] - CEL_PILOT.lat) * M_PER_DEG_LAT];
+export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]; trees: CelTreeIn[]; green?: Array<{ kind: "park" | "grass" | "wood"; rings: Pt[][] }> }, at: CelAnchor = CEL_PILOT): CelBase {
+  const kx = kxAt(at.lat);
+  const loc = (p: Pt): Pt => [(p[0] - at.lng) * kx, (p[1] - at.lat) * M_PER_DEG_LAT];
 
   // Streets first: building fronts are the walls that face them.
   const st = planStreets(input.roads.map((r) => ({ ...r, local: r.line.map(loc) })), CEL_ZONE_M);
@@ -474,8 +546,12 @@ export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]
     });
     return best;
   };
+  // Parks, lawns and woods inside the street surface's circle, so the plate never paves over a park.
+  const green = (input.green ?? [])
+    .map((g) => ({ kind: g.kind, rings: g.rings.map((r) => r.map(loc)) }))
+    .filter((g) => g.rings[0].some((p) => len(p) < CEL_ZONE_M + 50));
   const base: CelBase = {
-    buildings: [], foot: [], pieces: [],
+    at, green, buildings: [], foot: [], pieces: [],
     plate: circle([0, 0], CEL_ZONE_M, 96),
     roads: st.roads,
     markings: st.markings,
@@ -566,10 +642,10 @@ export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]
  * Shops with no such wall keep their own point. Pure.
  */
 export function snapShops(base: CelBase, shops: readonly CelShopIn[]): CelShopIn[] {
-  const kx = kxAt(CEL_PILOT.lat);
+  const kx = kxAt(base.at.lat);
   return shops.map((s) => {
     if (s.main || s.fl) return s;
-    const p = celLocal(s.lng, s.lat);
+    const p = celLocal(s.lng, s.lat, base.at);
     const b = (s.brg * Math.PI) / 180;
     const want: Pt = [Math.sin(b), Math.cos(b)];
     let best: { d: number; e: Edge } | null = null;
@@ -585,7 +661,7 @@ export function snapShops(base: CelBase, shops: readonly CelShopIn[]): CelShopIn
     const { e } = best;
     const t = Math.max(0, Math.min(e.len, (p[0] - e.a[0]) * e.t[0] + (p[1] - e.a[1]) * e.t[1]));
     const q = add(e.a, e.t, t);
-    return { ...s, lng: CEL_PILOT.lng + q[0] / kx, lat: CEL_PILOT.lat + q[1] / M_PER_DEG_LAT, brg: (Math.atan2(e.n[0], e.n[1]) * 180) / Math.PI, w: e.len };
+    return { ...s, lng: base.at.lng + q[0] / kx, lat: base.at.lat + q[1] / M_PER_DEG_LAT, brg: (Math.atan2(e.n[0], e.n[1]) * 180) / Math.PI, w: e.len };
   });
 }
 
@@ -597,7 +673,7 @@ export function planDetail(base: CelBase, shops: CelShopIn[], eye: Pt, near = CE
   const ground: Array<{ s: CelShopIn; c: Pt; t: Pt; n: Pt; fw: number }> = [];
   for (const s of shops) {
     if (s.main) continue;
-    const [x, y] = celLocal(s.lng, s.lat);
+    const [x, y] = celLocal(s.lng, s.lat, base.at);
     if (len(sub([x, y], eye)) > near || len([x, y]) > CEL_ZONE_M) continue;
     const b = (s.brg * Math.PI) / 180;
     const n: Pt = [Math.sin(b), Math.cos(b)], t: Pt = [-Math.cos(b), Math.sin(b)];
