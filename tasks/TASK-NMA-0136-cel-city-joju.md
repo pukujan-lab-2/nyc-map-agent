@@ -281,6 +281,29 @@ Blocked/uncertain:
 Next:
 - Delete the textured-city street-view code; then the first-open grey world, the 217 degree close walls, and polish
 
+### 2026-11-30 22:20:21 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["PR #369's title shortened under 100 characters; its tests, e2e, size and lint all passed in CI"],"decisions":["no new decisions"],"evidence":["CI run 46521026839: every job but pr-title passed; the title check reads the original event, so a new push is needed"],"next_action":"After #369 merges, rebase #370 onto main; then the NYC Parks, sidewalk, far-window and entrance PR","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T22:20:21Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"e13c3bcc4478200420ab5975a46272d3ea66b91e881e9abf942bda227d01aada","request_id":"9bc1142076f947cca58655ef9a8cecaf","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- PR #369's title shortened under 100 characters; its tests, e2e, size and lint all passed in CI
+
+Evidence:
+- CI run 46521026839: every job but pr-title passed; the title check reads the original event, so a new push is needed
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- After #369 merges, rebase #370 onto main; then the NYC Parks, sidewalk, far-window and entrance PR
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
