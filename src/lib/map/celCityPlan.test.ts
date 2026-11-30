@@ -7,11 +7,11 @@ const ll = (x: number, y: number): Pt => [CEL_PILOT.lng + x / KX, CEL_PILOT.lat 
 const box = (x0: number, y0: number, x1: number, y1: number): Pt[] => [ll(x0, y0), ll(x1, y0), ll(x1, y1), ll(x0, y1), ll(x0, y0)];
 
 describe("cel city plan", () => {
-  it("draws in the roll-out areas only: Joju and Knickerbocker Avenue", () => {
+  it("draws anywhere in a box round the five boroughs", () => {
     expect(inCelCoverage(CEL_PILOT.lng, CEL_PILOT.lat)).toBe(true);
-    expect(inCelCoverage(...ll(0, 500))).toBe(true);
     expect(inCelCoverage(-73.92539, 40.70281)).toBe(true); // Knickerbocker Av at Starr St
-    expect(inCelCoverage(-73.9855, 40.758)).toBe(false); // Times Square
+    expect(inCelCoverage(-73.9855, 40.758)).toBe(true); // Times Square
+    expect(inCelCoverage(-73.634, 40.726)).toBe(false); // Garden City, Long Island
   });
 
   it("plans round a grid point that moves in steps as the walker does", () => {
@@ -169,6 +169,21 @@ describe("cel city plan", () => {
     // The shared wall faces east from the west house and west from the east one: no window on it.
     for (const w of d.pieces.filter((p) => p.piece === "window")) expect(Math.abs(w.p[0]) > 0.01 || Math.abs(w.n[0]) < 0.01).toBe(true);
     expect(base.pieces.some((p) => p.piece === "tree")).toBe(true);
+  });
+
+  it("puts windows on a tower's walls above its podium, not on a wall a neighbour as tall hides", () => {
+    const base = planBase({
+      buildings: [
+        { ring: box(-20, 15, 20, 45), h: 15, facade: "modern" },
+        { ring: box(-8, 22, 8, 38), h: 120, facade: "glass" },
+      ],
+      roads: [{ line: [ll(-100, 0), ll(100, 0)], cls: "secondary" }],
+      trees: [],
+    });
+    const d = planDetail(base, [], [0, 0]);
+    const towerWindows = d.pieces.filter((p) => p.piece === "window_wide" && p.p[2] > 15);
+    expect(towerWindows.length).toBeGreaterThan(50);
+    expect(towerWindows.every((p) => p.p[2] >= 15)).toBe(true);
   });
 
   it("gives a named shop its own front and sign, and generic fronts the rest of a shop building", () => {

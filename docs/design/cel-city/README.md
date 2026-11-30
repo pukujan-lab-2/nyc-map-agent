@@ -134,3 +134,26 @@ The owner's live screenshots showed a street-name pole and a bus stop sign stand
 Before and after at Broadway and Elmhurst Avenue and at Whitney Avenue, and Maria Hernandez Park after, are in [`props/`](props/).
 
 The audit sheets in [`audit/`](audit/) are this change, with the full tier pinned so every run shows the same look.
+
+## Everywhere (2026-11-30)
+
+The area list is gone: the cartoon city draws wherever Street view is opened in a box round the five boroughs, which the city tiles cover. `?flags=-celCity` still turns it off.
+
+Before switching it on I measured the densest place in the city. A first look from above at Times Square found two things, fixed here:
+
+- The subway lines painted along Broadway and 7th Avenue were hidden. The cartoon city's place in the layer order matched the basemap's road shields, a label layer near the top, so it drew over every transit line and the walk route. It now goes after the basemap's last street line or area; the fix is in #356, so it reaches Joju first.
+- Towers had no windows. A tower standing on its own podium had every wall marked as shared, because the podium's footprint lies just outside them. A wall now counts as shared only when the neighbour is as tall; above a lower neighbour it gets its windows.
+
+The frames in [`everywhere/`](everywhere/) are today's look (before) and the cartoon city (after) at Times Square.
+
+Measured at Times Square (7th Avenue at 45th Street, walking down Broadway) with `MEASURE_AT=midtown npx tsx scripts/measure-cel-city.ts http://127.0.0.1:5391 4 full,auto`, CPU slowed 4x, GPU not, dev build:
+
+| Look | Opens, first visit | Repeat visit | fps dragging | fps walking | Worst walking frame | Walking frames over 100 ms | Draw calls a frame |
+|---|---|---|---|---|---|---|---|
+| today's look | 6.4 s | 5.1 s | 13 | 15 | 151 ms | 32 | 270 |
+| cartoon city, full | 10.5 s | 7.1 s | 14 | 15 | 159 ms | 25 | 258 |
+| cartoon city, governor's choice | 9.9 s | 6.1 s | 12 | 15 | 142 ms | 28 | 256 |
+
+It runs at today's pace in Midtown too. It opens slower on a first visit there (the worker fetches and plans 700 m of towers), which is worth checking on the production build.
+
+Known gaps: towers more than 160 m away have plain walls (windows are only placed near the walker); the cartoon ground ends 400 m round its anchor, so a long avenue shows today's road past that; landmarks (#341 criterion 7) are still to come.

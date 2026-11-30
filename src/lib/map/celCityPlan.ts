@@ -15,14 +15,8 @@ export type P3 = [number, number, number];
 export const CEL_PILOT = { lng: -73.879222, lat: 40.7407803, name: "Joju, Broadway at Dongan Av" } as const;
 /** Where the cartoon city is planned round: a point on a 200 m grid near the camera. */
 export interface CelAnchor { lng: number; lat: number }
-/**
- * Where the cartoon city draws while it rolls out (#341): around Joju, and along Knickerbocker
- * Avenue in Bushwick from Melrose to Hart Street, the corners of the owner's walk on 2026-11-30.
- */
-const CEL_AREAS: ReadonlyArray<{ name: string; lng: number; lat: number; r: number }> = [
-  { name: "Joju, Broadway in Elmhurst", lng: CEL_PILOT.lng, lat: CEL_PILOT.lat, r: 600 },
-  { name: "Knickerbocker Avenue, Bushwick", lng: -73.92539, lat: 40.70281, r: 800 },
-];
+/** Where the cartoon city draws: a box round the five boroughs, which the city tiles cover (past them it finds no buildings). */
+const NYC = { w: -74.26, e: -73.69, s: 40.49, n: 40.92 };
 /** The street surface reaches this far round the anchor; the anchor moves before the walker gets near its edge. */
 export const CEL_ZONE_M = 400;
 /** Buildings are drawn this far from the camera; windows, shops and props only within `CEL_NEAR_M`. */
@@ -46,9 +40,9 @@ function kxAt(lat: number): number {
 function toLocal(lng: number, lat: number, o: { lng: number; lat: number }): Pt {
   return [(lng - o.lng) * kxAt(o.lat), (lat - o.lat) * M_PER_DEG_LAT];
 }
-/** Whether the camera is where the cartoon city draws. */
+/** Whether the camera is where the cartoon city draws: anywhere in New York City. */
 export function inCelCoverage(lng: number, lat: number): boolean {
-  return CEL_AREAS.some((a) => Math.hypot(...toLocal(lng, lat, a)) < a.r);
+  return lng > NYC.w && lng < NYC.e && lat > NYC.s && lat < NYC.n;
 }
 /** The grid point nearest a place: the city is planned round it, so it moves in steps, not with every step taken. */
 export function anchorNear(lng: number, lat: number): CelAnchor {
