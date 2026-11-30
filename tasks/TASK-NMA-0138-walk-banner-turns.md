@@ -99,6 +99,29 @@ Blocked/uncertain:
 Next:
 - Merge, then walk a restroom route on a phone
 
+### 2026-11-30 11:55:21 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":["checkpoints/CURRENT.md"],"completed":["Merged the latest main into fix/walk-headline"],"decisions":["no new decisions"],"evidence":["Only checkpoints/CURRENT.md conflicted; both sides' entries kept"],"evidence_class":"observed","next_action":"Merge, then walk a restroom route on a phone","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0138","timestamp":"2026-11-30T11:55:21Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"7fdc61241146615b7d281c45036924a6d55d61d327aac74364d5ff9633874580","request_id":"433cb915eca649138a5d04c2b85ec130","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0138"} -->
+
+Completed:
+- Merged the latest main into fix/walk-headline
+
+Evidence:
+- Only checkpoints/CURRENT.md conflicted; both sides' entries kept
+
+Decisions:
+- no new decisions
+
+Changed:
+- checkpoints/CURRENT.md
+
+Blocked/uncertain:
+- none
+
+Next:
+- Merge, then walk a restroom route on a phone
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
