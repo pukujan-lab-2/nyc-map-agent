@@ -255,10 +255,93 @@ export function nearestRestrooms(rows: RestroomRow[], at: LngLatTuple, n = 3, no
       accessibility: r.accessibility ?? null,
       operator: r.operator ?? null,
       openNow: openAt(r.hours_of_operation, now),
+      access: "Public · free",
+      kind: "public" as const,
     }))
     .sort((a, b) => a.distanceM - b.distanceM);
   const open = spots.filter((s) => (!s.status || /^operational$/i.test(s.status)) && s.openNow !== false);
   return (open.length && open[0].distanceM <= 1500 ? open : spots).slice(0, n);
+}
+
+/* ---------- nearest_restroom from everything the app shows (owner, 2026-11-30) ----------
+ * The public list, restrooms inside subway stations, businesses with a toilet, and the shared Google Maps scrape, as
+ * the app's restroom list has them, ranked the same way (src/features/restrooms/pick.ts rankMinutes). The server
+ * wires the sources in (server/app.ts) because this feature may not import the others. */
+export type RestroomGroup = "public" | "station" | "business" | "shared";
+export interface RestroomPlace { group: RestroomGroup; lon: number; lat: number; props: Record<string, unknown> }
+export interface RestroomAnswer { confirmedAt: string | null; warn: boolean }
+type PlaceFinder = () => Promise<RestroomPlace[]>;
+type AnswerFinder = (ids: string[]) => Promise<Record<string, RestroomAnswer>>;
+let findPlaces: PlaceFinder | null = null;
+let findAnswers: AnswerFinder | null = null;
+export function setRestroomSources(places: PlaceFinder | null, answers: AnswerFinder | null = null): void {
+  findPlaces = places;
+  findAnswers = answers;
+}
+export const restroomSources = () => (findPlaces ? { places: findPlaces, answers: findAnswers } : null);
+
+/** As far as the app's list looks (about a 25-minute walk). */
+const RESTROOM_NEAR_M = 1600;
+const str = (v: unknown) => (typeof v === "string" && v ? v : null);
+
+/** Open now from a place's worked-out state, read again at `now` (a cached state can have passed its closing time). */
+function openFrom(open: unknown, now: Date): boolean | null {
+  const o = open as { status?: string; until?: string | null; opensAt?: string | null } | null | undefined;
+  if (!o?.status) return null;
+  if (o.status === "open") return o.until && now.getTime() >= Date.parse(o.until) ? false : true;
+  if (o.status === "closed") return o.opensAt && now.getTime() >= Date.parse(o.opensAt) ? null : false;
+  return null;
+}
+
+/**
+ * The `n` best restrooms near `at`, as the app's list ranks them: open, then unknown, then ones riders lately could not
+ * use, then closed; within each by walking minutes, 3 more for a guess, 3 fewer for a free public one, 2 fewer for one
+ * a rider confirmed in the last month. Closed and reported ones come back only when nothing else is near.
+ */
+export function rankRestroomPlaces(places: RestroomPlace[], at: LngLatTuple, answers: Record<string, RestroomAnswer>, now: Date, n = 3): RestroomSpot[] {
+  const ranked = places
+    .map((p) => {
+      const distanceM = Math.round(distM(at, [p.lon, p.lat]));
+      const id = str(p.props.id) ?? "";
+      const likely = p.group === "shared" && p.props.restroom === "likely";
+      const free = (p.group === "public" || p.group === "station") && p.props.fee !== true;
+      const openNow = openFrom(p.props.open, now);
+      const a = answers[id];
+      const reported = a?.warn === true;
+      const tier = openNow === false ? 3 : reported ? 2 : openNow === true ? 0 : 1;
+      const minutes = Math.max(1, Math.round(distanceM / 60)) + (likely ? 3 : 0) - (free ? 3 : 0) - (a?.confirmedAt && !reported ? 2 : 0);
+      const kind: RestroomSpot["kind"] = p.group === "public" ? "public" : p.group === "station" ? "station" : likely ? "likely" : "business";
+      const access = kind === "station" ? "Public · free, inside the station" : kind === "public" ? (p.props.fee === true ? "Public · fee" : "Public · free") : likely ? "Likely has a restroom" : "May be customers only";
+      const spot: RestroomSpot = {
+        name: str(p.props.name) ?? (kind === "public" ? "Public restroom" : "Restroom"),
+        lon: p.lon,
+        lat: p.lat,
+        distanceM,
+        status: str(p.props.status),
+        hours: str(p.props.hours) ?? str(p.props.openingHours),
+        accessibility: str(p.props.accessibility),
+        operator: str(p.props.operator) ?? str(p.props.address),
+        openNow,
+        access,
+        kind,
+      };
+      return { spot, tier, minutes };
+    })
+    .filter((r) => r.spot.distanceM <= RESTROOM_NEAR_M)
+    .sort((x, y) => x.tier - y.tier || x.minutes - y.minutes || x.spot.distanceM - y.spot.distanceM);
+  const usable = ranked.filter((r) => r.tier < 2);
+  return (usable.length ? usable : ranked).slice(0, n).map((r) => r.spot);
+}
+
+/** Everything the app shows near `at`, ranked; null when the server has not wired the sources in (tests, scripts). */
+export async function rankedRestrooms(at: LngLatTuple, n = 3, now = new Date()): Promise<RestroomSpot[] | null> {
+  const src = restroomSources();
+  if (!src) return null;
+  const places = await src.places();
+  const near = places.filter((p) => distM(at, [p.lon, p.lat]) <= RESTROOM_NEAR_M);
+  const ids = near.map((p) => str(p.props.id)).filter((x): x is string => x !== null).slice(0, 100);
+  const answers = src.answers && ids.length ? await src.answers(ids).catch(() => ({})) : {};
+  return rankRestroomPlaces(near, at, answers, now, n);
 }
 
 /* ---------- planned work / service alerts: MTA GTFS-rt alerts (JSON flavour) ---------- */
