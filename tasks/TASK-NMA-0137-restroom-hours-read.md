@@ -51,6 +51,31 @@ Starting revision, material inputs/configuration, runtime, exact command or prom
 
 No checkpoints yet.
 
+### 2026-11-30 10:14:05 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":["server/lib/openingHours.ts","server/features/place-toilets/routes.ts","src/lib/openHours.ts"],"completed":["City free-text hours read (86 of 101 unreadable now read), Hours unclear label, seasonal open-later only May to September, scrape's Google hours before OpenStreetMap's"],"decisions":["no new decisions"],"evidence":["At 10:22 PM Sunday the live list's Bryant Park is closed until 8 AM and the library until 10 AM; 125 hours and restroom unit tests and 24 restroom layout checks pass"],"evidence_class":"observed","next_action":"Merge, then check the restroom list at Bryant Park after dark","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0137","timestamp":"2026-11-30T10:14:05Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"2fec88f7df30a40b075b750d9ed4fbac95af138dcda91981e857dcb6685ece62","request_id":"8d3bb3eceb034cbdac30f2ca6dac3cce","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0137"} -->
+
+Completed:
+- City free-text hours read (86 of 101 unreadable now read), Hours unclear label, seasonal open-later only May to September, scrape's Google hours before OpenStreetMap's
+
+Evidence:
+- At 10:22 PM Sunday the live list's Bryant Park is closed until 8 AM and the library until 10 AM; 125 hours and restroom unit tests and 24 restroom layout checks pass
+
+Decisions:
+- no new decisions
+
+Changed:
+- server/lib/openingHours.ts
+- server/features/place-toilets/routes.ts
+- src/lib/openHours.ts
+
+Blocked/uncertain:
+- none
+
+Next:
+- Merge, then check the restroom list at Bryant Park after dark
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
