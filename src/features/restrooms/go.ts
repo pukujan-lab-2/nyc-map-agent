@@ -38,20 +38,3 @@ export function useRestroomGo(): { walk: (o: RestroomOption, here: LngLat) => vo
   );
   return { walk, preview };
 }
-
-/** Only http(s) links leave the app. */
-export function safeUrl(u: string | null | undefined): string | null {
-  if (!u) return null;
-  try {
-    const url = new URL(/^https?:\/\//i.test(u) ? u : `https://${u}`);
-    return url.protocol === "https:" || url.protocol === "http:" ? url.href : null;
-  } catch {
-    return null;
-  }
-}
-
-/** The first number in an OSM phone tag, digits and + only, for a tel: link. */
-export function telNumber(phone: string | null | undefined): string | null {
-  const first = phone?.split(/[;,]/)[0].replace(/[^\d+]/g, "");
-  return first ? first : null;
-}
