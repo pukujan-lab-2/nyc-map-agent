@@ -294,9 +294,10 @@ function openFrom(open: unknown, now: Date): boolean | null {
 }
 
 /**
- * The `n` best restrooms near `at`, as the app's list ranks them: open, then unknown, then ones riders lately could not
- * use, then closed; within each by walking minutes, 3 more for a guess, 3 fewer for a free public one, 2 fewer for one
- * a rider confirmed in the last month. Closed and reported ones come back only when nothing else is near.
+ * The `n` best restrooms near `at`, in the app list's order (docs/PDD.md "Restroom list order"): open, then unknown,
+ * then ones riders lately could not use, then closed; each nearest first, ties of the same whole minute by kind
+ * (free public, business, guess), then rider-confirmed, then name. Closed and reported ones come back only when
+ * nothing else is near.
  */
 export function rankRestroomPlaces(places: RestroomPlace[], at: LngLatTuple, answers: Record<string, RestroomAnswer>, now: Date, n = 3): RestroomSpot[] {
   const ranked = places
@@ -309,7 +310,10 @@ export function rankRestroomPlaces(places: RestroomPlace[], at: LngLatTuple, ans
       const a = answers[id];
       const reported = a?.warn === true;
       const tier = openNow === false ? 3 : reported ? 2 : openNow === true ? 0 : 1;
-      const minutes = Math.max(1, Math.round(distanceM / 60)) + (likely ? 3 : 0) - (free ? 3 : 0) - (a?.confirmedAt && !reported ? 2 : 0);
+      const minutes = Math.max(1, Math.round(distanceM / 60));
+      const confirmedAt = a?.confirmedAt ? Date.parse(a.confirmedAt) : NaN;
+      const fresh = Number.isFinite(confirmedAt) && now.getTime() - confirmedAt <= 30 * 86_400_000 && !reported;
+      const tie = (likely ? 2 : free ? 0 : 1) * 2 + (fresh ? 0 : 1);
       const kind: RestroomSpot["kind"] = p.group === "public" ? "public" : p.group === "station" ? "station" : likely ? "likely" : "business";
       const access = kind === "station" ? "Public · free, inside the station" : kind === "public" ? (p.props.fee === true ? "Public · fee" : "Public · free") : likely ? "Likely has a restroom" : "May be customers only";
       const spot: RestroomSpot = {
@@ -325,10 +329,10 @@ export function rankRestroomPlaces(places: RestroomPlace[], at: LngLatTuple, ans
         access,
         kind,
       };
-      return { spot, tier, minutes };
+      return { spot, tier, minutes, tie };
     })
     .filter((r) => r.spot.distanceM <= RESTROOM_NEAR_M)
-    .sort((x, y) => x.tier - y.tier || x.minutes - y.minutes || x.spot.distanceM - y.spot.distanceM);
+    .sort((x, y) => x.tier - y.tier || x.minutes - y.minutes || x.tie - y.tie || x.spot.name.localeCompare(y.spot.name));
   const usable = ranked.filter((r) => r.tier < 2);
   return (usable.length ? usable : ranked).slice(0, n).map((r) => r.spot);
 }

@@ -336,7 +336,8 @@ export async function GET(): Promise<Response> {
     if (!config) return json({ type: "FeatureCollection", features: [] } satisfies SharedPlacesResponse, { maxAge: 300, browserMaxAge: 300 });
     const [shared, known] = await Promise.all([sharedPlaces(config, now.getTime()), ourPlaces(now.getTime())]);
     const body: SharedPlacesResponse = { type: "FeatureCollection", features: shared.filter((s) => !isKnown(s, known)).map((s) => toFeature(s, now)) };
-    return json(body, { maxAge: 600, browserMaxAge: 900 });
+    // Open now is worked out here, so five minutes at most anywhere (docs/PDD.md "Restroom list order", rule 6).
+    return json(body, { maxAge: 300, browserMaxAge: 300 });
   } catch (err) {
     return fail(err);
   }

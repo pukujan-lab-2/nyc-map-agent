@@ -277,21 +277,31 @@ function restroomKey(f: GeoJSON.Feature): string {
   return `${name}@${lon.toFixed(5)},${lat.toFixed(5)}`;
 }
 
-let cityWide: Promise<GeoJSON.FeatureCollection> | null = null;
+let cityWide: { at: number; list: Promise<GeoJSON.FeatureCollection> } | null = null;
+/**
+ * The list's open-now states are worked out when it is fetched, so it is fetched again after this long (owner,
+ * Elmhurst, 2026-11-30: kept from when the page opened, playgrounds that had opened since read "Hours may have changed").
+ */
+const FRESH_MS = 5 * 60_000;
 const wired = new WeakSet<MapLibreMap>();
 
-/** The city-wide list, fetched once per page. */
+/** The city-wide list, fetched again once it is {@link FRESH_MS} old. */
 export function loadRestrooms(): Promise<GeoJSON.FeatureCollection> {
   const get = (path: string) =>
     fetch(`${window.location.origin}${path}`)
       .then((r) => (r.ok ? (r.json() as Promise<GeoJSON.FeatureCollection>) : EMPTY))
       .catch(() => EMPTY);
   // With the restrooms inside subway stations (the MTA's list), on the map and in the list alike.
-  cityWide ??= Promise.all([get("/api/restrooms"), get("/api/v1/restrooms/stations")]).then(([pub, stations]) => ({
-    ...pub,
-    features: [...pub.features, ...withoutCityCopies(stations.features, pub.features)],
-  }));
-  return cityWide;
+  if (!cityWide || Date.now() - cityWide.at > FRESH_MS) {
+    // The previous copy answers until the new one arrives, so the map never empties.
+    const previous = cityWide?.list;
+    const next = Promise.all([get("/api/restrooms"), get("/api/v1/restrooms/stations")]).then(([pub, stations]) => ({
+      ...pub,
+      features: [...pub.features, ...withoutCityCopies(stations.features, pub.features)],
+    }));
+    cityWide = { at: Date.now(), list: previous ? next.then((n) => (n.features.length ? n : previous)) : next };
+  }
+  return cityWide.list;
 }
 
 /** A station the city list already has (its "Fulton St (A-C) MTA Restroom") shows once, as the city's. */
