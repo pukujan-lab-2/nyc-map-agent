@@ -444,10 +444,13 @@
               "customers_only",
               "out_of_order",
               "not_found",
-              "no_restroom",
               null
             ],
             "description": "What the latest of those No answers said happened"
+          },
+          "noRestroom": {
+            "type": "boolean",
+            "description": "The latest of those No answers said the place has no restroom at all"
           }
         },
         "required": [

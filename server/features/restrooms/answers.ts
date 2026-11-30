@@ -14,7 +14,9 @@ const RestroomId = z
   .regex(/^(osm:(node|way|relation)\/\d+|nyc:.+|shared:.+)$/)
   .openapi({ example: "osm:node/123" });
 
-const Problem = z.enum(["closed", "customers_only", "out_of_order", "not_found", "no_restroom"]);
+const Problem = z.enum(["closed", "customers_only", "out_of_order", "not_found"]);
+/** What a rider can send: the summary's problems, and no_restroom (the reminder's "No restroom", 2026-11-30), which the summary reports as `noRestroom`. */
+const SentProblem = z.enum(["closed", "customers_only", "out_of_order", "not_found", "no_restroom"]);
 
 export const AnswerBody = z
   .object({
@@ -24,7 +26,7 @@ export const AnswerBody = z
     customersOnly: z.boolean().nullable().optional(),
     codeNeeded: z.boolean().nullable().optional().openapi({ description: "Needed a code or key" }),
     staffLetIn: z.boolean().nullable().optional().openapi({ description: "After Used it: staff let them in without buying anything" }),
-    problem: Problem.nullable().optional().openapi({ description: "After No: what happened; no_restroom when the place has none" }),
+    problem: SentProblem.nullable().optional().openapi({ description: "After No: what happened; no_restroom when the place has none" }),
     onSite: z.boolean().optional().openapi({ description: "false when the walk arrived only in Street view, so the phone was not at the restroom; such answers are kept but never shown. Default true." }),
   })
   .openapi("RestroomAnswer");
@@ -41,6 +43,7 @@ export const AnswerSummary = z
     recentNo: z.number().int().openapi({ description: "No answers in the last 14 days since that Yes" }),
     warn: z.boolean().openapi({ description: "Several recent No answers: the card warns" }),
     problem: Problem.nullable().openapi({ description: "What the latest of those No answers said happened" }),
+    noRestroom: z.boolean().optional().openapi({ description: "The latest of those No answers said the place has no restroom at all" }),
   })
   .openapi("RestroomAnswerSummary");
 export type AnswerSummary = z.infer<typeof AnswerSummary>;
@@ -77,7 +80,9 @@ export function summarize(answers: StoredAnswer[], now: Date): AnswerSummary | n
     free: yes && yes.paid !== null ? !yes.paid : null,
     recentNo: noSinceYes.length,
     warn: noSinceYes.length >= WARN_AT,
-    problem: (noSinceYes[0]?.problem as AnswerSummary["problem"]) ?? null,
+    ...(noSinceYes[0]?.problem === "no_restroom"
+      ? { problem: null, noRestroom: true }
+      : { problem: (noSinceYes[0]?.problem as AnswerSummary["problem"]) ?? null }),
   };
 }
 

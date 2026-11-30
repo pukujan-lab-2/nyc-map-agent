@@ -7648,11 +7648,13 @@ export interface components {
             confirmedAt: string | null;
             /** @description That Yes said nothing had to be paid or bought (false: it did; null: skipped) */
             free: boolean | null;
+            /** @description The latest of those No answers said the place has no restroom at all */
+            noRestroom?: boolean;
             /**
              * @description What the latest of those No answers said happened
              * @enum {string|null}
              */
-            problem: "closed" | "customers_only" | "out_of_order" | "not_found" | "no_restroom" | null;
+            problem: "closed" | "customers_only" | "out_of_order" | "not_found" | null;
             /** @description No answers in the last 14 days since that Yes */
             recentNo: number;
             /** @description Several recent No answers: the card warns */

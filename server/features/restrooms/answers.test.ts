@@ -37,6 +37,16 @@ describe("summarize", () => {
     );
     expect(cleared).toMatchObject({ recentNo: 0, warn: false });
   });
+  it("reports a place with no restroom apart from the other problems", () => {
+    const s = summarize(
+      [
+        { available: false, paid: null, problem: "no_restroom", answeredAt: daysAgo(2) },
+        { available: false, paid: null, problem: "no_restroom", answeredAt: daysAgo(1) },
+      ],
+      now,
+    );
+    expect(s).toMatchObject({ warn: true, problem: null, noRestroom: true });
+  });
   it("old answers are ignored", () => {
     expect(summarize([{ available: true, paid: false, problem: null, answeredAt: daysAgo(31) }], now)).toBeNull();
     expect(summarize([{ available: false, paid: null, problem: "closed", answeredAt: daysAgo(20) }, { available: false, paid: null, problem: "closed", answeredAt: daysAgo(16) }], now)?.warn).toBe(false);
