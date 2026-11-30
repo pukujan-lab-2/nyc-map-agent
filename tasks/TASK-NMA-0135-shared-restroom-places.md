@@ -76,6 +76,29 @@ Blocked/uncertain:
 Next:
 - Merge, add OCTO_RESTROOMS_API_KEY and OCTO_RESTROOMS_WORKSPACE_ID to the live env file, check Times Square on the live site
 
+### 2026-11-30 07:10:41 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":["docs/ARCHITECTURE.md"],"completed":["Named the two shared restroom settings in docs/ARCHITECTURE.md"],"decisions":["no new decisions"],"evidence":["The settings appear beside Octo's own in the architecture notes and both env examples"],"evidence_class":"observed","next_action":"Merge, add the two settings to the live env file, check Times Square on the live site","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0135","timestamp":"2026-11-30T07:10:41Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"951a08ed12ccde0cedcef8e09660e3f2fb9240d81d05c2f3418c3522a4b5d30e","request_id":"28b4eb2d31ed416993261668008871fb","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0135"} -->
+
+Completed:
+- Named the two shared restroom settings in docs/ARCHITECTURE.md
+
+Evidence:
+- The settings appear beside Octo's own in the architecture notes and both env examples
+
+Decisions:
+- no new decisions
+
+Changed:
+- docs/ARCHITECTURE.md
+
+Blocked/uncertain:
+- none
+
+Next:
+- Merge, add the two settings to the live env file, check Times Square on the live site
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
