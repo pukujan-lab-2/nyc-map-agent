@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CEL_PILOT, celLocal, celStyle, clipToCircle, fillet, frontKind, inCelZone, onTileBorder, planBase, planDetail, planStreets, splitFronts, type Pt } from "./celCityPlan";
+import { CEL_PILOT, celLocal, celStyle, straighten, clipToCircle, fillet, frontKind, inCelZone, onTileBorder, planBase, planDetail, planStreets, splitFronts, type Pt } from "./celCityPlan";
 
 const M = 111_320, KX = M * Math.cos((CEL_PILOT.lat * Math.PI) / 180);
 /** A lng/lat point `x` m east and `y` m north of the pilot block. */
@@ -121,6 +121,16 @@ describe("cel city plan", () => {
     expect(b.c[0] + b.fw / 2).toBeCloseTo(6.5);
     // Shops on the far side of the street are left alone.
     expect(splitFronts([{ c: [0, 0], t, n, fw: 7 }, { c: [2, 20], t: [-1, 0] as Pt, n: [0, 1] as Pt, fw: 7 }])[0].fw).toBe(7);
+  });
+
+  it("merges a front the tiles broke into in-line pieces, so it is long enough for windows", () => {
+    const ring: Pt[] = [[0, 0], [2.1, 0], [4.2, 0.05], [4.2, 10], [0, 10], [0, 9.9]];
+    const [r, raw] = straighten(ring, ring.map(([x, y]) => [x + 100, y] as Pt));
+    expect(r).toEqual([[0, 0], [4.2, 0.05], [4.2, 10], [0, 10]]);
+    expect(raw).toHaveLength(4);
+    expect(raw[0]).toEqual([100, 0]);
+    // A real corner stays.
+    expect(straighten([[0, 0], [5, 0], [5, 5], [0, 5]], [[0, 0], [5, 0], [5, 5], [0, 5]])[0]).toHaveLength(4);
   });
 
   it("puts the plan in metres around the pilot block", () => {

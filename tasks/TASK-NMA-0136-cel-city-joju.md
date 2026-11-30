@@ -143,6 +143,29 @@ Blocked/uncertain:
 Next:
 - Thicker ink, Joju framing and no painted street names inside the zone; then camera-following coverage shown on Knickerbocker Av
 
+### 2026-11-30 11:35:59 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Thicker ink, windows on short fronts (the Joju yellow wall), no street names painted on the road inside the cartoon city"],"decisions":["no new decisions"],"evidence":["Before/after frames in docs/design/cel-city/ink-names; 2,788 unit tests pass"],"next_action":"Coverage that follows the camera instead of the 350 m Joju circle, shown on Knickerbocker Av at the owner's corners","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-11-30T11:35:59Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"9e6c044461df3474491b1ba2be6fbe6736d7f1d4502212d5d0d8d895ff40b36d","request_id":"5aebc0785ff2437e95a7d24ac32ebc08","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- Thicker ink, windows on short fronts (the Joju yellow wall), no street names painted on the road inside the cartoon city
+
+Evidence:
+- Before/after frames in docs/design/cel-city/ink-names; 2,788 unit tests pass
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Coverage that follows the camera instead of the 350 m Joju circle, shown on Knickerbocker Av at the owner's corners
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.

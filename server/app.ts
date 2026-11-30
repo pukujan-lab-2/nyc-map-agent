@@ -38,6 +38,7 @@ import { seeSign } from "./features/agent/seeSign";
 import { setBusStopFinder } from "./features/agent/busStops";
 import * as transit from "./features/transit/routes";
 import { setCornerFinder } from "./features/transit/outagePlaces";
+import { setRestroomSources, type RestroomGroup, type RestroomPlace } from "./features/agent/services";
 import { findCorner } from "./features/agent/corner";
 import * as transitSegments from "./features/transit/segments";
 import * as transitLive from "./features/transit/live";
@@ -69,6 +70,28 @@ export const noticeDeps: NoticeDeps = {
 
 // Elevator outages are placed on the map by the city's street corner table, which the agent feature owns.
 setCornerFinder(findCorner);
+// The chat's nearest_restroom sees what the app's restroom list shows (owner, 2026-11-30): each source's own route,
+// read in process, so the chat and the list never disagree. A source that fails is left out.
+async function featuresOf(group: RestroomGroup, res: Promise<Response>): Promise<RestroomPlace[]> {
+  try {
+    const r = await res;
+    if (!r.ok) return [];
+    const body = (await r.json()) as { features?: Array<{ geometry?: { coordinates?: [number, number] }; properties?: Record<string, unknown> }> };
+    return (body.features ?? []).flatMap((f) => {
+      const [lon, lat] = f.geometry?.coordinates ?? [NaN, NaN];
+      return Number.isFinite(lon) && Number.isFinite(lat) ? [{ group, lon, lat, props: f.properties ?? {} }] : [];
+    });
+  } catch {
+    return [];
+  }
+}
+setRestroomSources(
+  async () => (await Promise.all([featuresOf("public", restrooms.GET()), featuresOf("business", placeToilets.GET()), featuresOf("shared", placeShared.GET())])).flat(),
+  async (ids) => {
+    const r = await restroomAnswers.GET(new Request(`http://local/api/restroom-answers?ids=${encodeURIComponent(ids.join(","))}`));
+    return r.ok ? ((await r.json()) as { answers: Record<string, { confirmedAt: string | null; warn: boolean }> }).answers : {};
+  },
+);
 
 const routes: Array<[string, Handler]> = [
   ["/api/aggregate", aggregate],
