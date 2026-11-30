@@ -51,6 +51,32 @@ Starting revision, material inputs/configuration, runtime, exact command or prom
 
 No checkpoints yet.
 
+### 2026-11-30 12:37:47 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":["server/features/agent/services.ts","server/features/agent/tools.ts","server/features/agent/prompt.ts","server/app.ts"],"completed":["The chat's nearest_restroom ranks what the app's list shows, with riders' answers, and says who can use each"],"decisions":["no new decisions"],"evidence":["Against live data at Times Square the chat's search returns Taco Bell Cantina (48 m, customers only), Junior's and Bryant Park 40th St (free, 417 m); 428 chat unit tests pass, including the owner's Sunday-night case sending him to Jollibee"],"evidence_class":"observed","next_action":"Merge, then ask the chat at Times Square","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0142","timestamp":"2026-11-30T12:37:47Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"21736665b16836009b46d92326dc3487f09bc7dedb9bc241896a64c03e8114d9","request_id":"3c99ceb893504c6a8b72c76d145d3236","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0142"} -->
+
+Completed:
+- The chat's nearest_restroom ranks what the app's list shows, with riders' answers, and says who can use each
+
+Evidence:
+- Against live data at Times Square the chat's search returns Taco Bell Cantina (48 m, customers only), Junior's and Bryant Park 40th St (free, 417 m); 428 chat unit tests pass, including the owner's Sunday-night case sending him to Jollibee
+
+Decisions:
+- no new decisions
+
+Changed:
+- server/features/agent/services.ts
+- server/features/agent/tools.ts
+- server/features/agent/prompt.ts
+- server/app.ts
+
+Blocked/uncertain:
+- none
+
+Next:
+- Merge, then ask the chat at Times Square
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
