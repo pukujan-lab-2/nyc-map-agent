@@ -51,6 +51,58 @@ Starting revision, material inputs/configuration, runtime, exact command or prom
 
 No checkpoints yet.
 
+### 2026-11-30 10:23:45 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":["src/lib/store/walkResume.ts","src/features/restrooms/RestroomOverlay.tsx","src/features/liveview/RouteGuide.tsx","src/components/MapView.tsx"],"completed":["A walk survives a reload: same destination, the map's last view, the last believed spot seeds guidance"],"decisions":["no new decisions"],"evidence":["The reload layout test passes at all four sizes: walking to Dey St Caf\u00e9, a reload with a 250 m, 200 m-vague first reading brings the walk tray back, the map above zoom 13, the dot within 55 m; 122 related unit tests pass"],"evidence_class":"observed","next_action":"Merge, then switch apps for a few minutes during a real walk","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0139","timestamp":"2026-11-30T10:23:45Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"e50a6b95bce68f01d29a62f1ba69d58db3be4a0c6c3f217de39ff235c2eda74d","request_id":"6897f79bd9194c65bbe49ae0114d6367","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0139"} -->
+
+Completed:
+- A walk survives a reload: same destination, the map's last view, the last believed spot seeds guidance
+
+Evidence:
+- The reload layout test passes at all four sizes: walking to Dey St Café, a reload with a 250 m, 200 m-vague first reading brings the walk tray back, the map above zoom 13, the dot within 55 m; 122 related unit tests pass
+
+Decisions:
+- no new decisions
+
+Changed:
+- src/lib/store/walkResume.ts
+- src/features/restrooms/RestroomOverlay.tsx
+- src/features/liveview/RouteGuide.tsx
+- src/components/MapView.tsx
+
+Blocked/uncertain:
+- none
+
+Next:
+- Merge, then switch apps for a few minutes during a real walk
+
+### 2026-11-30 10:23:59 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":["src/lib/store/walkResume.ts","src/features/restrooms/RestroomOverlay.tsx","src/features/liveview/RouteGuide.tsx","src/components/MapView.tsx"],"completed":["A walk survives a reload: same destination, the map's last view, the last believed spot seeds guidance"],"decisions":["no new decisions"],"evidence":["The reload layout test passes at all four sizes: walking to Dey St Caf\u00e9, a reload with a 250 m, 200 m-vague first reading brings the walk tray back, the map above zoom 13, the dot within 55 m; 122 related unit tests pass"],"evidence_class":"observed","next_action":"Merge, then switch apps for a few minutes during a real walk","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0139","timestamp":"2026-11-30T10:23:59Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"e50a6b95bce68f01d29a62f1ba69d58db3be4a0c6c3f217de39ff235c2eda74d","request_id":"b506dba9e305468f86dfd768db74ae58","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0139"} -->
+
+Completed:
+- A walk survives a reload: same destination, the map's last view, the last believed spot seeds guidance
+
+Evidence:
+- The reload layout test passes at all four sizes: walking to Dey St Café, a reload with a 250 m, 200 m-vague first reading brings the walk tray back, the map above zoom 13, the dot within 55 m; 122 related unit tests pass
+
+Decisions:
+- no new decisions
+
+Changed:
+- src/lib/store/walkResume.ts
+- src/features/restrooms/RestroomOverlay.tsx
+- src/features/liveview/RouteGuide.tsx
+- src/components/MapView.tsx
+
+Blocked/uncertain:
+- none
+
+Next:
+- Merge, then switch apps for a few minutes during a real walk
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
