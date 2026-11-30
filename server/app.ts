@@ -52,6 +52,7 @@ import * as placePhoto from "./features/place-toilets/photo";
 import * as placeShared from "./features/place-toilets/shared";
 import * as indoorPlan from "./features/restrooms/indoorPlan";
 import * as restroomAnswers from "./features/restrooms/answers";
+import * as stationRestrooms from "./features/restrooms/stations";
 import * as storefronts from "./features/storefronts/routes";
 import * as recording from "./features/recordings/upload";
 import * as live from "./features/live/routes";
@@ -77,6 +78,7 @@ const routes: Array<[string, Handler]> = [
   ["/api/block-tiles", blockTiles],
   ["/api/blocks", blocks],
   ["/api/city-tiles", cityTiles],
+  ["/api/restrooms/stations", { GET: stationRestrooms.GET }],
   ["/api/restrooms", restrooms],
   ["/api/restroom-answers", restroomAnswers],
   ["/api/sources", sources],

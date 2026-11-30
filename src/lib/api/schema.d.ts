@@ -1986,6 +1986,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/restrooms/stations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Restrooms inside subway stations (GeoJSON, same shape as /api/restrooms): the MTA's monthly station amenities on data.ny.gov, one per station, with the MTA's stated hours (alias of /api/v1/restrooms/stations)
+         * @deprecated
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StationRestroomsResponse"];
+                    };
+                };
+                /** @description Invalid query */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Upstream (Octo / R2) error */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/sources": {
         parameters: {
             query?: never;
@@ -5397,6 +5454,60 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/restrooms/stations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Restrooms inside subway stations (GeoJSON, same shape as /api/restrooms): the MTA's monthly station amenities on data.ny.gov, one per station, with the MTA's stated hours */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["StationRestroomsResponse"];
+                    };
+                };
+                /** @description Invalid query */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Upstream (Octo / R2) error */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sources": {
         parameters: {
             query?: never;
@@ -7720,6 +7831,52 @@ export interface components {
                 };
                 id: string;
                 properties: components["schemas"]["SharedPlace"];
+                /** @enum {string} */
+                type: "Feature";
+            }[];
+            /** @enum {string} */
+            type: "FeatureCollection";
+        };
+        StationRestroom: {
+            accessibility: string | null;
+            /** @description When the source last updated this record (ISO); city rows carry the dataset's row update time, OSM the last edit */
+            asOf: string | null;
+            changingTable: boolean | null;
+            fee: boolean | null;
+            /** @description When we last fetched the record from its source (ISO); over 30 days old reads as Hours may have changed */
+            fetchedAt: string | null;
+            /** @description City fields that were empty and were filled from the matched OSM toilet */
+            filledFromOsm: string[];
+            floor: components["schemas"]["Floor"];
+            hours: string | null;
+            /** @example osm:node/322546340 */
+            id: string;
+            /** @description The lines at the station, as the MTA lists them ("1 2 3 7 A C E N Q R W S") */
+            lines: string;
+            location_type: string | null;
+            name: string;
+            open: components["schemas"]["OpenState"];
+            operator: string | null;
+            /** @description The matched or source OpenStreetMap element */
+            osmId: string | null;
+            osmUrl: string | null;
+            /** @enum {string} */
+            source: "mta";
+            status: string | null;
+            unisex: boolean | null;
+        };
+        StationRestroomsResponse: {
+            features: {
+                geometry: {
+                    coordinates: [
+                        number,
+                        number
+                    ];
+                    /** @enum {string} */
+                    type: "Point";
+                };
+                id: string;
+                properties: components["schemas"]["StationRestroom"];
                 /** @enum {string} */
                 type: "Feature";
             }[];

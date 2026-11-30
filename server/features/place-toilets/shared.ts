@@ -250,6 +250,22 @@ export async function sharedPlaces(config: OctoConfig, now = Date.now()): Promis
   return [...cache.places.values()];
 }
 
+/**
+ * Reads the shared places now and every {@link REFRESH_MS} after, so the copy is fresh before anyone asks and the
+ * first request after a deploy does not wait (owner, 2026-11-30: "why on request only?"). Off without the key.
+ * Returns a stop function. Started once, by the server (server/node.ts).
+ */
+export function startSharedRefresh(env: Record<string, string | undefined> = process.env): () => void {
+  const config = sharedConfig(env);
+  if (!config) return () => {};
+  const tick = () => void sharedPlaces(config, Date.now()).catch(() => {});
+  tick();
+  // Looks every minute; sharedPlaces reads only once the copy is over REFRESH_MS old.
+  const id = setInterval(tick, 60_000);
+  id.unref?.();
+  return () => clearInterval(id);
+}
+
 /** For tests. */
 export function resetSharedCache(): void {
   Object.assign(cache, { places: new Map(), since: null, readAt: 0, fullAt: 0, triedAt: 0, reading: null });
