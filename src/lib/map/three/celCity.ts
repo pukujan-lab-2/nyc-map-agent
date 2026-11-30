@@ -274,6 +274,30 @@ export function createCelCityLayer(): CustomLayerInterface {
   const camera = new THREE.Camera();
   const gradientMap = toonGradient();
   const toon = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap });
+  // Walls past the kit's windows (placed within about 160 m) get a painted grid of windows instead of
+  // standing as plain blocks (owner's audit review, #341): 3.2 m bays, 3.3 m floors, none on the ground
+  // floor, fading in from 155 to 175 m so the two never double up.
+  const farEye = { value: new THREE.Vector3() };
+  const wallMat = toon.clone();
+  wallMat.onBeforeCompile = (sh) => {
+    sh.uniforms.farEye = farEye;
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vLocalP;\nvarying vec3 vLocalN;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLocalP = position;\nvLocalN = normal;");
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vLocalP;\nvarying vec3 vLocalN;\nuniform vec3 farEye;")
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        if (abs(vLocalN.z) < 0.5 && vLocalP.z > 3.6) {
+          float fade = smoothstep(155.0, 175.0, distance(vLocalP.xy, farEye.xy));
+          vec2 t = normalize(vec2(-vLocalN.y, vLocalN.x));
+          float u = fract(dot(vLocalP.xy, t) / 3.2), v = fract(vLocalP.z / 3.3);
+          float pane = step(0.28, u) * step(u, 0.72) * step(0.3, v) * step(v, 0.78);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03, 0.05, 0.10), pane * fade);
+        }`,
+      );
+  };
   // The ground is seen from above only; double-sided so a polygon's winding never hides it.
   const ground = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap, depthWrite: false, side: THREE.DoubleSide });
   const ink = inkMaterial();
@@ -336,7 +360,7 @@ export function createCelCityLayer(): CustomLayerInterface {
     sun.castShadow = t === "full";
     for (const o of inks) o.visible = t !== "low";
     for (const p of props) p.visible = t !== "low";
-    for (const m of [toon, ground]) m.needsUpdate = true;
+    for (const m of [toon, ground, wallMat]) m.needsUpdate = true;
     shadowsDirty = true;
     map?.triggerRepaint();
   };
@@ -447,7 +471,7 @@ export function createCelCityLayer(): CustomLayerInterface {
     // Ground in painting order, none writing depth: sidewalk plate, lawns, roads, then markings.
     [b.plate, b.green, b.roads, b.markings].forEach((a, i) => baseGroup.add(meshOf(a, ground, i)));
     baseGroup.add(meshOf(b.kerbs, toon, 5));
-    const walls = meshOf(b.walls, toon, 5);
+    const walls = meshOf(b.walls, wallMat, 5);
     walls.castShadow = true;
     baseGroup.add(walls);
     addPieces(baseGroup, b.pieces);
@@ -652,7 +676,7 @@ export function createCelCityLayer(): CustomLayerInterface {
       }
       clear(baseGroup);
       clear(detailGroup);
-      for (const m of [toon, ground, ink, signMat]) m.dispose();
+      for (const m of [toon, ground, wallMat, ink, signMat]) m.dispose();
       atlas.dispose();
       gradientMap.dispose();
     },
@@ -696,6 +720,7 @@ export function createCelCityLayer(): CustomLayerInterface {
       }
       (ink.uniforms.resolution.value as THREE.Vector2).set(gl.drawingBufferWidth, gl.drawingBufferHeight);
       (ink.uniforms.eye.value as THREE.Vector3).copy(eye);
+      farEye.value.copy(eye);
 
       camera.projectionMatrix.fromArray(args.defaultProjectionData.mainMatrix as unknown as number[]).multiply(local);
       renderer.resetState();
