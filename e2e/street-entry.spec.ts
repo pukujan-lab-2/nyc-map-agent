@@ -39,3 +39,28 @@ for (const size of SIZES) {
     await expect(walk).toHaveCount(0);
   });
 }
+
+/**
+ * Street view puts the eye 1.7 m above the pavement. It used to open at 0.7 m: the first camera move ran
+ * while MapLibre still clamped the map's centre to the ground, so the centre's height was dropped and
+ * benches, kerbs and tree trunks loomed until the first step (#341, 2026-11-30).
+ */
+test("Street view opens at eye height, 1.7 m above the pavement", async ({ page }) => {
+  await mockNetwork(page);
+  await page.goto("/?flags=-agentHome");
+  await expect(page.locator("canvas.maplibregl-canvas").first()).toBeVisible();
+  // Opened at an exact spot, as a restroom's or a place's Street view does: no later street snap re-places
+  // the camera, so a dropped height stays.
+  await page.waitForFunction(() => typeof (window as unknown as { __showView?: unknown }).__showView === "function");
+  await page.evaluate((c) => (window as unknown as { __showView(v: string, at: object, h: number, o: object): void }).__showView("street", { lon: c[0], lat: c[1] }, 135, { exact: true }), BROADWAY_DEY);
+  await expect(page.getByTestId("walk-bar")).toBeVisible({ timeout: slow(15_000) });
+  type Cam = { isMoving(): boolean; _camera: { transform: { getCameraAltitude(): number } } };
+  await expect(async () => {
+    const alt = await page.evaluate(() => {
+      const m = (window as unknown as { __map: Cam }).__map;
+      return m.isMoving() ? -1 : m._camera.transform.getCameraAltitude();
+    });
+    expect(alt).toBeGreaterThan(1.6);
+    expect(alt).toBeLessThan(1.8);
+  }).toPass({ timeout: slow(20_000) });
+});
