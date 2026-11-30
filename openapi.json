@@ -27,6 +27,347 @@
           "error"
         ]
       },
+      "StationRestroomsResponse": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "FeatureCollection"
+            ]
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "Feature"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "geometry": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "Point"
+                      ]
+                    },
+                    "coordinates": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "coordinates"
+                  ]
+                },
+                "properties": {
+                  "$ref": "#/components/schemas/StationRestroom"
+                }
+              },
+              "required": [
+                "type",
+                "id",
+                "geometry",
+                "properties"
+              ]
+            }
+          }
+        },
+        "required": [
+          "type",
+          "features"
+        ]
+      },
+      "StationRestroom": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "osm:node/322546340"
+          },
+          "name": {
+            "type": "string"
+          },
+          "asOf": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When the source last updated this record (ISO); city rows carry the dataset's row update time, OSM the last edit"
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hours": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "accessibility": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "operator": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "location_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "fee": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "changingTable": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "unisex": {
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "osmId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The matched or source OpenStreetMap element"
+          },
+          "osmUrl": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "filledFromOsm": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "City fields that were empty and were filled from the matched OSM toilet"
+          },
+          "fetchedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When we last fetched the record from its source (ISO); over 30 days old reads as Hours may have changed"
+          },
+          "floor": {
+            "$ref": "#/components/schemas/Floor"
+          },
+          "open": {
+            "$ref": "#/components/schemas/OpenState"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "mta"
+            ]
+          },
+          "lines": {
+            "type": "string",
+            "description": "The lines at the station, as the MTA lists them (\"1 2 3 7 A C E N Q R W S\")"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "asOf",
+          "status",
+          "hours",
+          "accessibility",
+          "operator",
+          "location_type",
+          "fee",
+          "changingTable",
+          "unisex",
+          "osmId",
+          "osmUrl",
+          "filledFromOsm",
+          "fetchedAt",
+          "floor",
+          "open",
+          "source",
+          "lines"
+        ]
+      },
+      "Floor": {
+        "type": [
+          "object",
+          "null"
+        ],
+        "properties": {
+          "level": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "OpenStreetMap level: 0 is the street floor, 1 the floor above (US Level 2), -1 below"
+          },
+          "label": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "Level 2"
+          },
+          "inside": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The named mall or department store it is inside",
+            "example": "Macy's"
+          },
+          "near": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "example": "the food court"
+          },
+          "building": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "example": "osm:way/246241924"
+              },
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "levels": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "description": "Every floor the building has, as OpenStreetMap levels"
+              },
+              "plan": {
+                "type": "boolean",
+                "description": "OpenStreetMap has an indoor plan for it: GET /api/v1/indoor-plan?building=<id>"
+              },
+              "outline": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                },
+                "description": "Outer outline, lon/lat; the phone checks whether the rider is inside it"
+              }
+            },
+            "required": [
+              "id",
+              "name",
+              "levels",
+              "plan",
+              "outline"
+            ],
+            "description": "Set only for a building with more than one floor"
+          }
+        },
+        "required": [
+          "level",
+          "label",
+          "inside",
+          "near",
+          "building"
+        ],
+        "description": "Its floor and what it is inside or near, from OpenStreetMap; null when unknown"
+      },
+      "OpenState": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed",
+              "unknown"
+            ]
+          },
+          "until": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When open: when it closes (ISO); null when open around the clock"
+          },
+          "opensAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When closed: the next opening within a week (ISO), or null"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "missing",
+              "stale",
+              "unclear",
+              null
+            ],
+            "description": "Why the status is unknown: no hours, our copy is over 30 days old, or hours the parser cannot read"
+          }
+        },
+        "required": [
+          "status",
+          "until",
+          "opensAt",
+          "reason"
+        ]
+      },
       "RestroomsResponse": {
         "type": "object",
         "properties": {
@@ -250,149 +591,6 @@
           "fetchedAt",
           "floor",
           "open"
-        ]
-      },
-      "Floor": {
-        "type": [
-          "object",
-          "null"
-        ],
-        "properties": {
-          "level": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "description": "OpenStreetMap level: 0 is the street floor, 1 the floor above (US Level 2), -1 below"
-          },
-          "label": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "example": "Level 2"
-          },
-          "inside": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "The named mall or department store it is inside",
-            "example": "Macy's"
-          },
-          "near": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "example": "the food court"
-          },
-          "building": {
-            "type": [
-              "object",
-              "null"
-            ],
-            "properties": {
-              "id": {
-                "type": "string",
-                "example": "osm:way/246241924"
-              },
-              "name": {
-                "type": [
-                  "string",
-                  "null"
-                ]
-              },
-              "levels": {
-                "type": "array",
-                "items": {
-                  "type": "number"
-                },
-                "description": "Every floor the building has, as OpenStreetMap levels"
-              },
-              "plan": {
-                "type": "boolean",
-                "description": "OpenStreetMap has an indoor plan for it: GET /api/v1/indoor-plan?building=<id>"
-              },
-              "outline": {
-                "type": "array",
-                "items": {
-                  "type": "array",
-                  "prefixItems": [
-                    {
-                      "type": "number"
-                    },
-                    {
-                      "type": "number"
-                    }
-                  ]
-                },
-                "description": "Outer outline, lon/lat; the phone checks whether the rider is inside it"
-              }
-            },
-            "required": [
-              "id",
-              "name",
-              "levels",
-              "plan",
-              "outline"
-            ],
-            "description": "Set only for a building with more than one floor"
-          }
-        },
-        "required": [
-          "level",
-          "label",
-          "inside",
-          "near",
-          "building"
-        ],
-        "description": "Its floor and what it is inside or near, from OpenStreetMap; null when unknown"
-      },
-      "OpenState": {
-        "type": "object",
-        "properties": {
-          "status": {
-            "type": "string",
-            "enum": [
-              "open",
-              "closed",
-              "unknown"
-            ]
-          },
-          "until": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "When open: when it closes (ISO); null when open around the clock"
-          },
-          "opensAt": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "When closed: the next opening within a week (ISO), or null"
-          },
-          "reason": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "enum": [
-              "missing",
-              "stale",
-              "unclear",
-              null
-            ],
-            "description": "Why the status is unknown: no hours, our copy is over 30 days old, or hours the parser cannot read"
-          }
-        },
-        "required": [
-          "status",
-          "until",
-          "opensAt",
-          "reason"
         ]
       },
       "RestroomAnswerSummaries": {
@@ -2223,6 +2421,81 @@
                 "schema": {
                   "type": "string",
                   "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream (Octo / R2) error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/restrooms/stations": {
+      "get": {
+        "summary": "Restrooms inside subway stations (GeoJSON, same shape as /api/restrooms): the MTA's monthly station amenities on data.ny.gov, one per station, with the MTA's stated hours",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StationRestroomsResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream (Octo / R2) error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/restrooms/stations": {
+      "get": {
+        "summary": "Restrooms inside subway stations (GeoJSON, same shape as /api/restrooms): the MTA's monthly station amenities on data.ny.gov, one per station, with the MTA's stated hours (alias of /api/v1/restrooms/stations)",
+        "deprecated": true,
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StationRestroomsResponse"
                 }
               }
             }

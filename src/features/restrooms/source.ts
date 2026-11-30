@@ -1,10 +1,11 @@
 import { formatDate } from "@/lib/format";
 import type { RestroomInfo } from "./layers";
 
-/** The card's source line: "OpenStreetMap, updated Oct 3, 2026", or the city list noting any OSM-filled details. */
+/** The card's source line: "OpenStreetMap, updated Oct 3, 2026", the MTA's station list, or the city list noting any OSM-filled details. */
 export function restroomSourceLine(r: Pick<RestroomInfo, "source" | "asOf" | "filledFromOsm">): string {
   const when = r.asOf ? `, updated ${formatDate(r.asOf)}` : "";
   if (r.source === "openstreetmap") return `OpenStreetMap${when}`;
+  if (r.source === "mta") return `MTA station amenities${when}`;
   const filled = r.filledFromOsm?.length ? " · some details from OpenStreetMap" : "";
   return `NYC Open Data · Public Restrooms${when}${filled}`;
 }
