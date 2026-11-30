@@ -26,7 +26,11 @@ const s = (p: Props, k: string) => (typeof p[k] === "string" && p[k] ? p[k] : nu
 const b = (p: Props, k: string) => (typeof p[k] === "boolean" ? p[k] : null);
 
 let businesses: { at: number; list: Promise<GeoJSON.Feature[]> } | null = null;
-/** Businesses with a toilet; refetched after five minutes so open-now stays current. */
+let shared: { at: number; list: Promise<GeoJSON.Feature[]> } | null = null;
+/**
+ * Businesses with a toilet; refetched after five minutes so open-now stays current. With them, the places from the
+ * shared Google Maps scrape that OpenStreetMap does not have (refetched every fifteen, as the server reads it).
+ */
 function loadBusinesses(): Promise<GeoJSON.Feature[]> {
   if (!businesses || Date.now() - businesses.at > 300_000) {
     businesses = {
@@ -37,7 +41,16 @@ function loadBusinesses(): Promise<GeoJSON.Feature[]> {
         .catch(() => []),
     };
   }
-  return businesses.list;
+  if (!shared || Date.now() - shared.at > 900_000) {
+    shared = {
+      at: Date.now(),
+      list: api
+        .GET("/api/v1/place-toilets/shared")
+        .then(({ data }) => (data?.features as GeoJSON.Feature[] | undefined) ?? [])
+        .catch(() => []),
+    };
+  }
+  return Promise.all([businesses.list, shared.list]).then(([a, b]) => [...a, ...b]);
 }
 
 function point(f: GeoJSON.Feature): [number, number] | null {
@@ -68,6 +81,7 @@ function toOption(f: GeoJSON.Feature, business: boolean, here: LngLat, now: Date
     phone: s(p, "phone"),
     website: s(p, "website"),
     googlePlaceId: business ? googleId(p.google) : null,
+    likely: p.restroom === "likely",
     minutes: estimateMinutes(metresBetween([here.lon, here.lat], at)),
     floor: floorProp(p.floor),
   };

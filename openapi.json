@@ -648,6 +648,158 @@
           "source"
         ]
       },
+      "SharedPlacesResponse": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "FeatureCollection"
+            ]
+          },
+          "features": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "Feature"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "geometry": {
+                  "type": "object",
+                  "properties": {
+                    "type": {
+                      "type": "string",
+                      "enum": [
+                        "Point"
+                      ]
+                    },
+                    "coordinates": {
+                      "type": "array",
+                      "prefixItems": [
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "type",
+                    "coordinates"
+                  ]
+                },
+                "properties": {
+                  "$ref": "#/components/schemas/SharedPlace"
+                }
+              },
+              "required": [
+                "type",
+                "id",
+                "geometry",
+                "properties"
+              ]
+            }
+          }
+        },
+        "required": [
+          "type",
+          "features"
+        ]
+      },
+      "SharedPlace": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "shared:jollibee|1500 broadway street, times sq"
+          },
+          "name": {
+            "type": "string"
+          },
+          "kind": {
+            "type": "string",
+            "description": "cafe, fast_food, bar, restaurant or shop, from Google's category"
+          },
+          "category": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Google's category, as listed (\"Fast food restaurant\")"
+          },
+          "access": {
+            "type": "string",
+            "enum": [
+              "customers"
+            ]
+          },
+          "restroom": {
+            "type": "string",
+            "enum": [
+              "confirmed",
+              "likely"
+            ],
+            "description": "confirmed: Google lists a restroom; likely: only the kind of place suggests one"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "shared"
+            ]
+          },
+          "address": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "openingHours": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Google's weekday hours as opening_hours; null until the scrape has read them"
+          },
+          "checkedAt": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When the scrape last read the place's details (ISO); open now is hidden once this is over 7 days old"
+          },
+          "open": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/OpenState"
+              },
+              {
+                "description": "Left out when there are no hours"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind",
+          "category",
+          "access",
+          "restroom",
+          "source",
+          "address",
+          "openingHours",
+          "checkedAt"
+        ]
+      },
       "PlaceToiletsResponse": {
         "type": "object",
         "properties": {
@@ -1216,7 +1368,7 @@
           "restroomId": {
             "type": "string",
             "maxLength": 160,
-            "pattern": "^(osm:(node|way|relation)\\/\\d+|nyc:.+)$",
+            "pattern": "^(osm:(node|way|relation)\\/\\d+|nyc:.+|shared:.+)$",
             "example": "osm:node/123"
           },
           "available": {
@@ -7056,6 +7208,81 @@
           },
           "404": {
             "description": "No photo for this place",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream (Octo / R2) error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/place-toilets/shared": {
+      "get": {
+        "summary": "Places likely to have a restroom from a shared Google Maps scrape, refreshed every 15 minutes, without the ones /api/v1/place-toilets already lists (GeoJSON)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedPlacesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream (Octo / R2) error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/place-toilets/shared": {
+      "get": {
+        "summary": "Places likely to have a restroom from a shared Google Maps scrape, refreshed every 15 minutes, without the ones /api/v1/place-toilets already lists (GeoJSON) (alias of /api/v1/place-toilets/shared)",
+        "deprecated": true,
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SharedPlacesResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query",
             "content": {
               "application/json": {
                 "schema": {

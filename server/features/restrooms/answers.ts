@@ -11,7 +11,7 @@ import { fail, json } from "../../../api/_lib/http";
 const RestroomId = z
   .string()
   .max(160)
-  .regex(/^(osm:(node|way|relation)\/\d+|nyc:.+)$/)
+  .regex(/^(osm:(node|way|relation)\/\d+|nyc:.+|shared:.+)$/)
   .openapi({ example: "osm:node/123" });
 
 const Problem = z.enum(["closed", "customers_only", "out_of_order", "not_found"]);

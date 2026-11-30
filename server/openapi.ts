@@ -21,7 +21,7 @@ import { Query as BusSegmentsQuery, Response_ as BusSegmentsResponse } from "./f
 import { AccuracyResponse as HealthAccuracyResponse, CoverageResponse as HealthCoverageResponse, HoursQuery as HealthHoursQuery, HoursResponse as HealthHoursResponse } from "./features/transit/health";
 import { Query as HealthBusSpeedsQuery, Response_ as HealthBusSpeedsResponse } from "./features/transit/busSpeeds";
 import { EventsResponse, Query as EventsQuery } from "./features/events/schema";
-import { PlaceToiletsResponse } from "./features/place-toilets/schema";
+import { PlaceToiletsResponse, SharedPlacesResponse } from "./features/place-toilets/schema";
 import { PhotoQuery as PlacePhotoQuery, PlacePhoto } from "./features/place-toilets/photo";
 import { IndoorPlanQuery } from "./features/restrooms/indoorPlan";
 import { IndoorPlanResponse } from "./lib/indoorFloor";
@@ -503,6 +503,12 @@ export const ROUTES = {
       404: { description: "No photo for this place", content: { "application/json": { schema: ApiError } } },
       ...errors,
     },
+  }),
+  "/api/place-toilets/shared": createRoute({
+    method: "get",
+    path: "/api/place-toilets/shared",
+    summary: "Places likely to have a restroom from a shared Google Maps scrape, refreshed every 15 minutes, without the ones /api/v1/place-toilets already lists (GeoJSON)",
+    responses: { 200: { description: "OK", content: { "application/json": { schema: SharedPlacesResponse } } }, ...errors },
   }),
   "/api/place-toilets": createRoute({
     method: "get",

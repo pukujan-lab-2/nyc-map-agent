@@ -28,6 +28,8 @@ export interface RestroomOption {
   minutes: number;
   /** Google's place id for a business the ingest matched, for its photo and its own Google Maps page. */
   googlePlaceId?: string | null;
+  /** From the shared scrape, where only the kind of place suggests a restroom: nobody has confirmed one yet. */
+  likely?: boolean;
   /** Its floor and landmark, when OpenStreetMap (or Google's located-in) says; absent or null when unknown. */
   floor?: RestroomFloor | null;
 }
@@ -75,8 +77,9 @@ export function estimateMinutes(straightMetres: number): number {
   return Math.max(1, Math.round((straightMetres * 1.3) / 1.3 / 60));
 }
 
-/** "Public · free", "Public · fee", "May be customers only". */
+/** "Public · free", "Public · fee", "May be customers only", "Likely has a restroom". */
 export function accessLine(o: RestroomOption): string {
+  if (o.likely) return "Likely has a restroom";
   if (o.business) return "May be customers only";
   return o.fee === true ? "Public · fee" : "Public · free";
 }
