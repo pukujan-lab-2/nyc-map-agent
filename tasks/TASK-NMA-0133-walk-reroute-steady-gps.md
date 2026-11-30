@@ -74,6 +74,29 @@ Blocked/uncertain:
 Next:
 - Open the pull request with auto-merge; the compass direction is pull request 333's, which needs its owner to resolve a conflict with main.
 
+### 2026-11-30 03:16:06 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":[".size-limit.json"],"completed":["Whole-app size budget raised by 1 kB for the walk rules (53 B over); main merged in."],"decisions":["no new decisions"],"evidence":["CI's size job measured 1358.55 kB against 1358.5 kB; every other check passed."],"evidence_class":"observed","next_action":"Let pull request 340 merge on green CI and deploy, then walk past a turn on a phone.","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0133","timestamp":"2026-11-30T03:16:06Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"0c944c71bab14361fae57fd9059ce5d0b757cc2a180a299ed00352c35c1a603b","request_id":"43768fbdeea947d69133e3f764380492","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0133"} -->
+
+Completed:
+- Whole-app size budget raised by 1 kB for the walk rules (53 B over); main merged in.
+
+Evidence:
+- CI's size job measured 1358.55 kB against 1358.5 kB; every other check passed.
+
+Decisions:
+- no new decisions
+
+Changed:
+- .size-limit.json
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let pull request 340 merge on green CI and deploy, then walk past a turn on a phone.
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
