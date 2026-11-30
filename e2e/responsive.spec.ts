@@ -311,7 +311,8 @@ for (const size of SIZES) {
       await expect(pick.getByTestId("restroom-row")).toHaveCount(4);
       // The heading says it once; the rows do not repeat it (owner, 2026-11-29).
       await expect(pick.getByText("No hours listed")).toHaveCount(0);
-      await expect(pick.getByText("Hours may have changed")).toHaveCount(1);
+      // Hours that are there but unreadable say so (owner, 2026-11-29: "Hours may have changed" read as if they had).
+      await expect(pick.getByText("Hours unclear")).toHaveCount(1);
       await expectLayout(page);
     });
 

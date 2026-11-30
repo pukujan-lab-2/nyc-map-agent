@@ -51,6 +51,31 @@ Starting revision, material inputs/configuration, runtime, exact command or prom
 
 No checkpoints yet.
 
+### 2026-11-30 10:44:29 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":["src/features/restrooms/pick.ts","src/features/restrooms/data.ts","src/features/restrooms/RestroomPick.tsx"],"completed":["Restrooms rank by walk adjusted for free public, rider-confirmed and guessed; reported places below the unknowns; the twenty shown chosen the same way"],"decisions":["no new decisions"],"evidence":["24 restroom layout checks pass at four sizes, with Fulton Center (free, confirmed two days ago) first in the full list; 42 restroom unit tests pass, including a guess next door ranking after a station restroom three minutes away"],"evidence_class":"observed","next_action":"Merge, then open the list at Times Square","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0141","timestamp":"2026-11-30T10:44:29Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"082e0ad39c471269719343ffebd6ee4daddd961a27544577b138719abcf035b7","request_id":"39d0c8e688134a60adaa00d949a6b105","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0141"} -->
+
+Completed:
+- Restrooms rank by walk adjusted for free public, rider-confirmed and guessed; reported places below the unknowns; the twenty shown chosen the same way
+
+Evidence:
+- 24 restroom layout checks pass at four sizes, with Fulton Center (free, confirmed two days ago) first in the full list; 42 restroom unit tests pass, including a guess next door ranking after a station restroom three minutes away
+
+Decisions:
+- no new decisions
+
+Changed:
+- src/features/restrooms/pick.ts
+- src/features/restrooms/data.ts
+- src/features/restrooms/RestroomPick.tsx
+
+Blocked/uncertain:
+- none
+
+Next:
+- Merge, then open the list at Times Square
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.

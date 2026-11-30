@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../api/_lib/octo", async (orig) => ({ ...(await orig<typeof import("../../../api/_lib/octo")>()), octoQuery: vi.fn() }));
 const { octoQuery } = await import("../../../api/_lib/octo");
-const { isKnown, kindOf, resetSharedCache, sharedConfig, sharedPlaces, storedFrom, toFeature, weekdayLinesToOsm } = await import("./shared");
+const { indexShared, isKnown, kindOf, resetSharedCache, sharedConfig, sharedMatch, sharedPlaces, storedFrom, toFeature, weekdayLinesToOsm } = await import("./shared");
 
 const nn = " ";
 // Rows as the shared scrape had them on 2026-11-30.
@@ -70,6 +70,11 @@ describe("which shared rows the app shows", () => {
     const s = storedFrom(jollibee)!;
     expect(isKnown(s, [{ name: "Jollibee Times Square", lon: -73.9859, lat: 40.7569 }])).toBe(true);
     expect(isKnown(s, [{ name: "Jollibee", lon: -73.99116, lat: 40.75577 }])).toBe(false);
+  });
+  it("finds the shared row for one of ours, by name and place", () => {
+    const index = indexShared([storedFrom(jollibee)!, storedFrom(bubba)!]);
+    expect(sharedMatch({ name: "Bubba Gump Shrimp Company", lon: -73.9864, lat: 40.7572 }, index)?.name).toBe("Bubba Gump Shrimp Co.");
+    expect(sharedMatch({ name: "Hard Rock Cafe", lon: -73.9864, lat: 40.7572 }, index)).toBeNull();
   });
   it("works out open now from the hours, and leaves `open` out when there are none", () => {
     const sundayNight = new Date("2026-11-30T03:30:00Z"); // Sunday 10:30 PM in New York
