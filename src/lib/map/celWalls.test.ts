@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { KERB_SETBACK_M, OPEN_GAP_M, WALL_GAP_M, clearStep, onCelRoad, outOfWalls, setCelGround, toKerb, toSidewalk } from "./celWalls";
+import { CEL_KERB_H, KERB_SETBACK_M, OPEN_GAP_M, WALL_GAP_M, clearStep, onCelRoad, outOfWalls, setCelGround, toKerb, toSidewalk } from "./celWalls";
 
 const at = { lng: -73.9, lat: 40.7 };
 const kx = 111_320 * Math.cos((40.7 * Math.PI) / 180);
@@ -65,6 +65,14 @@ describe("cel walls", () => {
     expect(p[1]).toBeCloseTo(8, 1); // 6 m half road + half the 4 m sidewalk
     // Already on the sidewalk: stays.
     expect(xy(toSidewalk(ll(20, 7)))[1]).toBeCloseTo(7, 3);
+  });
+
+  it("stands a subway stairway wholly on the sidewalk", () => {
+    ground();
+    // An entrance point 4 m off the centreline, in the cartoon roadway: it moves 1.6 m behind the kerb.
+    const [lng, lat] = toKerb(ll(20, 4).lon, ll(20, 4).lat, 1.6);
+    expect(xy({ lon: lng, lat })[1]).toBeCloseTo(6 + 1.6, 1);
+    expect(CEL_KERB_H).toBeCloseTo(0.15);
   });
 
   it("never leaves a pole, sign, bus stop or hydrant standing on the road", () => {

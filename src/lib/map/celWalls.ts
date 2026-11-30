@@ -17,6 +17,9 @@ function pointInRing([x, y]: Pt, r: readonly Pt[]): boolean {
   return inside;
 }
 
+/** How high the cartoon city's sidewalk stands above the road (celCityPlan's KERB_H), in metres. */
+export const CEL_KERB_H = 0.15;
+
 /** How close to a wall the eye may come, in metres. */
 export const WALL_GAP_M = 0.6;
 /** How far from a wall, trunk or bench Street view opens, where there is room, in metres. */
@@ -197,11 +200,12 @@ function changed() {
 export const KERB_SETBACK_M = 0.6;
 
 /**
- * Where a pole, sign, bus stop or hydrant stands in the cartoon city: one standing on the cartoon road
- * moves to KERB_SETBACK_M behind the kerb on its own side; one inside a building comes out in front of
- * it. Elsewhere, or with no cartoon ground, it stays.
+ * Where a pole, sign, bus stop or hydrant stands in the cartoon city: one standing within `setback`
+ * metres of the cartoon road moves to that far behind the kerb on its own side; one inside a building
+ * comes out in front of it. Elsewhere, or with no cartoon ground, it stays. A subway stair passes half
+ * its width plus a margin, so the whole stairway stands on the sidewalk.
  */
-export function toKerb(lng: number, lat: number): [number, number] {
+export function toKerb(lng: number, lat: number, setback = KERB_SETBACK_M): [number, number] {
   const h = held;
   if (!h) return [lng, lat];
   let x = celLocal(lng, lat, h.at);
@@ -209,7 +213,7 @@ export function toKerb(lng: number, lat: number): [number, number] {
     let best: { d: number; q: Pt; s: { hw: number; a: Pt; b: Pt } } | null = null;
     for (const s of h.segs) {
       const r = segDist(x, s.a, s.b);
-      if (r.d < s.hw + KERB_SETBACK_M - 0.05 && (!best || r.d < best.d)) best = { d: r.d, q: r.q, s };
+      if (r.d < s.hw + setback - 0.05 && (!best || r.d < best.d)) best = { d: r.d, q: r.q, s };
     }
     if (!best) break;
     let ux = x[0] - best.q[0], uy = x[1] - best.q[1];
@@ -223,7 +227,7 @@ export function toKerb(lng: number, lat: number): [number, number] {
       uy = -(best.s.b[0] - best.s.a[0]) / sl;
     }
     // Moved off one street, a corner pole may now stand in the crossing street: one more pass.
-    x = [best.q[0] + ux * (best.s.hw + KERB_SETBACK_M), best.q[1] + uy * (best.s.hw + KERB_SETBACK_M)];
+    x = [best.q[0] + ux * (best.s.hw + setback), best.q[1] + uy * (best.s.hw + setback)];
   }
   const p = outOfWalls(toLL(h, x));
   return [p.lon, p.lat];
