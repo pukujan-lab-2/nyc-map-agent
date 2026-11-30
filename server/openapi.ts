@@ -210,7 +210,7 @@ export const SEE_SIGN_ROUTE = createRoute({
 export const RESTROOM_ANSWER_ROUTE = createRoute({
   method: "post",
   path: "/api/restroom-answers",
-  summary: "Store one anonymous answer to Was the restroom available to use? (restroom id, answers and a timestamp; no account, device or position)",
+  summary: "Store one anonymous answer to Did you get to use the restroom?, asked once after a restroom walk (restroom id, answers and a timestamp; no account, device or position)",
   request: { body: { required: true, content: { "application/json": { schema: RestroomAnswerBody } } } },
   responses: {
     204: { description: "Stored" },

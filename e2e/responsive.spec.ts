@@ -375,7 +375,8 @@ for (const size of SIZES) {
       await page.context().setGeolocation({ latitude: SI_RESTROOM.lat, longitude: SI_RESTROOM.lon, accuracy: 8 });
       const arrival = page.getByTestId("restroom-arrival");
       await expect(arrival.getByTestId("restroom-floor-step")).toContainText("Go up one level to Level 2");
-      await expect(arrival.getByText("Was the restroom available to use?")).toBeVisible();
+      // Nothing is asked at the door (owner, 2026-11-30).
+      await expect(page.getByText("Did you get to use the restroom?")).toHaveCount(0);
       await expectLayout(page);
     });
 
@@ -478,7 +479,7 @@ for (const size of SIZES) {
       });
     });
 
-    test("the arrival question", async ({ page }) => {
+    test("the arrival card, then one reminder", async ({ page }) => {
       await openRestroomPick(page);
       await page.getByRole("button", { name: "Walk to Dey St Café", exact: true }).click();
       const arrival = page.getByTestId("restroom-arrival");
@@ -487,22 +488,39 @@ for (const size of SIZES) {
       await page.waitForTimeout(1500);
       await expect(arrival).toHaveCount(0);
       await page.context().setGeolocation({ latitude: CAFE.lat, longitude: CAFE.lon, accuracy: 8 });
-      await expect(arrival.getByText("Was the restroom available to use?")).toBeVisible();
+      // At the door: the hours or warning, the store's photo and its Google Maps page, and no question (owner, 2026-11-30).
+      await expect(arrival.getByText("May be customers only")).toBeVisible();
       await expect(arrival.getByTestId("restroom-store-photo")).toBeVisible();
+      await expect(arrival.getByTestId("restroom-google-maps")).toBeVisible();
+      await expect(page.getByText("Did you get to use the restroom?")).toHaveCount(0);
+      for (const gone of ["Website", "Call", "Directions from here", "Save as Home", "Save as Work"]) await expect(arrival.getByText(gone, { exact: true })).toHaveCount(0);
+      if (process.env.CAPTURE_OUT) await page.screenshot({ path: `${process.env.CAPTURE_OUT}-door-${size.width}.png` });
       await expectLayout(page);
-      await arrival.getByRole("button", { name: "Yes", exact: true }).click();
-      await expect(arrival.getByText("Did you have to pay or buy something?")).toBeVisible();
+      // The visit is remembered on the phone; eleven minutes on, coming back to the app, one question comes.
+      const visit = await page.evaluate(() => JSON.parse(localStorage.getItem("restroom-visit") ?? "null") as { id: string } | null);
+      expect(visit?.id).toBe(CAFE.id);
+      await page.evaluate(() => {
+        const v = JSON.parse(localStorage.getItem("restroom-visit")!) as { arrivedAt: number };
+        localStorage.setItem("restroom-visit", JSON.stringify({ ...v, arrivedAt: Date.now() - 11 * 60_000 }));
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      const ask = page.getByTestId("restroom-visit");
+      await expect(page.getByText("Did you get to use the restroom?")).toBeVisible();
+      await expect(ask.getByRole("button", { name: "Used it" })).toBeVisible();
+      await expect(ask.getByRole("button", { name: "Customers only" })).toBeVisible();
+      await expect(ask.getByRole("button", { name: "No restroom" })).toBeVisible();
+      if (process.env.CAPTURE_OUT) await page.screenshot({ path: `${process.env.CAPTURE_OUT}-ask-${size.width}.png` });
       await expectLayout(page);
-      const sent = page.waitForRequest((r) => r.url().includes("/api/v1/restroom-answers") && r.method() === "POST");
-      for (let i = 0; i < 3; i++) await arrival.getByRole("button", { name: "Skip" }).click();
-      expect((await sent).postDataJSON()).toMatchObject({ restroomId: CAFE.id, available: true, onSite: true });
-      // Answered: the card keeps only the hours or warning, the store's photo and its Google Maps page (owner, 2026-11-29).
-      const done = page.getByTestId("restroom-arrival-done");
-      await expect(done.getByText("May be customers only")).toBeVisible();
-      await expect(done.getByTestId("restroom-store-photo")).toBeVisible();
-      await expect(done.getByTestId("restroom-google-maps")).toBeVisible();
-      for (const gone of ["Website", "Call", "Directions from here", "Save as Home", "Save as Work"]) await expect(done.getByText(gone, { exact: true })).toHaveCount(0);
+      // One tap answers; the optional chips follow, and the answer goes once.
+      const sent = page.waitForRequest((r) => r.url().includes("/api/v1/restroom-answers") && r.method() === "POST", { timeout: slow(15_000) });
+      await ask.getByRole("button", { name: "Used it" }).click();
+      await ask.getByRole("button", { name: "Had to buy" }).click();
+      await expect(ask.getByRole("button", { name: "Had to buy" })).toHaveAttribute("aria-pressed", "true");
+      if (process.env.CAPTURE_OUT) await page.waitForTimeout(400).then(() => page.screenshot({ path: `${process.env.CAPTURE_OUT}-chips-${size.width}.png` }));
       await expectLayout(page);
+      expect((await sent).postDataJSON()).toMatchObject({ restroomId: CAFE.id, available: true, paid: true, onSite: true });
+      // Asked once: nothing is remembered any more.
+      expect(await page.evaluate(() => localStorage.getItem("restroom-visit"))).toBeNull();
     });
 
     test("a trip card", async ({ page }) => {

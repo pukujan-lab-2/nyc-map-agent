@@ -7,7 +7,9 @@ import { onRestroomPick } from "@/lib/store/restroomPick";
 import { bearingTo, framingSpot, hasArrived, setWalkTarget, useWalkTarget } from "./arrival";
 import { setRestroomArrived } from "@/lib/store/restroomWalk";
 import { walkEye } from "@/lib/map/walkEye";
-import { ArrivalQuestion } from "./ArrivalQuestion";
+import { ArrivalCard } from "./ArrivalCard";
+import { VisitQuestion } from "./VisitQuestion";
+import { clearVisit, loadVisit, saveVisit, visitDue } from "./visit";
 import { metresBetween } from "./layers";
 import { pickPanel } from "./RestroomPick";
 
@@ -18,16 +20,23 @@ const STAND_M = 12;
 
 /** Panel ids this overlay opens (the module's panel prefix is "restroom:"); the pick is "restroom:pick". */
 const arrivalPanel = (id: string) => `restroom:arrived:${id}`;
+const visitPanel = (id: string) => `restroom:visit:${id}`;
+/** How often an open app looks again whether the reminder is due. */
+const LOOK_MS = 30_000;
 
 /**
  * Renders nothing. Opens the restroom pick when the home's Restroom button
- * asks (src/lib/store/restroomPick.ts), and asks the arrival question when a
+ * asks (src/lib/store/restroomPick.ts), and shows the arrival card when a
  * walk to a restroom gets within about 25 m of the restroom itself: the
  * phone's own location on a real walk, the camera in Street view, which then
  * turns to face the building. The end of the route is not the restroom.
+ *
+ * A real walk's arrival is remembered on the phone, and later, once the rider has been there a while or walked
+ * away, one question comes as a small panel: "Did you get to use the restroom?" (./visit.ts). It waits while another
+ * panel or a walk is open, and is asked once.
  */
 export default function RestroomOverlay() {
-  const { showPanel } = usePanel();
+  const { showPanel, content, modeActive } = usePanel();
   const { followingRoute, routeEnd, clearRoute } = useDataView();
   const { walking, startWalk } = useMapState();
   const shared = useSharedLocation();
@@ -82,10 +91,37 @@ export default function RestroomOverlay() {
     // Street view steps back across the street to show the whole storefront and its sign, facing it.
     if (walking) startWalk({ ...framingSpot(target, at), exact: true });
     setRestroomArrived({ lon: target.lon, lat: target.lat });
-    // Asked either way; an answer from a phone that is not at the restroom is kept apart and never shown.
+    // Only a phone that is really there is asked later; a Street view preview never is.
     const onSite = phone !== null && hasArrived(metresBetween([phone.lon, phone.lat], [target.lon, target.lat]), shared.accuracy ?? null);
-    showPanel({ id: arrivalPanel(target.id), title: target.name, subtitle: "You're here", snap: "half", details: <ArrivalQuestion restroom={target} onSite={onSite} /> });
+    if (onSite && !target.preview) saveVisit({ id: target.id, name: target.name, lon: target.lon, lat: target.lat, arrivedAt: Date.now() });
+    showPanel({ id: arrivalPanel(target.id), title: target.name, subtitle: "You're here", snap: "half", details: <ArrivalCard restroom={target} /> });
   }, [target, followingRoute, walking, eye, routeEnd, shared, clearRoute, showPanel, startWalk]);
+
+  // The reminder: looked at when the app comes back, every so often while it is open, and as the rider moves.
+  const [look, setLook] = useState(0);
+  useEffect(() => {
+    const again = () => setLook((n) => n + 1);
+    const id = window.setInterval(again, LOOK_MS);
+    document.addEventListener("visibilitychange", again);
+    return () => {
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", again);
+    };
+  }, []);
+  const phoneLon = shared.status === "on" ? (shared.coords?.lon ?? null) : null;
+  const phoneLat = shared.status === "on" ? (shared.coords?.lat ?? null) : null;
+  useEffect(() => {
+    if (document.visibilityState === "hidden") return;
+    const visit = loadVisit();
+    if (!visit) return;
+    const due = visitDue(visit, Date.now(), phoneLon !== null && phoneLat !== null ? { lon: phoneLon, lat: phoneLat } : null);
+    if (due === "forget") return clearVisit();
+    // Not over another panel (the arrival card it follows is fine) or during a walk.
+    const busy = (content !== null && !content.id.startsWith("restroom:arrived:")) || modeActive || target !== null;
+    if (due !== "ask" || busy) return;
+    clearVisit();
+    showPanel({ id: visitPanel(visit.id), title: visit.name, subtitle: "Did you get to use the restroom?", snap: "peek", summary: <VisitQuestion visit={visit} /> });
+  }, [look, phoneLon, phoneLat, content, modeActive, target, showPanel]);
 
   return null;
 }

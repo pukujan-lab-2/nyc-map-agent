@@ -1880,7 +1880,7 @@ export interface paths {
         };
         put?: never;
         /**
-         * Store one anonymous answer to Was the restroom available to use? (restroom id, answers and a timestamp; no account, device or position) (alias of /api/v1/restroom-answers)
+         * Store one anonymous answer to Did you get to use the restroom?, asked once after a restroom walk (restroom id, answers and a timestamp; no account, device or position) (alias of /api/v1/restroom-answers)
          * @deprecated
          */
         post: {
@@ -5296,7 +5296,7 @@ export interface paths {
             };
         };
         put?: never;
-        /** Store one anonymous answer to Was the restroom available to use? (restroom id, answers and a timestamp; no account, device or position) */
+        /** Store one anonymous answer to Did you get to use the restroom?, asked once after a restroom walk (restroom id, answers and a timestamp; no account, device or position) */
         post: {
             parameters: {
                 query?: never;
@@ -7629,12 +7629,14 @@ export interface components {
             /** @description Had to pay or buy something */
             paid?: boolean | null;
             /**
-             * @description After No: what happened
+             * @description After No: what happened; no_restroom when the place has none
              * @enum {string|null}
              */
-            problem?: "closed" | "customers_only" | "out_of_order" | "not_found" | null;
+            problem?: "closed" | "customers_only" | "out_of_order" | "not_found" | "no_restroom" | null;
             /** @example osm:node/123 */
             restroomId: string;
+            /** @description After Used it: staff let them in without buying anything */
+            staffLetIn?: boolean | null;
         };
         RestroomAnswerSummaries: {
             answers: {
@@ -7646,6 +7648,8 @@ export interface components {
             confirmedAt: string | null;
             /** @description That Yes said nothing had to be paid or bought (false: it did; null: skipped) */
             free: boolean | null;
+            /** @description The latest of those No answers said the place has no restroom at all */
+            noRestroom?: boolean;
             /**
              * @description What the latest of those No answers said happened
              * @enum {string|null}
