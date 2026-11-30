@@ -51,6 +51,32 @@ Starting revision, material inputs/configuration, runtime, exact command or prom
 
 No checkpoints yet.
 
+### 2026-11-30 10:38:35 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":["server/features/restrooms/stations.ts","src/features/restrooms/layers.ts","server/features/place-toilets/shared.ts","server/node.ts"],"completed":["Station restrooms from the MTA's list on the map and in the list; shared scrape refreshed on a timer from server start"],"decisions":["no new decisions"],"evidence":["The local app at Times Square lists Times Sq-42 St/Port Authority Bus Terminal station, Public, free, Closed, opens 7 AM; the endpoint serves 59 stations from data.ny.gov; 111 restroom and place unit tests pass"],"evidence_class":"observed","next_action":"Merge, then check the station restroom on the live site","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0140","timestamp":"2026-11-30T10:38:35Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"dba3426ed7cc08f4498f032e31fea7f76917db5e0a40d56395a60ba1fad30b1d","request_id":"63bb88d8ab7d421993362f8d9a1257ec","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0140"} -->
+
+Completed:
+- Station restrooms from the MTA's list on the map and in the list; shared scrape refreshed on a timer from server start
+
+Evidence:
+- The local app at Times Square lists Times Sq-42 St/Port Authority Bus Terminal station, Public, free, Closed, opens 7 AM; the endpoint serves 59 stations from data.ny.gov; 111 restroom and place unit tests pass
+
+Decisions:
+- no new decisions
+
+Changed:
+- server/features/restrooms/stations.ts
+- src/features/restrooms/layers.ts
+- server/features/place-toilets/shared.ts
+- server/node.ts
+
+Blocked/uncertain:
+- none
+
+Next:
+- Merge, then check the station restroom on the live site
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
