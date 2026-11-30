@@ -57,3 +57,24 @@ How to read it:
 - A few odd footprints render oddly: a building with a sloped grey roof plane north of Broadway, seen from above.
 - Shadows are a 2048 px map over 280 m around the walker, so they are soft-edged and step a little on walls.
 - The landmarks of #341 (criterion 7) and the rollout beyond this block (criterion 8) are later steps.
+
+## Planning off the main thread (2026-11-30)
+
+Walking through the block stuttered: every time new tiles arrived, the main thread re-read every loaded building, planned the block and built its meshes, a 240 to 400 ms frame on an emulated mid-range phone. Now a Web Worker (`src/lib/map/celWorker.ts`) does all of it. The main thread copies over the tiles MapLibre has already loaded (no second download), the worker fetches only the ones still missing, cuts each tile's buildings and streets to the tile's own square, plans, and sends back typed arrays (`src/lib/map/celBuffers.ts`). Turning those into meshes takes the main thread about 12 to 19 ms.
+
+Cutting features to their tile also removed buildings drawn twice where two tiles' buffers overlapped: the sloped grey slab north of Broadway was one of them.
+
+The frames in [`worker/`](worker/) are the cartoon city on main (before) and with the worker (after), at the same spots.
+
+Measured the same afternoon with `scripts/measure-cel-city.ts`, CPU slowed 4x, GPU not. The Mac was busy with other apps (load average about 16), so every row is slower than the quiet run above; compare rows within this table only.
+
+| Build | Look | fps dragging | fps walking | Worst walking frame | Walking frames over 100 ms | City planned per visit |
+|---|---|---|---|---|---|---|
+| main | today's look | 12 | 16 | 171 ms | 26 | - |
+| main | cartoon city, full | 16 | 15 | 391 ms | 22 | 6 |
+| main | cartoon city, governor's choice | 15 | 16 | 349 ms | 24 | 6 |
+| worker | today's look | 18 | 20 | 117 ms | 11 | - |
+| worker | cartoon city, full | 20 | 19 | 125 ms | 16 | 1 |
+| worker | cartoon city, governor's choice | 14 | 17 | 139 ms | 22 | 2 |
+
+The cartoon city's worst walking frame is now within a few milliseconds of today's look's own. Neither gets every frame under 100 ms on this loaded machine; what is left is the map itself (MapLibre, live trains), not the cartoon city.

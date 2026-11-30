@@ -12,5 +12,7 @@ describe("walking checkpoints", () => {
   });
   it("does not use distant landmarks", () => {
     expect(nextCheckpoint(here, 0, [{ ...mark, lat: 40.8 }], [])).toBeNull();
+    // About 690 m ahead, as the Chrysler Building was from Bryant Park: no.
+    expect(nextCheckpoint(here, 0, [{ ...mark, lat: 40.7562 }], [])).toBeNull();
   });
 });
