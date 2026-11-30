@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accessLine, listOrder, pickable, pickHeading, pickRestroom, rowHoursLine, type RestroomOption } from "./pick";
+import { accessLine, listOrder, pickable, pickHeading, pickRestroom, rankMinutes, rowHoursLine, type RestroomOption } from "./pick";
 import { clockLabel, hoursLabel, stateAt, type OpenState } from "@/lib/openHours";
 
 const OPEN: OpenState = { status: "open", until: null, opensAt: null, reason: null };
@@ -101,3 +101,22 @@ describe("rowHoursLine", () => {
     expect(rowHoursLine({ open: { status: "unknown", until: null, opensAt: null, reason: "stale" } }, now)).toBe("Hours may have changed");
   });
 });
+
+describe("ranking (owner, 2026-11-30: how does it rank the best choices?)", () => {
+  const recent = { confirmedAt: "2026-11-29T22:00:00Z", warn: false };
+  it("puts a free public restroom, or one riders confirmed, before a guess next door", () => {
+    const guess = r("burger box", 1, { business: true, kind: "food", likely: true });
+    const station = r("times sq station", 3);
+    const diner = r("diner", 2, { business: true, kind: "food" });
+    expect(listOrder([guess, diner, station]).map((o) => o.id)).toEqual(["station", "diner", "burger box"].map((n) => (n === "station" ? "times sq station" : n)));
+    expect(rankMinutes(diner, recent)).toBe(0);
+    expect(listOrder([guess, diner], { diner: recent }).map((o) => o.id)).toEqual(["diner", "burger box"]);
+  });
+  it("moves one riders lately could not use, or found no restroom at, below the unknowns", () => {
+    const warned = { confirmedAt: null, warn: true };
+    const list = listOrder([r("starbucks", 1, { business: true, kind: "cafe" }), r("maybe", 6, { open: UNKNOWN }), r("shut", 2, { open: CLOSED })], { starbucks: warned });
+    expect(list.map((o) => o.id)).toEqual(["maybe", "starbucks", "shut"]);
+    expect(pickRestroom([r("starbucks", 1, { business: true, kind: "cafe" }), r("taco bell", 3, { business: true, kind: "food" })], { starbucks: warned }).closest?.id).toBe("taco bell");
+  });
+});
+
