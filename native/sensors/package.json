@@ -1,0 +1,12 @@
+{
+  "name": "@nyc-map/native-sensors",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The phone app's compass heading and barometer, for src/lib/native (#342).",
+  "license": "FSL-1.1-ALv2",
+  "files": ["Package.swift", "ios/Sources/", "android/build.gradle", "android/src/main/"],
+  "capacitor": {
+    "ios": { "src": "ios" },
+    "android": { "src": "android" }
+  }
+}
