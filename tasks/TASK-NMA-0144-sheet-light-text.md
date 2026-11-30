@@ -51,6 +51,32 @@ Starting revision, material inputs/configuration, runtime, exact command or prom
 
 No checkpoints yet.
 
+### 2026-11-30 15:52:05 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":["src/components/task-screens.css","src/features/restrooms/RestroomPick.tsx","src/features/restrooms/RestroomPlace.tsx","e2e/responsive.spec.ts"],"completed":["Sheet text uses dark-glass colours in every theme; light themes get nearly solid glass; contrast check in the restroom pick layout test"],"decisions":["no new decisions"],"evidence":["In the local app in the ivory theme the restroom row's grey line measures rgb(184,192,204) on a 90% glass over the pale map, about 7.8:1; before it was rgb(107,106,102) on 55% glass; screenshots before and after"],"evidence_class":"observed","next_action":"Full screen layout run, then open the pull request","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0144","timestamp":"2026-11-30T15:52:05Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"5fd7e9947994e520d19ab006915b8328f22241f7dd7453e36a24d4d9d87a5817","request_id":"8e36ef1030b540c49f9b62d4cc8585f7","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0144"} -->
+
+Completed:
+- Sheet text uses dark-glass colours in every theme; light themes get nearly solid glass; contrast check in the restroom pick layout test
+
+Evidence:
+- In the local app in the ivory theme the restroom row's grey line measures rgb(184,192,204) on a 90% glass over the pale map, about 7.8:1; before it was rgb(107,106,102) on 55% glass; screenshots before and after
+
+Decisions:
+- no new decisions
+
+Changed:
+- src/components/task-screens.css
+- src/features/restrooms/RestroomPick.tsx
+- src/features/restrooms/RestroomPlace.tsx
+- e2e/responsive.spec.ts
+
+Blocked/uncertain:
+- none
+
+Next:
+- Full screen layout run, then open the pull request
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
