@@ -153,7 +153,9 @@ const STREET_WIDTH_M: Record<string, { two: StreetWidth; one: StreetWidth }> = {
   minor: { two: { road: 11, sidewalk: 3 }, one: { road: 9, sidewalk: 3 } },
   service: { two: { road: 6, sidewalk: 0.5 }, one: { road: 4, sidewalk: 0.5 } },
   track: { two: { road: 4, sidewalk: 0.5 }, one: { road: 4, sidewalk: 0.5 } },
-  path: { two: { road: 3, sidewalk: 0.3 }, one: { road: 3, sidewalk: 0.3 } },
+  // OSM maps most NYC sidewalks again as footways down their middle. Drawn 3 m wide and dashed, they
+  // read as a wide dotted band along every sidewalk (owner, 2026-11-30): a slim solid line instead.
+  path: { two: { road: 0.8, sidewalk: 0.15 }, one: { road: 0.8, sidewalk: 0.15 } },
   pedestrian: { two: { road: 6, sidewalk: 0.3 }, one: { road: 6, sidewalk: 0.3 } },
 };
 /** A ramp (motorway or other link): one lane and shoulders, whatever class it joins. */
@@ -289,7 +291,7 @@ export function applyStreetPalette(map: MapLibreMap, street: boolean): void {
     if (casing) setPaint(map, id, "line-pattern", map.hasImage(CONCRETE) ? CONCRETE : undefined, street);
     setPaint(map, id, "line-color", casing ? STREET_COLORS.sidewalk : pedestrian ? STREET_COLORS.path : STREET_COLORS.asphalt, street);
     setPaint(map, id, "line-width", metresWidth(streetWidthExpression(casing)), street);
-    if (!pedestrian) setPaint(map, id, "line-dasharray", undefined, street);
+    setPaint(map, id, "line-dasharray", undefined, street);
     if (/^bridge_/.test(id)) setPaint(map, id, "line-opacity", ["case", RAISED_BRIDGE, 0, 1], street);
   }
 }

@@ -64,7 +64,8 @@ for i in range(0, S, 4):
     d.line([(i, 0), (i, S)], fill="#6f8ea6")
 for j in range(0, S, 16):
     d.rectangle([0, j, S, j + 1], fill="#26394a")
-d.polygon([(0, 20), (20, 0), (28, 0), (0, 28)], fill="#5a7d99")
+# No diagonal reflection band: scaled up 3.5x with NEAREST it became a pixel staircase, and tiled
+# across a wall it read as a blocky checkerboard on every glass tower (owner, 2026-11-30).
 im.resize((OUT_PX, OUT_PX), Image.NEAREST).save(OUT / "facade-glass.png")
 tile("modern", "#9aa3ab", "#3d5366", cols=1, rows=2, win=(28, 7))
 # Variants (building variety): same layout, other materials NYC streets mix.
@@ -83,7 +84,8 @@ for i in range(0, S, 8):
     d.line([(i, 0), (i, S)], fill="#c4d3df")
 for j in range(0, S, 16):  # two floors per tile, like the others
     d.line([(0, j), (S, j)], fill="#c4d3df")
-d.polygon([(0, S), (S, 0), (S, 8), (8, S)], fill="#7aa3c4")
+# No diagonal reflection band: scaled up 3.5x with NEAREST it became a pixel staircase, and tiled
+# across a wall it read as a blocky checkerboard on every glass tower (owner, 2026-11-30).
 im.resize((OUT_PX, OUT_PX), Image.NEAREST).save(OUT / "facade-tower.png")
 # Storefront band: dark glass with a lighter sign fascia on top.
 im = Image.new("RGBA", (S, S), "#3a3f45")
