@@ -138,7 +138,11 @@ export function decodeCityTile(bytes: ArrayBuffer, t: TileId): CityTile {
   return out;
 }
 
-export interface RoadTile { roads: CelRoadIn[]; green: Green[] }
+/** A named street line, for the corner name signs: the name and the line in lng/lat. */
+export interface NamedLine { name: string; coords: Pt[] }
+export interface RoadTile { roads: CelRoadIn[]; green: Green[]; names: NamedLine[] }
+/** Street classes whose crossings get a corner sign (the same as today's sign layer). */
+const SIGN_CLASSES = new Set(["minor", "tertiary", "secondary", "primary", "trunk", "living_street", "residential"]);
 /** A lawn, park or wood: its outline and any holes, in lng/lat. */
 interface Green { kind: GreenKind; rings: Pt[][] }
 
@@ -147,7 +151,7 @@ export function decodeRoadTile(bytes: ArrayBuffer, t: TileId): RoadTile {
   const vt = new VectorTile(new PbfReader(new Uint8Array(bytes)));
   const box = tileBounds(t);
   const layer = vt.layers.transportation;
-  const out: RoadTile = { roads: [], green: [] };
+  const out: RoadTile = { roads: [], green: [], names: [] };
   for (let i = 0; layer && i < layer.length; i++) {
     const f = layer.feature(i);
     const g = f.toGeoJSON(t.x, t.y, t.z).geometry as Geo;
@@ -156,6 +160,18 @@ export function decodeRoadTile(bytes: ArrayBuffer, t: TileId): RoadTile {
     for (const line of lines.flatMap((l) => clipLine(l, box))) {
       out.roads.push({ line, cls: String(p.class ?? ""), oneway: Number(p.oneway ?? 0), ramp: Number(p.ramp ?? 0), brunnel: typeof p.brunnel === "string" ? p.brunnel : undefined });
     }
+  }
+  // Street names, clipped to the tile like the lines, so a crossing on a tile edge is not counted twice.
+  const named = vt.layers.transportation_name;
+  for (let i = 0; named && i < named.length; i++) {
+    const f = named.feature(i);
+    const p = f.properties;
+    if (!SIGN_CLASSES.has(String(p.class)) || p.brunnel === "tunnel" || p.brunnel === "bridge") continue;
+    const name = String(p["name:en"] ?? p.name ?? "");
+    if (!name) continue;
+    const g = f.toGeoJSON(t.x, t.y, t.z).geometry as Geo;
+    const lines = g.type === "LineString" ? [g.coordinates as Pt[]] : g.type === "MultiLineString" ? (g.coordinates as Pt[][]) : [];
+    for (const coords of lines.flatMap((l) => clipLine(l, box))) out.names.push({ name, coords });
   }
   const greens: Array<[string, (p: Record<string, unknown>) => Green["kind"] | null]> = [
     ["park", () => "park"],

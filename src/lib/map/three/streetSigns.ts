@@ -1,6 +1,6 @@
 /** Corner street-name signs and road-surface names at street level. */
 import * as THREE from "three";
-import { celGroundVersion, onCelGround, setPropPosts, toKerb } from "../celWalls";
+import { celGroundVersion, onCelGround, toKerb } from "../celWalls";
 import { roadNamesHidden } from "./roadNames";
 import { cornerOffset, crossingsNear, dirOf, toLocal, type NamedStreet } from "../signPlacement";
 import { eyeOrCenter } from "../streetPick";
@@ -204,7 +204,6 @@ export function createStreetSignsLayer(): CustomLayerInterface {
     let nb = 0;
     let nf = 0;
     let nr = 0;
-    const placedPoles: Array<[number, number]> = [];
     want.forEach((s, i) => {
       const slots = [2 * i, 2 * i + 1];
       drawBlade(g, slots[0], s.a);
@@ -216,7 +215,6 @@ export function createStreetSignsLayer(): CustomLayerInterface {
       // In the cartoon city the pole stands on its own kerb, not on today's road lines (#341).
       const kx = 111_320 * Math.cos((eye.lat * Math.PI) / 180);
       const [plng, plat] = toKerb(eye.lng + (cx + ox) / kx, eye.lat + (cy + oy) / 111_320);
-      placedPoles.push([plng, plat]);
       const pole = new THREE.Vector3((plng - eye.lng) * kx, (plat - eye.lat) * 111_320, 0);
       m.makeTranslation(pole.x, pole.y, 0);
       poles.setMatrixAt(i, m);
@@ -245,7 +243,6 @@ export function createStreetSignsLayer(): CustomLayerInterface {
         }
       });
     });
-    setPropPosts("signs", placedPoles);
     poles.count = want.length;
     blades.count = nb;
     faces.count = nf;

@@ -7,6 +7,7 @@
 import { streetWidth } from "./basemap";
 import polygonClipping from "polygon-clipping";
 import { CEL, WALLS, roofOf } from "./celPalette";
+import { cornerOffset, crossingsNear, dirOf } from "./signPlacement";
 
 export type Pt = [number, number];
 export type P3 = [number, number, number];
@@ -63,7 +64,7 @@ export interface CelShopIn { name: string; lng: number; lat: number; brg: number
 export type Piece =
   | "window" | "window_wide" | "door" | "stoop" | "fire_escape" | "water_tower" | "shop_frame" | "shop_glass" | "shop_pier"
   | "shop_door" | "awning" | "gate_box" | "cross" | "produce" | "cafe_table" | "cornice" | "tree" | "lamp"
-  | "traffic_light" | "fence" | "bench" | "slide" | "swing" | "climber";
+  | "traffic_light" | "fence" | "bench" | "slide" | "swing" | "climber" | "sign_pole";
 /** Pieces the weakest tier leaves out. Traffic lights stay: they tell you where you may cross. */
 export const PROP_PIECES: ReadonlySet<Piece> = new Set(["stoop", "fire_escape", "water_tower", "produce", "cafe_table", "tree", "lamp", "fence", "bench", "slide", "swing", "climber"]);
 /** What lies on the ground besides streets: lawns and woods, playground surfacing, and sports courts. */
@@ -549,6 +550,8 @@ export interface CelBase {
   markings: Array<{ pts: Pt[]; yellow: boolean; color?: number }>;
   /** On the sidewalk plate: the joints between its flags and the pits round street trees. */
   walkMarks: Array<{ pts: Pt[]; color: number }>;
+  /** Corner street-name signs: the pole on the cartoon kerb, the two names and their streets' bearings. */
+  corners: Array<{ p: Pt; a: string; b: string; ba: number; bb: number }>;
   /** Kerb stones: from the road edge outward, KERB_H tall. */
   kerbs: Array<[Pt, Pt, Pt]>;
   /** Lamps and trees. */
@@ -888,7 +891,7 @@ export function resolveOverlaps<T extends { b: CelBuildingIn; ring: Pt[] }>(cand
   return out;
 }
 
-export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]; trees: CelTreeIn[]; green?: Array<{ kind: GreenKind; rings: Pt[][] }>; benches?: Pt[]; parks?: Array<{ kind: "park" | "playground"; rings: Pt[][] }> }, at: CelAnchor = CEL_PILOT): CelBase {
+export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]; trees: CelTreeIn[]; green?: Array<{ kind: GreenKind; rings: Pt[][] }>; benches?: Pt[]; parks?: Array<{ kind: "park" | "playground"; rings: Pt[][] }>; names?: Array<{ name: string; coords: Pt[] }> }, at: CelAnchor = CEL_PILOT): CelBase {
   const kx = kxAt(at.lat);
   const loc = (p: Pt): Pt => [(p[0] - at.lng) * kx, (p[1] - at.lat) * M_PER_DEG_LAT];
 
@@ -915,6 +918,7 @@ export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]
     roads: st.roads,
     markings: st.markings,
     walkMarks: [],
+    corners: [],
     kerbs: st.kerbs,
     ink: st.kerbInk.map(([a, b]) => [[...a, KERB_H + 0.01], [...b, KERB_H + 0.01]]),
   };
@@ -1070,6 +1074,34 @@ export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]
     const u = unit(sub((best as Seg).b, (best as Seg).a)), nrm: Pt = [-u[1], u[0]];
     base.walkMarks.push({ pts: [add(add(p, u, -0.65), nrm, -0.65), add(add(p, u, 0.65), nrm, -0.65), add(add(p, u, 0.65), nrm, 0.65), add(add(p, u, -0.65), nrm, 0.65)], color: CEL.pit });
   }
+
+  // Corner street-name signs, at the crossings of the basemap's named streets (the same crossings
+  // today's sign layer used), each pole behind the cartoon kerb and never in a building (#341).
+  const crossings = crossingsNear((input.names ?? []).map((n) => ({ name: n.name, coords: n.coords as Array<[number, number]> })), at, CEL_ZONE_M - 20, 160);
+  for (const c of crossings) {
+    let p = add(loc([c.lng, c.lat]), cornerOffset(c.ba, c.bb) as Pt);
+    for (let pass = 0; pass < 2; pass++) {
+      let hit: { q: Pt; d: number; sg: Seg } | null = null;
+      segGrid.some(p[0], p[1], 20, (sg) => {
+        const d = sub(sg.b, sg.a), l2 = d[0] * d[0] + d[1] * d[1];
+        const t = l2 ? Math.max(0, Math.min(1, ((p[0] - sg.a[0]) * d[0] + (p[1] - sg.a[1]) * d[1]) / l2)) : 0;
+        const q = add(sg.a, d, t), dd = len(sub(p, q));
+        if (dd < sg.hw + 0.55 && (!hit || dd < hit.d)) hit = { q, d: dd, sg };
+        return false;
+      });
+      if (!hit) break;
+      const h = hit as { q: Pt; d: number; sg: Seg };
+      const away = h.d > 0.05 ? unit(sub(p, h.q)) : ([-unit(sub(h.sg.b, h.sg.a))[1], unit(sub(h.sg.b, h.sg.a))[0]] as Pt);
+      p = add(h.q, away, h.sg.hw + 0.6);
+    }
+    // At a corner the rounded kerb reaches past each street's edge: walk on out along the corner's
+    // diagonal until the pole stands 0.6 m clear of the paving.
+    const cross = loc([c.lng, c.lat]), out = unit(sub(p, cross));
+    for (let k = 0; k < 20 && st.paved(p, 0.6); k++) p = add(p, out, 0.5);
+    if (st.paved(p, 0.6) || inBuilding(p)) continue;
+    base.corners.push({ p, a: c.a, b: c.b, ba: c.ba, bb: c.bb });
+    base.pieces.push({ piece: "sign_pole", p: [...p, KERB_H], t: [1, 0], n: [0, -1], s: [1, 1, 1] });
+  }
   return base;
 }
 
@@ -1105,6 +1137,18 @@ export function snapShops(base: CelBase, shops: readonly CelShopIn[]): CelShopIn
 /** Windows, doors, stoops, fire escapes, tanks, cornices, shop fronts and signs for the buildings near `eye`. */
 export function planDetail(base: CelBase, shops: CelShopIn[], eye: Pt, near = CEL_NEAR_M): CelDetail {
   const plan: CelDetail = { pieces: [], signs: [], ink: [] };
+  // Corner name blades near the walker, nearest first: street A below, street B above, crossed, each
+  // readable from both sides (#341; the blades of today's sign layer, on the cartoon pole).
+  for (const c of [...base.corners].filter((c) => len(sub(c.p, eye)) < near).sort((x, y) => len(sub(x.p, eye)) - len(sub(y.p, eye)))) {
+    [[c.a, c.ba], [c.b, c.bb]].forEach(([name, brg], k) => {
+      const u = dirOf(brg as number);
+      const z = KERB_H + (k ? 3.58 : 3.28);
+      for (const side of [1, -1]) {
+        const n: Pt = [u[1] * side, -u[0] * side];
+        plan.signs.push({ name: name as string, cat: "street", p: [...add(c.p, n, 0.02), z], t: [-n[1], n[0]], n, w: 1.25, h: 0.26 });
+      }
+    });
+  }
   // Shops on walls: their fronts, awnings and signs. Generic fronts fill the rest of a shop building's front.
   const shopSpans: Array<{ c: Pt; half: number }> = [];
   const ground: Array<{ s: CelShopIn; c: Pt; t: Pt; n: Pt; fw: number }> = [];

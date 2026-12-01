@@ -3,6 +3,7 @@ import { CEL_PILOT, celLocal, celStyle, straighten, clipToCircle, fillet, splitA
 
 const M = 111_320, KX = M * Math.cos((CEL_PILOT.lat * Math.PI) / 180);
 /** A lng/lat point `x` m east and `y` m north of the pilot block. */
+const sub2 = (a: Pt, b: Pt): Pt => [a[0] - b[0], a[1] - b[1]];
 const ll = (x: number, y: number): Pt => [CEL_PILOT.lng + x / KX, CEL_PILOT.lat + y / M];
 const box = (x0: number, y0: number, x1: number, y1: number): Pt[] => [ll(x0, y0), ll(x1, y0), ll(x1, y1), ll(x0, y1), ll(x0, y0)];
 
@@ -129,6 +130,25 @@ describe("cel city plan", () => {
       expect(Math.abs(t.p[1] - 40)).toBeGreaterThan(2.5);
       expect(t.p[0] > 10 && t.p[0] < 40 && t.p[1] > 50 && t.p[1] < 75).toBe(false);
     }
+  });
+
+  it("puts a corner name sign at a crossing, its pole behind the cartoon kerb, with both names on blades", () => {
+    const base = planBase({
+      buildings: [], trees: [],
+      roads: [{ line: [ll(-80, 0), ll(80, 0)], cls: "secondary" }, { line: [ll(0, -80), ll(0, 80)], cls: "minor" }],
+      names: [{ name: "Grand Avenue", coords: [ll(-80, 0), ll(80, 0)] }, { name: "Simonson Street", coords: [ll(0, -80), ll(0, 80)] }],
+    });
+    expect(base.corners).toHaveLength(1);
+    const pole = base.corners[0].p;
+    // Off every cartoon road: clear of each street's half width.
+    for (const sg of base.segs) {
+      const d = sub2(sg.b, sg.a), l2 = d[0] * d[0] + d[1] * d[1];
+      const t = Math.max(0, Math.min(1, ((pole[0] - sg.a[0]) * d[0] + (pole[1] - sg.a[1]) * d[1]) / l2));
+      expect(Math.hypot(pole[0] - sg.a[0] - t * d[0], pole[1] - sg.a[1] - t * d[1])).toBeGreaterThanOrEqual(sg.hw);
+    }
+    expect(base.pieces.filter((p) => p.piece === "sign_pole")).toHaveLength(1);
+    const blades = planDetail(base, [], [10, 10]).signs.filter((s) => s.cat === "street");
+    expect(blades.map((b) => b.name).sort()).toEqual(["Grand Av", "Grand Av", "Simonson St", "Simonson St"]);
   });
 
   it("paves the sidewalk: joints across it every 1.5 m, a pit round each street tree, none in buildings", () => {

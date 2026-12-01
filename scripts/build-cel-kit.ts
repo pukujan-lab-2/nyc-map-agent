@@ -302,6 +302,12 @@ piece("traffic_light", (g) => {
   box(g, [0, 2.6, 0.2], 0.34, 0.34, 0.25, CEL.iron);
   box(g, [0, 2.6, 0.33], 0.26, 0.26, 0.02, 0xfff2b3);
 });
+/** A corner street-name sign pole, 3.7 m, NYC green, with a cap; the name blades are signs on top of it. */
+piece("sign_pole", (g) => {
+  const c = 0x0b6b3a;
+  cylinder(g, [0, 0, 0], 0.07, 0.06, 3.75, 8, c);
+  box(g, [0, 3.78, 0], 0.12, 0.06, 0.12, c);
+});
 /** Two metres of park fence: top and bottom rails between posts, pickets between. */
 piece("fence", (g) => {
   const c = 0x2f4a3c;

@@ -1,2 +1,2 @@
 /** Written by scripts/build-cel-kit.ts: the first characters of public/models/cel-kit/cel-kit.glb's sha256. */
-export const CEL_KIT_VERSION = "819be126db";
+export const CEL_KIT_VERSION = "33f3714af2";

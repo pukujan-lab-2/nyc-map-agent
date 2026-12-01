@@ -125,7 +125,7 @@ function plan(): BaseBuffers | undefined {
   const t0 = performance.now();
   const tiles = wantCity.map((t) => city.get(tileKey(t))).filter((t): t is CityTile => !!t);
   const ground = wantRoads.map((t) => roads.get(tileKey(t))).filter((t): t is RoadTile => !!t);
-  base = planBase({ buildings: tiles.flatMap((t) => t.buildings), roads: ground.flatMap((t) => t.roads), trees: tiles.flatMap((t) => t.trees), green: ground.flatMap((t) => t.green), benches: tiles.flatMap((t) => t.benches), parks: parksNear(at) }, at);
+  base = planBase({ buildings: tiles.flatMap((t) => t.buildings), roads: ground.flatMap((t) => t.roads), trees: tiles.flatMap((t) => t.trees), green: ground.flatMap((t) => t.green), benches: tiles.flatMap((t) => t.benches), parks: parksNear(at), names: ground.flatMap((t) => t.names) }, at);
   shops = snapShops(base, tiles.flatMap((t) => t.shops));
   const out = baseBuffers(base);
   baseMs = performance.now() - t0;
@@ -153,8 +153,8 @@ function reply(id: number) {
     const r = ([[-0.95, -0.3], [0.95, -0.3], [0.95, 0.3], [-0.95, 0.3]] as Pt[]).map(([u, v]): Pt => [px + tx * u + nx * v, py + ty * u + ny * v]);
     return tx * ny - ty * nx > 0 ? r : r.reverse(); // counter-clockwise, like the buildings
   });
-  // Lamp and traffic-light posts as 0.4 m squares: Street view does not open with one in your face.
-  const posts = base.pieces.filter((x) => x.piece === "lamp" || x.piece === "traffic_light").map((x) => {
+  // Lamp, traffic-light and sign posts as 0.4 m squares: Street view does not open with one in your face.
+  const posts = base.pieces.filter((x) => x.piece === "lamp" || x.piece === "traffic_light" || x.piece === "sign_pole").map((x) => {
     const [px, py] = x.p;
     return [[px - 0.2, py - 0.2], [px + 0.2, py - 0.2], [px + 0.2, py + 0.2], [px - 0.2, py + 0.2]] as Pt[];
   });

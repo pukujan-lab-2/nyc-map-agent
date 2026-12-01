@@ -485,16 +485,30 @@ export function createCelCityLayer(): CustomLayerInterface {
     clear(detailGroup);
     addPieces(detailGroup, d.pieces);
     g2d.clearRect(0, 0, 1024, 1024);
-    const signs = d.signs.slice(0, SLOTS);
+    // One painted cell per name, shared by every sign that shows it (a street's name is on many corners,
+    // each blade has two faces); signs past the atlas's cells are left out, farthest first.
+    const cellOf = new Map<string, number>();
+    const signs = d.signs.filter((s) => {
+      const key = `${s.cat}|${s.name}|${Math.round((s.w / s.h) * 4)}`;
+      if (cellOf.has(key)) return true;
+      if (cellOf.size >= SLOTS) return false;
+      cellOf.set(key, cellOf.size);
+      return true;
+    });
     if (signs.length) {
       const slot = new THREE.InstancedBufferAttribute(new Float32Array(signs.length * 2), 2);
       const sg = new THREE.PlaneGeometry(1, 1);
       sg.setAttribute("slot", slot);
       const sm = new THREE.InstancedMesh(sg, signMat, signs.length);
       const m4 = new THREE.Matrix4();
+      const painted = new Set<number>();
       signs.forEach((s, i) => {
-        paintSign(g2d, i, s.name, s.cat, s.w / s.h);
-        slot.setXY(i, i % 2, Math.floor(i / 2));
+        const cell = cellOf.get(`${s.cat}|${s.name}|${Math.round((s.w / s.h) * 4)}`)!;
+        if (!painted.has(cell)) {
+          paintSign(g2d, cell, s.name, s.cat, s.w / s.h);
+          painted.add(cell);
+        }
+        slot.setXY(i, cell % 2, Math.floor(cell / 2));
         // PlaneGeometry faces +Z: its X along the wall, Y up, Z out of the wall.
         m4.makeBasis(new THREE.Vector3(s.t[0] * s.w, s.t[1] * s.w, 0), new THREE.Vector3(0, 0, s.h), new THREE.Vector3(s.n[0], s.n[1], 0)).setPosition(s.p[0], s.p[1], s.p[2]);
         sm.setMatrixAt(i, m4);

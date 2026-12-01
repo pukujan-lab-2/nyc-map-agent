@@ -46,6 +46,8 @@ export const WALLS: Record<string, readonly number[]> = {
 /** Sign and awning colours by the shop's coarse category (storefronts' `cat`). */
 export const SHOP: Record<string, number> = {
   food: 0xd9352b, shop: 0x2f6fd1, health: 0x2e9a57, money: 0x3d3f4a, service: 0x8a4fd1, mall: 0x1d1f2a,
+  // Corner street-name blades: NYC street-sign green.
+  street: 0x0b6b3a,
 };
 
 /** Roofs read darker than walls, as in the prototype. */
