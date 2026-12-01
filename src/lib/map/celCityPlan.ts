@@ -1249,14 +1249,19 @@ export function planDetail(base: CelBase, shops: CelShopIn[], eye: Pt, near = CE
       plan.pieces.push({ piece: "door", p: [...at, stoop ? rise : KERB_H], t: front.t, n: front.n, s: [1, 1, 1] });
     }
 
-    // Generic shop fronts where no named shop stands on this building's front.
-    if (isShop && front.len >= 3) {
-      const units = Math.max(1, Math.round(front.len / 6));
-      const w = front.len / units;
-      for (let u = 0; u < units; u++) {
-        const c = add(front.a, front.t, w * (u + 0.5));
-        if (shopSpans.some((sp) => len(sub(sp.c, c)) < sp.half + w / 2 - 0.5)) continue;
-        shopFront(plan, c, front.t, front.n, w, undefined, "generic");
+    // Generic shop fronts where no named shop stands, along every street wall of a shop building, not only
+    // its main front: its ground floor has no windows, so a corner shop's side wall stood blank (#341:
+    // a long blue wall across Knickerbocker Av at Harman St).
+    if (isShop) {
+      for (const e of street) {
+        if (e.len < 3) continue;
+        const units = Math.max(1, Math.round(e.len / 6));
+        const w = e.len / units;
+        for (let u = 0; u < units; u++) {
+          const c = add(e.a, e.t, w * (u + 0.5));
+          if (shopSpans.some((sp) => len(sub(sp.c, c)) < sp.half + w / 2 - 0.5)) continue;
+          shopFront(plan, c, e.t, e.n, w, undefined, "generic");
+        }
       }
     }
 
