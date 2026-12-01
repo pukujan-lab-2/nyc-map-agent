@@ -327,6 +327,29 @@ Blocked/uncertain:
 Next:
 - Let #372 merge; then the faster first draw on a cold start
 
+### 2026-12-01 00:09:40 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Corner street-name signs planned by the cartoon city on its own kerb; today's sign layer switched off where it draws (PR #372)"],"decisions":["no new decisions"],"evidence":["Planner test: pole off every road, both names on two-sided blades; Brave shots at Broadway & Whitney Av and Knickerbocker & Melrose"],"next_action":"Let #372 merge; then the faster first draw on a cold start","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-12-01T00:09:40Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"c93e2e30ddfd96442fc1047e8559d8008bd7382c707b5f9ca791e4e54c08ea83","request_id":"5f8dcf11d18e4609b58ed20b404b02ae","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- Corner street-name signs planned by the cartoon city on its own kerb; today's sign layer switched off where it draws (PR #372)
+
+Evidence:
+- Planner test: pole off every road, both names on two-sided blades; Brave shots at Broadway & Whitney Av and Knickerbocker & Melrose
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let #372 merge; then the faster first draw on a cold start
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
