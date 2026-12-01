@@ -373,6 +373,29 @@ Blocked/uncertain:
 Next:
 - Bus stops, kiosks and hydrants into the cartoon plan, Harman St wall, trunks near the view line, in one PR
 
+### 2026-12-01 00:53:07 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Rebased the quick first plan onto main after #372 merged, and shortened the cartoon city line in CURRENT.md"],"decisions":["no new decisions"],"evidence":["Rebase was clean; celWorker tests pass on the props branch built on it (445 map tests)"],"next_action":"Let #373 merge; then open the props pull request (cartoon hydrants and bus stops, Harman St shop fronts, trunks off the view line)","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-12-01T00:53:07Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"a559dc7c3712df4fbc334b3ca96eea642d0b49f923588ed312096827e291ad14","request_id":"c95588098adc4fb0a13d12ec68e18082","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- Rebased the quick first plan onto main after #372 merged, and shortened the cartoon city line in CURRENT.md
+
+Evidence:
+- Rebase was clean; celWorker tests pass on the props branch built on it (445 map tests)
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let #373 merge; then open the props pull request (cartoon hydrants and bus stops, Harman St shop fronts, trunks off the view line)
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
