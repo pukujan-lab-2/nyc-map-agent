@@ -51,6 +51,31 @@ Starting revision, material inputs/configuration, runtime, exact command or prom
 
 No checkpoints yet.
 
+### 2026-12-01 02:09:01 UTC — claude
+
+<!-- continuity:checkpoint {"agent":"claude","blocked":[],"changed":["src/features/restrooms/pick.ts","server/features/place-toilets/shared.ts","server/features/agent/services.ts"],"completed":["Businesses with a known restroom say Has a restroom, guesses say Likely, nearby-public-restroom guesses dropped; same in the chat"],"decisions":["no new decisions"],"evidence":["The local app at Elmhurst on live data lists Elm Roastery, Georgia Diner and Florence Prime Diner as Has a restroom, Asian Taste Store and Better Half as Likely, and no Fuji Foods; 24 restroom layout checks and 117 unit tests pass"],"evidence_class":"observed","next_action":"Merge","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0146","timestamp":"2026-12-01T02:09:01Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"12a6f053e4c3efcdce8438fe131190342e376f3982d5103761ab72b84880b55e","request_id":"8776480cdb6d4eab8b1507a2634b99c8","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0146"} -->
+
+Completed:
+- Businesses with a known restroom say Has a restroom, guesses say Likely, nearby-public-restroom guesses dropped; same in the chat
+
+Evidence:
+- The local app at Elmhurst on live data lists Elm Roastery, Georgia Diner and Florence Prime Diner as Has a restroom, Asian Taste Store and Better Half as Likely, and no Fuji Foods; 24 restroom layout checks and 117 unit tests pass
+
+Decisions:
+- no new decisions
+
+Changed:
+- src/features/restrooms/pick.ts
+- server/features/place-toilets/shared.ts
+- server/features/agent/services.ts
+
+Blocked/uncertain:
+- none
+
+Next:
+- Merge
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
