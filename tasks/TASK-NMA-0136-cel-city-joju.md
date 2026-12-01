@@ -350,6 +350,52 @@ Blocked/uncertain:
 Next:
 - Let #372 merge; then the faster first draw on a cold start
 
+### 2026-12-01 00:24:37 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Quick first plan: the cartoon city takes over in about 5.5 s on a cold start instead of 7 to 10 s (PR #373)"],"decisions":["no new decisions"],"evidence":["Cold opens in Brave: Grand Av 8.3 to 5.3 s, Times Square 9.8 to 5.6 s, Knickerbocker & Harman 7.1 to 5.2 s; 442 map tests and the first-open e2e pass"],"next_action":"Bus stops, kiosks and hydrants into the cartoon plan, Harman St wall, trunks near the view line, in one PR","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-12-01T00:24:37Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"fcde2af411e00265c3634935a5be0c4b27f69f44fede4c67904920964b77190a","request_id":"64d492e57b004a2f9ae46ef1494b3eea","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- Quick first plan: the cartoon city takes over in about 5.5 s on a cold start instead of 7 to 10 s (PR #373)
+
+Evidence:
+- Cold opens in Brave: Grand Av 8.3 to 5.3 s, Times Square 9.8 to 5.6 s, Knickerbocker & Harman 7.1 to 5.2 s; 442 map tests and the first-open e2e pass
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Bus stops, kiosks and hydrants into the cartoon plan, Harman St wall, trunks near the view line, in one PR
+
+### 2026-12-01 00:53:07 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Rebased the quick first plan onto main after #372 merged, and shortened the cartoon city line in CURRENT.md"],"decisions":["no new decisions"],"evidence":["Rebase was clean; celWorker tests pass on the props branch built on it (445 map tests)"],"next_action":"Let #373 merge; then open the props pull request (cartoon hydrants and bus stops, Harman St shop fronts, trunks off the view line)","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-12-01T00:53:07Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"a559dc7c3712df4fbc334b3ca96eea642d0b49f923588ed312096827e291ad14","request_id":"c95588098adc4fb0a13d12ec68e18082","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- Rebased the quick first plan onto main after #372 merged, and shortened the cartoon city line in CURRENT.md
+
+Evidence:
+- Rebase was clean; celWorker tests pass on the props branch built on it (445 map tests)
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let #373 merge; then open the props pull request (cartoon hydrants and bus stops, Harman St shop fronts, trunks off the view line)
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
