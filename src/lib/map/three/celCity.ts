@@ -16,6 +16,7 @@ import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.j
 import SunCalc from "suncalc";
 import type { CustomLayerInterface } from "maplibre-gl";
 import { getAmbient } from "../../ambient";
+import { toonGradient } from "./toon";
 import { CEL, SHOP } from "../celPalette";
 import { CEL_REANCHOR_M, CEL_ZONE_M, PROP_PIECES, anchorNear, celLocal, inCelCoverage, type CelAnchor, type Piece, type Pt } from "../celCityPlan";
 import type { BaseBuffers, DetailBuffers, InkArrays, MeshArrays, PieceArrays } from "../celBuffers";
@@ -64,13 +65,6 @@ interface CelStats {
 // ---- Colours: the palette is sRGB, three's lighting works in linear ----
 
 const lin = (hex: number) => new THREE.Color().setHex(hex).convertSRGBToLinear();
-
-function toonGradient(): THREE.DataTexture {
-  const t = new THREE.DataTexture(new Uint8Array([95, 175, 255]), 3, 1, THREE.RedFormat);
-  t.minFilter = t.magFilter = THREE.NearestFilter;
-  t.needsUpdate = true;
-  return t;
-}
 
 // ---- Kit: fetched once after the map is on screen, kept in Cache Storage for the next visit ----
 

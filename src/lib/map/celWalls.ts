@@ -198,7 +198,35 @@ export const ROOM_AHEAD_M = 6;
 function roomShort(p: { lon: number; lat: number }, bearing: number, need: number): number {
   const centre = Math.min(...[-10, 0, 10].map((d) => roomAhead(p, bearing + d)));
   const side = Math.min(...[-20, 20].map((d) => roomAhead(p, bearing + d)));
-  return Math.max(0, need - centre) + Math.max(0, 2.5 - side);
+  return Math.max(0, need - centre) + Math.max(0, 2.5 - side) + (trunkOnLine(p, bearing) ? 1 : 0);
+}
+
+/**
+ * Whether a trunk or post (anything under 2 m across) stands within 1 m of the line of view, up to 25 m
+ * ahead: past the 6 m of room it still sits dead centre in the picture (Knickerbocker & Willoughby).
+ */
+function trunkOnLine(p: { lon: number; lat: number }, bearing: number, reach = 25): boolean {
+  const h = held;
+  if (!h) return false;
+  const o = celLocal(p.lon, p.lat, h.at);
+  const r = (bearing * Math.PI) / 180, dx = Math.sin(r), dy = Math.cos(r);
+  const seen = new Set<number>();
+  for (let k = 0; k <= Math.ceil(reach / CELL); k++) {
+    const q: Pt = [o[0] + dx * k * CELL, o[1] + dy * k * CELL];
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      for (const idx of h.cells.get(`${Math.floor(q[0] / CELL) + i},${Math.floor(q[1] / CELL) + j}`) ?? []) {
+        if (seen.has(idx)) continue;
+        seen.add(idx);
+        const ring = h.rings[idx];
+        const xs = ring.map((v) => v[0]), ys = ring.map((v) => v[1]);
+        if (Math.max(...xs) - Math.min(...xs) > 2 || Math.max(...ys) - Math.min(...ys) > 2) continue;
+        const c: Pt = [xs.reduce((a, v) => a + v, 0) / xs.length - o[0], ys.reduce((a, v) => a + v, 0) / ys.length - o[1]];
+        const along = c[0] * dx + c[1] * dy, across = Math.abs(c[0] * dy - c[1] * dx);
+        if (along > 0.5 && along < reach && across < 1) return true;
+      }
+    }
+  }
+  return false;
 }
 
 /**
@@ -236,6 +264,7 @@ export function roomAhead(p: { lon: number; lat: number }, bearing: number, max 
 /**
  * Where Street view opens when the eye would face something at arm's length (a wall, a trunk, a pole,
  * a bench; owner's audit review, #341): stepped back, away from it, half a metre at a time up to 8 m,
+ * and up to 1.5 m to either side,
  * until `need` metres are clear ahead (see roomShort), never into a building. Otherwise the clearest
  * of those spots.
  */
@@ -245,12 +274,16 @@ export function backOff(p: { lon: number; lat: number }, bearing: number, need =
   const o = celLocal(p.lon, p.lat, h.at);
   const r = (bearing * Math.PI) / 180, dx = Math.sin(r), dy = Math.cos(r);
   let best = { p, short: roomShort(p, bearing, need) };
-  for (let k = 0.5; k <= 8; k += 0.5) {
-    const q: Pt = [o[0] - dx * k, o[1] - dy * k];
-    if (blocked(h, q)) continue;
-    const ll = toLL(h, q), short = roomShort(ll, bearing, need);
-    if (short === 0) return ll;
-    if (short < best.short) best = { p: ll, short };
+  // Back first, then a step to either side as well (a trunk dead ahead stays dead ahead going back).
+  for (let k = 0; k <= 8; k += 0.5) {
+    for (const side of [0, 1, -1, 1.5, -1.5]) {
+      if (!k && !side) continue;
+      const q: Pt = [o[0] - dx * k + dy * side, o[1] - dy * k - dx * side];
+      if (blocked(h, q)) continue;
+      const ll = toLL(h, q), short = roomShort(ll, bearing, need);
+      if (short === 0) return ll;
+      if (short < best.short) best = { p: ll, short };
+    }
   }
   return best.p;
 }

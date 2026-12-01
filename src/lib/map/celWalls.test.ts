@@ -71,9 +71,9 @@ describe("cel walls", () => {
     const p = xy(backOff(ll(5, 9), 0));
     expect(p[0]).toBeCloseTo(5, 3);
     expect(10 - p[1]).toBeGreaterThanOrEqual(ROOM_AHEAD_M - 0.01);
-    // Facing the post from 1 m (looking east along the sidewalk): backed off west, not left behind it.
-    const q = xy(backOff(ll(28.8, 7), 90));
-    expect(29.8 - q[0]).toBeGreaterThanOrEqual(ROOM_AHEAD_M - 0.01);
+    // Facing the post from 1 m (looking east along the sidewalk): moved until it has the room, not left behind it.
+    const qp = backOff(ll(28.8, 7), 90);
+    expect(roomAhead(qp, 90)).toBeGreaterThanOrEqual(ROOM_AHEAD_M - 0.01);
     // With room already (the wall 8 m ahead), it stays.
     expect(xy(backOff(ll(5, 2), 0))[1]).toBeCloseTo(2, 3);
   });
@@ -84,13 +84,22 @@ describe("cel walls", () => {
     const pole = ll(22, 7);
     setPropPosts("test", [[pole.lon, pole.lat]]);
     expect(roomAhead(ll(20, 7), 90)).toBeCloseTo(1.8, 1);
-    expect(21.8 - xy(backOff(ll(20, 7), 90))[0]).toBeGreaterThanOrEqual(ROOM_AHEAD_M - 0.01);
+    expect(roomAhead(backOff(ll(20, 7), 90), 90)).toBeGreaterThanOrEqual(ROOM_AHEAD_M - 0.01);
     // A trunk 1.5 m ahead and 0.7 m to the left: outside 10° of the view, inside 20°.
     setPropPosts("test", []);
     const trunk = ll(41.5, 7.7);
     setPropPosts("test", [[trunk.lon, trunk.lat]]);
     const q = xy(backOff(ll(40, 7), 90));
     expect(q[0]).toBeLessThan(40);
+  });
+
+  it("steps aside from a trunk dead ahead, even one past the 6 m of room", () => {
+    ground();
+    // Looking east along the sidewalk (y = 8) with a trunk 12 m ahead on the line of view.
+    const t = ll(32, 8);
+    setPropPosts("test", [[t.lon, t.lat]]);
+    const q = xy(backOff(ll(20, 8), 90));
+    expect(Math.abs(q[1] - 8)).toBeGreaterThanOrEqual(1);
   });
 
   it("opens Street view on the sidewalk, not in the road", () => {

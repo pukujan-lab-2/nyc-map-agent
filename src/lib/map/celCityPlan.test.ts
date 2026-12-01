@@ -151,6 +151,14 @@ describe("cel city plan", () => {
     expect(blades.map((b) => b.name).sort()).toEqual(["Grand Av", "Grand Av", "Simonson St", "Simonson St"]);
   });
 
+  it("puts windows on a long building's wall by the walker even when its middle is far away", () => {
+    // 420 m long, its middle about 190 m off, its south wall 10 m from the walker at the origin.
+    const box = (x0: number, y0: number, x1: number, y1: number) => [ll(x0, y0), ll(x1, y0), ll(x1, y1), ll(x0, y1)];
+    const base = planBase({ buildings: [{ ring: box(-20, 10, 400, 30), h: 9, facade: "modern" }], roads: [{ line: [ll(-60, 0), ll(420, 0)], cls: "secondary" }], trees: [] });
+    const wins = planDetail(base, [], [0, 0]).pieces.filter((p) => p.piece === "window" || p.piece === "window_wide");
+    expect(wins.some((w) => Math.abs(w.p[1] - 10) < 0.3 && w.p[0] > -20 && w.p[0] < 40)).toBe(true);
+  });
+
   it("paves the sidewalk: joints across it every 1.5 m, a pit round each street tree, none in buildings", () => {
     const sq = (x0: number, y0: number, x1: number, y1: number) => [ll(x0, y0), ll(x1, y0), ll(x1, y1), ll(x0, y1)];
     const base = planBase({

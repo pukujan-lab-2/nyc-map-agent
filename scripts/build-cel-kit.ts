@@ -302,6 +302,16 @@ piece("traffic_light", (g) => {
   box(g, [0, 2.6, 0.2], 0.34, 0.34, 0.25, CEL.iron);
   box(g, [0, 2.6, 0.33], 0.26, 0.26, 0.02, 0xfff2b3);
 });
+/** A NYC fire hydrant, 0.75 m: barrel, bonnet, cap and two side nozzles; +Z (its front nozzle) faces the street. */
+piece("hydrant", (g) => {
+  const red = 0xd9352b, cap = 0xf2b84b;
+  cylinder(g, [0, 0, 0], 0.16, 0.16, 0.08, 10, red);
+  cylinder(g, [0, 0.08, 0], 0.12, 0.11, 0.5, 10, red);
+  cylinder(g, [0, 0.58, 0], 0.14, 0.06, 0.14, 10, red);
+  cylinder(g, [0, 0.72, 0], 0.04, 0.03, 0.05, 6, cap);
+  for (const x of [-0.16, 0.16]) box(g, [x, 0.4, 0], 0.08, 0.09, 0.09, red);
+  box(g, [0, 0.38, 0.14], 0.12, 0.12, 0.09, cap);
+});
 /** A corner street-name sign pole, 3.7 m, NYC green, with a cap; the name blades are signs on top of it. */
 piece("sign_pole", (g) => {
   const c = 0x0b6b3a;
