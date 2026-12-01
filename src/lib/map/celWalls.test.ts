@@ -111,12 +111,31 @@ describe("cel walls", () => {
     setPropPosts("test", [26, 33, 40, 47, 54].map((x) => { const t = ll(x, 7.5); return [t.lon, t.lat] as [number, number]; }));
     const q = xy(backOff(ll(20, 8), 90));
     expect(Math.hypot(q[0] - 20, q[1] - 8)).toBeGreaterThan(0.9);
-    expect(Math.hypot(q[0] - 20, q[1] - 8)).toBeLessThan(4);
+    expect(Math.hypot(q[0] - 20, q[1] - 8)).toBeLessThan(6);
     // Every trunk in front is now either off to the side or far down the row.
     for (const x of [26, 33, 40]) {
       const ahead = x - q[0], off = Math.abs(q[1] - 7.5);
       expect(ahead < 0 || ahead > 8 || (Math.atan2(off, ahead) * 180) / Math.PI > 12).toBe(true);
     }
+  });
+
+  it("steps away from a post 2 m out and 26 degrees off centre (Times Square, 200)", () => {
+    ground();
+    const t = ll(21.8, 8.9);
+    setPropPosts("test", [[t.lon, t.lat]]);
+    const q = xy(backOff(ll(20, 8), 90));
+    const ahead = 21.8 - q[0], off = Math.abs(q[1] - 8.9);
+    expect(ahead < 0 || ahead > 4 || (Math.atan2(off, ahead) * 180) / Math.PI > 30).toBe(true);
+  });
+
+  it("does not open right behind a bench (Whitney Av, 135)", () => {
+    ground();
+    // A bench 1.9 m long across the view, 0.7 m ahead and starting 0.6 m to the left: every room-ahead
+    // ray passes beside it.
+    setCelGround({ at, rings: [[[20.7, 10.5], [21.3, 10.5], [21.3, 8.6], [20.7, 8.6]]], segs: [{ a: [-100, 0], b: [100, 0], hw: 6, sw: 4 }] });
+    expect(roomAhead(ll(20, 8), 90)).toBe(12);
+    const q = xy(backOff(ll(20, 8), 90));
+    expect(Math.hypot(q[0] - 20, q[1] - 8)).toBeGreaterThan(0.9);
   });
 
   it("steps aside from a trunk 4 m out and 15 degrees off centre, which the room-ahead rays miss", () => {

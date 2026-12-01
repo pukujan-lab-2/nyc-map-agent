@@ -203,7 +203,7 @@ function roomShort(p: { lon: number; lat: number }, bearing: number, need: numbe
 
 /**
  * How squarely a trunk or post (anything under 2 m across) stands in the middle of the view, from 0 (none
- * within 20 degrees of the line of view and 12 m ahead) to 1 (dead centre, right in front). Street view's
+ * within 20 degrees of the line of view and 12 m ahead, 30 degrees within 4 m, 45 within 1.5 m) to 1 (dead centre, right in front). Street view's
  * lens is about 90 degrees wide, so a trunk 4 m out and 15 degrees off centre still fills the middle of the
  * picture (Knickerbocker & Willoughby facing 307), and the room-ahead rays 10 degrees apart pass either
  * side of it. Nearness and angle are weighed together, so on a sidewalk lined with trees a step to the
@@ -211,6 +211,8 @@ function roomShort(p: { lon: number; lat: number }, bearing: number, need: numbe
  */
 const TRUNK_REACH_M = 12;
 const TRUNK_ANGLE = (20 * Math.PI) / 180;
+const TRUNK_ANGLE_NEAR = (30 * Math.PI) / 180;
+const TRUNK_ANGLE_CLOSE = (45 * Math.PI) / 180;
 function trunkOnLine(p: { lon: number; lat: number }, bearing: number): number {
   const h = held;
   if (!h) return 0;
@@ -227,12 +229,18 @@ function trunkOnLine(p: { lon: number; lat: number }, bearing: number): number {
         const ring = h.rings[idx];
         const xs = ring.map((v) => v[0]), ys = ring.map((v) => v[1]);
         if (Math.max(...xs) - Math.min(...xs) > 2 || Math.max(...ys) - Math.min(...ys) > 2) continue;
-        const c: Pt = [xs.reduce((a, v) => a + v, 0) / xs.length - o[0], ys.reduce((a, v) => a + v, 0) / ys.length - o[1]];
-        const along = c[0] * dx + c[1] * dy, across = Math.abs(c[0] * dy - c[1] * dx);
-        if (along <= 0.5 || along >= TRUNK_REACH_M) continue;
-        const a = Math.atan2(across, along) / TRUNK_ANGLE;
-        const v = Math.max(0, 1 - a * a) * (1 - along / TRUNK_REACH_M);
-        if (v > worst) worst = v;
+        // Its middle and its corners: a bench 1.9 m long reaches well to the side of its middle.
+        const pts: Pt[] = [[xs.reduce((a, v) => a + v, 0) / xs.length, ys.reduce((a, v) => a + v, 0) / ys.length], ...ring];
+        for (const [x, y] of pts) {
+          const along = (x - o[0]) * dx + (y - o[1]) * dy, across = Math.abs((x - o[0]) * dy - (y - o[1]) * dx);
+          if (along <= 0.2 || along >= TRUNK_REACH_M) continue;
+          // Close up a thing looks wide even off centre (Times Square facing 200: a post 1.8 m out, 26 degrees
+          // left; Whitney Av facing 135: a bench back right below the eye).
+          const cone = along < 1.5 ? TRUNK_ANGLE_CLOSE : along < 4 ? TRUNK_ANGLE_NEAR : TRUNK_ANGLE;
+          const a = Math.atan2(across, along) / cone;
+          const v = Math.max(0, 1 - a * a) * (1 - along / TRUNK_REACH_M);
+          if (v > worst) worst = v;
+        }
       }
     }
   }
