@@ -274,6 +274,30 @@ export function createCelCityLayer(): CustomLayerInterface {
   const camera = new THREE.Camera();
   const gradientMap = toonGradient();
   const toon = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap });
+  // Walls past the kit's windows (placed within about 160 m) get a painted grid of windows instead of
+  // standing as plain blocks (owner's audit review, #341): 3.2 m bays, 3.3 m floors, none on the ground
+  // floor, fading in from 155 to 175 m so the two never double up.
+  const farEye = { value: new THREE.Vector3() };
+  const wallMat = toon.clone();
+  wallMat.onBeforeCompile = (sh) => {
+    sh.uniforms.farEye = farEye;
+    sh.vertexShader = sh.vertexShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vLocalP;\nvarying vec3 vLocalN;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLocalP = position;\nvLocalN = normal;");
+    sh.fragmentShader = sh.fragmentShader
+      .replace("#include <common>", "#include <common>\nvarying vec3 vLocalP;\nvarying vec3 vLocalN;\nuniform vec3 farEye;")
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+        if (abs(vLocalN.z) < 0.5 && vLocalP.z > 3.6) {
+          float fade = smoothstep(155.0, 175.0, distance(vLocalP.xy, farEye.xy));
+          vec2 t = normalize(vec2(-vLocalN.y, vLocalN.x));
+          float u = fract(dot(vLocalP.xy, t) / 3.2), v = fract(vLocalP.z / 3.3);
+          float pane = step(0.28, u) * step(u, 0.72) * step(0.3, v) * step(v, 0.78);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.03, 0.05, 0.10), pane * fade);
+        }`,
+      );
+  };
   // The ground is seen from above only; double-sided so a polygon's winding never hides it.
   const ground = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap, depthWrite: false, side: THREE.DoubleSide });
   const ink = inkMaterial();
@@ -336,7 +360,7 @@ export function createCelCityLayer(): CustomLayerInterface {
     sun.castShadow = t === "full";
     for (const o of inks) o.visible = t !== "low";
     for (const p of props) p.visible = t !== "low";
-    for (const m of [toon, ground]) m.needsUpdate = true;
+    for (const m of [toon, ground, wallMat]) m.needsUpdate = true;
     shadowsDirty = true;
     map?.triggerRepaint();
   };
@@ -447,7 +471,7 @@ export function createCelCityLayer(): CustomLayerInterface {
     // Ground in painting order, none writing depth: sidewalk plate, lawns, roads, then markings.
     [b.plate, b.green, b.roads, b.markings].forEach((a, i) => baseGroup.add(meshOf(a, ground, i)));
     baseGroup.add(meshOf(b.kerbs, toon, 5));
-    const walls = meshOf(b.walls, toon, 5);
+    const walls = meshOf(b.walls, wallMat, 5);
     walls.castShadow = true;
     baseGroup.add(walls);
     addPieces(baseGroup, b.pieces);
@@ -461,16 +485,30 @@ export function createCelCityLayer(): CustomLayerInterface {
     clear(detailGroup);
     addPieces(detailGroup, d.pieces);
     g2d.clearRect(0, 0, 1024, 1024);
-    const signs = d.signs.slice(0, SLOTS);
+    // One painted cell per name, shared by every sign that shows it (a street's name is on many corners,
+    // each blade has two faces); signs past the atlas's cells are left out, farthest first.
+    const cellOf = new Map<string, number>();
+    const signs = d.signs.filter((s) => {
+      const key = `${s.cat}|${s.name}|${Math.round((s.w / s.h) * 4)}`;
+      if (cellOf.has(key)) return true;
+      if (cellOf.size >= SLOTS) return false;
+      cellOf.set(key, cellOf.size);
+      return true;
+    });
     if (signs.length) {
       const slot = new THREE.InstancedBufferAttribute(new Float32Array(signs.length * 2), 2);
       const sg = new THREE.PlaneGeometry(1, 1);
       sg.setAttribute("slot", slot);
       const sm = new THREE.InstancedMesh(sg, signMat, signs.length);
       const m4 = new THREE.Matrix4();
+      const painted = new Set<number>();
       signs.forEach((s, i) => {
-        paintSign(g2d, i, s.name, s.cat, s.w / s.h);
-        slot.setXY(i, i % 2, Math.floor(i / 2));
+        const cell = cellOf.get(`${s.cat}|${s.name}|${Math.round((s.w / s.h) * 4)}`)!;
+        if (!painted.has(cell)) {
+          paintSign(g2d, cell, s.name, s.cat, s.w / s.h);
+          painted.add(cell);
+        }
+        slot.setXY(i, cell % 2, Math.floor(cell / 2));
         // PlaneGeometry faces +Z: its X along the wall, Y up, Z out of the wall.
         m4.makeBasis(new THREE.Vector3(s.t[0] * s.w, s.t[1] * s.w, 0), new THREE.Vector3(0, 0, s.h), new THREE.Vector3(s.n[0], s.n[1], 0)).setPosition(s.p[0], s.p[1], s.p[2]);
         sm.setMatrixAt(i, m4);
@@ -652,7 +690,7 @@ export function createCelCityLayer(): CustomLayerInterface {
       }
       clear(baseGroup);
       clear(detailGroup);
-      for (const m of [toon, ground, ink, signMat]) m.dispose();
+      for (const m of [toon, ground, wallMat, ink, signMat]) m.dispose();
       atlas.dispose();
       gradientMap.dispose();
     },
@@ -696,6 +734,7 @@ export function createCelCityLayer(): CustomLayerInterface {
       }
       (ink.uniforms.resolution.value as THREE.Vector2).set(gl.drawingBufferWidth, gl.drawingBufferHeight);
       (ink.uniforms.eye.value as THREE.Vector3).copy(eye);
+      farEye.value.copy(eye);
 
       camera.projectionMatrix.fromArray(args.defaultProjectionData.mainMatrix as unknown as number[]).multiply(local);
       renderer.resetState();

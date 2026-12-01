@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { KERB_SETBACK_M, OPEN_GAP_M, WALL_GAP_M, clearStep, onCelRoad, outOfWalls, setCelGround, toKerb, toSidewalk } from "./celWalls";
+import { CEL_KERB_H, KERB_SETBACK_M, OPEN_GAP_M, ROOM_AHEAD_M, WALL_GAP_M, backOff, clearStep, roomAhead, setPropPosts, onCelRoad, outOfWalls, setCelGround, toKerb, toSidewalk } from "./celWalls";
 
 const at = { lng: -73.9, lat: 40.7 };
 const kx = 111_320 * Math.cos((40.7 * Math.PI) / 180);
@@ -7,7 +7,10 @@ const ll = (x: number, y: number) => ({ lon: at.lng + x / kx, lat: at.lat + y / 
 const xy = (p: { lon: number; lat: number }) => [(p.lon - at.lng) * kx, (p.lat - at.lat) * 111_320];
 
 describe("cel walls", () => {
-  afterEach(() => setCelGround(null));
+  afterEach(() => {
+    setPropPosts("test", []);
+    setCelGround(null);
+  });
   // A building from x 0..10, y 10..20, north of a street along y = 0 (12 m road, 4 m sidewalks).
   const ground = () =>
     setCelGround({ at, rings: [[[0, 10], [10, 10], [10, 20], [0, 20]]], segs: [{ a: [-100, 0], b: [100, 0], hw: 6, sw: 4 }] });
@@ -59,12 +62,51 @@ describe("cel walls", () => {
     expect(p[1]).toBeLessThan(10);
   });
 
+  it("measures the room ahead to the first wall or post, and backs a camera off one at arm's length", () => {
+    // The building's south wall is at y = 10; a 0.4 m post stands at (30, 7).
+    setCelGround({ at, rings: [[[0, 10], [10, 10], [10, 20], [0, 20]], [[29.8, 6.8], [30.2, 6.8], [30.2, 7.2], [29.8, 7.2]]], segs: [{ a: [-100, 0], b: [100, 0], hw: 6, sw: 4 }] });
+    expect(roomAhead(ll(5, 8), 0)).toBeCloseTo(2, 3); // facing north, the wall 2 m off
+    expect(roomAhead(ll(5, 8), 180)).toBe(12); // facing south, the open street
+    // Facing the wall from 1 m: backed off south until 3 m are clear.
+    const p = xy(backOff(ll(5, 9), 0));
+    expect(p[0]).toBeCloseTo(5, 3);
+    expect(10 - p[1]).toBeGreaterThanOrEqual(ROOM_AHEAD_M - 0.01);
+    // Facing the post from 1 m (looking east along the sidewalk): backed off west, not left behind it.
+    const q = xy(backOff(ll(28.8, 7), 90));
+    expect(29.8 - q[0]).toBeGreaterThanOrEqual(ROOM_AHEAD_M - 0.01);
+    // With room already (the wall 8 m ahead), it stays.
+    expect(xy(backOff(ll(5, 2), 0))[1]).toBeCloseTo(2, 3);
+  });
+
+  it("keeps clear of a sign pole a prop layer registers, and of a trunk at the edge of the view", () => {
+    ground();
+    // A corner sign pole 2 m straight ahead (east) along the sidewalk.
+    const pole = ll(22, 7);
+    setPropPosts("test", [[pole.lon, pole.lat]]);
+    expect(roomAhead(ll(20, 7), 90)).toBeCloseTo(1.8, 1);
+    expect(21.8 - xy(backOff(ll(20, 7), 90))[0]).toBeGreaterThanOrEqual(ROOM_AHEAD_M - 0.01);
+    // A trunk 1.5 m ahead and 0.7 m to the left: outside 10° of the view, inside 20°.
+    setPropPosts("test", []);
+    const trunk = ll(41.5, 7.7);
+    setPropPosts("test", [[trunk.lon, trunk.lat]]);
+    const q = xy(backOff(ll(40, 7), 90));
+    expect(q[0]).toBeLessThan(40);
+  });
+
   it("opens Street view on the sidewalk, not in the road", () => {
     ground();
     const p = xy(toSidewalk(ll(20, 2)));
     expect(p[1]).toBeCloseTo(8, 1); // 6 m half road + half the 4 m sidewalk
     // Already on the sidewalk: stays.
     expect(xy(toSidewalk(ll(20, 7)))[1]).toBeCloseTo(7, 3);
+  });
+
+  it("stands a subway stairway wholly on the sidewalk", () => {
+    ground();
+    // An entrance point 4 m off the centreline, in the cartoon roadway: it moves 1.6 m behind the kerb.
+    const [lng, lat] = toKerb(ll(20, 4).lon, ll(20, 4).lat, 1.6);
+    expect(xy({ lon: lng, lat })[1]).toBeCloseTo(6 + 1.6, 1);
+    expect(CEL_KERB_H).toBeCloseTo(0.15);
   });
 
   it("never leaves a pole, sign, bus stop or hydrant standing on the road", () => {

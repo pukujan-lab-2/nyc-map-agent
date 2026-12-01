@@ -17,6 +17,9 @@ function pointInRing([x, y]: Pt, r: readonly Pt[]): boolean {
   return inside;
 }
 
+/** How high the cartoon city's sidewalk stands above the road (celCityPlan's KERB_H), in metres. */
+export const CEL_KERB_H = 0.15;
+
 /** How close to a wall the eye may come, in metres. */
 export const WALL_GAP_M = 0.6;
 /** How far from a wall, trunk or bench Street view opens, where there is room, in metres. */
@@ -38,17 +41,27 @@ interface Held extends CelGround {
 const CELL = 20;
 let held: Held | null = null;
 
-/** Gives the walk code the ground the cartoon city just planned (or null when it stops drawing). */
-export function setCelGround(g: CelGround | null): void {
-  if (!g) {
-    if (held) {
-      held = null;
-      changed();
-    }
+/** The ground as the cartoon city planned it, and the posts today's prop layers stand on it. */
+let planned: CelGround | null = null;
+const posts = new Map<string, Array<[number, number]>>();
+
+/** Indexes the planned outlines and the props' posts (0.4 m squares) together. */
+function index(): void {
+  if (!planned) {
+    held = null;
     return;
   }
+  const g = planned;
+  const kx = 111_320 * Math.cos((g.at.lat * Math.PI) / 180);
+  const rings: Pt[][] = [...g.rings];
+  for (const list of posts.values()) {
+    for (const [lng, lat] of list) {
+      const [x, y] = [(lng - g.at.lng) * kx, (lat - g.at.lat) * 111_320];
+      rings.push([[x - 0.2, y - 0.2], [x + 0.2, y - 0.2], [x + 0.2, y + 0.2], [x - 0.2, y + 0.2]]);
+    }
+  }
   const cells = new Map<string, number[]>();
-  g.rings.forEach((r, i) => {
+  rings.forEach((r, i) => {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
     for (const [x, y] of r) {
       x0 = Math.min(x0, x);
@@ -65,9 +78,32 @@ export function setCelGround(g: CelGround | null): void {
       }
     }
   });
-  held = { ...g, kx: 111_320 * Math.cos((g.at.lat * Math.PI) / 180), cells };
+  held = { ...g, rings, kx, cells };
+}
+
+/** Gives the walk code the ground the cartoon city just planned (or null when it stops drawing). */
+export function setCelGround(g: CelGround | null): void {
+  if (!g && !planned) return;
+  planned = g;
+  index();
   changed();
 }
+
+/**
+ * Today's prop layers register where their poles stand (corner signs, bus stop signs), so Street view
+ * does not open with one in your face and a walk does not pass through one (Times Square, 110°). Does
+ * not tell the prop layers the ground changed: they call this when they place themselves.
+ */
+export function setPropPosts(layer: string, at: Array<[number, number]>): void {
+  const was = posts.get(layer);
+  if (was && was.length === at.length && was.every((q, i) => q[0] === at[i][0] && q[1] === at[i][1])) return;
+  posts.set(layer, at);
+  postsVersion++;
+  index();
+}
+let postsVersion = 0;
+/** Changes when a prop layer's posts do: Street view places the walker again until the first step. */
+export const celPostsVersion = () => postsVersion;
 
 export const celGroundReady = () => held !== null;
 
@@ -150,6 +186,76 @@ export function outOfWalls(p: { lon: number; lat: number }, gap = WALL_GAP_M): {
 }
 
 /**
+ * How much room Street view wants ahead of the eye when it opens, in metres. A wall 3 m off still fills
+ * the whole picture (Joju, from across Broadway, facing 314°: 3.3 m), so the eye looks for 6.
+ */
+export const ROOM_AHEAD_M = 6;
+/**
+ * Room is measured along the view and 10° either side of it, where a wall just off centre still fills
+ * the view, and 20° either side, where only something closer than 2.5 m does (a trunk at the edge of
+ * the picture, 5th Avenue at 47th Street). Returns how far short of that the eye is: 0 when it has room.
+ */
+function roomShort(p: { lon: number; lat: number }, bearing: number, need: number): number {
+  const centre = Math.min(...[-10, 0, 10].map((d) => roomAhead(p, bearing + d)));
+  const side = Math.min(...[-20, 20].map((d) => roomAhead(p, bearing + d)));
+  return Math.max(0, need - centre) + Math.max(0, 2.5 - side);
+}
+
+/**
+ * How far the eye at `p` can look along `bearing` (degrees from north) before it meets a wall, a tree
+ * trunk, a bench, a lamp or a traffic light the cartoon city holds, up to `max` metres.
+ */
+export function roomAhead(p: { lon: number; lat: number }, bearing: number, max = 12): number {
+  const h = held;
+  if (!h) return max;
+  const o = celLocal(p.lon, p.lat, h.at);
+  const r = (bearing * Math.PI) / 180, dx = Math.sin(r), dy = Math.cos(r);
+  let best = max;
+  const seen = new Set<number>();
+  for (let k = 0; k <= Math.ceil(max / CELL); k++) {
+    const q: Pt = [o[0] + dx * k * CELL, o[1] + dy * k * CELL];
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      for (const idx of h.cells.get(`${Math.floor(q[0] / CELL) + i},${Math.floor(q[1] / CELL) + j}`) ?? []) {
+        if (seen.has(idx)) continue;
+        seen.add(idx);
+        const ring = h.rings[idx];
+        for (let e = 0; e < ring.length; e++) {
+          const a = ring[e], b = ring[(e + 1) % ring.length];
+          // Ray o + t (dx, dy) against the segment a + u (b - a).
+          const ex = b[0] - a[0], ey = b[1] - a[1], den = dx * ey - dy * ex;
+          if (Math.abs(den) < 1e-9) continue;
+          const t = ((a[0] - o[0]) * ey - (a[1] - o[1]) * ex) / den, u = ((a[0] - o[0]) * dy - (a[1] - o[1]) * dx) / den;
+          if (t > 0 && u >= 0 && u <= 1 && t < best) best = t;
+        }
+      }
+    }
+  }
+  return best;
+}
+
+/**
+ * Where Street view opens when the eye would face something at arm's length (a wall, a trunk, a pole,
+ * a bench; owner's audit review, #341): stepped back, away from it, half a metre at a time up to 8 m,
+ * until `need` metres are clear ahead (see roomShort), never into a building. Otherwise the clearest
+ * of those spots.
+ */
+export function backOff(p: { lon: number; lat: number }, bearing: number, need = ROOM_AHEAD_M): { lon: number; lat: number } {
+  const h = held;
+  if (!h || roomShort(p, bearing, need) === 0) return p;
+  const o = celLocal(p.lon, p.lat, h.at);
+  const r = (bearing * Math.PI) / 180, dx = Math.sin(r), dy = Math.cos(r);
+  let best = { p, short: roomShort(p, bearing, need) };
+  for (let k = 0.5; k <= 8; k += 0.5) {
+    const q: Pt = [o[0] - dx * k, o[1] - dy * k];
+    if (blocked(h, q)) continue;
+    const ll = toLL(h, q), short = roomShort(ll, bearing, need);
+    if (short === 0) return ll;
+    if (short < best.short) best = { p: ll, short };
+  }
+  return best.p;
+}
+
+/**
  * Where to stand on opening Street view: a point in the roadway moves to the middle of the nearest
  * sidewalk, the way Google's street view puts you on the pavement. Off the road it stays.
  */
@@ -197,11 +303,12 @@ function changed() {
 export const KERB_SETBACK_M = 0.6;
 
 /**
- * Where a pole, sign, bus stop or hydrant stands in the cartoon city: one standing on the cartoon road
- * moves to KERB_SETBACK_M behind the kerb on its own side; one inside a building comes out in front of
- * it. Elsewhere, or with no cartoon ground, it stays.
+ * Where a pole, sign, bus stop or hydrant stands in the cartoon city: one standing within `setback`
+ * metres of the cartoon road moves to that far behind the kerb on its own side; one inside a building
+ * comes out in front of it. Elsewhere, or with no cartoon ground, it stays. A subway stair passes half
+ * its width plus a margin, so the whole stairway stands on the sidewalk.
  */
-export function toKerb(lng: number, lat: number): [number, number] {
+export function toKerb(lng: number, lat: number, setback = KERB_SETBACK_M): [number, number] {
   const h = held;
   if (!h) return [lng, lat];
   let x = celLocal(lng, lat, h.at);
@@ -209,7 +316,7 @@ export function toKerb(lng: number, lat: number): [number, number] {
     let best: { d: number; q: Pt; s: { hw: number; a: Pt; b: Pt } } | null = null;
     for (const s of h.segs) {
       const r = segDist(x, s.a, s.b);
-      if (r.d < s.hw + KERB_SETBACK_M - 0.05 && (!best || r.d < best.d)) best = { d: r.d, q: r.q, s };
+      if (r.d < s.hw + setback - 0.05 && (!best || r.d < best.d)) best = { d: r.d, q: r.q, s };
     }
     if (!best) break;
     let ux = x[0] - best.q[0], uy = x[1] - best.q[1];
@@ -223,7 +330,7 @@ export function toKerb(lng: number, lat: number): [number, number] {
       uy = -(best.s.b[0] - best.s.a[0]) / sl;
     }
     // Moved off one street, a corner pole may now stand in the crossing street: one more pass.
-    x = [best.q[0] + ux * (best.s.hw + KERB_SETBACK_M), best.q[1] + uy * (best.s.hw + KERB_SETBACK_M)];
+    x = [best.q[0] + ux * (best.s.hw + setback), best.q[1] + uy * (best.s.hw + setback)];
   }
   const p = outOfWalls(toLL(h, x));
   return [p.lon, p.lat];
@@ -236,3 +343,6 @@ export function onCelRoad(lng: number, lat: number): boolean {
   const x = celLocal(lng, lat, h.at);
   return h.segs.some((s) => segDist(x, s.a, s.b).d < s.hw);
 }
+
+// The corner audit (scripts/audit-cel-corners.ts) checks the room ahead of every view it shoots.
+if ((import.meta.env.DEV || import.meta.env.VITE_E2E) && typeof window !== "undefined") Object.assign(window, { __celRoomAhead: roomAhead });

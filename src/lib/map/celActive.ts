@@ -17,6 +17,7 @@ export function setCelActive(on: boolean): void {
  */
 export const CEL_REPLACES: Record<string, string> = {
   "city3d-storefront-signs": "cartoon shop signs on the kit fronts",
+  "city3d-signs": "cartoon corner sign poles and name blades on the cartoon kerb",
   // The basemap's flat building footprints: drawn after the cartoon city, they showed as a pale band
   // across the street at eye level.
   building: "cartoon buildings",

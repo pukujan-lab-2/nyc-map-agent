@@ -1,6 +1,6 @@
 /** Bus stop flags and LinkNYC kiosks at street level. */
 import * as THREE from "three";
-import { celGroundVersion, onCelGround, toKerb } from "../celWalls";
+import { celGroundVersion, onCelGround, setPropPosts, toKerb } from "../celWalls";
 import { dirOf, onPavement, streetBearingAt, toLocal } from "../signPlacement";
 import { busStopsShown, eyeOrCenter, kioskSources, setPickTargets, subscribeBusStops, type PickTarget } from "../streetPick";
 import { drawRestroomPictogram } from "../restroomPictogram";
@@ -317,9 +317,12 @@ export function createFurnitureLayer(): CustomLayerInterface {
     });
     bg.clearRect(0, 0, busCanvas.width, busCanvas.height);
     let nf = 0;
+    // Bus stop poles and kiosks are posts the walk code keeps clear of.
+    const placedPosts: Array<[number, number]> = ks.map((k) => [k.lng, k.lat]);
     near.forEach((s, i) => {
       drawBusPlate(bg, i, s.routes, s.heads);
       const [slng, slat] = toKerb(s.lon, s.lat);
+      placedPosts.push([slng, slat]);
       const [x, y] = toLocal(slng, slat, eye);
       const brg = streetBearingAt(lines, s.lon, s.lat, 40) ?? 0;
       const [ux, uy] = dirOf(brg);
@@ -340,6 +343,7 @@ export function createFurnitureLayer(): CustomLayerInterface {
         busSlot.setXY(nf++, i % BUS_COLS, Math.floor(i / BUS_COLS));
       }
     });
+    setPropPosts("furniture", placedPosts);
     busPoles.count = near.length;
     busPlates.count = near.length;
     busFaces.count = nf;

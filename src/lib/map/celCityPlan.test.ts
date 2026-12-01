@@ -3,6 +3,7 @@ import { CEL_PILOT, celLocal, celStyle, straighten, clipToCircle, fillet, splitA
 
 const M = 111_320, KX = M * Math.cos((CEL_PILOT.lat * Math.PI) / 180);
 /** A lng/lat point `x` m east and `y` m north of the pilot block. */
+const sub2 = (a: Pt, b: Pt): Pt => [a[0] - b[0], a[1] - b[1]];
 const ll = (x: number, y: number): Pt => [CEL_PILOT.lng + x / KX, CEL_PILOT.lat + y / M];
 const box = (x0: number, y0: number, x1: number, y1: number): Pt[] => [ll(x0, y0), ll(x1, y0), ll(x1, y1), ll(x0, y1), ll(x0, y0)];
 
@@ -129,6 +130,68 @@ describe("cel city plan", () => {
       expect(Math.abs(t.p[1] - 40)).toBeGreaterThan(2.5);
       expect(t.p[0] > 10 && t.p[0] < 40 && t.p[1] > 50 && t.p[1] < 75).toBe(false);
     }
+  });
+
+  it("puts a corner name sign at a crossing, its pole behind the cartoon kerb, with both names on blades", () => {
+    const base = planBase({
+      buildings: [], trees: [],
+      roads: [{ line: [ll(-80, 0), ll(80, 0)], cls: "secondary" }, { line: [ll(0, -80), ll(0, 80)], cls: "minor" }],
+      names: [{ name: "Grand Avenue", coords: [ll(-80, 0), ll(80, 0)] }, { name: "Simonson Street", coords: [ll(0, -80), ll(0, 80)] }],
+    });
+    expect(base.corners).toHaveLength(1);
+    const pole = base.corners[0].p;
+    // Off every cartoon road: clear of each street's half width.
+    for (const sg of base.segs) {
+      const d = sub2(sg.b, sg.a), l2 = d[0] * d[0] + d[1] * d[1];
+      const t = Math.max(0, Math.min(1, ((pole[0] - sg.a[0]) * d[0] + (pole[1] - sg.a[1]) * d[1]) / l2));
+      expect(Math.hypot(pole[0] - sg.a[0] - t * d[0], pole[1] - sg.a[1] - t * d[1])).toBeGreaterThanOrEqual(sg.hw);
+    }
+    expect(base.pieces.filter((p) => p.piece === "sign_pole")).toHaveLength(1);
+    const blades = planDetail(base, [], [10, 10]).signs.filter((s) => s.cat === "street");
+    expect(blades.map((b) => b.name).sort()).toEqual(["Grand Av", "Grand Av", "Simonson St", "Simonson St"]);
+  });
+
+  it("paves the sidewalk: joints across it every 1.5 m, a pit round each street tree, none in buildings", () => {
+    const sq = (x0: number, y0: number, x1: number, y1: number) => [ll(x0, y0), ll(x1, y0), ll(x1, y1), ll(x0, y1)];
+    const base = planBase({
+      buildings: [{ ring: sq(-20, 12, 20, 30), h: 10 }],
+      roads: [{ line: [ll(-60, 0), ll(60, 0)], cls: "secondary" }],
+      trees: [{ lng: ll(30, 9)[0], lat: ll(30, 9)[1], top: 8 }],
+    });
+    const joints = base.walkMarks.filter((m) => m.pts.length === 4 && Math.hypot(m.pts[1][0] - m.pts[0][0], m.pts[1][1] - m.pts[0][1]) < 0.1);
+    expect(joints.length).toBeGreaterThan(40);
+    // Every joint lies across the sidewalk, off the road, and none inside the building north of it.
+    for (const j of joints) {
+      const mid = [(j.pts[0][0] + j.pts[2][0]) / 2, (j.pts[0][1] + j.pts[2][1]) / 2];
+      expect(Math.abs(mid[1])).toBeGreaterThan(4);
+      expect(mid[0] > -20 && mid[0] < 20 && mid[1] > 12).toBe(false);
+    }
+    // One pit, 1.3 m square, round the tree.
+    const pits = base.walkMarks.filter((m) => Math.hypot(m.pts[1][0] - m.pts[0][0], m.pts[1][1] - m.pts[0][1]) > 1.2);
+    expect(pits).toHaveLength(1);
+    const c = pits[0].pts.reduce((a, q) => [a[0] + q[0] / 4, a[1] + q[1] / 4], [0, 0]);
+    expect(Math.hypot(c[0] - 30, c[1] - 9)).toBeLessThan(0.1);
+  });
+
+  it("puts play equipment on a NYC Parks playground the basemap shows only as a lawn and a court", () => {
+    const sq = (x0: number, y0: number, x1: number, y1: number) => [ll(x0, y0), ll(x1, y0), ll(x1, y1), ll(x0, y1)];
+    // Moore Homestead's shape: the city's playground outline holds a court and a lawn; a building backs onto its east side.
+    const base = planBase({
+      buildings: [{ ring: sq(40, 10, 60, 50), h: 10 }], trees: [], roads: [],
+      green: [{ kind: "pitch", rings: [sq(2, 12, 18, 30)] }, { kind: "grass", rings: [sq(2, 35, 18, 48)] }],
+      parks: [{ kind: "playground", rings: [sq(0, 10, 40, 50)] }],
+    });
+    const play = base.pieces.filter((p) => ["climber", "slide", "swing"].includes(p.piece));
+    expect(play.length).toBeGreaterThanOrEqual(1);
+    for (const q of play) {
+      expect(q.p[0] > 3 && q.p[0] < 37 && q.p[1] > 13 && q.p[1] < 47).toBe(true); // inside, 3 m from the edge
+      expect(q.p[0] > 2 && q.p[0] < 18 && q.p[1] > 12 && q.p[1] < 30).toBe(false); // not on the court
+      expect(q.p[0] > 2 && q.p[0] < 18 && q.p[1] > 35 && q.p[1] < 48).toBe(false); // not on the lawn
+    }
+    const fences = base.pieces.filter((p) => p.piece === "fence");
+    expect(fences.length).toBeGreaterThan(20);
+    // None along the building's wall at x = 40.
+    expect(fences.some((f) => Math.abs(f.p[0] - 40) < 0.5)).toBe(false);
   });
 
   it("treats a park mapped only as lawns as a park: trees and an outer fence, none between its lawns", () => {

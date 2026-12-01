@@ -4,6 +4,7 @@ import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import type { CustomLayerInterface, Map as MaplibreMap } from "maplibre-gl";
 import { MercatorCoordinate, LEGACY_LIGHT, sharedRenderer } from "./core";
 import type { BusLivery } from "@/lib/transit/bullets";
+import { CEL_KERB_H, celGroundReady, onCelGround, toKerb } from "../celWalls";
 
 /** One moving body. `z` is metres above ground; `ghost` draws it translucent through the ground. */
 export interface VehicleInstance {
@@ -413,14 +414,21 @@ export function createVehicleLayer() {
   const stairs = new THREE.InstancedMesh(stairKit(), kitMat, ENTRANCE_CAP), lifts = new THREE.InstancedMesh(elevatorKit(), kitMat, ENTRANCE_CAP);
   for (const k of [stairs, lifts]) { k.count = 0; k.frustumCulled = false; scene.add(k); }
   const white = new THREE.Color(1, 1, 1), gray = new THREE.Color(0.35, 0.35, 0.35);
+  let lastEntrances: EntranceKitInstance[] = [];
+  // The cartoon city's roads are wider than the points the entrances come at: place them again on its kerb.
+  onCelGround(() => setEntrances(lastEntrances));
   /** Entrances near the camera (caller culls to ~300 m); empty hides them. */
   function setEntrances(list: EntranceKitInstance[]) {
+    lastEntrances = list;
     let a = 0, b = 0;
+    // On the cartoon sidewalk (#341): off its road, whole stairway behind the kerb, standing on its plate.
+    const cel = celGroundReady();
     for (const e of list) {
       const mesh = e.kind === "elevator" ? lifts : stairs, i = e.kind === "elevator" ? b++ : a++;
       if (i >= ENTRANCE_CAP) continue;
-      const mc = MercatorCoordinate.fromLngLat([e.lon, e.lat], 0);
-      p.set((mc.x - origin.x) / s, -(mc.y - origin.y) / s, 0);
+      const [lon, lat] = cel ? toKerb(e.lon, e.lat, 1.6) : [e.lon, e.lat];
+      const mc = MercatorCoordinate.fromLngLat([lon, lat], 0);
+      p.set((mc.x - origin.x) / s, -(mc.y - origin.y) / s, cel ? CEL_KERB_H : 0);
       q.setFromAxisAngle(zAxis, (-e.bearing * Math.PI) / 180);
       mesh.setMatrixAt(i, m4.compose(p, q, one));
       mesh.setColorAt(i, e.out ? gray : white);
