@@ -198,20 +198,27 @@ export const ROOM_AHEAD_M = 6;
 function roomShort(p: { lon: number; lat: number }, bearing: number, need: number): number {
   const centre = Math.min(...[-10, 0, 10].map((d) => roomAhead(p, bearing + d)));
   const side = Math.min(...[-20, 20].map((d) => roomAhead(p, bearing + d)));
-  return Math.max(0, need - centre) + Math.max(0, 2.5 - side) + (trunkOnLine(p, bearing) ? 1 : 0);
+  return Math.max(0, need - centre) + Math.max(0, 2.5 - side) + trunkOnLine(p, bearing);
 }
 
 /**
- * Whether a trunk or post (anything under 2 m across) stands within 1 m of the line of view, up to 25 m
- * ahead: past the 6 m of room it still sits dead centre in the picture (Knickerbocker & Willoughby).
+ * How squarely a trunk or post (anything under 2 m across) stands in the middle of the view, from 0 (none
+ * within 20 degrees of the line of view and 12 m ahead) to 1 (dead centre, right in front). Street view's
+ * lens is about 90 degrees wide, so a trunk 4 m out and 15 degrees off centre still fills the middle of the
+ * picture (Knickerbocker & Willoughby facing 307), and the room-ahead rays 10 degrees apart pass either
+ * side of it. Nearness and angle are weighed together, so on a sidewalk lined with trees a step to the
+ * side scores better than standing in the row.
  */
-function trunkOnLine(p: { lon: number; lat: number }, bearing: number, reach = 25): boolean {
+const TRUNK_REACH_M = 12;
+const TRUNK_ANGLE = (20 * Math.PI) / 180;
+function trunkOnLine(p: { lon: number; lat: number }, bearing: number): number {
   const h = held;
-  if (!h) return false;
+  if (!h) return 0;
   const o = celLocal(p.lon, p.lat, h.at);
   const r = (bearing * Math.PI) / 180, dx = Math.sin(r), dy = Math.cos(r);
   const seen = new Set<number>();
-  for (let k = 0; k <= Math.ceil(reach / CELL); k++) {
+  let worst = 0;
+  for (let k = 0; k <= Math.ceil(TRUNK_REACH_M / CELL); k++) {
     const q: Pt = [o[0] + dx * k * CELL, o[1] + dy * k * CELL];
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
       for (const idx of h.cells.get(`${Math.floor(q[0] / CELL) + i},${Math.floor(q[1] / CELL) + j}`) ?? []) {
@@ -222,11 +229,15 @@ function trunkOnLine(p: { lon: number; lat: number }, bearing: number, reach = 2
         if (Math.max(...xs) - Math.min(...xs) > 2 || Math.max(...ys) - Math.min(...ys) > 2) continue;
         const c: Pt = [xs.reduce((a, v) => a + v, 0) / xs.length - o[0], ys.reduce((a, v) => a + v, 0) / ys.length - o[1]];
         const along = c[0] * dx + c[1] * dy, across = Math.abs(c[0] * dy - c[1] * dx);
-        if (along > 0.5 && along < reach && across < 1) return true;
+        if (along <= 0.5 || along >= TRUNK_REACH_M) continue;
+        const a = Math.atan2(across, along) / TRUNK_ANGLE;
+        const v = Math.max(0, 1 - a * a) * (1 - along / TRUNK_REACH_M);
+        if (v > worst) worst = v;
       }
     }
   }
-  return false;
+  // Ignore a trunk far down the line (dead centre at 11 m scores 0.08) or at the edge of the cone: it is small there.
+  return worst < 0.1 ? 0 : worst;
 }
 
 /**
@@ -282,7 +293,8 @@ export function backOff(p: { lon: number; lat: number }, bearing: number, need =
       if (blocked(h, q)) continue;
       const ll = toLL(h, q), short = roomShort(ll, bearing, need);
       if (short === 0) return ll;
-      if (short < best.short) best = { p: ll, short };
+      // A little against every metre moved, so a near spot wins over a far one that is barely better.
+      if (short + 0.03 * (k + Math.abs(side)) < best.short) best = { p: ll, short: short + 0.03 * (k + Math.abs(side)) };
     }
   }
   return best.p;
@@ -378,4 +390,4 @@ export function onCelRoad(lng: number, lat: number): boolean {
 }
 
 // The corner audit (scripts/audit-cel-corners.ts) checks the room ahead of every view it shoots.
-if ((import.meta.env.DEV || import.meta.env.VITE_E2E) && typeof window !== "undefined") Object.assign(window, { __celRoomAhead: roomAhead });
+if ((import.meta.env.DEV || import.meta.env.VITE_E2E) && typeof window !== "undefined") Object.assign(window, { __celRoomAhead: roomAhead, __celTrunkAhead: trunkOnLine });

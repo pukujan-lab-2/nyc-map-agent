@@ -95,11 +95,39 @@ describe("cel walls", () => {
 
   it("steps aside from a trunk dead ahead, even one past the 6 m of room", () => {
     ground();
-    // Looking east along the sidewalk (y = 8) with a trunk 12 m ahead on the line of view.
-    const t = ll(32, 8);
+    // Looking east along the sidewalk (y = 8) with a trunk 7 m ahead on the line of view.
+    const t = ll(27, 8);
     setPropPosts("test", [[t.lon, t.lat]]);
     const q = xy(backOff(ll(20, 8), 90));
-    expect(Math.abs(q[1] - 8)).toBeGreaterThanOrEqual(1);
+    // Either beside it or far enough back that it is small in the picture.
+    const ahead = 27 - q[0], off = Math.abs(q[1] - 8);
+    expect(ahead > 10 || (Math.atan2(off, ahead) * 180) / Math.PI > 12).toBe(true);
+  });
+
+  it("steps out of a row of street trees instead of giving up (Knickerbocker & Willoughby, 307)", () => {
+    ground();
+    // Trees every 7 m along y = 7.5, the eye 0.5 m beside the row, looking down it: every spot within
+    // a few metres has some trunk ahead, so the rule must weigh how near and how central each one is.
+    setPropPosts("test", [26, 33, 40, 47, 54].map((x) => { const t = ll(x, 7.5); return [t.lon, t.lat] as [number, number]; }));
+    const q = xy(backOff(ll(20, 8), 90));
+    expect(Math.hypot(q[0] - 20, q[1] - 8)).toBeGreaterThan(0.9);
+    expect(Math.hypot(q[0] - 20, q[1] - 8)).toBeLessThan(4);
+    // Every trunk in front is now either off to the side or far down the row.
+    for (const x of [26, 33, 40]) {
+      const ahead = x - q[0], off = Math.abs(q[1] - 7.5);
+      expect(ahead < 0 || ahead > 8 || (Math.atan2(off, ahead) * 180) / Math.PI > 12).toBe(true);
+    }
+  });
+
+  it("steps aside from a trunk 4 m out and 15 degrees off centre, which the room-ahead rays miss", () => {
+    ground();
+    // Knickerbocker & Willoughby facing 307: a 0.5 m trunk 4.2 m ahead and 1.1 m to the left.
+    const t = ll(24.2, 9.1);
+    setPropPosts("test", [[t.lon, t.lat]]);
+    expect(roomAhead(ll(20, 8), 90)).toBe(12);
+    const q = xy(backOff(ll(20, 8), 90));
+    const ahead = 24.2 - q[0], off = Math.abs(q[1] - 9.1);
+    expect((Math.atan2(off, ahead) * 180) / Math.PI).toBeGreaterThan(18);
   });
 
   it("opens Street view on the sidewalk, not in the road", () => {
