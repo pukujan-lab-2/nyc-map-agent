@@ -42,6 +42,8 @@ function moveTo(next: CelAnchor) {
   if (sameAnchor(at, next)) return;
   at = next;
   wantCity = tilesAround(next.lng, next.lat, CEL_PLAN_REACH_M, CITY_Z);
+  wantNear = new Set(tilesAround(next.lng, next.lat, QUICK_M, CITY_Z).map(tileKey));
+  quick = false;
   wantRoads = tilesAround(next.lng, next.lat, CEL_ZONE_M + 60, ROAD_Z);
   base = null;
   missing.clear();
@@ -120,12 +122,28 @@ const complete = () =>
  * The anchor's streets and buildings, planned once, when all its tiles are in: planning with some
  * missing and again as they arrive made the street change shape under the walker.
  */
+/**
+ * A first, quick plan (#341: today's look showed for 5 to 15 s on a cold start): as soon as the streets'
+ * tiles are in and the buildings' within QUICK_M, plan with those. The full plan follows once every
+ * tile and the parks file are in. Both plan the streets from the same tiles, so the ground keeps its
+ * shape; the full one adds the far buildings and the parks' content.
+ */
+const QUICK_M = 250;
+let quick = false;
+let wantNear = new Set<string>();
+const quickReady = () =>
+  wantRoads.every((t) => roads.has(tileKey(t)) || missing.has(`r${tileKey(t)}`)) &&
+  wantCity.every((t) => !wantNear.has(tileKey(t)) || city.has(tileKey(t)) || missing.has(`c${tileKey(t)}`));
+
 function plan(): BaseBuffers | undefined {
-  if (!at || base || !complete()) return undefined;
+  if (!at || (base && !quick)) return undefined;
+  const full = complete();
+  if (!full && (base || !quickReady())) return undefined;
+  quick = !full;
   const t0 = performance.now();
-  const tiles = wantCity.map((t) => city.get(tileKey(t))).filter((t): t is CityTile => !!t);
+  const tiles = wantCity.filter((t) => full || wantNear.has(tileKey(t))).map((t) => city.get(tileKey(t))).filter((t): t is CityTile => !!t);
   const ground = wantRoads.map((t) => roads.get(tileKey(t))).filter((t): t is RoadTile => !!t);
-  base = planBase({ buildings: tiles.flatMap((t) => t.buildings), roads: ground.flatMap((t) => t.roads), trees: tiles.flatMap((t) => t.trees), green: ground.flatMap((t) => t.green), benches: tiles.flatMap((t) => t.benches), parks: parksNear(at), names: ground.flatMap((t) => t.names) }, at);
+  base = planBase({ buildings: tiles.flatMap((t) => t.buildings), roads: ground.flatMap((t) => t.roads), trees: tiles.flatMap((t) => t.trees), green: ground.flatMap((t) => t.green), benches: tiles.flatMap((t) => t.benches), parks: full ? parksNear(at) : [], names: ground.flatMap((t) => t.names) }, at);
   shops = snapShops(base, tiles.flatMap((t) => t.shops));
   const out = baseBuffers(base);
   baseMs = performance.now() - t0;
@@ -171,43 +189,48 @@ async function fetchMissing(cityUrl: string | undefined, roadUrl: string | undef
   if (fetching) return;
   fetching = true;
   try {
-    const jobs: Array<Promise<void>> = [];
-    if (cityParks === null) jobs.push(loadParks());
-    if (cityUrl) {
-      if (archiveUrl !== cityUrl) {
-        archive = new PMTiles(cityUrl);
-        archiveUrl = cityUrl;
-      }
-      for (const t of wantCity) {
-        if (city.has(tileKey(t))) continue;
-        jobs.push(archive!.getZxy(t.z, t.x, t.y).then((r) => {
-          if (r?.data) take([{ ...t, bytes: r.data }], city, decodeCityTile);
-          else missing.add(`c${tileKey(t)}`);
-        }).catch(() => {
-          missing.add(`c${tileKey(t)}`);
-        }));
-      }
+    if (cityUrl && archiveUrl !== cityUrl) {
+      archive = new PMTiles(cityUrl);
+      archiveUrl = cityUrl;
     }
-    if (roadUrl) {
-      for (const t of wantRoads) {
-        if (roads.has(tileKey(t))) continue;
-        const url = roadUrl.replace("{z}", String(t.z)).replace("{x}", String(t.x)).replace("{y}", String(t.y));
-        jobs.push(fetch(url).then((r) => (r.ok ? r.arrayBuffer() : null)).then((bytes) => {
-          if (bytes) take([{ ...t, bytes }], roads, decodeRoadTile);
-          else missing.add(`r${tileKey(t)}`);
-        }).catch(() => {
-          missing.add(`r${tileKey(t)}`);
-        }));
-      }
+    const cityJob = (t: TileId) => archive!.getZxy(t.z, t.x, t.y).then((r) => {
+      if (r?.data) take([{ ...t, bytes: r.data }], city, decodeCityTile);
+      else missing.add(`c${tileKey(t)}`);
+    }).catch(() => {
+      missing.add(`c${tileKey(t)}`);
+    });
+    const roadJob = (t: TileId) => {
+      const url = roadUrl!.replace("{z}", String(t.z)).replace("{x}", String(t.x)).replace("{y}", String(t.y));
+      return fetch(url).then((r) => (r.ok ? r.arrayBuffer() : null)).then((bytes) => {
+        if (bytes) take([{ ...t, bytes }], roads, decodeRoadTile);
+        else missing.add(`r${tileKey(t)}`);
+      }).catch(() => {
+        missing.add(`r${tileKey(t)}`);
+      });
+    };
+    // In two rounds: the street tiles and the buildings near the anchor first, so the quick plan goes out
+    // as soon as they are in (tile requests queue behind one another); then the rest and the parks file.
+    const near = [
+      ...(roadUrl ? wantRoads.filter((t) => !roads.has(tileKey(t))).map(roadJob) : []),
+      ...(cityUrl ? wantCity.filter((t) => wantNear.has(tileKey(t)) && !city.has(tileKey(t))).map(cityJob) : []),
+    ];
+    const anchor = at;
+    if (near.length) {
+      await Promise.all(near);
+      if (at === anchor && !base && quickReady()) reply(id);
     }
-    if (!jobs.length) return;
-    await Promise.all(jobs);
-    if (!base) reply(id);
+    const rest = [
+      ...(cityParks === null ? [loadParks()] : []),
+      ...(cityUrl && at === anchor ? wantCity.filter((t) => !city.has(tileKey(t)) && !missing.has(`c${tileKey(t)}`)).map(cityJob) : []),
+    ];
+    if (!near.length && !rest.length) return;
+    await Promise.all(rest);
+    if (!base || quick) reply(id);
   } finally {
     fetching = false;
   }
   // The anchor may have moved while we fetched: carry on for the new one.
-  if (!base && !complete()) void fetchMissing(cityUrl, roadUrl, id);
+  if ((!base || quick) && !complete()) void fetchMissing(cityUrl, roadUrl, id);
 }
 
 ctx.onmessage = (e) => {
