@@ -125,10 +125,14 @@ export function estimateMinutes(straightMetres: number): number {
   return Math.max(1, Math.round((straightMetres * 1.3) / 1.3 / 60));
 }
 
-/** "Public · free", "Public · fee", "May be customers only", "Likely has a restroom". */
+/**
+ * "Public · free", "Public · fee", "Has a restroom · may be customers only", "Likely has a restroom". A business is
+ * listed because OpenStreetMap or Google says it has a restroom, and says so; a guess from the kind of place says it
+ * is one (owner, 2026-11-30: the list should say clearly whether a place has a restroom).
+ */
 export function accessLine(o: RestroomOption): string {
   if (o.likely) return "Likely has a restroom";
-  if (o.business) return "May be customers only";
+  if (o.business) return "Has a restroom · may be customers only";
   return o.fee === true ? "Public · fee" : "Public · free";
 }
 

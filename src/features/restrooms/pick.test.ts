@@ -65,7 +65,7 @@ describe("labels", () => {
     expect(stateAt(null, now).status).toBe("unknown");
   });
   it("business rows say customers only; public ones say free", () => {
-    expect(accessLine(r("cafe", 1, { business: true }))).toBe("May be customers only");
+    expect(accessLine(r("cafe", 1, { business: true }))).toBe("Has a restroom · may be customers only");
     // From the shared scrape with only the kind of place to go on (Jollibee, Times Square, 2026-11-30).
     expect(accessLine(r("jollibee", 1, { business: true, likely: true }))).toBe("Likely has a restroom");
     expect(accessLine(r("park", 1))).toBe("Public · free");

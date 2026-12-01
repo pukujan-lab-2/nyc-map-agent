@@ -18,7 +18,7 @@ describe("the chat's restroom answer ranks what the app shows", () => {
   afterEach(() => setRestroomSources(null));
   it("sends the owner to Jollibee that Sunday night, never to a closed diner or station", () => {
     const spots = rankRestroomPlaces([burgerBox, brooklynDiner, station, bryant, jollibee], here, {}, night);
-    expect(spots[0]).toMatchObject({ name: "Jollibee", kind: "business", access: "May be customers only", openNow: true });
+    expect(spots[0]).toMatchObject({ name: "Jollibee", kind: "business", access: "Has a restroom · may be customers only", openNow: true });
     expect(spots.map((s) => s.name)).toEqual(["Jollibee", "Burger Box"]);
     expect(spots[1]).toMatchObject({ kind: "likely", access: "Likely has a restroom", openNow: null });
   });
