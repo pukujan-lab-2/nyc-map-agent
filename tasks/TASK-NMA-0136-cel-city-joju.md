@@ -304,6 +304,29 @@ Blocked/uncertain:
 Next:
 - After #370 merges, rebase this branch onto main and open its pull request
 
+### 2026-12-01 00:00:16 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Street view opens with room ahead (6 m along the view, posts from sign and bus stop layers count), Grand Av & Simonson St in the audit, all on PR #372"],"decisions":["no new decisions"],"evidence":["Full Brave audit: every view has at least 3 m ahead; 449 tests pass; Times Square pole and Dongan wall cleared"],"next_action":"Let #372 merge; then the faster first draw on a cold start","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-12-01T00:00:16Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"7d8244b8080663c2ced91c7c161061c184e17fd76e50a03abfcc072f1af61bf9","request_id":"82a074e3e21346ecb122aa5ab7009302","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- Street view opens with room ahead (6 m along the view, posts from sign and bus stop layers count), Grand Av & Simonson St in the audit, all on PR #372
+
+Evidence:
+- Full Brave audit: every view has at least 3 m ahead; 449 tests pass; Times Square pole and Dongan wall cleared
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let #372 merge; then the faster first draw on a cold start
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
