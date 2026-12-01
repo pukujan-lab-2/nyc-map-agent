@@ -164,6 +164,7 @@ interface Row {
   hours: unknown;
   amenities: unknown;
   restroom_confidence: string | null;
+  restroom_basis?: string | null;
   detailed_at: string | Date | null;
   changed_at: string | Date;
 }
@@ -203,6 +204,8 @@ export function storedFrom(r: Row): Stored | null {
   if (!r.name || !KEPT.has(r.restroom_confidence ?? "")) return null;
   const amenities = parsed(r.amenities);
   const tagged = Array.isArray(amenities) && amenities.some((a) => typeof a === "string" && /restroom|toilet/i.test(a));
+  // "A public restroom is nearby" says nothing about this place's own (owner, 2026-11-30: Fuji Foods by the library).
+  if (!tagged && /^nyc_public_restroom_nearby/i.test(r.restroom_basis ?? "")) return null;
   return {
     id: `shared:${r.natural_key}`.slice(0, 160),
     name: r.name,
@@ -217,7 +220,7 @@ export function storedFrom(r: Row): Stored | null {
   };
 }
 
-const COLUMNS = `natural_key, name, category, address, latitude, longitude, hours, amenities, restroom_confidence, detailed_at,
+const COLUMNS = `natural_key, name, category, address, latitude, longitude, hours, amenities, restroom_confidence, restroom_basis, detailed_at,
   greatest(last_seen_at, coalesce(detailed_at, last_seen_at), coalesce(restroom_checked_at, last_seen_at)) AS changed_at`;
 
 interface Cache {

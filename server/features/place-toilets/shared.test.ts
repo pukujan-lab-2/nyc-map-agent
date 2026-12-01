@@ -55,6 +55,11 @@ describe("which shared rows the app shows", () => {
     expect(storedFrom(jollibee)).toMatchObject({ id: "shared:jollibee|1500 broadway street, times sq", kind: "fast_food", restroom: "likely", openingHours: null });
     expect(storedFrom(bubba)).toMatchObject({ restroom: "confirmed", kind: "restaurant" });
   });
+  it("does not count a public restroom nearby as a place's own (Fuji Foods by the library, 2026-11-30)", () => {
+    const fuji = { ...jollibee, natural_key: "fuji foods|86 broadway", name: "Fuji Foods", restroom_confidence: "high", restroom_basis: "nyc_public_restroom_nearby: Elmhurst Library, QPL (147m)" };
+    expect(storedFrom(fuji)).toBeNull();
+    expect(storedFrom({ ...fuji, amenities: ["Wheelchair accessible restroom"] })?.restroom).toBe("confirmed");
+  });
   it("leaves out places outside the city and ones the scrape thinks unlikely", () => {
     expect(storedFrom({ ...jollibee, latitude: 35.4 })).toBeNull();
     expect(storedFrom({ ...jollibee, restroom_confidence: "low" })).toBeNull();

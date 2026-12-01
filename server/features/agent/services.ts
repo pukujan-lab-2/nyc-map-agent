@@ -315,7 +315,7 @@ export function rankRestroomPlaces(places: RestroomPlace[], at: LngLatTuple, ans
       const fresh = Number.isFinite(confirmedAt) && now.getTime() - confirmedAt <= 30 * 86_400_000 && !reported;
       const tie = (likely ? 2 : free ? 0 : 1) * 2 + (fresh ? 0 : 1);
       const kind: RestroomSpot["kind"] = p.group === "public" ? "public" : p.group === "station" ? "station" : likely ? "likely" : "business";
-      const access = kind === "station" ? "Public · free, inside the station" : kind === "public" ? (p.props.fee === true ? "Public · fee" : "Public · free") : likely ? "Likely has a restroom" : "May be customers only";
+      const access = kind === "station" ? "Public · free, inside the station" : kind === "public" ? (p.props.fee === true ? "Public · fee" : "Public · free") : likely ? "Likely has a restroom" : "Has a restroom · may be customers only";
       const spot: RestroomSpot = {
         name: str(p.props.name) ?? (kind === "public" ? "Public restroom" : "Restroom"),
         lon: p.lon,

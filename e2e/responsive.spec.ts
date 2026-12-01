@@ -317,7 +317,8 @@ for (const size of SIZES) {
       const pick = page.getByTestId("restroom-pick");
       await expect(pick.getByText("Closest")).toBeVisible();
       await expect(pick.getByText("Dey St Café")).toBeVisible();
-      await expect(pick.getByText("May be customers only")).toBeVisible();
+      // A business on the list says clearly that it has a restroom (owner, 2026-11-30).
+      await expect(pick.getByText("Has a restroom · may be customers only")).toBeVisible();
       await expect(pick.getByText(/^Free, \d+ min further$/)).toBeVisible();
       // Three hours from now: after 9 pm that is past midnight, and the time carries the day ("until Sun 12:22 AM").
       await expect(pick.getByText(/^Open now · until (?:[A-Z][a-z]{2} )?\d/).first()).toBeVisible();
@@ -459,7 +460,7 @@ for (const size of SIZES) {
       await expect(page.getByTestId("restroom-row")).toHaveCount(4);
       await openRestroomCard(page, "Dey St Café");
       const cafe = page.getByTestId("restroom-place");
-      await expect(cafe.getByText("May be customers only")).toBeVisible();
+      await expect(cafe.getByText("Has a restroom · may be customers only")).toBeVisible();
       // What the store looks like (Google's photo, credited), and its own Google Maps page, not its coordinates (owner, 2026-11-29).
       await expect(cafe.getByTestId("restroom-store-photo").getByText("Ana · Google")).toBeVisible();
       const link = new URL((await cafe.getByTestId("restroom-google-maps").getAttribute("href")) ?? "");
