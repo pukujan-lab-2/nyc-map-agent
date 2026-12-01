@@ -350,6 +350,29 @@ Blocked/uncertain:
 Next:
 - Let #372 merge; then the faster first draw on a cold start
 
+### 2026-12-01 00:24:37 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Quick first plan: the cartoon city takes over in about 5.5 s on a cold start instead of 7 to 10 s (PR #373)"],"decisions":["no new decisions"],"evidence":["Cold opens in Brave: Grand Av 8.3 to 5.3 s, Times Square 9.8 to 5.6 s, Knickerbocker & Harman 7.1 to 5.2 s; 442 map tests and the first-open e2e pass"],"next_action":"Bus stops, kiosks and hydrants into the cartoon plan, Harman St wall, trunks near the view line, in one PR","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-12-01T00:24:37Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"fcde2af411e00265c3634935a5be0c4b27f69f44fede4c67904920964b77190a","request_id":"64d492e57b004a2f9ae46ef1494b3eea","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- Quick first plan: the cartoon city takes over in about 5.5 s on a cold start instead of 7 to 10 s (PR #373)
+
+Evidence:
+- Cold opens in Brave: Grand Av 8.3 to 5.3 s, Times Square 9.8 to 5.6 s, Knickerbocker & Harman 7.1 to 5.2 s; 442 map tests and the first-open e2e pass
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Bus stops, kiosks and hydrants into the cartoon plan, Harman St wall, trunks near the view line, in one PR
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.
