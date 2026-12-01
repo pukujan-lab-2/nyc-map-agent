@@ -64,9 +64,9 @@ export interface CelShopIn { name: string; lng: number; lat: number; brg: number
 export type Piece =
   | "window" | "window_wide" | "door" | "stoop" | "fire_escape" | "water_tower" | "shop_frame" | "shop_glass" | "shop_pier"
   | "shop_door" | "awning" | "gate_box" | "cross" | "produce" | "cafe_table" | "cornice" | "tree" | "lamp"
-  | "traffic_light" | "fence" | "bench" | "slide" | "swing" | "climber" | "sign_pole";
+  | "traffic_light" | "fence" | "bench" | "slide" | "swing" | "climber" | "sign_pole" | "hydrant";
 /** Pieces the weakest tier leaves out. Traffic lights stay: they tell you where you may cross. */
-export const PROP_PIECES: ReadonlySet<Piece> = new Set(["stoop", "fire_escape", "water_tower", "produce", "cafe_table", "tree", "lamp", "fence", "bench", "slide", "swing", "climber"]);
+export const PROP_PIECES: ReadonlySet<Piece> = new Set(["stoop", "fire_escape", "water_tower", "produce", "cafe_table", "tree", "lamp", "fence", "bench", "slide", "swing", "climber", "hydrant"]);
 /** What lies on the ground besides streets: lawns and woods, playground surfacing, and sports courts. */
 export type GreenKind = "park" | "grass" | "wood" | "playground" | "pitch";
 
@@ -891,7 +891,7 @@ export function resolveOverlaps<T extends { b: CelBuildingIn; ring: Pt[] }>(cand
   return out;
 }
 
-export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]; trees: CelTreeIn[]; green?: Array<{ kind: GreenKind; rings: Pt[][] }>; benches?: Pt[]; parks?: Array<{ kind: "park" | "playground"; rings: Pt[][] }>; names?: Array<{ name: string; coords: Pt[] }> }, at: CelAnchor = CEL_PILOT): CelBase {
+export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]; trees: CelTreeIn[]; green?: Array<{ kind: GreenKind; rings: Pt[][] }>; benches?: Pt[]; parks?: Array<{ kind: "park" | "playground"; rings: Pt[][] }>; names?: Array<{ name: string; coords: Pt[] }>; hydrants?: Pt[] }, at: CelAnchor = CEL_PILOT): CelBase {
   const kx = kxAt(at.lat);
   const loc = (p: Pt): Pt => [(p[0] - at.lng) * kx, (p[1] - at.lat) * M_PER_DEG_LAT];
 
@@ -1075,30 +1075,57 @@ export function planBase(input: { buildings: CelBuildingIn[]; roads: CelRoadIn[]
     base.walkMarks.push({ pts: [add(add(p, u, -0.65), nrm, -0.65), add(add(p, u, 0.65), nrm, -0.65), add(add(p, u, 0.65), nrm, 0.65), add(add(p, u, -0.65), nrm, 0.65)], color: CEL.pit });
   }
 
-  // Corner street-name signs, at the crossings of the basemap's named streets (the same crossings
-  // today's sign layer used), each pole behind the cartoon kerb and never in a building (#341).
-  const crossings = crossingsNear((input.names ?? []).map((n) => ({ name: n.name, coords: n.coords as Array<[number, number]> })), at, CEL_ZONE_M - 20, 160);
-  for (const c of crossings) {
-    let p = add(loc([c.lng, c.lat]), cornerOffset(c.ba, c.bb) as Pt);
+  /**
+   * A point moved onto the cartoon sidewalk: off any street, `setback` metres behind its kerb, and walked
+   * on out along `out` (away from a corner) while the rounded kerb still reaches it. Null if it ends on
+   * the road or in a building.
+   */
+  const ontoSidewalk = (p0: Pt, setback: number, out?: Pt): Pt | null => {
+    let p = p0;
     for (let pass = 0; pass < 2; pass++) {
       let hit: { q: Pt; d: number; sg: Seg } | null = null;
       segGrid.some(p[0], p[1], 20, (sg) => {
         const d = sub(sg.b, sg.a), l2 = d[0] * d[0] + d[1] * d[1];
         const t = l2 ? Math.max(0, Math.min(1, ((p[0] - sg.a[0]) * d[0] + (p[1] - sg.a[1]) * d[1]) / l2)) : 0;
         const q = add(sg.a, d, t), dd = len(sub(p, q));
-        if (dd < sg.hw + 0.55 && (!hit || dd < hit.d)) hit = { q, d: dd, sg };
+        if (dd < sg.hw + setback - 0.05 && (!hit || dd < hit.d)) hit = { q, d: dd, sg };
         return false;
       });
       if (!hit) break;
       const h = hit as { q: Pt; d: number; sg: Seg };
       const away = h.d > 0.05 ? unit(sub(p, h.q)) : ([-unit(sub(h.sg.b, h.sg.a))[1], unit(sub(h.sg.b, h.sg.a))[0]] as Pt);
-      p = add(h.q, away, h.sg.hw + 0.6);
+      p = add(h.q, away, h.sg.hw + setback);
     }
-    // At a corner the rounded kerb reaches past each street's edge: walk on out along the corner's
-    // diagonal until the pole stands 0.6 m clear of the paving.
-    const cross = loc([c.lng, c.lat]), out = unit(sub(p, cross));
-    for (let k = 0; k < 20 && st.paved(p, 0.6); k++) p = add(p, out, 0.5);
-    if (st.paved(p, 0.6) || inBuilding(p)) continue;
+    if (out) for (let k = 0; k < 20 && st.paved(p, setback); k++) p = add(p, out, 0.5);
+    return st.paved(p, setback - 0.05) || inBuilding(p) ? null : p;
+  };
+
+  // Hydrants from the city's points, on the sidewalk 0.6 m behind the kerb, facing the street.
+  for (const h of input.hydrants ?? []) {
+    const p = ontoSidewalk(loc(h), 0.6);
+    if (!p || len(p) > CEL_ZONE_M - 2) continue;
+    let face: Pt = [0, 1], bd = Infinity;
+    segGrid.some(p[0], p[1], 20, (sg) => {
+      const dd = segDist(p, sg.a, sg.b);
+      if (dd < bd) {
+        bd = dd;
+        const u = unit(sub(sg.b, sg.a)), n: Pt = [-u[1], u[0]];
+        face = (n[0] * (sg.a[0] - p[0]) + n[1] * (sg.a[1] - p[1])) > 0 ? n : [-n[0], -n[1]];
+      }
+      return false;
+    });
+    base.pieces.push({ piece: "hydrant", p: [...p, KERB_H], t: [-face[1], face[0]], n: face, s: [1, 1, 1] });
+  }
+
+  // Corner street-name signs, at the crossings of the basemap's named streets (the same crossings
+  // today's sign layer used), each pole behind the cartoon kerb and never in a building (#341).
+  const crossings = crossingsNear((input.names ?? []).map((n) => ({ name: n.name, coords: n.coords as Array<[number, number]> })), at, CEL_ZONE_M - 20, 160);
+  for (const c of crossings) {
+    const cross = loc([c.lng, c.lat]);
+    const p0 = add(cross, cornerOffset(c.ba, c.bb) as Pt);
+    // At a corner the rounded kerb reaches past each street's edge: walk on out along its diagonal.
+    const p = ontoSidewalk(p0, 0.6, unit(sub(p0, cross)));
+    if (!p) continue;
     base.corners.push({ p, a: c.a, b: c.b, ba: c.ba, bb: c.bb });
     base.pieces.push({ piece: "sign_pole", p: [...p, KERB_H], t: [1, 0], n: [0, -1], s: [1, 1, 1] });
   }
@@ -1173,7 +1200,9 @@ export function planDetail(base: CelBase, shops: CelShopIn[], eye: Pt, near = CE
 
   for (const f of base.foot) {
     const b = f.b;
-    if (len(sub(f.centre, eye)) > near || b.h < 3) continue;
+    // Near by its nearest wall, not its middle: a long building centred past `near` still has walls by the
+    // walker, and they need windows (#341: a blank blue wall across Knickerbocker Av at Harman St).
+    if (b.h < 3 || (len(sub(f.centre, eye)) > near && !f.rings[0].some((q, i, r) => segDist(eye, q, r[(i + 1) % r.length]) < near))) continue;
     const bottom = b.base ?? 0;
     const style = f.style;
     const floors = floorsOf(b.h - bottom);
@@ -1220,14 +1249,19 @@ export function planDetail(base: CelBase, shops: CelShopIn[], eye: Pt, near = CE
       plan.pieces.push({ piece: "door", p: [...at, stoop ? rise : KERB_H], t: front.t, n: front.n, s: [1, 1, 1] });
     }
 
-    // Generic shop fronts where no named shop stands on this building's front.
-    if (isShop && front.len >= 3) {
-      const units = Math.max(1, Math.round(front.len / 6));
-      const w = front.len / units;
-      for (let u = 0; u < units; u++) {
-        const c = add(front.a, front.t, w * (u + 0.5));
-        if (shopSpans.some((sp) => len(sub(sp.c, c)) < sp.half + w / 2 - 0.5)) continue;
-        shopFront(plan, c, front.t, front.n, w, undefined, "generic");
+    // Generic shop fronts where no named shop stands, along every street wall of a shop building, not only
+    // its main front: its ground floor has no windows, so a corner shop's side wall stood blank (#341:
+    // a long blue wall across Knickerbocker Av at Harman St).
+    if (isShop) {
+      for (const e of street) {
+        if (e.len < 3) continue;
+        const units = Math.max(1, Math.round(e.len / 6));
+        const w = e.len / units;
+        for (let u = 0; u < units; u++) {
+          const c = add(e.a, e.t, w * (u + 0.5));
+          if (shopSpans.some((sp) => len(sub(sp.c, c)) < sp.half + w / 2 - 0.5)) continue;
+          shopFront(plan, c, e.t, e.n, w, undefined, "generic");
+        }
       }
     }
 

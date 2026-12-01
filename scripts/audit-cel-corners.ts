@@ -173,15 +173,18 @@ try {
         const file = join(OUT, "tiles", `${s.area}-${size}-${s.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "")}-${h}.jpg`);
         await page.screenshot({ path: file, type: "jpeg", quality: 75 });
         // Room ahead of the eye: under ROOM_AHEAD_M the view opens on something at arm's length.
-        const room = await page.evaluate(() => {
-          const w = window as unknown as { __map: { _camera: { transform: { getCameraLngLat(): { lng: number; lat: number } } }; getBearing(): number }; __celRoomAhead?: (p: { lon: number; lat: number }, b: number) => number };
-          const c = w.__map._camera.transform.getCameraLngLat();
-          return w.__celRoomAhead ? w.__celRoomAhead({ lon: c.lng, lat: c.lat }, w.__map.getBearing()) : null;
+        const { room, trunk } = await page.evaluate(() => {
+          type Probe = (p: { lon: number; lat: number }, b: number) => number;
+          const w = window as unknown as { __map: { _camera: { transform: { getCameraLngLat(): { lng: number; lat: number } } }; getBearing(): number }; __celRoomAhead?: Probe; __celTrunkAhead?: Probe };
+          const c = w.__map._camera.transform.getCameraLngLat(), p = { lon: c.lng, lat: c.lat }, b = w.__map.getBearing();
+          return { room: w.__celRoomAhead ? w.__celRoomAhead(p, b) : null, trunk: w.__celTrunkAhead ? w.__celTrunkAhead(p, b) : 0 };
         });
         // Under 3 m fails the run; under the 6 m Street view looks for, the tile says so in amber.
         const close = room !== null && room < 3, near = room !== null && room < 6;
         if (close) tooClose.push(`${size} ${s.name} ${h}°: ${room.toFixed(1)} m ahead`);
-        const flag = close ? `<span style="color:#ff5a4f">TOO CLOSE, ${room.toFixed(1)} m: </span>` : near ? `<span style="color:#ffb84f">${room.toFixed(1)} m ahead: </span>` : "";
+        // A trunk or post in the middle of the picture (0 none, 1 dead centre at arm's length; see trunkOnLine).
+        const flag = close ? `<span style="color:#ff5a4f">TOO CLOSE, ${room.toFixed(1)} m: </span>` : near ? `<span style="color:#ffb84f">${room.toFixed(1)} m ahead: </span>` : trunk >= 0.3 ? `<span style="color:#ffb84f">trunk ahead: </span>` : "";
+        if (trunk >= 0.3) console.log(`  trunk ahead, ${trunk.toFixed(2)}`);
         (done[s.area] ??= []).push({ file, label: `${flag}${s.name}, facing ${h}°${active || !FLAGS.includes("+celCity") ? "" : " (outside the cartoon city)"}` });
         console.log(size, s.area, s.name, h, active ? "" : "(inactive)");
       }

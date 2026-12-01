@@ -71,9 +71,9 @@ describe("cel walls", () => {
     const p = xy(backOff(ll(5, 9), 0));
     expect(p[0]).toBeCloseTo(5, 3);
     expect(10 - p[1]).toBeGreaterThanOrEqual(ROOM_AHEAD_M - 0.01);
-    // Facing the post from 1 m (looking east along the sidewalk): backed off west, not left behind it.
-    const q = xy(backOff(ll(28.8, 7), 90));
-    expect(29.8 - q[0]).toBeGreaterThanOrEqual(ROOM_AHEAD_M - 0.01);
+    // Facing the post from 1 m (looking east along the sidewalk): moved until it has the room, not left behind it.
+    const qp = backOff(ll(28.8, 7), 90);
+    expect(roomAhead(qp, 90)).toBeGreaterThanOrEqual(ROOM_AHEAD_M - 0.01);
     // With room already (the wall 8 m ahead), it stays.
     expect(xy(backOff(ll(5, 2), 0))[1]).toBeCloseTo(2, 3);
   });
@@ -84,13 +84,69 @@ describe("cel walls", () => {
     const pole = ll(22, 7);
     setPropPosts("test", [[pole.lon, pole.lat]]);
     expect(roomAhead(ll(20, 7), 90)).toBeCloseTo(1.8, 1);
-    expect(21.8 - xy(backOff(ll(20, 7), 90))[0]).toBeGreaterThanOrEqual(ROOM_AHEAD_M - 0.01);
+    expect(roomAhead(backOff(ll(20, 7), 90), 90)).toBeGreaterThanOrEqual(ROOM_AHEAD_M - 0.01);
     // A trunk 1.5 m ahead and 0.7 m to the left: outside 10° of the view, inside 20°.
     setPropPosts("test", []);
     const trunk = ll(41.5, 7.7);
     setPropPosts("test", [[trunk.lon, trunk.lat]]);
     const q = xy(backOff(ll(40, 7), 90));
     expect(q[0]).toBeLessThan(40);
+  });
+
+  it("steps aside from a trunk dead ahead, even one past the 6 m of room", () => {
+    ground();
+    // Looking east along the sidewalk (y = 8) with a trunk 7 m ahead on the line of view.
+    const t = ll(27, 8);
+    setPropPosts("test", [[t.lon, t.lat]]);
+    const q = xy(backOff(ll(20, 8), 90));
+    // Either beside it or far enough back that it is small in the picture.
+    const ahead = 27 - q[0], off = Math.abs(q[1] - 8);
+    expect(ahead > 10 || (Math.atan2(off, ahead) * 180) / Math.PI > 12).toBe(true);
+  });
+
+  it("steps out of a row of street trees instead of giving up (Knickerbocker & Willoughby, 307)", () => {
+    ground();
+    // Trees every 7 m along y = 7.5, the eye 0.5 m beside the row, looking down it: every spot within
+    // a few metres has some trunk ahead, so the rule must weigh how near and how central each one is.
+    setPropPosts("test", [26, 33, 40, 47, 54].map((x) => { const t = ll(x, 7.5); return [t.lon, t.lat] as [number, number]; }));
+    const q = xy(backOff(ll(20, 8), 90));
+    expect(Math.hypot(q[0] - 20, q[1] - 8)).toBeGreaterThan(0.9);
+    expect(Math.hypot(q[0] - 20, q[1] - 8)).toBeLessThan(6);
+    // Every trunk in front is now either off to the side or far down the row.
+    for (const x of [26, 33, 40]) {
+      const ahead = x - q[0], off = Math.abs(q[1] - 7.5);
+      expect(ahead < 0 || ahead > 8 || (Math.atan2(off, ahead) * 180) / Math.PI > 12).toBe(true);
+    }
+  });
+
+  it("steps away from a post 2 m out and 26 degrees off centre (Times Square, 200)", () => {
+    ground();
+    const t = ll(21.8, 8.9);
+    setPropPosts("test", [[t.lon, t.lat]]);
+    const q = xy(backOff(ll(20, 8), 90));
+    const ahead = 21.8 - q[0], off = Math.abs(q[1] - 8.9);
+    expect(ahead < 0 || ahead > 4 || (Math.atan2(off, ahead) * 180) / Math.PI > 30).toBe(true);
+  });
+
+  it("does not open right behind a bench (Whitney Av, 135)", () => {
+    ground();
+    // A bench 1.9 m long across the view, 0.7 m ahead and starting 0.6 m to the left: every room-ahead
+    // ray passes beside it.
+    setCelGround({ at, rings: [[[20.7, 10.5], [21.3, 10.5], [21.3, 8.6], [20.7, 8.6]]], segs: [{ a: [-100, 0], b: [100, 0], hw: 6, sw: 4 }] });
+    expect(roomAhead(ll(20, 8), 90)).toBe(12);
+    const q = xy(backOff(ll(20, 8), 90));
+    expect(Math.hypot(q[0] - 20, q[1] - 8)).toBeGreaterThan(0.9);
+  });
+
+  it("steps aside from a trunk 4 m out and 15 degrees off centre, which the room-ahead rays miss", () => {
+    ground();
+    // Knickerbocker & Willoughby facing 307: a 0.5 m trunk 4.2 m ahead and 1.1 m to the left.
+    const t = ll(24.2, 9.1);
+    setPropPosts("test", [[t.lon, t.lat]]);
+    expect(roomAhead(ll(20, 8), 90)).toBe(12);
+    const q = xy(backOff(ll(20, 8), 90));
+    const ahead = 24.2 - q[0], off = Math.abs(q[1] - 9.1);
+    expect((Math.atan2(off, ahead) * 180) / Math.PI).toBeGreaterThan(18);
   });
 
   it("opens Street view on the sidewalk, not in the road", () => {

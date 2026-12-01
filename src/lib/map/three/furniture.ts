@@ -1,5 +1,6 @@
 /** Bus stop flags and LinkNYC kiosks at street level. */
 import * as THREE from "three";
+import { toonGradient, toonMaterial } from "./toon";
 import { celGroundVersion, onCelGround, setPropPosts, toKerb } from "../celWalls";
 import { dirOf, onPavement, streetBearingAt, toLocal } from "../signPlacement";
 import { busStopsShown, eyeOrCenter, kioskSources, setPickTargets, subscribeBusStops, type PickTarget } from "../streetPick";
@@ -162,19 +163,22 @@ export function createFurnitureLayer(): CustomLayerInterface {
   kioskTex.colorSpace = THREE.SRGBColorSpace;
   kioskTex.anisotropy = 8;
 
+  // Drawn in the cartoon city's toon shading (#341): the same shapes, pole, MTA-blue plate and route
+  // panel, in the one look street level has.
+  const gradient = toonGradient();
   const busPoles = new THREE.InstancedMesh(
-    new THREE.CylinderGeometry(0.04, 0.05, BUS_POLE_H, 8).rotateX(Math.PI / 2).translate(0, 0, BUS_POLE_H / 2),
-    new THREE.MeshStandardMaterial({ color: 0x8b9096, metalness: 0.6, roughness: 0.45 }),
+    new THREE.CylinderGeometry(0.05, 0.06, BUS_POLE_H, 8).rotateX(Math.PI / 2).translate(0, 0, BUS_POLE_H / 2),
+    toonMaterial(0x8b9096, gradient),
     BUS_MAX,
   );
-  const busPlates = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0x0039a6, roughness: 0.5 }), BUS_MAX);
+  const busPlates = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), toonMaterial(0x0039a6, gradient), BUS_MAX);
   const busFaceGeo = new THREE.PlaneGeometry(1, 1);
   const busSlot = new THREE.InstancedBufferAttribute(new Float32Array(BUS_MAX * 2 * 2), 2);
   busFaceGeo.setAttribute("slot", busSlot);
   const busFaces = new THREE.InstancedMesh(busFaceGeo, gridMaterial(busTex, BUS_COLS, BUS_ROWS), BUS_MAX * 2);
   const kioskBodies = new THREE.InstancedMesh(
     new THREE.BoxGeometry(KIOSK.w, KIOSK.w, KIOSK.h).translate(0, 0, KIOSK.h / 2),
-    new THREE.MeshStandardMaterial({ color: 0x16161a, roughness: 0.7 }),
+    toonMaterial(0x2a2d3a, gradient),
     KIOSK_MAX,
   );
   const kioskFaceGeo = new THREE.PlaneGeometry(1, 1);

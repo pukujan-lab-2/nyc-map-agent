@@ -396,6 +396,29 @@ Blocked/uncertain:
 Next:
 - Let #373 merge; then open the props pull request (cartoon hydrants and bus stops, Harman St shop fronts, trunks off the view line)
 
+### 2026-12-01 01:57:02 UTC — claude-code
+
+<!-- continuity:checkpoint {"agent":"claude-code","blocked":[],"changed":["none"],"completed":["Opened #374: cartoon hydrants and toon-shaded bus stops, shop fronts on every street wall of a corner shop (Harman St), and trunks, posts and benches kept out of the middle of the opening view"],"decisions":["no new decisions"],"evidence":["449 map tests pass; Brave corner audit of 136 frames, every view with at least 3 m of room and none marked with a trunk ahead"],"next_action":"Let #374 merge; then the amber close-ups (Joju 314, Grand Av 270, Grand Central 280) when UI issues asks","protocol_version":"0.1.0-draft","schema":"project-continuity.checkpoint.v1","task_id":"NMA-0136","timestamp":"2026-12-01T01:57:02Z"} -->
+<!-- continuity:checkpoint-operation {"payload_sha256":"731cea66f3572c4c361b7a08308cbd65a631a2a070ce90f72ae791b03b60bf03","request_id":"b5ce0b498908498580cf265e23ec2b99","schema":"project-continuity.checkpoint-operation.v1","task_id":"NMA-0136"} -->
+
+Completed:
+- Opened #374: cartoon hydrants and toon-shaded bus stops, shop fronts on every street wall of a corner shop (Harman St), and trunks, posts and benches kept out of the middle of the opening view
+
+Evidence:
+- 449 map tests pass; Brave corner audit of 136 frames, every view with at least 3 m of room and none marked with a trunk ahead
+
+Decisions:
+- no new decisions
+
+Changed:
+- none
+
+Blocked/uncertain:
+- none
+
+Next:
+- Let #374 merge; then the amber close-ups (Joju 314, Grand Av 270, Grand Central 280) when UI issues asks
+
 ## Handoff
 
 Read PROJECT → CURRENT → this task → minimum relevant spec. Checkpoint before stopping.

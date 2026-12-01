@@ -198,7 +198,54 @@ export const ROOM_AHEAD_M = 6;
 function roomShort(p: { lon: number; lat: number }, bearing: number, need: number): number {
   const centre = Math.min(...[-10, 0, 10].map((d) => roomAhead(p, bearing + d)));
   const side = Math.min(...[-20, 20].map((d) => roomAhead(p, bearing + d)));
-  return Math.max(0, need - centre) + Math.max(0, 2.5 - side);
+  return Math.max(0, need - centre) + Math.max(0, 2.5 - side) + trunkOnLine(p, bearing);
+}
+
+/**
+ * How squarely a trunk or post (anything under 2 m across) stands in the middle of the view, from 0 (none
+ * within 20 degrees of the line of view and 12 m ahead, 30 degrees within 4 m, 45 within 1.5 m) to 1 (dead centre, right in front). Street view's
+ * lens is about 90 degrees wide, so a trunk 4 m out and 15 degrees off centre still fills the middle of the
+ * picture (Knickerbocker & Willoughby facing 307), and the room-ahead rays 10 degrees apart pass either
+ * side of it. Nearness and angle are weighed together, so on a sidewalk lined with trees a step to the
+ * side scores better than standing in the row.
+ */
+const TRUNK_REACH_M = 12;
+const TRUNK_ANGLE = (20 * Math.PI) / 180;
+const TRUNK_ANGLE_NEAR = (30 * Math.PI) / 180;
+const TRUNK_ANGLE_CLOSE = (45 * Math.PI) / 180;
+function trunkOnLine(p: { lon: number; lat: number }, bearing: number): number {
+  const h = held;
+  if (!h) return 0;
+  const o = celLocal(p.lon, p.lat, h.at);
+  const r = (bearing * Math.PI) / 180, dx = Math.sin(r), dy = Math.cos(r);
+  const seen = new Set<number>();
+  let worst = 0;
+  for (let k = 0; k <= Math.ceil(TRUNK_REACH_M / CELL); k++) {
+    const q: Pt = [o[0] + dx * k * CELL, o[1] + dy * k * CELL];
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      for (const idx of h.cells.get(`${Math.floor(q[0] / CELL) + i},${Math.floor(q[1] / CELL) + j}`) ?? []) {
+        if (seen.has(idx)) continue;
+        seen.add(idx);
+        const ring = h.rings[idx];
+        const xs = ring.map((v) => v[0]), ys = ring.map((v) => v[1]);
+        if (Math.max(...xs) - Math.min(...xs) > 2 || Math.max(...ys) - Math.min(...ys) > 2) continue;
+        // Its middle and its corners: a bench 1.9 m long reaches well to the side of its middle.
+        const pts: Pt[] = [[xs.reduce((a, v) => a + v, 0) / xs.length, ys.reduce((a, v) => a + v, 0) / ys.length], ...ring];
+        for (const [x, y] of pts) {
+          const along = (x - o[0]) * dx + (y - o[1]) * dy, across = Math.abs((x - o[0]) * dy - (y - o[1]) * dx);
+          if (along <= 0.2 || along >= TRUNK_REACH_M) continue;
+          // Close up a thing looks wide even off centre (Times Square facing 200: a post 1.8 m out, 26 degrees
+          // left; Whitney Av facing 135: a bench back right below the eye).
+          const cone = along < 1.5 ? TRUNK_ANGLE_CLOSE : along < 4 ? TRUNK_ANGLE_NEAR : TRUNK_ANGLE;
+          const a = Math.atan2(across, along) / cone;
+          const v = Math.max(0, 1 - a * a) * (1 - along / TRUNK_REACH_M);
+          if (v > worst) worst = v;
+        }
+      }
+    }
+  }
+  // Ignore a trunk far down the line (dead centre at 11 m scores 0.08) or at the edge of the cone: it is small there.
+  return worst < 0.1 ? 0 : worst;
 }
 
 /**
@@ -236,6 +283,7 @@ export function roomAhead(p: { lon: number; lat: number }, bearing: number, max 
 /**
  * Where Street view opens when the eye would face something at arm's length (a wall, a trunk, a pole,
  * a bench; owner's audit review, #341): stepped back, away from it, half a metre at a time up to 8 m,
+ * and up to 1.5 m to either side,
  * until `need` metres are clear ahead (see roomShort), never into a building. Otherwise the clearest
  * of those spots.
  */
@@ -245,12 +293,17 @@ export function backOff(p: { lon: number; lat: number }, bearing: number, need =
   const o = celLocal(p.lon, p.lat, h.at);
   const r = (bearing * Math.PI) / 180, dx = Math.sin(r), dy = Math.cos(r);
   let best = { p, short: roomShort(p, bearing, need) };
-  for (let k = 0.5; k <= 8; k += 0.5) {
-    const q: Pt = [o[0] - dx * k, o[1] - dy * k];
-    if (blocked(h, q)) continue;
-    const ll = toLL(h, q), short = roomShort(ll, bearing, need);
-    if (short === 0) return ll;
-    if (short < best.short) best = { p: ll, short };
+  // Back first, then a step to either side as well (a trunk dead ahead stays dead ahead going back).
+  for (let k = 0; k <= 8; k += 0.5) {
+    for (const side of [0, 1, -1, 1.5, -1.5]) {
+      if (!k && !side) continue;
+      const q: Pt = [o[0] - dx * k + dy * side, o[1] - dy * k - dx * side];
+      if (blocked(h, q)) continue;
+      const ll = toLL(h, q), short = roomShort(ll, bearing, need);
+      if (short === 0) return ll;
+      // A little against every metre moved, so a near spot wins over a far one that is barely better.
+      if (short + 0.03 * (k + Math.abs(side)) < best.short) best = { p: ll, short: short + 0.03 * (k + Math.abs(side)) };
+    }
   }
   return best.p;
 }
@@ -345,4 +398,4 @@ export function onCelRoad(lng: number, lat: number): boolean {
 }
 
 // The corner audit (scripts/audit-cel-corners.ts) checks the room ahead of every view it shoots.
-if ((import.meta.env.DEV || import.meta.env.VITE_E2E) && typeof window !== "undefined") Object.assign(window, { __celRoomAhead: roomAhead });
+if ((import.meta.env.DEV || import.meta.env.VITE_E2E) && typeof window !== "undefined") Object.assign(window, { __celRoomAhead: roomAhead, __celTrunkAhead: trunkOnLine });
