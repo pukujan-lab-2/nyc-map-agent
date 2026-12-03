@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Happening in NYC · NYC Map Agent</title>
+<meta name="description" content="Riders are mapping the step-free way through New York's subway stations. Record your station.">
+<style>
+:root{--ink:#f1f5f9;--soft:#a5b4cb;--line:#33476b;--paper:#0b1220;--card:#121b2d;--sign:#000;--sign-ink:#fff;--blue:#2759d6;--blue-ink:#fff;--focus:#7aa7ff;--cell:#1c2940;--shadow:4px 4px 0 #000;color-scheme:dark}
+@media (prefers-color-scheme:light){:root{--ink:#141a24;--soft:#4a5363;--line:#141a24;--paper:#f4f6f9;--card:#fff;--cell:#dde3ec;--focus:#2759d6;--shadow:4px 4px 0 #141a24;color-scheme:light}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.45 "Helvetica Neue",Helvetica,Arial,sans-serif;-webkit-text-size-adjust:100%}
+a{color:inherit}
+a:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:16px 16px 56px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.back{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border:2px solid var(--line);border-radius:10px;background:var(--card);font-weight:700;font-size:15px;text-decoration:none}
+.mark{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:15px}
+.mark svg{width:22px;height:22px;color:var(--focus)}
+h1{font-size:clamp(36px,7vw,64px);line-height:1;letter-spacing:-.03em;margin:28px 0 20px}
+h2{font-size:clamp(26px,4vw,36px);line-height:1.05;letter-spacing:-.02em;margin:48px 0 16px}
+/* The goal, as a station sign: black band, white rule, white Helvetica. */
+.sign{background:var(--sign);color:var(--sign-ink);border-radius:10px;padding:22px 18px 22px;box-shadow:inset 0 6px 0 #fff,inset 0 12px 0 #000}
+.sign .big{font-size:clamp(44px,10vw,96px);font-weight:700;line-height:.95;letter-spacing:-.035em;margin:6px 0 10px}
+.sign .say{font-size:clamp(22px,4vw,34px);font-weight:700;line-height:1.1;letter-spacing:-.015em;margin:0;max-width:18ch}
+.grid{display:grid;grid-template-columns:repeat(24,1fr);gap:3px;margin:22px 0 14px}
+.grid i{aspect-ratio:1;border-radius:2px;background:#1f2633}
+.grid i.on{background:var(--c)}
+.count{display:flex;align-items:baseline;gap:10px;font-weight:700}
+.count b{font-size:40px;letter-spacing:-.03em}
+.count span{color:#c7cfdb;font-size:17px}
+.filmed{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 0;padding:0;list-style:none;font-size:15px;color:#c7cfdb}
+.filmed li{display:flex;align-items:center;gap:6px}
+.bul{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;font:700 13px/1 "Helvetica Neue",Helvetica,Arial,sans-serif;color:#fff;flex:none}
+.bul.dark{color:#111}
+.cta{display:flex;align-items:center;justify-content:center;gap:10px;min-height:60px;margin-top:16px;padding:0 20px;border-radius:10px;background:var(--blue);color:var(--blue-ink);font-size:20px;font-weight:700;text-decoration:none;border:2px solid #000;box-shadow:var(--shadow)}
+.cta svg{width:22px;height:22px}
+/* Stories: a carousel on a phone, three across on a wide screen. */
+.rail{display:grid;grid-auto-flow:column;grid-auto-columns:min(82%,340px);gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 16px 10px;margin:0 -16px;scrollbar-width:none}
+.rail::-webkit-scrollbar{display:none}
+.story{scroll-snap-align:start;display:flex;flex-direction:column;border:2px solid var(--line);border-radius:10px;background:var(--card);overflow:hidden;text-decoration:none;box-shadow:var(--shadow)}
+.story img,.story video{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:#000}
+.story .body{padding:14px 14px 16px;display:grid;gap:8px}
+.story .lines{display:flex;flex-wrap:wrap;gap:4px}
+.story .lines .bul{width:22px;height:22px;font-size:12px}
+.story b{font-size:20px;line-height:1.15;letter-spacing:-.01em}
+.story p{margin:0;font-size:15px;color:var(--soft)}
+.story time{font-size:13px;font-weight:700;color:var(--soft)}
+.two{display:grid;gap:0 32px}
+.wins{display:grid;gap:12px;margin:0;padding:0;list-style:none}
+.win{display:flex;align-items:center;gap:14px;min-height:72px;padding:14px 16px;border:2px solid var(--line);border-radius:10px;background:var(--card);text-decoration:none;box-shadow:var(--shadow)}
+.win>svg:first-child{flex:none;width:28px;height:28px;color:#fccc0a}
+.win div{flex:1;min-width:0}
+.win b{display:block;font-size:19px;line-height:1.2}
+.win span{display:block;font-size:15px;color:var(--soft)}
+.out{flex:none;width:18px;height:18px;color:var(--soft)}
+.events{margin:0;padding:0;list-style:none;border-top:2px solid var(--line)}
+.ev{display:flex;align-items:center;gap:14px;min-height:72px;padding:12px 2px;border-bottom:2px solid var(--line);text-decoration:none}
+.day{flex:none;width:54px;text-align:center;border:2px solid var(--line);border-radius:8px;overflow:hidden;background:var(--card)}
+.day small{display:block;background:var(--ink);color:var(--paper);font-size:11px;font-weight:700;letter-spacing:.06em;padding:2px 0}
+.day b{display:block;font-size:22px;line-height:1.3}
+.ev div{flex:1;min-width:0}
+.ev b{display:block;font-size:17px;line-height:1.25}
+.ev span{display:block;font-size:14px;color:var(--soft)}
+.built{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr));gap:12px;margin:0;padding:0;list-style:none}
+.bw{display:flex;align-items:center;gap:14px;min-height:64px;padding:12px 16px;border:2px solid var(--line);border-radius:10px;background:var(--card);text-decoration:none}
+.bw .logo{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:8px;background:var(--ink);color:var(--paper);font-weight:700;font-size:18px}
+.bw div{flex:1;min-width:0}.bw b{display:block;font-size:18px}.bw span{display:block;font-size:14px;color:var(--soft)}
+@media (min-width:900px){
+  .sign{display:grid;grid-template-columns:1.15fr 1fr;gap:40px;align-items:end;padding:36px 36px 32px}
+  .sign .grid{margin-top:0;grid-template-columns:repeat(40,1fr);gap:3px}
+  .cta{max-width:420px;margin-left:auto}
+  .rail{grid-auto-flow:row;grid-template-columns:repeat(3,1fr);overflow:visible;margin:0;padding:0}
+  .two{grid-template-columns:1fr 1.3fr}
+}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top">
+    <a class="back" href="/" data-testid="happening-back"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg>Map</a>
+    <span class="mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.106 5.553a2 2 0 0 0 1.788 0l3.659-1.83A1 1 0 0 1 21 4.619v12.764a1 1 0 0 1-.553.894l-4.553 2.277a2 2 0 0 1-1.788 0l-4.212-2.106a2 2 0 0 0-1.788 0l-3.659 1.83A1 1 0 0 1 3 19.381V6.618a1 1 0 0 1 .553-.894l4.553-2.277a2 2 0 0 1 1.788 0z"/><path d="M15 5.764v15"/><path d="M9 3.236v15"/></svg>NYC Map Agent</span>
+  </div>
+  <h1>Happening in NYC</h1>
+
+  <section aria-label="Map every station">
+    <div class="sign">
+      <div>
+        <p class="big" id="stations">472 stations</p>
+        <p class="say">Nobody can map them by hand. Riders can, one station at a time.</p>
+      </div>
+      <div>
+        <div class="grid" id="cells" aria-hidden="true"></div>
+        <div class="count"><b id="filmedN">5</b><span id="filmedOf">filmed so far</span></div>
+        <ul class="filmed" id="filmed"></ul>
+      </div>
+    </div>
+    <a class="cta" id="record" href="/record" data-testid="happening-record"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4" fill="currentColor"/></svg>Record your station</a>
+  </section>
+
+  <h2>Stories</h2>
+  <div class="rail" id="stories"></div>
+
+  <div class="two">
+    <section><h2>Wins</h2><ul class="wins" id="wins"></ul></section>
+    <section><h2>Coming up</h2><ul class="events" id="events"></ul></section>
+  </div>
+
+  <section><h2>Built with</h2><ul class="built" id="built"></ul></section>
+</main>
+<script>
+(function () {
+  var COLORS = {A:"#0039A6",C:"#0039A6",E:"#0039A6",B:"#FF6319",D:"#FF6319",F:"#FF6319",M:"#FF6319",G:"#6CBE45",J:"#996633",Z:"#996633",L:"#A7A9AC",N:"#FCCC0A",Q:"#FCCC0A",R:"#FCCC0A",W:"#FCCC0A","1":"#EE352E","2":"#EE352E","3":"#EE352E","4":"#00933C","5":"#00933C","6":"#00933C","7":"#B933AD",S:"#808183"};
+  var DARK = {N:1,Q:1,R:1,W:1,L:1};
+  var MONTHS = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+  var OUT = '<svg class="out" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h6v6"/><path d="M10 14 21 3"/><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></svg>';
+  var TROPHY = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>';
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+  function bullet(l) { return '<span class="bul' + (DARK[l] ? " dark" : "") + '" style="background:' + (COLORS[l] || "#808183") + '">' + esc(l) + "</span>"; }
+  // On a local preview, load the live site images from the files here.
+  function local(u) { return location.hostname === "localhost" ? String(u).replace("https://nyc.design-bakery.com", "") : u; }
+  function ext(href) { return /^https?:/.test(href) ? ' target="_blank" rel="noopener"' : ""; }
+  function when(iso) {
+    var p = iso.split("-");
+    return p.length === 3 ? MONTHS[+p[1] - 1].charAt(0) + MONTHS[+p[1] - 1].slice(1).toLowerCase() + " " + +p[2] + ", " + p[0] : MONTHS[+p[1] - 1].charAt(0) + MONTHS[+p[1] - 1].slice(1).toLowerCase() + " " + p[0];
+  }
+  // Rows from the posts table (published only), newest first. The live page gets them from the server, never with a key in the browser.
+  fetch("https://content.design-bakery.com/api/sites/nyc-map-agent/posts").then(function (r) { return r.json(); }).then(function (d) { var posts = d.posts;
+    posts = posts.filter(function (p) { return p.status === "published"; });
+    var today = new Date().toISOString().slice(0, 10);
+    var of = function (k) { return posts.filter(function (p) { return p.kind === k; }); };
+    var url = function (p) { var l = (p.links || []).filter(function (x) { return x.url && x.role !== "filmed"; })[0]; return l ? l.url : ""; };
+    var g = of("goal")[0];
+    if (g) {
+      var n = parseInt(g.title, 10), filmed = g.links.filter(function (l) { return l.role === "filmed"; }), cta = g.links.filter(function (l) { return l.role === "cta"; })[0];
+      document.getElementById("stations").textContent = g.title;
+      document.querySelector(".say").textContent = g.summary;
+      document.getElementById("filmedN").textContent = filmed.length;
+      document.getElementById("filmedOf").textContent = "of " + n + " filmed so far";
+      var cells = "";
+      for (var i = 0; i < n; i++) cells += filmed[i] ? '<i class="on" style="--c:' + (COLORS[filmed[i].line] || "#fff") + '"></i>' : "<i></i>";
+      document.getElementById("cells").innerHTML = cells;
+      document.getElementById("filmed").innerHTML = filmed.map(function (f) { return "<li>" + bullet(f.line) + esc(f.label) + "</li>"; }).join("");
+      if (cta) { var a = document.getElementById("record"); a.href = cta.url; a.lastChild.textContent = cta.label; }
+    }
+    document.getElementById("stories").innerHTML = of("story").sort(function (a, b) { return b.date < a.date ? -1 : 1; }).map(function (s) {
+      var lines = ((s.links || []).filter(function (l) { return l.role === "lines"; })[0] || { lines: [] }).lines;
+      var media = s.video_url
+        ? '<video src="' + esc(s.video_url) + '"' + (s.image_url ? ' poster="' + esc(local(s.image_url)) + '"' : '') + ' controls preload="none" playsinline></video>'
+        : '<img src="' + esc(local(s.image_url)) + '" alt="" loading="lazy">';
+      return '<a class="story" href="' + esc(url(s)) + '"' + ext(url(s)) + '>' + media + '<div class="body">'
+        + (lines.length ? '<div class="lines">' + lines.map(bullet).join("") + "</div>" : "")
+        + "<b>" + esc(s.title) + "</b><p>" + esc(s.summary) + '</p><time datetime="' + esc(s.date) + '">' + when(s.date) + "</time></div></a>";
+    }).join("");
+    var events = of("event");
+    document.getElementById("wins").innerHTML = events.filter(function (e) { return e.date < today; }).sort(function (a, b) { return b.date < a.date ? -1 : 1; }).map(function (w) {
+      var h = url(w), parts = w.summary.split(" · ");
+      return "<li>" + (h ? '<a class="win" href="' + esc(h) + '"' + ext(h) + ">" : '<div class="win">') + TROPHY + "<div><b>" + esc(parts[0]) + "</b><span>" + esc(w.title) + "</span>" + (parts[1] ? "<span>" + esc(parts[1]) + "</span>" : "") + "</div>" + (h ? OUT + "</a>" : "</div>") + "</li>";
+    }).join("");
+    document.getElementById("events").innerHTML = events.filter(function (e) { return e.date >= today; }).sort(function (a, b) { return a.date < b.date ? -1 : 1; }).slice(0, 6).map(function (e) {
+      var p = e.date.split("-"), h = url(e);
+      return '<li><a class="ev" href="' + esc(h) + '"' + ext(h) + '><span class="day"><small>' + MONTHS[+p[1] - 1] + "</small><b>" + +p[2] + "</b></span><div><b>" + esc(e.title) + "</b><span>" + esc(e.summary) + "</span></div>" + OUT + "</a></li>";
+    }).join("");
+    document.getElementById("built").innerHTML = of("partner").map(function (b) {
+      var h = url(b);
+      return '<li><a class="bw" href="' + esc(h) + '"' + ext(h) + '><span class="logo">' + esc(b.title.charAt(0)) + "</span><div><b>" + esc(b.title) + "</b><span>" + esc(b.summary) + "</span></div>" + OUT + "</a></li>";
+    }).join("");
+  });
+})();
+</script>
+</body>
+</html>
