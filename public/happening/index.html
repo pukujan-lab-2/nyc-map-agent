@@ -123,7 +123,7 @@ h2{font-size:clamp(26px,4vw,36px);line-height:1.05;letter-spacing:-.02em;margin:
   }
   // Rows from the posts table (published only), newest first. The live page gets them from the server, never with a key in the browser.
   fetch("https://content.design-bakery.com/api/sites/nyc-map-agent/posts").then(function (r) { return r.json(); }).then(function (d) { var posts = d.posts;
-    posts = posts.filter(function (p) { return p.status === "published"; });
+    // The read API returns published posts only; it carries no status field.
     var today = new Date().toISOString().slice(0, 10);
     var of = function (k) { return posts.filter(function (p) { return p.kind === k; }); };
     var url = function (p) { var l = (p.links || []).filter(function (x) { return x.url && x.role !== "filmed"; })[0]; return l ? l.url : ""; };
