@@ -28,6 +28,24 @@ export async function stepClips(texts: string[], lang: string, info: VoiceInfo |
 
 const NONE: Array<string | null> = [];
 
+/** How long a phone keeps a clip it has heard: the key never changes, so the saved sound always answers. */
+const PREFETCH_TIMEOUT_MS = 20_000;
+
+/**
+ * Fetch a walk's sounds into the browser's cache before the steps that need them (owner, 2026-12-03). The clips are
+ * made ahead on the server, but until now nothing downloaded them until the moment a step spoke, so the first tap
+ * on a phone paid a network round trip at exactly the wrong moment. The offline worker (public/sw.js) saves each
+ * clip it serves, so this also makes the rest of the walk work with no signal.
+ */
+export function prefetchClips(clips: Array<string | null>): void {
+  if (typeof fetch === "undefined") return;
+  const base = (import.meta.env.VITE_API_BASE ?? "").replace(/\/$/, "");
+  for (const key of new Set(clips)) {
+    if (!key) continue;
+    void fetch(`${base}/api/tts/clip/${key}`, { signal: AbortSignal.timeout(PREFETCH_TIMEOUT_MS) }).catch(() => undefined);
+  }
+}
+
 /** `stepClips` for a component: `ready` once the keys are known (none when there are none). */
 export function useStepClips(texts: string[], lang: string): { clips: Array<string | null>; ready: boolean } {
   const id = [lang, ...texts].join("\u0000");
@@ -35,7 +53,12 @@ export function useStepClips(texts: string[], lang: string): { clips: Array<stri
   useEffect(() => {
     let alive = true;
     const [l, ...lines] = id.split("\u0000");
-    void voiceInfo().then((v) => stepClips(lines, l, v)).catch(() => NONE).then((c) => { if (alive) setGot([id, c]); });
+    void voiceInfo().then((v) => stepClips(lines, l, v)).catch(() => NONE).then((c) => {
+      if (!alive) return;
+      // Every step of this walk, not just the one about to speak.
+      prefetchClips(c);
+      setGot([id, c]);
+    });
     return () => { alive = false; };
   }, [id]);
   const ready = got?.[0] === id;

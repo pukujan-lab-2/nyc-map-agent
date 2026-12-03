@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { kokoroLang, openSpeech, pcm16ToFloat, speakKokoro } from "./kokoro";
+import { STALL_MS, kokoroLang, openSpeech, pcm16ToFloat, speakKokoro } from "./kokoro";
 
 describe("kokoro", () => {
   it("speaks the app's English, Spanish, French and Chinese, and leaves the rest to the browser", () => {
@@ -55,6 +55,40 @@ describe("a notice walk's clip made ahead", () => {
     const onEnd = vi.fn();
     speakKokoro("Take the 7.", "en", onEnd, onFail, false, KEY);
     await vi.waitFor(() => expect(onFail).toHaveBeenCalledTimes(1));
+    expect(onEnd).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * The owner's phone went silent on a notice with no message and no fallback (2026-12-03). A request that never
+ * settles used to hold the walk forever; each wait now has a bound, and what follows the last one is the phone's
+ * own voice.
+ */
+describe("a network that never answers", () => {
+  const KEY = "c".repeat(64);
+  const audio = () => new Response(new Uint8Array([0, 0, 0, 64]), { headers: { "content-type": "audio/L16", "x-sample-rate": "24000" } });
+  const never = () => new Promise<Response>(() => { /* never settles, like a stuck connection */ });
+  afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+  it("stops waiting on a clip that never answers and asks for the line live", async () => {
+    vi.useFakeTimers();
+    const asked: string[] = [];
+    const f = vi.fn((url: string) => { asked.push(url); return url.includes("/clip/") ? never() : Promise.resolve(audio()); });
+    const pending = openSpeech("Take the 7.", "en", false, KEY, new AbortController().signal, f as unknown as typeof fetch);
+    await vi.advanceTimersByTimeAsync(STALL_MS.clip + 1);
+    const res = await pending;
+    expect(res.ok).toBe(true);
+    expect(asked).toEqual([`/api/tts/clip/${KEY}`, "/api/tts"]);
+  });
+
+  it("hands the line to the phone's voice when nothing answers at all, instead of waiting forever", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", vi.fn(never));
+    const onFail = vi.fn();
+    const onEnd = vi.fn();
+    speakKokoro("Take the 7.", "en", onEnd, onFail, false, KEY);
+    await vi.advanceTimersByTimeAsync(STALL_MS.clip + STALL_MS.live + 10);
+    expect(onFail).toHaveBeenCalledTimes(1);
     expect(onEnd).not.toHaveBeenCalled();
   });
 });

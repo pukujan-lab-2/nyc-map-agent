@@ -1,3 +1,4 @@
+import { audioContext } from "./audioUnlock";
 import { mainScript } from "./tts";
 /**
  * The answer read aloud by Kokoro through POST /api/tts (#37), instead of the browser's own voice.
@@ -14,6 +15,20 @@ import { mainScript } from "./tts";
 const LANGS = new Set(["en", "es", "fr", "zh"]);
 const RETRY_AFTER_MS = 60_000;
 let downUntil = 0;
+
+/**
+ * How long each wait may last before the next fallback takes over (owner, 2026-12-03). Without these a phone
+ * whose clip request or stream never answers stayed silent for as long as the connection did, with the walk
+ * frozen on its first step and nothing on screen saying why.
+ */
+export const STALL_MS = { clip: 2_500, live: 8_000, stream: 10_000 } as const;
+
+/** `work`, or "stalled" once `ms` has passed: a network stack that never answers cannot hold the line. */
+async function bounded<T>(work: Promise<T>, ms: number): Promise<T | "stalled"> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stall = new Promise<"stalled">((resolve) => { timer = setTimeout(() => resolve("stalled"), ms); });
+  try { return await Promise.race([work, stall]); } finally { clearTimeout(timer); }
+}
 
 /** The Kokoro language to say `text` in, or null when the browser voice should (another script, or a language Kokoro lacks). Pure. */
 export function kokoroLang(text: string, lang?: string | null): string | null {
@@ -43,25 +58,31 @@ export async function openSpeech(text: string, lang: string, keep: boolean, clip
   const base = (import.meta.env.VITE_API_BASE ?? "").replace(/\/$/, "");
   if (clip) {
     // A cancel here only means the live request below starts already aborted, which the caller ignores.
-    const res = await f(`${base}/api/tts/clip/${clip}`, { signal }).catch(() => null);
-    if (res?.ok) return res;
+    const res = await bounded(f(`${base}/api/tts/clip/${clip}`, { signal }).catch(() => null), STALL_MS.clip);
+    if (res && res !== "stalled" && res.ok) return res;
   }
-  return f(`${base}/api/tts`, { method: "POST", headers: { "content-type": "application/json", ...(keep ? { "x-keep": "1" } : {}) }, body: JSON.stringify({ text, lang }), signal });
+  const live = await bounded(f(`${base}/api/tts`, { method: "POST", headers: { "content-type": "application/json", ...(keep ? { "x-keep": "1" } : {}) }, body: JSON.stringify({ text, lang }), signal }), STALL_MS.live);
+  // A stalled request is a failure, not a wait: the caller hands the line to the phone's own voice.
+  if (live === "stalled") throw new Error("speech request stalled");
+  return live;
 }
 
 /** Speaks `text`; returns cancel. `onEnd` fires once (after the last sound, on cancel, or on a failure after sound began). `onFail` fires instead if nothing played. */
 export function speakKokoro(text: string, lang: string, onEnd: () => void, onFail: () => void, keep = false, clip?: string | null): () => void {
   const ctrl = new AbortController();
   const sources: AudioBufferSourceNode[] = [];
-  let ctx: AudioContext | null = null;
   let done = false;
   let heard = false;
-  const close = () => { try { void ctx?.close(); } catch { /* already closed */ } };
+  // The app's one context, opened and resumed on a tap (audioUnlock.ts). Opening it here instead, after the
+  // network had answered, left a phone's notice silent: by then the context is no longer part of a gesture.
+  const ctx = audioContext();
+  /** Silence this line. The shared context stays open, so the next step can start on the same unlocked one. */
+  const hush = () => { for (const s of sources) { try { s.stop(); } catch { /* not started */ } } };
   const finish = () => {
     if (done) return;
     done = true;
     ctrl.abort();
-    close();
+    hush();
     onEnd();
   };
   const fail = () => {
@@ -70,7 +91,7 @@ export function speakKokoro(text: string, lang: string, onEnd: () => void, onFai
     done = true;
     downUntil = Date.now() + RETRY_AFTER_MS;
     ctrl.abort();
-    close();
+    hush();
     onFail();
   };
   void (async () => {
@@ -83,13 +104,19 @@ export function speakKokoro(text: string, lang: string, onEnd: () => void, onFai
         return fail();
       }
       const rate = Number(res.headers.get("x-sample-rate")) || 24000;
-      ctx = new AudioContext();
-      await ctx.resume().catch(() => undefined);
+      if (!ctx) return fail();
+      if (ctx.state !== "running") await ctx.resume().catch(() => undefined);
+      // Still suspended: nothing would sound, so the phone's own voice takes the line rather than silence.
+      if (done) return;
+      if (ctx.state !== "running") return fail();
       const reader = res.body.getReader();
       let next = 0;
       let carry: Uint8Array = new Uint8Array(0);
       for (;;) {
-        const { done: end, value } = await reader.read();
+        const step = await bounded(reader.read(), STALL_MS.stream);
+        // A stream that stops mid-line: keep what has played, or hand the line over if nothing has.
+        if (step === "stalled") { ctrl.abort(); return heard ? finish() : fail(); }
+        const { done: end, value } = step;
         if (done) return;
         if (value) {
           const joined = new Uint8Array(carry.length + value.length);
@@ -98,7 +125,7 @@ export function speakKokoro(text: string, lang: string, onEnd: () => void, onFai
           const even = joined.length - (joined.length % 2);
           carry = joined.slice(even);
           const f = pcm16ToFloat(joined.subarray(0, even));
-          if (f.length && ctx) {
+          if (f.length) {
             const buf = ctx.createBuffer(1, f.length, rate);
             buf.getChannelData(0).set(f);
             const src = ctx.createBufferSource();
