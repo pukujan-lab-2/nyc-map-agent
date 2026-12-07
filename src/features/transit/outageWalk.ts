@@ -368,12 +368,19 @@ function journeySteps(j: Journey, own: string | null, head: string | null, start
 const full = (t: string) => formatStationName(t.replace(/\b(\d+)(St|Av|Ave)\b/g, "$1 $2")); // "42St/Port Authority" too
 /** The MTA's station-office phrases as a rider says them. */
 const riderWords = (t: string) => t
+  .replace(/,?\s*\b(?:EL|ES)\d+[A-Z]?\b,?\s*/g, " ")
+  .replace(/\b(NE|NW|SE|SW)\s+corner\b/g, (_m, c: string) => `${COMPASS[c.toUpperCase()] ?? c} corner`)
+  .replace(/\bPA Bus Terminal\b/g, "Port Authority Bus Terminal")
   .replace(/\b([Uu])se an adjacent elevator\b/g, "$1se the other elevator nearby")
   .replace(/\bto exit via (?:the )?(.+?)(?=\s+(?:and|or)\s|[.,;]|$)/g, "to the $1 exit")
   .replace(/\s+for access to (?:the )?(?:subway|[A-Z0-9/, ]+ service)\b/g, "")
   .replace(/\bto (Port Authority Bus Terminal|Transit Center|Barclays Center)\b/g, "to the $1")
+  .replace(/(\b[A-Z0-9](?:(?:\s*(?:,|or|and)\s*)[A-Z0-9])+),\s+(where (?:the\s+)?\1 stops?\b)/gi, ", $2")
   // "a downtown 2 or 5 to Simpson St" is "a downtown 2 or 5 train": the word keeps a line apart from what follows.
-  .replace(/\b((?:an?|the)\s+(?:(?:uptown|downtown|[\w.'’ -]+?-bound)\s+)?)([A-Z0-9](?:(?:,\s*|\s+or\s+|\s+and\s+)[A-Z0-9])*)(?=\s+(?:to|at|and leave)\b|[.;]|$)/g, "$1$2 train");
+  .replace(/\b((?:an?|the)\s+(?:(?:uptown|downtown|[\w.'’ -]+?-bound)\s+)?)([A-Z0-9](?:(?:,\s*|\s+or\s+|\s+and\s+)[A-Z0-9])*)(?=\s+(?:to|at|and leave)\b|[.;]|$)/g, "$1$2 train")
+  .replace(/\s+([.,:])/g, "$1")
+  .replace(/ {2,}/g, " ")
+  .trim();
 const toStep = (s: Step): OutageStep => { const t = riderWords(full(s.text)); return { text: t, say: spoken(t), map: s.map, ...(s.entrance ? { entrance: s.entrance } : {}), ...(s.legs ? { legs: s.legs } : {}) }; };
 const merge = (maps: StepMap[]): StepMap => ({
   stations: [...new Set(maps.flatMap((m) => m.stations))],
@@ -621,7 +628,13 @@ export function outageWalk(list: Outage[], sys: StaticSystem, nowS = Date.now() 
     } else if (x.kind === "in" && at && steps[0]) {
       steps[0].map = { ...steps[0].map, entrances: [...(steps[0].map.entrances ?? []), { station: own ?? "", id: null, at, state: "closed" as const }] };
     }
-    stepFree.push(...steps.map((st) => ({ ...toStep(st), part, ...(start.entrance ? { from: start.entrance.at } : {}) })));
+    const converted = steps
+      .map((st) => ({ ...toStep(st), part, ...(start.entrance ? { from: start.entrance.at } : {}) }))
+      .filter((st) => !/^(?:Or,\s*)?(?:coming out|going in):\s*leave the station\.?$/i.test(st.text));
+    for (const st of converted) {
+      if (stepFree.at(-1)?.text === st.text) continue;
+      stepFree.push(st);
+    }
   });
   // The MTA gives no way around it: the nearest station on the same lines with an elevator entrance.
   if (!stepFree.length) {

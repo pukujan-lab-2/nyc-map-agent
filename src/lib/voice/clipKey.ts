@@ -17,7 +17,13 @@ export const CLIP_RE = /^[0-9a-f]{64}$/;
 
 /** The words exactly as `say()` hands them to Kokoro and the server sends them to the speech server. Pure. */
 export function spokenText(text: string): string {
-  return formatStationName(text).replace(/\s+/g, " ").trim();
+  return formatStationName(text)
+    .replace(/\bNyu\b/g, "NYU")
+    .replace(/(\d+)-(\d+)\s+(minutes?|stops?|blocks?)\b/gi, "$1 to $2 $3")
+    .replace(/\b([A-Z]\d+[A-Z]?)-SBS\b/gi, "$1 Select Bus")
+    .replace(/\b([1-7A-GJLMNQRWZ](?:\/[1-7A-GJLMNQRWZ])+)(?=\s+(?:trains?|service|platforms?|mezzanine)\b)/g, (m) => m.replace(/\//g, " and "))
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
 export async function clipKey(spoken: string, lang: string, voice: string): Promise<string> {

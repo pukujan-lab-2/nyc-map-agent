@@ -33,7 +33,7 @@ import { getClip, getVoice, startNoticeClips } from "./features/agent/noticeClip
 import { voiceToken } from "./features/agent/voiceToken";
 import { translate, translateLines } from "./features/agent/translate";
 import { planDirect } from "./features/agent/planDirect";
-import { pickProfile } from "./features/agent/providers";
+import { pickProfile, smartProviders } from "./features/agent/providers";
 import { seeSign } from "./features/agent/seeSign";
 import { setBusStopFinder } from "./features/agent/busStops";
 import * as transit from "./features/transit/routes";
@@ -66,6 +66,7 @@ type Handler = { GET: (request: Request) => Promise<Response> };
  */
 export const noticeDeps: NoticeDeps = {
   model: () => agent.defaultModel(undefined, undefined, pickProfile(undefined)),
+  hasModel: () => smartProviders().length > 0 || Boolean(process.env.INFERHUB_API_KEY?.trim()),
   translate: (lang, lines, opts) => translateLines(lang, lines, opts),
 };
 
@@ -132,6 +133,7 @@ const routes: Array<[string, Handler]> = [
   ["/api/transit-health/bus-speeds", transitBusSpeeds],
   ["/api/transit-health/notices", { GET: transitNotices.GET_REPORT }],
   ["/api/transit-notices", { GET: (r) => transitNotices.GET_FACTS(r, noticeDeps) }],
+  ["/api/transit-notices/walk", { GET: (r) => transitNotices.GET_WALK(r, noticeDeps) }],
   ["/api/agent/health", agent.health],
   ["/api/agent/warm", agent.warm],
   ["/api/transit", transit],
@@ -261,7 +263,7 @@ app.openapi(legacyAlias(LIVE_WATCH_ROUTE), liveWatchHandler as never);
 // Keep the speech server on our stack so the first spoken answer is not the one that waits for a model swap.
 startVoiceKeeper();
 // Make each notice's walk speech when the notice arrives, and clean it up when the notice ends (noticeClips.ts).
-if (process.env.NODE_ENV !== "test") startNoticeClips(transit.loadAlertsBetween);
+if (process.env.NODE_ENV !== "test") startNoticeClips(transit.loadAlertsBetween, process.env, console.warn, transitNotices.cachedWalkLinesFor);
 // The trip planner says which side of the street a bus stop is on, from where Bus Time puts it.
 setBusStopFinder(transit.busStopsNear);
 

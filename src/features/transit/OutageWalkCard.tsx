@@ -1,10 +1,12 @@
 import { useCallback, useMemo } from "react";
 import { setWalkFocus } from "./alertFocus";
+import { toWalkStep } from "./aiNoticeWalk";
 import { AskWalk, type AskPlan, type AskSide } from "./ask/AskWalk";
 import { outageWalk, type OutageAsk, type OutageStep } from "./outageWalk";
 import type { Outage } from "./hooks";
 import type { StaticSystem } from "./model";
 import { noticeTrip, playNoticeTrips } from "./noticeTrip";
+import { useAiWalk } from "./useAiWalk";
 
 /** The outage's one question ("Do you need an elevator?") and its two answers, as the shared player's side. */
 function sidesOf(root: OutageAsk): AskSide<OutageStep>[] {
@@ -24,8 +26,20 @@ export default function OutageWalkCard({ outages: given, sys, auto }: { outages:
   // 2026-11-29), so the walk is rebuilt only when what the MTA says about these outages changes.
   const key = given.map((o) => [o.id, o.serving, o.alternative, o.from ?? "", o.to ?? "", o.back].join("\u0001")).join("\u0002");
   const outages = useMemo(() => given, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  const aiWalk = useAiWalk(`outages=${encodeURIComponent(outages.map((o) => o.id).join(","))}`);
   const walk = useMemo(() => (sys ? outageWalk(outages, sys) : null), [outages, sys]);
-  const plan = useMemo<AskPlan<OutageStep> | null>(() => (walk ? { overview: walk.overview, sides: walk.ask ? sidesOf(walk.ask) : [] } : null), [walk]);
+  const plan = useMemo<AskPlan<OutageStep> | null>(() => {
+    if (aiWalk) {
+      const chips = aiWalk.choices.filter((c) => c.steps.length).map((c) => ({
+        key: c.key,
+        label: c.label,
+        translate: false as const,
+        steps: c.steps.map((s, part) => { const w = toWalkStep(s); return { text: w.text, say: w.say, map: w.map, part }; }),
+      }));
+      return { overview: aiWalk.overview.map((s) => { const w = toWalkStep(s); return { text: w.text, say: w.say, map: w.map }; }), sides: chips.length ? [{ key: "ask", question: aiWalk.question || "Do you need an elevator?", chips }] : [] };
+    }
+    return walk ? { overview: walk.overview, sides: walk.ask ? sidesOf(walk.ask) : [] } : null;
+  }, [aiWalk, walk]);
   const onStep = useCallback((s: OutageStep | null) => {
     setWalkFocus(s ? { ids: s.map.stations, corners: [], bus: (s.map.bus ?? []).map((b) => b.route), map: s.map, ...(s.entrance ? { entrance: s.entrance } : {}) } : null);
   }, []);

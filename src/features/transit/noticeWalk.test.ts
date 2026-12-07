@@ -347,3 +347,40 @@ describe("the 4's Bronx shuttle notice (alert 36214)", () => {
     for (const id of ["402", "401"]) expect(ask.alternative(id, "off").some((x) => /from Jerome Avenue at (?:Mosholu Parkway|Bainbridge Avenue)/.test(x.text))).toBe(false);
   });
 });
+
+describe("other lines sharing closed stations and paired express advice (#379)", () => {
+  it("recommends another line stopping at the same station instead of a distant open stop", () => {
+    const bowling = noticeWalk({
+      id: "lmm:planned_work:5-4",
+      kind: "planned",
+      type: "Suspended",
+      reroute: false,
+      agency: "MTASBWY",
+      routes: ["5"],
+      text: "No [5] trains between E 180 St and Bowling Green",
+      description: "[5] trains run between Eastchester-Dyre Av and E 180 St.",
+      stops: ["222", "420"],
+      period: "Weekends",
+    }, sys, "5", { stop: "420", mode: "off" });
+    expect(bowling.steps.map((s) => s.text).join(" ")).toContain("Take the 4 instead.");
+    expect(bowling.steps.map((s) => s.text).join(" ")).not.toContain("East 180th Street");
+  });
+
+  it("distinguishes going-to vs leaving-from when express advice pairs the same stations", () => {
+    const six = noticeWalk({
+      id: "lmm:planned_work:6-pair",
+      kind: "planned",
+      type: "Express",
+      reroute: false,
+      agency: "MTASBWY",
+      routes: ["6"],
+      text: "Manhattan-bound [6] trains run express from Parkchester to 3 Av-138 St",
+      description: "For service to St Lawrence Av and Morrison Av-Soundview, take the [6] to Hunts Point Av and transfer to a Pelham Bay Park-bound [6]. For service from St Lawrence Av and Morrison Av-Soundview, take a Pelham Bay Park-bound [6] to Parkchester and transfer to a Manhattan-bound [6].",
+      stops: ["611", "610"],
+      period: "Nights",
+    }, sys, "6", null);
+    const joined = six.steps.map((s) => s.text).join("\n");
+    expect(joined).toContain("Going to ");
+    expect(joined).toContain("Leaving ");
+  });
+});

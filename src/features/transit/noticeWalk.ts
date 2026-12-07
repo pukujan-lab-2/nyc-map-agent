@@ -450,6 +450,24 @@ function tripSteps(sys: StaticSystem, e: Effect, facts: NoticeFacts, trip: NonNu
   if (shuttle && alone && trip.mode === "off") return shuttleAskSteps(sys, e, facts, x, reached ?? new Set()) ?? shuttleSteps(sys, e, facts, trip);
   if (shuttle) return shuttleSteps(sys, e, facts, trip);
   if (end === null) {
+    const downLines = new Set(
+      facts.changes
+        .filter((ch) => (ch.kind === "suspended" || ch.kind === "closed" || ch.kind === "noService" || ch.kind === "reroute") && ch.line)
+        .map((ch) => ch.line),
+    );
+    const alts = (e.stretch || c.kind === "reroute")
+      ? [...new Set(routesOf(sys, x).filter((r) => !lineMatches(r, L) && !downLines.has(r) && !r.endsWith("X")))]
+      : [];
+    if (alts.length) {
+      const s = step();
+      s.say(trip.mode === "off" ? "closed.offAlt" : "closed.onAlt", {
+        you: s.st(x),
+        line: s.ln(L),
+        alt: listWords(alts.map((r) => s.ln(r)), "or"),
+      });
+      s.map.you = x;
+      return [s.lines(...alts).show(x).done()];
+    }
     const near = nearestOpen(e.seq, x, out);
     const s = step();
     const key: PatternKey = e.stretch || c.kind === "reroute"
@@ -757,7 +775,18 @@ function adviceSteps(sys: StaticSystem, a: Advice, facts: NoticeFacts, e: Effect
       const slots: Record<string, string> = { trains: s.lineDirs(takeLines) };
       if (to.length) slots.to = s.refs(to, "or");
       if (forWhom) slots.stations = s.refs(forWhom);
-      s.say(forWhom ? (to.length ? "advice.forTakeTo" : "advice.forTake") : to.length ? "advice.takeTo" : "advice.take", slots);
+      const pairKey = forWhom ? ids(forWhom).sort().join(",") : "";
+      const hasPair = Boolean(
+        pairKey
+        && (a.case === "to" || a.case === "from")
+        && facts.advice.some((o) => o !== a && o.case === (a.case === "to" ? "from" : "to") && ids(o.stations).sort().join(",") === pairKey),
+      );
+      const pat: PatternKey = forWhom
+        ? (to.length
+          ? (hasPair ? (a.case === "to" ? "advice.goingForTakeTo" : "advice.leavingForTakeTo") : "advice.forTakeTo")
+          : (hasPair ? (a.case === "to" ? "advice.goingForTake" : "advice.leavingForTake") : "advice.forTake"))
+        : to.length ? "advice.takeTo" : "advice.take";
+      s.say(pat, slots);
     }
     s.lines(...lineOf(takeLines)).show(...ids(to), ...(forWhom ? ids(forWhom) : []), you);
     if (to[0]?.id && you) s.map.ride = { line: takeLines[0]?.line ?? e?.change.line ?? "", from: you, to: to[0].id, toward: takeLines[0]?.toward ?? null };
@@ -1032,8 +1061,16 @@ function walkParts(a: TransitAlert & { facts?: NoticeFacts }, sys: StaticSystem 
     }
   } else {
     const e = effects.find((x) => x.e)?.e ?? null;
-    for (const adv of facts.advice) if (adv.take || adv.transfer || adv.nearby || adv.buses) rider.push(...adviceSteps(sys, adv, facts, e, null));
-    rider.push(...transferSteps(sys, facts, mtaWords(a)));
+    const seenAdvice = new Set<string>();
+    for (const adv of facts.advice) {
+      if (!(adv.take || adv.transfer || adv.nearby || adv.buses)) continue;
+      for (const st of adviceSteps(sys, adv, facts, e, null)) {
+        if (!seenAdvice.has(st.text)) { seenAdvice.add(st.text); rider.push(st); }
+      }
+    }
+    for (const st of transferSteps(sys, facts, mtaWords(a))) {
+      if (!seenAdvice.has(st.text)) { seenAdvice.add(st.text); rider.push(st); }
+    }
   }
   // Notes about the same work on other lines, said after the rider's own steps. A note with its own dates is not
   // today's: the MTA lists those dates as their own notice under the time buttons (alert 35124's December weekends

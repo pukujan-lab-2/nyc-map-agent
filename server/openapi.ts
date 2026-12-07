@@ -472,6 +472,11 @@ export const ROUTES = {
     "One live subway notice as walk facts ({ id, source: rules | model | text, facts, flags }); a notice no rule or checked model answer reads also carries mta, the MTA text in lang",
     z.object({ id: z.string().max(80), lang: z.enum(APP_LANGS).optional() }),
   ),
+  "/api/transit-notices/walk": jsonRoute(
+    "/api/transit-notices/walk",
+    "Cached and graph-verified AI notice or outage walkthrough ({ source: cache | model | disabled | cooldown | fallback, walk }); returns walk: null when disabled or fallback applies",
+    z.object({ id: z.string().max(80).optional(), route: z.string().max(12).optional(), outages: z.string().max(240).optional() }),
+  ),
   "/api/transit-live": createRoute({
     method: "get",
     path: "/api/transit-live",

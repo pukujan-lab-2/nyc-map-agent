@@ -245,4 +245,37 @@ describe("every outage in the live feed of 2026-11-29", () => {
     const said = liveGroups.flatMap((g) => allSteps(outageWalk(g, sys, SUN)!).map((s) => s.text)).join("\n");
     expect(said).not.toMatch(/mezzanine|landing|no elevator entrance is listed|not on the (?:subway )?map|map can't|The MTA gives no/i);
   });
+
+  it("strips raw equipment IDs, fixes 'or a bus or', expands corner codes, keeps (Note.) whole, and drops empty exit duplicates", () => {
+    const grandSt = {
+      id: "EL786",
+      station: "Grand St",
+      routes: ["L"],
+      equipment: "Elevator" as const,
+      serving: "Street to mezzanine",
+      reason: "",
+      since: "",
+      back: "",
+      ada: "yes" as const,
+      from: 0,
+      to: 0,
+      upcoming: false,
+      stops: ["L12"],
+    };
+    const w = outageWalk([{
+      ...grandSt,
+      alternative: "Take a LaGuardia Airport-bound Q70 SBS bus or a Rockaway Park-bound Q53 SBS to 61 St-Woodside. Elevator access EL785 to Manhattan-bound L is located on the NW corner. Walk north along Smith St to enter Jay St-MetroTech station (Note. Smith St becomes Jay St north of Fulton St). If you are on the train: exit station. If you are on the train: take a downtown C train to 14 St.",
+    }], sys, SUN)!;
+    const texts = stepFreeSteps([
+      {
+        ...grandSt,
+        alternative: "Going in: take a LaGuardia Airport-bound Q70 SBS bus or a Rockaway Park-bound Q53 SBS to 61 St-Woodside. Or, going in: use elevator EL785 on the NW corner. Coming out: leave the station.",
+      },
+    ]);
+    expect(w.overview.length).toBeGreaterThan(0);
+    const joined = texts.map((s) => s.text).join("\n");
+    expect(joined).not.toMatch(/\b(?:EL|ES)\d+\b|or a bus or|\b(?:NE|NW|SE|SW) corner\b|\(Note\./);
+    expect(joined).toContain("northwest corner");
+    expect(texts.some((s) => /^(?:Or,\s*)?(?:coming out|going in):\s*leave the station\.?$/i.test(s.text))).toBe(false);
+  });
 });
