@@ -30,7 +30,7 @@ import * as agent from "./features/agent/routes";
 import { transcribe } from "./features/agent/stt";
 import { speak, startVoiceKeeper } from "./features/agent/tts";
 import { getClip, getVoice, startNoticeClips } from "./features/agent/noticeClips";
-import { voiceToken } from "./features/agent/voiceToken";
+import { voiceTokenAsync } from "./features/agent/voiceToken";
 import { translate, translateLines } from "./features/agent/translate";
 import { planDirect } from "./features/agent/planDirect";
 import { pickProfile, smartProviders } from "./features/agent/providers";
@@ -215,7 +215,7 @@ const voiceHandler = () => getVoice();
 app.openapi(toV1Route(TTS_VOICE_ROUTE), voiceHandler as never);
 app.openapi(legacyAlias(TTS_VOICE_ROUTE), voiceHandler as never);
 // A live voice call's token (#299): 503 until LIVEKIT_API_KEY and LIVEKIT_API_SECRET are set. The validator has read the body.
-const voiceTokenHandler = async (c: Context) => voiceToken(await c.req.json().catch(() => null), c.req.raw.headers);
+const voiceTokenHandler = async (c: Context) => voiceTokenAsync(await c.req.json().catch(() => null), c.req.raw.headers);
 app.openapi(toV1Route(VOICE_TOKEN_ROUTE), voiceTokenHandler as never);
 app.openapi(legacyAlias(VOICE_TOKEN_ROUTE), voiceTokenHandler as never);
 // A notice's steps in the rider's language (#55). As for the agent, the validator has read the body already.
