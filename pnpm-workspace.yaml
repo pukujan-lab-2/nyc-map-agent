@@ -379,8 +379,34 @@ allowBuilds:
 packages:
   - .
 minimumReleaseAge: 1440
+overrides:
+  cross-spawn: ">=7.1.1 <8.0.0"
 # Baselined advisories (CI: pnpm audit --audit-level high). Each needs a major
 # upgrade tracked in its own issue; remove the id once fixed. Do not add new ids
 # without an issue.
 auditConfig:
-  ignoreGhsas: []
+  ignoreGhsas:
+    # #383 react-router v6 -> v7 (react-router-dom 6.30.6 -> 7.18.3+)
+    - GHSA-x8j4-g9rr-8j87
+    # #384 @capacitor/cli > tar v7 -> v8 (@capacitor/cli 8.6.x pins tar ^7.5.3)
+    - GHSA-25mm-r35j-6hgm
+    - GHSA-mhqm-9wj8-w7r4
+    - GHSA-jmj2-9c5q-vw73
+    - GHSA-hqgx-p3r3-2cfg
+    - GHSA-gvrf-jx37-rjv5
+    - GHSA-6wwr-g865-f46r
+    - GHSA-4pf9-5fpx-xmr6
+    - GHSA-3wwj-8j6r-q339
+    - GHSA-98v3-7xjr-fg83
+    - GHSA-wpwg-r92p-fjjh
+    - GHSA-rgjp-p5j7-w36x
+    - GHSA-qv2w-fc3h-pm27
+    - GHSA-mpg7-vg3p-wc3m
+    - GHSA-ffhw-4r4q-5cwv
+    - GHSA-72fp-85cc-g945
+    - GHSA-xm6h-2993-3ch9
+    - GHSA-9hmx-4f52-v64x
+    - GHSA-9239-v992-p74f
+    - GHSA-5qxq-cgm8-6j7r
+    - GHSA-343g-5v7x-x325
+    - GHSA-7c32-79xj-j3jp
