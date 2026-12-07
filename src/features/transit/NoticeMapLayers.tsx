@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import { Layer, Source, useMap } from "react-map-gl/maplibre";
-import type { Map as MaplibreMap } from "maplibre-gl";
+import type { GeoJSONSource, Map as MaplibreMap } from "maplibre-gl";
 import { lineColor, bulletId, addBulletImage } from "@/lib/transit/bullets";
 import type { Palette } from "@/lib/theme";
 import { setNoticeMapView } from "./alertFocus";
 import { fetchBusCatalog, useBusShapes, type TransitAlert } from "./hooks";
 import type { StaticSystem } from "./model";
+import { buildNoticeAnim, sampleNoticeAnim, type NoticeAnimPlan } from "./noticeAnim";
 import { LANE, busRoutesFor, noticeMapFeatures, stepMapFrom, type BusShape, type NoticeMapFeatures } from "./noticeMap";
 import type { StepMap } from "./walkMap";
 
 type Walk = { ids: string[]; corners: Array<{ id: string; text: string }>; bus: string[]; map?: StepMap };
+const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 
 /** The bus catalog's route names, loaded once; empty until it arrives (bus lines then draw stop to stop). */
 function useCatalog(want: boolean): readonly string[] {
@@ -29,7 +31,7 @@ const IDLE: Walk = { ids: [], corners: [], bus: [] };
  * notice open and nothing being said, the notice's own tracks stay drawn (a shuttle notice then shows its whole
  * route, drawn by TransitLayer).
  */
-function useNoticeMapFeatures(sys: StaticSystem | undefined, walk: Walk | null, alert: TransitAlert | null, route: string): NoticeMapFeatures | null {
+function useNoticeMapFeatures(sys: StaticSystem | undefined, walk: Walk | null, alert: TransitAlert | null, route: string): { step: StepMap; fx: NoticeMapFeatures } | null {
   // An elevator outage's walk has no alert: its steps carry their own map (outageWalk.ts).
   const step = useMemo(() => (sys && alert ? walk?.map ?? stepMapFrom(walk ?? IDLE, alert, sys, route || alert.routes[0] || "") : sys ? walk?.map ?? null : null), [sys, walk, alert, route]);
   const catalog = useCatalog(Boolean(step?.bus?.some((b) => !b.shuttle)));
@@ -38,7 +40,7 @@ function useNoticeMapFeatures(sys: StaticSystem | undefined, walk: Walk | null, 
   return useMemo(() => {
     if (!step || !sys) return null;
     const byRoute = new Map(shapes.map((s) => [s.route.toUpperCase(), s]));
-    return noticeMapFeatures(step, sys, { color: lineColor, catalog, busShape: (r) => byRoute.get(r.toUpperCase()) });
+    return { step, fx: noticeMapFeatures(step, sys, { color: lineColor, catalog, busShape: (r) => byRoute.get(r.toUpperCase()) }) };
   }, [step, sys, catalog, shapes]);
 }
 
@@ -51,14 +53,14 @@ const GLYPH: Record<string, string[]> = {
 
 /** The walk's own map images, drawn once per map at twice the pixel density. */
 function addNoticeIcons(map: MaplibreMap) {
-  const draw = (id: string, size: number, paint: (c: CanvasRenderingContext2D, s: number) => void) => {
+  const draw = (id: string, w: number, paint: (c: CanvasRenderingContext2D, s: number) => void, h = w) => {
     if (map.hasImage(id)) return;
     const ctx = document.createElement("canvas").getContext("2d");
     if (!ctx) return;
-    ctx.canvas.width = ctx.canvas.height = size * 2;
+    ctx.canvas.width = w * 2; ctx.canvas.height = h * 2;
     ctx.scale(2, 2);
-    paint(ctx, size);
-    map.addImage(id, ctx.getImageData(0, 0, size * 2, size * 2), { pixelRatio: 2 });
+    paint(ctx, w);
+    map.addImage(id, ctx.getImageData(0, 0, w * 2, h * 2), { pixelRatio: 2 });
   };
   const ring = (c: CanvasRenderingContext2D, s: number, r: number, stroke: string, fill: string, w: number) => {
     c.beginPath(); c.arc(s / 2, s / 2, r, 0, Math.PI * 2); c.fillStyle = fill; c.fill(); c.lineWidth = w; c.strokeStyle = stroke; c.stroke();
@@ -91,26 +93,35 @@ function addNoticeIcons(map: MaplibreMap) {
   badge("notice-access", "access", "#2563eb");
   badge("notice-walk", "walk", "#475569");
   badge("notice-elev-out", "elevOff", "#dc2626");
+  draw("notice-rider", 14, (c, s) => ring(c, s, 5, "#ffffff", "#2563eb", 2));
+  const pill = (id: string, fill: string, stroke: string) => draw(id, 42, (c) => {
+    c.beginPath(); c.roundRect(1, 1, 40, 20, 6);
+    c.fillStyle = fill; c.fill(); c.lineWidth = 1.8; c.strokeStyle = stroke; c.stroke();
+  }, 22);
+  pill("notice-bus-badge", "#0284c7", "#ffffff");
+  pill("notice-shuttle-badge", "#f59e0b", "#0f172a");
 }
 
 const TEXT: { "text-font": string[]; "text-size": number } = { "text-font": ["Noto Sans Bold"], "text-size": 12 };
 
 /**
  * The open walk step on the map (plan step 4): tracks, signposts, the train, changes, buses, shuttle stops,
- * walking lines, entrances and station labels. Data comes from `useNoticeMapFeatures`.
+ * walking lines, entrances, station labels, and live step animation. Data comes from `useNoticeMapFeatures`.
  */
 export default function NoticeMapLayers({ sys, walk, alert, route, theme }: { sys: StaticSystem | undefined; walk: Walk | null; alert: TransitAlert | null; route: string; theme: Palette }) {
-  const fx = useNoticeMapFeatures(sys, walk, alert, route);
+  const res = useNoticeMapFeatures(sys, walk, alert, route);
+  const fx = res?.fx ?? null;
+  const plan = useMemo(() => (sys && res ? buildNoticeAnim(res.step, sys, res.fx, { color: lineColor }) : null), [sys, res]);
   // TransitLayer frames the camera on the step and stands its own marks down; it hears only when they change.
   const key = fx ? `${fx.bounds?.flat().map((x) => x.toFixed(4)).join(",") ?? ""}|${fx.tracks.features.length > 0}|${fx.busStops.features.map((f) => String(f.properties?.station)).join(",")}` : "";
   useEffect(() => {
     setNoticeMapView(fx ? { bounds: fx.bounds, tracks: fx.tracks.features.length > 0, busStations: fx.busStops.features.map((f) => String(f.properties?.station)) } : null);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => setNoticeMapView(null), []);
-  return fx ? <Layers fx={fx} theme={theme} /> : null;
+  return fx ? <Layers fx={fx} plan={plan} theme={theme} /> : null;
 }
 
-function Layers({ fx, theme }: { fx: NoticeMapFeatures; theme: Palette }) {
+function Layers({ fx, plan, theme }: { fx: NoticeMapFeatures; plan: NoticeAnimPlan | null; theme: Palette }) {
   const { current } = useMap();
   const map = current?.getMap();
   useEffect(() => {
@@ -120,6 +131,30 @@ function Layers({ fx, theme }: { fx: NoticeMapFeatures; theme: Palette }) {
     map.on("styledata", add);
     return () => { map.off("styledata", add); };
   }, [map, fx.bullets]);
+
+  // Animate train, bus/shuttle, walking rider, transfer hops, and skip/outage pulses directly on MapLibre sources.
+  useEffect(() => {
+    if (!map) return;
+    const set = (id: string, data: GeoJSON.FeatureCollection) => { void map.getSource<GeoJSONSource>(id)?.setData(data); };
+    const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (!plan || reduced) {
+      set("notice-train", fx.train); set("notice-mover", EMPTY); set("notice-flash", EMPTY);
+      return;
+    }
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const f = sampleNoticeAnim(plan, now - t0);
+      set("notice-train", f.train); set("notice-mover", f.mover); set("notice-flash", f.flash);
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => {
+      cancelAnimationFrame(raf);
+      set("notice-train", fx.train); set("notice-mover", EMPTY); set("notice-flash", EMPTY);
+    };
+  }, [map, fx, plan]);
+
   const halo = { "text-halo-color": theme.dark ? "rgba(14,23,38,0.95)" : "rgba(255,255,255,0.95)", "text-halo-width": 2.2 } as const;
   const ink = theme.dark ? "#f1f5f9" : "#0f172a";
   return (
@@ -146,6 +181,11 @@ function Layers({ fx, theme }: { fx: NoticeMapFeatures; theme: Palette }) {
       <Source id="notice-closed" type="geojson" data={fx.closed}>
         <Layer id="notice-closed-line" type="line" layout={{ "line-cap": "butt" }}
           paint={{ "line-color": "#64748b", "line-width": 3, "line-offset": LANE, "line-dasharray": [1.5, 1.5] }} />
+      </Source>
+      <Source id="notice-flash" type="geojson" data={EMPTY}>
+        <Layer id="notice-flash-ring" type="circle"
+          paint={{ "circle-radius": ["get", "radius"], "circle-color": "rgba(239,68,68,0.22)", "circle-stroke-color": "#ef4444", "circle-stroke-width": 2.5,
+            "circle-opacity": ["get", "opacity"], "circle-stroke-opacity": ["get", "opacity"], "circle-translate": ["get", "offset"] as never }} />
       </Source>
       <Source id="notice-track-stops" type="geojson" data={fx.trackStops}>
         <Layer id="notice-track-stop" type="symbol"
@@ -194,6 +234,24 @@ function Layers({ fx, theme }: { fx: NoticeMapFeatures; theme: Palette }) {
           layout={{ "icon-image": ["get", "bullet"], "icon-size": 0.8, "icon-offset": ["get", "bulletOffset"] as never, "icon-allow-overlap": true, "icon-ignore-placement": true,
             ...TEXT, "text-field": ["get", "tag"], "text-anchor": "top", "text-offset": ["get", "tagOffset"] as never, "text-allow-overlap": true }}
           paint={{ "text-color": "#ffffff", "text-halo-color": ["get", "color"], "text-halo-width": 3 }} />
+      </Source>
+      <Source id="notice-mover" type="geojson" data={EMPTY}>
+        <Layer id="notice-mover-hop-ring" type="circle" filter={["==", ["get", "kind"], "hop"]}
+          paint={{ "circle-radius": ["get", "radius"], "circle-color": "rgba(37,99,235,0.28)", "circle-stroke-color": "#60a5fa", "circle-stroke-width": 2.5,
+            "circle-opacity": ["get", "opacity"], "circle-stroke-opacity": ["get", "opacity"] }} />
+        <Layer id="notice-mover-heading" type="symbol" filter={["in", ["get", "kind"], ["literal", ["bus", "walk"]]]}
+          layout={{ "icon-image": "notice-heading", "icon-rotate": ["get", "bearing"], "icon-rotation-alignment": "map", "icon-offset": [0, -22], "icon-allow-overlap": true, "icon-ignore-placement": true }} />
+        <Layer id="notice-mover-bus" type="symbol" filter={["==", ["get", "kind"], "bus"]}
+          layout={{ "icon-image": ["get", "icon"], "icon-allow-overlap": true, "icon-ignore-placement": true,
+            ...TEXT, "text-field": ["get", "label"], "text-size": 11, "text-anchor": "center", "text-allow-overlap": true, "text-ignore-placement": true }}
+          paint={{ "text-color": ["case", ["get", "shuttle"], "#0f172a", "#ffffff"] }} />
+        <Layer id="notice-mover-walk" type="symbol" filter={["==", ["get", "kind"], "walk"]}
+          layout={{ "icon-image": "notice-walk", "icon-allow-overlap": true, "icon-ignore-placement": true }} />
+        <Layer id="notice-mover-rider" type="symbol" filter={["==", ["get", "kind"], "rider"]}
+          layout={{ "icon-image": "notice-rider", "icon-offset": ["get", "offset"] as never, "icon-allow-overlap": true, "icon-ignore-placement": true }} />
+        <Layer id="notice-mover-hop" type="symbol" filter={["==", ["get", "kind"], "hop"]}
+          layout={{ ...TEXT, "text-field": ["get", "label"], "text-size": 12, "text-anchor": "bottom", "text-offset": [0, -1.6], "text-allow-overlap": true, "text-ignore-placement": true }}
+          paint={{ "text-color": "#ffffff", "text-halo-color": "#2563eb", "text-halo-width": 4 }} />
       </Source>
     </>
   );
