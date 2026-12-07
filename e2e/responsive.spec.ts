@@ -252,7 +252,8 @@ for (const size of SIZES) {
     test("the You card", async ({ page }) => {
       await open(page);
       const card = await openYou(page);
-      for (const id of ["you-settings", "you-language", "you-memory", "open-city-data", "open-presenter", "open-recorder", "open-tracker-health", "open-coming-soon", "qr-button", "open-info"]) await expect(card.getByTestId(id)).toBeAttached();
+      for (const id of ["you-settings", "you-language", "you-memory", "open-city-data", "open-presenter", "open-recorder", "open-tracker-health", "open-coming-soon", "qr-button", "open-info", "open-about"]) await expect(card.getByTestId(id)).toBeAttached();
+      await expect(card.getByTestId("open-about")).toHaveAttribute("href", "/about");
       await expectLayout(page);
       await card.getByTestId("you-memory").click();
       await expect(card.getByTestId("data-panel")).toBeVisible();

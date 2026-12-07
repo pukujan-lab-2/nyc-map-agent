@@ -10,6 +10,8 @@ Older state: [`history/2026-11.md`](history/2026-11.md) and earlier months in `h
 
 ## In flight
 
+**The main map's You card lacked a link to the public stories hub (`/about`), and shared `?q=` deep links from stories did not seed the chat bar (branch `feat/about-and-deep-link`).** Added **Stories & updates** (`/about`, rendered as an external `<a>` outside React Router) to `SettingsSheet.tsx`, plus a one-time `?q=` URL parameter consumer in `MapStateContext.tsx`. Next: merge PR after CI passes.
+
 **Service and outage notice walks stayed static on the map while speaking each step, leaving riders without live motion showing which train skips stops, where to transfer, or how a shuttle/walk detours (owner, 2026-12-07; branch `feat/notice-walk-live-animation`, refs #379, #8).** Added `src/features/transit/noticeAnim.ts` and wired a `requestAnimationFrame` MapLibre source loop into `src/features/transit/NoticeMapLayers.tsx` so each walk step animates moving trains along their track lane with flashing red skip rings, platform/line transfer hops with a crossing rider dot, moving bus/shuttle badges, moving walking icons, and outage warning pulses (respecting `prefers-reduced-motion: reduce`). Next: let it merge, then test live on a skip and shuttle notice.
 
 **`ci/deps` (`pnpm audit --audit-level high`) failed across 25 high and critical advisories on `main`, blocking pull requests `#381` and `#382` (2026-12-07; merged in `#385`).** Resolved the three `cross-spawn` findings and baselined the 22 major-upgrade-blocked advisories (`#383`, `#384`) on `main`.

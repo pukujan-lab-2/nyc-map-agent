@@ -7,7 +7,7 @@ import { useAppLang } from "./appLang";
  * from appLang.ts so the agent overlay does not carry the menu's words.
  */
 type Key =
-  | "cityData" | "settings" | "you" | "more" | "whatWeRemember" | "cityDataSub" | "recordWalk" | "whatsComing" | "shareApp" | "aboutProject"
+  | "cityData" | "settings" | "you" | "more" | "whatWeRemember" | "cityDataSub" | "recordWalk" | "whatsComing" | "shareApp" | "aboutProject" | "aboutStories"
   | "liveTrains" | "liveBuses" | "restrooms"
   | "stationsOnly" | "busStops" | "streetNames" | "buildings3d"
   | "remembered" | "countOf" | "yourData" | "seeAll" | "nothingKept" | "dataPolicy" | "policyText" | "tapAgain" | "deleted" | "deleteEverything"
@@ -18,7 +18,7 @@ type Key =
 
 const T: Record<AppLang, Record<Key, string>> = {
   en: {
-    cityData: "City data", settings: "Settings", you: "You", more: "More", whatWeRemember: "What we remember", cityDataSub: "311, noise, crashes", recordWalk: "Record a station walk", whatsComing: "What's coming", shareApp: "Share this app", aboutProject: "About this project",
+    cityData: "City data", settings: "Settings", you: "You", more: "More", whatWeRemember: "What we remember", cityDataSub: "311, noise, crashes", recordWalk: "Record a station walk", whatsComing: "What's coming", shareApp: "Share this app", aboutProject: "About this project", aboutStories: "Stories & updates",
     liveTrains: "Live trains", liveBuses: "Live buses", restrooms: "Restrooms",
     stationsOnly: "Stations only", busStops: "Bus stops", streetNames: "Street names", buildings3d: "3D buildings",
     remembered: "Remembered", countOf: "{n} of {m}", yourData: "Your data", seeAll: "See all", nothingKept: "Nothing kept", dataPolicy: "Data policy",
@@ -29,7 +29,7 @@ const T: Record<AppLang, Record<Key, string>> = {
     weather: "Weather", live: "Live", clear: "Clear", off: "Off", city3d: "Textured 3D city", eco: "Eco mode", advanced: "Advanced", trackerHealth: "Tracker health", presenter: "Meet Design Baker", model: "Model", elevatorsOnly: "Elevators only",
   },
   es: {
-    cityData: "Datos de la ciudad", settings: "Ajustes", you: "Tú", more: "Más", whatWeRemember: "Lo que recordamos", cityDataSub: "311, ruido, choques", recordWalk: "Grabar un recorrido por la estación", whatsComing: "Lo que viene", shareApp: "Compartir esta app", aboutProject: "Sobre este proyecto",
+    cityData: "Datos de la ciudad", settings: "Ajustes", you: "Tú", more: "Más", whatWeRemember: "Lo que recordamos", cityDataSub: "311, ruido, choques", recordWalk: "Grabar un recorrido por la estación", whatsComing: "Lo que viene", shareApp: "Compartir esta app", aboutProject: "Sobre este proyecto", aboutStories: "Historias y novedades",
     liveTrains: "Trenes en vivo", liveBuses: "Autobuses en vivo", restrooms: "Baños",
     stationsOnly: "Solo estaciones", busStops: "Paradas de autobús", streetNames: "Nombres de calles", buildings3d: "Edificios 3D",
     remembered: "Recordado", countOf: "{n} de {m}", yourData: "Tus datos", seeAll: "Ver todo", nothingKept: "Nada guardado", dataPolicy: "Política de datos",
@@ -40,7 +40,7 @@ const T: Record<AppLang, Record<Key, string>> = {
     weather: "Clima", live: "En vivo", clear: "Despejado", off: "Apagado", city3d: "Ciudad 3D con texturas", eco: "Modo ahorro", advanced: "Avanzado", trackerHealth: "Estado del rastreo", presenter: "Conoce a Design Baker", model: "Modelo", elevatorsOnly: "Solo ascensores",
   },
   zh: {
-    cityData: "城市数据", settings: "设置", you: "我", more: "更多", whatWeRemember: "我们记住的内容", cityDataSub: "311、噪音、事故", recordWalk: "录制车站步行路线", whatsComing: "即将推出", shareApp: "分享此应用", aboutProject: "关于本项目",
+    cityData: "城市数据", settings: "设置", you: "我", more: "更多", whatWeRemember: "我们记住的内容", cityDataSub: "311、噪音、事故", recordWalk: "录制车站步行路线", whatsComing: "即将推出", shareApp: "分享此应用", aboutProject: "关于本项目", aboutStories: "故事与动态",
     liveTrains: "实时列车", liveBuses: "实时公交", restrooms: "厕所",
     stationsOnly: "只看车站", busStops: "公交站", streetNames: "街道名", buildings3d: "3D 建筑",
     remembered: "已记住", countOf: "{n} / {m}", yourData: "你的数据", seeAll: "全部查看", nothingKept: "没有保存任何内容", dataPolicy: "数据政策",
@@ -51,7 +51,7 @@ const T: Record<AppLang, Record<Key, string>> = {
     weather: "天气", live: "实时", clear: "晴天", off: "关闭", city3d: "带纹理的 3D 城市", eco: "省电模式", advanced: "高级", trackerHealth: "追踪器状态", presenter: "认识 Design Baker", model: "模型", elevatorsOnly: "仅乘电梯",
   },
   ru: {
-    cityData: "Данные города", settings: "Настройки", you: "Вы", more: "Ещё", whatWeRemember: "Что мы запоминаем", cityDataSub: "311, шум, аварии", recordWalk: "Записать проход по станции", whatsComing: "Что будет дальше", shareApp: "Поделиться приложением", aboutProject: "О проекте",
+    cityData: "Данные города", settings: "Настройки", you: "Вы", more: "Ещё", whatWeRemember: "Что мы запоминаем", cityDataSub: "311, шум, аварии", recordWalk: "Записать проход по станции", whatsComing: "Что будет дальше", shareApp: "Поделиться приложением", aboutProject: "О проекте", aboutStories: "Истории и новости",
     liveTrains: "Поезда сейчас", liveBuses: "Автобусы сейчас", restrooms: "Туалеты",
     stationsOnly: "Только станции", busStops: "Остановки автобусов", streetNames: "Названия улиц", buildings3d: "3D-здания",
     remembered: "Запомнено", countOf: "{n} из {m}", yourData: "Ваши данные", seeAll: "Показать всё", nothingKept: "Ничего не сохранено", dataPolicy: "Политика данных",
@@ -62,7 +62,7 @@ const T: Record<AppLang, Record<Key, string>> = {
     weather: "Погода", live: "Сейчас", clear: "Ясно", off: "Выкл.", city3d: "3D-город с текстурами", eco: "Эко-режим", advanced: "Расширенные", trackerHealth: "Состояние трекера", presenter: "Знакомство с Design Baker", model: "Модель", elevatorsOnly: "Только лифты",
   },
   bn: {
-    cityData: "শহরের ডেটা", settings: "সেটিংস", you: "আপনি", more: "আরও", whatWeRemember: "আমরা যা মনে রাখি", cityDataSub: "311, শব্দ, দুর্ঘটনা", recordWalk: "স্টেশনে হাঁটা রেকর্ড করুন", whatsComing: "যা আসছে", shareApp: "এই অ্যাপ শেয়ার করুন", aboutProject: "এই প্রকল্প সম্পর্কে",
+    cityData: "শহরের ডেটা", settings: "সেটিংস", you: "আপনি", more: "আরও", whatWeRemember: "আমরা যা মনে রাখি", cityDataSub: "311, শব্দ, দুর্ঘটনা", recordWalk: "স্টেশনে হাঁটা রেকর্ড করুন", whatsComing: "যা আসছে", shareApp: "এই অ্যাপ শেয়ার করুন", aboutProject: "এই প্রকল্প সম্পর্কে", aboutStories: "গল্প ও আপডেট",
     liveTrains: "লাইভ ট্রেন", liveBuses: "লাইভ বাস", restrooms: "টয়লেট",
     stationsOnly: "শুধু স্টেশন", busStops: "বাস স্টপ", streetNames: "রাস্তার নাম", buildings3d: "3D ভবন",
     remembered: "মনে রাখা", countOf: "{m}টির মধ্যে {n}", yourData: "আপনার ডেটা", seeAll: "সব দেখুন", nothingKept: "কিছুই রাখা নেই", dataPolicy: "ডেটা নীতি",
@@ -73,7 +73,7 @@ const T: Record<AppLang, Record<Key, string>> = {
     weather: "আবহাওয়া", live: "লাইভ", clear: "পরিষ্কার", off: "বন্ধ", city3d: "টেক্সচারসহ 3D শহর", eco: "ইকো মোড", advanced: "উন্নত", trackerHealth: "ট্র্যাকারের অবস্থা", presenter: "Design Baker-এর সাথে পরিচিত হন", model: "মডেল", elevatorsOnly: "শুধু লিফট",
   },
   ht: {
-    cityData: "Done vil la", settings: "Paramèt", you: "Ou", more: "Plis", whatWeRemember: "Sa nou sonje", cityDataSub: "311, bri, aksidan", recordWalk: "Anrejistre yon mache nan estasyon", whatsComing: "Sa k ap vini", shareApp: "Pataje app sa a", aboutProject: "Sou pwojè sa a",
+    cityData: "Done vil la", settings: "Paramèt", you: "Ou", more: "Plis", whatWeRemember: "Sa nou sonje", cityDataSub: "311, bri, aksidan", recordWalk: "Anrejistre yon mache nan estasyon", whatsComing: "Sa k ap vini", shareApp: "Pataje app sa a", aboutProject: "Sou pwojè sa a", aboutStories: "Istwa ak nouvèl",
     liveTrains: "Tren an dirèk", liveBuses: "Bis an dirèk", restrooms: "Twalèt",
     stationsOnly: "Estasyon sèlman", busStops: "Arè bis", streetNames: "Non lari", buildings3d: "Bilding 3D",
     remembered: "Sa m sonje", countOf: "{n} sou {m}", yourData: "Done ou", seeAll: "Wè tout", nothingKept: "Pa gen anyen ki sere", dataPolicy: "Règ sou done",
@@ -84,7 +84,7 @@ const T: Record<AppLang, Record<Key, string>> = {
     weather: "Tan an", live: "An dirèk", clear: "Klè", off: "Etenn", city3d: "Vil 3D ak teksti", eco: "Mòd ekonomi", advanced: "Avanse", trackerHealth: "Eta swivi a", presenter: "Rankontre Design Baker", model: "Modèl", elevatorsOnly: "Asansè sèlman",
   },
   fr: {
-    cityData: "Données de la ville", settings: "Réglages", you: "Vous", more: "Plus", whatWeRemember: "Ce que nous retenons", cityDataSub: "311, bruit, accidents", recordWalk: "Enregistrer un trajet en station", whatsComing: "À venir", shareApp: "Partager l'appli", aboutProject: "À propos du projet",
+    cityData: "Données de la ville", settings: "Réglages", you: "Vous", more: "Plus", whatWeRemember: "Ce que nous retenons", cityDataSub: "311, bruit, accidents", recordWalk: "Enregistrer un trajet en station", whatsComing: "À venir", shareApp: "Partager l'appli", aboutProject: "À propos du projet", aboutStories: "Histoires et actualités",
     liveTrains: "Trains en direct", liveBuses: "Bus en direct", restrooms: "Toilettes",
     stationsOnly: "Stations seulement", busStops: "Arrêts de bus", streetNames: "Noms de rues", buildings3d: "Bâtiments 3D",
     remembered: "Mémorisé", countOf: "{n} sur {m}", yourData: "Vos données", seeAll: "Tout voir", nothingKept: "Rien de gardé", dataPolicy: "Politique des données",
@@ -95,7 +95,7 @@ const T: Record<AppLang, Record<Key, string>> = {
     weather: "Météo", live: "En direct", clear: "Dégagé", off: "Désactivé", city3d: "Ville 3D texturée", eco: "Mode éco", advanced: "Avancé", trackerHealth: "État du suivi", presenter: "Rencontrer Design Baker", model: "Modèle", elevatorsOnly: "Ascenseurs uniquement",
   },
   ko: {
-    cityData: "도시 데이터", settings: "설정", you: "나", more: "더 보기", whatWeRemember: "기억하는 내용", cityDataSub: "311, 소음, 사고", recordWalk: "역 안 걷기 녹화", whatsComing: "곧 나올 기능", shareApp: "이 앱 공유", aboutProject: "이 프로젝트 소개",
+    cityData: "도시 데이터", settings: "설정", you: "나", more: "더 보기", whatWeRemember: "기억하는 내용", cityDataSub: "311, 소음, 사고", recordWalk: "역 안 걷기 녹화", whatsComing: "곧 나올 기능", shareApp: "이 앱 공유", aboutProject: "이 프로젝트 소개", aboutStories: "이야기 및 소식",
     liveTrains: "실시간 열차", liveBuses: "실시간 버스", restrooms: "화장실",
     stationsOnly: "역만 보기", busStops: "버스 정류장", streetNames: "거리 이름", buildings3d: "3D 건물",
     remembered: "기억한 항목", countOf: "{m}개 중 {n}개", yourData: "내 데이터", seeAll: "모두 보기", nothingKept: "저장된 것 없음", dataPolicy: "데이터 정책",
