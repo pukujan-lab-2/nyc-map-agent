@@ -111,9 +111,11 @@ export function noticeTrip(steps: NoticeTripStep[], sys: StaticSystem, opts: Not
     const use = (m.entrances ?? []).filter((e) => e.state === "use" && e.at);
     if (m.ride && at(m.ride.from) && at(m.ride.to)) {
       const r = m.ride;
+      const [a, b] = [at(r.from)!, at(r.to)!];
+      // Reject zero-distance / same-station rides (audit check E-42: 42 St-Port Authority 0 s leg).
+      if (r.from === r.to || metres(a, b) <= 1) continue;
       if (here.kind === "street") enter(r.from, "", use.find((e) => e.station === r.from)?.at);
       else if (here.id !== r.from) here = { kind: "station", id: r.from };
-      const [a, b] = [at(r.from)!, at(r.to)!];
       legs.push({ kind: "ride", mode: "subway", route: r.line, label: text, coords: [a, b], durationS: metres(a, b) / TRAIN_MPS, stops: [], underground: true, geometrySource: "straight-line",
         fromStop: station(r.from)?.name, toStop: station(r.to)?.name });
       here = { kind: "station", id: r.to };

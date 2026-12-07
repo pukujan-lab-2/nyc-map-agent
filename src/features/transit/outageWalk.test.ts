@@ -36,9 +36,9 @@ describe("161 St-Yankee Stadium, as the owner approved it (2026-11-29)", () => {
     expect(s.map.entrances?.filter((e) => e.state === "use").length).toBeGreaterThan(0);
   });
 
-  it("step-free riders hear every detour in a row, each opening with going in, coming out or changing trains", () => {
+  it("step-free riders hear one primary detour per goal, each opening with going in, coming out or changing trains", () => {
     const heads = stepFreeSteps().filter((x, k, all) => k === 0 || all[k - 1].part !== x.part).map((x) => x.text.split(":")[0]);
-    expect(heads).toEqual(["Going in, for the B or D", "Or, going in, for the 4", "Or, going in, for the 4", "Coming out", "Changing to the B or D", "Heading to Manhattan"]);
+    expect(heads).toEqual(["Going in, for the B or D", "Going in, for the 4", "Coming out", "Changing to the B or D", "Heading to Manhattan"]);
   });
 
   it("says each detour in rider words, never the station's parts or what our data lacks", () => {
@@ -207,9 +207,9 @@ describe("every outage in the live feed of 2026-11-29", () => {
     ]);
   });
 
-  it("keeps one elevator's detours from different places apart (Court Sq)", () => {
+  it("keeps one elevator's detours for distinct goals apart while dropping redundant alternatives (Court Sq)", () => {
     const steps = stepFree("Court Sq").steps!;
-    expect(new Set(steps.map((x) => x.part)).size).toBe(5);
+    expect(new Set(steps.map((x) => x.part)).size).toBe(3);
   });
 
   it("finds stations the MTA spells another way, and the outage's own station among two of one name", () => {

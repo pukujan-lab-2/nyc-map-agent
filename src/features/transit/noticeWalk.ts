@@ -547,10 +547,10 @@ function shuttleSteps(sys: StaticSystem, e: Effect, facts: NoticeFacts, trip: No
   if (trip.mode === "off") {
     if (end) {
       const a = new Step(sys).lines(L);
-      a.say("shuttle.rideTo", { line: a.ln(L), at: a.st(end) });
+      a.say("shuttle.rideTo", { you: a.st(x), line: a.ln(L), at: a.st(end) });
       a.map.ride = { line: L, from: end, to: end, toward: null };
       a.map.you = x;
-      steps.push(a.show(end).done());
+      steps.push(a.show(end, x).done());
       const b = new Step(sys).lines(L);
       const ce = corner(end);
       if (ce) b.say("shuttle.board", { corner: ce });
@@ -633,7 +633,7 @@ function shuttleAskSteps(sys: StaticSystem, e: Effect, facts: NoticeFacts, x: st
   // The other line from the last stop served: change there to it.
   const start = (to: string): WalkStep[] => {
     const a = new Step(sys).lines(L);
-    a.say("ask.rideToEnd", { line: a.ln(L), at: a.st(end) });
+    a.say("ask.rideToEnd", { you: a.st(x), line: a.ln(L), at: a.st(end) });
     a.map.ride = { line: L, from: end, to: end, toward: null };
     a.map.you = x;
     const from = nearestOn(sys, other!, end)?.id ?? null;
@@ -641,7 +641,7 @@ function shuttleAskSteps(sys: StaticSystem, e: Effect, facts: NoticeFacts, x: st
     b.say("ask.changeTo", { train: b.train(other!, from ? boundFor(sys, other!, from, to) : null) });
     b.map.change = [{ at: end, kind: "line", to: [other!] }];
     b.map.you = x;
-    return [a.show(end).done(), b.show(end, from).done()];
+    return [a.show(end, x).done(), b.show(end, from).done()];
   };
   if (other && inNear) {
     const d = nearestOn(sys, other, x);

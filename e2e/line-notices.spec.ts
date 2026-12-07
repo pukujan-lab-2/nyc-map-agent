@@ -316,9 +316,10 @@ for (const size of SIZES) {
     const line = walk.getByTestId("notice-say");
     await expect(line).toHaveText("Downtown 2 trains skip Christopher Street-Stonewall and Houston Street. Uptown 2 trains still stop there. If you aren't getting on or off at Christopher Street-Stonewall or Houston Street, nothing changes for you.");
     await expect.poll(async () => (await saidLines(page)).join(" ")).toContain("Christopher Street, Stonewall");
-    // It reads by itself: back and next arrows, no Play or voice buttons.
+    // It reads by itself: back, next, and replay controls, no Play or voice buttons.
     await expect(walk.getByRole("button", { name: NO_PLAYER })).toHaveCount(0);
     await expect(walk.getByRole("button", { name: "Next step" })).toBeVisible();
+    await expect(walk.getByRole("button", { name: "Replay step" })).toBeVisible();
     await expectLayout(page);
     // No question: a chip per skipped stop, and the first plays by itself, lit: ride past to Canal St, cross over and
     // ride back, on this map.
@@ -326,6 +327,10 @@ for (const size of SIZES) {
     const christopher = "Getting off at Christopher Street-Stonewall: your train won't stop there. Stay on to the next stop, Canal Street.";
     const houston = "Getting off at Houston Street: your train won't stop there. Stay on to the next stop, Canal Street.";
     await endLinesUntil(page, async () => (await line.textContent()) === christopher);
+    await walk.getByRole("button", { name: /^All steps/ }).click();
+    await expect(walk.getByTestId("notice-steps")).toBeVisible();
+    await expect(walk.getByTestId("notice-steps").locator("button").first()).toHaveAttribute("aria-current", "step");
+    await walk.getByRole("button", { name: "Hide steps" }).click();
     await expect(ask.getByRole("button")).toHaveText(["Christopher St", "Houston St"]);
     await expect(ask.getByRole("button", { name: "Christopher St" })).toHaveAttribute("aria-pressed", "true");
     await expect(walk).not.toHaveAttribute("data-ask", "true");
@@ -439,7 +444,7 @@ for (const size of SIZES) {
     await expectLayout(page);
     // Woodlawn, tapped: the D to Bedford Park Blvd, then the shuttle from the MTA's corner there, and only that.
     await ask.getByRole("button", { name: "Woodlawn" }).click();
-    await expect(walk.getByTestId("notice-say")).toHaveText("Ride the 4 to 161 Street-Yankee Stadium, the last stop.");
+    await expect(walk.getByTestId("notice-say")).toHaveText("Getting off at Woodlawn: ride the 4 to 161 Street-Yankee Stadium, the last stop.");
     const before = (await saidLines(page)).length;
     await expect(walk).not.toHaveAttribute("data-playing", "true", { timeout: slow(30_000) });
     const after = (await saidLines(page)).slice(before - 1).join(" ");

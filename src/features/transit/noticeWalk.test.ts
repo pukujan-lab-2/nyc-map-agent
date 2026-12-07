@@ -255,7 +255,7 @@ describe("notice walks over every saved notice (plan step 3)", () => {
   it("walks the shuttle bus with the MTA's corners, and says so when the notice gives none", () => {
     const four = alerts.find((a) => /no \[4\] service between 161 St-Yankee Stadium and Woodlawn/.test(a.text))!;
     const w = noticeWalk(four, sys, "4", { stop: "412", mode: "off" });
-    expect(texts(w)).toContain("Ride the 4 to 161 Street-Yankee Stadium and go up to the street.");
+    expect(texts(w)).toContain("Getting off at 170 Street: ride the 4 to 161 Street-Yankee Stadium and go up to the street.");
     const bus = w.steps.find((s) => s.map.bus)!;
     expect(bus.map.bus?.[0].shuttle).toBe(true);
     expect(texts(w).some((t) => /^Get off the bus at 170 Street/.test(t))).toBe(true);
@@ -328,7 +328,7 @@ describe("the 4's Bronx shuttle notice (alert 36214)", () => {
   });
   it("a stop below Bedford Park Blvd plays the D there and the walk over", () => {
     expect(noticeAsk(a(), sys, "4").alternative("412", "off").map((x) => x.text)).toEqual([
-      "Ride the 4 to 161 Street-Yankee Stadium, the last stop.",
+      "Getting off at 170 Street: ride the 4 to 161 Street-Yankee Stadium, the last stop.",
       "There, change to a Norwood-bound D train.",
       "Get off the D at 170 Street. 170 Street is a 5-minute walk west.",
     ]);
@@ -337,7 +337,7 @@ describe("the 4's Bronx shuttle notice (alert 36214)", () => {
   it("Mosholu Pkwy and Woodlawn take the shuttle from its MTA corner at Bedford Park Blvd, never from the stop itself", () => {
     const ask = noticeAsk(a(), sys, "4");
     expect(ask.alternative("402", "off").map((x) => x.text)).toEqual([
-      "Ride the 4 to 161 Street-Yankee Stadium, the last stop.",
+      "Getting off at Mosholu Parkway: ride the 4 to 161 Street-Yankee Stadium, the last stop.",
       "There, change to a Norwood-bound D train.",
       "Get off the D at Bedford Park Boulevard and go up to the street.",
       "Take the free shuttle bus from Grand Concourse at Bedford Park Boulevard.",

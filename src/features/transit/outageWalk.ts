@@ -272,7 +272,12 @@ function journeySteps(j: Journey, own: string | null, head: string | null, start
       if (l.lines[0] && from && idOf(to) && from !== idOf(to)) map.ride = { line: lineOf(l.lines[0]), from, to: idOf(to)!, toward: l.toward };
       i += exit ? 2 : 1;
     } else if (l.kind === "walk" || l.kind === "bus" || l.kind === "exit") {
-      if (l.kind === "exit") { parts.push("leave the station"); i++; }
+      if (l.kind === "exit") {
+        // Skip bare "leave the station" when the very next leg already says "Use elevator to exit station".
+        const nextIsExit = legs[i + 1]?.kind === "elevator" && /\bexit\b/i.test(legs[i + 1].text);
+        if (!nextIsExit) parts.push("leave the station");
+        i++;
+      }
       // Walks, then the bus they lead to; the first step carries its walk alone, as the prototype does.
       const walks: Array<Extract<Leg, { kind: "walk" }>> = [];
       while (legs[i]?.kind === "walk") walks.push(legs[i++] as Extract<Leg, { kind: "walk" }>);
@@ -568,16 +573,30 @@ export function outageWalk(list: Outage[], sys: StaticSystem, nowS = Date.now() 
     });
   }
   const RANK = { in: 0, out: 1, change: 2, other: 3, manhattan: 4 } as const;
-  found.sort((x, y) => RANK[x.kind] - RANK[y.kind]);
+  const lineDest = (d: string | null) => Boolean(d && /^the [A-Z0-9](?:(?:,\s*|\s+or\s+|\s+and\s+)[A-Z0-9])*$/.test(d));
+  const wayKey = (x: Way) => `${x.kind}|${x.kind === "change" ? (x.dest ?? "") : lineDest(x.dest) ? x.dest! : ""}`;
+  const wayCost = (x: Way) => {
+    const active = x.j.legs.slice(x.skip).filter((l) => l.kind !== "agent" && l.kind !== "note");
+    const buses = active.filter((l) => l.kind === "bus").length;
+    return buses * 100 + active.length;
+  };
+  // Keep one best primary detour per goal (kind + destination lines), preferring 0-bus and shorter routes (#379).
+  const bestByGoal = new Map<string, Way>();
+  for (const w of found) {
+    const k = wayKey(w);
+    const prev = bestByGoal.get(k);
+    if (!prev || wayCost(w) < wayCost(prev)) bestByGoal.set(k, w);
+  }
+  const pickedWays = [...bestByGoal.values()].sort((x, y) => RANK[x.kind] - RANK[y.kind]);
   const seenKind = new Map<string, number>();
   const ways = (o: Outage) => o.ways ?? [];
   const stepFree: OutageStep[] = [];
-  found.forEach((x, part) => {
+  pickedWays.forEach((x, part) => {
     const n = seenKind.get(x.kind) ?? 0;
     seenKind.set(x.kind, n + 1);
     // "Going in, for the B or D:" when the way in reaches only some of the station's trains.
-    const forLines = x.dest && /^the [A-Z0-9](?:(?:,\s*|\s+or\s+|\s+and\s+)[A-Z0-9])*$/.test(x.dest) ? `, for ${x.dest}` : "";
-    const head = x.kind === "in" ? `${n ? "Or, going in" : "Going in"}${forLines}:` : x.kind === "out" ? (n ? "Or, coming out:" : "Coming out:")
+    const forLines = lineDest(x.dest) ? `, for ${x.dest}` : "";
+    const head = x.kind === "in" ? `${n && !forLines ? "Or, going in" : "Going in"}${forLines}:` : x.kind === "out" ? (n ? "Or, coming out:" : "Coming out:")
       : x.kind === "change" ? `${n ? "Or, changing" : "Changing"} to ${x.dest}:` : x.kind === "manhattan" ? (n ? "Or, heading to Manhattan:" : "Heading to Manhattan:") : null;
     const at = brokenAt(x.o, walks.find((v) => v.o === x.o)!.w);
     const start: TripPlace = (x.kind === "in" || x.kind === "manhattan") && at ? { name: station, ...(own ? { station: own } : {}), entrance: { id: "", at } } : { name: station, ...(own ? { station: own } : {}) };

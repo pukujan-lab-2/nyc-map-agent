@@ -17,6 +17,7 @@ import { boardingArrivals, minutesUntil } from "./model";
 import { TONE, allLineNotices, type LineNotice } from "./lineNotices";
 import { NoticeIcon, noticeKind } from "./noticeKind";
 import { PullSheet } from "@/components/PullSheet";
+import { unlockAudio } from "@/lib/voice/audioUnlock";
 import { useLineKeys } from "./useLineKeys";
 import type { Vehicle } from "./model";
 import type { SheetLevel } from "@/components/sheetSwipe";
@@ -139,6 +140,11 @@ export function LinePanel({ map, route, onFollow, trains = () => [] }: { map: Ma
       ? allLineNotices(route, heldTrains(live).values(), list, outs, sys)
       : allLineNotices(route, [], list.filter((a) => inEffect(a.windows?.length ? a.windows : [[a.start ?? 0, a.end ?? 0]], occ.spans)), outs.filter((o) => inEffect([[o.from ?? 0, o.to ?? 0]], occ.spans)), sys);
   }, [route, alerts, sys, live, isNow, occ]);
+  // Preload notice walk chunks when a line opens so tapping a notice does not spend user activation on a chunk download (#378).
+  useEffect(() => {
+    void import("./NoticeDiagram");
+    void import("./OutageWalkCard");
+  }, []);
   // The day goes with the line: closing it (or another line) starts again from now.
   useEffect(() => () => setLineDay(null), []);
   const [picked, setPicked] = useState<string | null>(null);
@@ -249,6 +255,7 @@ export function LinePanel({ map, route, onFollow, trains = () => [] }: { map: Ma
               return (
                 <li key={n.id} className="flex flex-col gap-1.5">
                   <button type="button" aria-expanded={open} data-notice={n.id} onClick={(e) => {
+                      unlockAudio();
                       // In the sheet, a notice picked for an answer opens its walk on the first tap.
                       const shut = open && !(inSheet && walks && tapped !== n.id);
                       setPicked(shut ? null : n.id);

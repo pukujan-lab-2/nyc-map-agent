@@ -27,6 +27,19 @@ export async function stepClips(texts: string[], lang: string, info: VoiceInfo |
 }
 
 const NONE: Array<string | null> = [];
+const PREFETCH_TIMEOUT_MS = 20_000;
+
+/**
+ * Fetch a walk's pre-made clips into the browser/service-worker cache ahead of the steps that speak them.
+ */
+export function prefetchClips(clips: Array<string | null>): void {
+  if (typeof fetch === "undefined") return;
+  const base = (import.meta.env.VITE_API_BASE ?? "").replace(/\/$/, "");
+  for (const key of new Set(clips)) {
+    if (!key) continue;
+    void fetch(`${base}/api/tts/clip/${key}`, { signal: AbortSignal.timeout(PREFETCH_TIMEOUT_MS) }).catch(() => undefined);
+  }
+}
 
 /** `stepClips` for a component: `ready` once the keys are known (none when there are none). */
 export function useStepClips(texts: string[], lang: string): { clips: Array<string | null>; ready: boolean } {
@@ -35,7 +48,11 @@ export function useStepClips(texts: string[], lang: string): { clips: Array<stri
   useEffect(() => {
     let alive = true;
     const [l, ...lines] = id.split("\u0000");
-    void voiceInfo().then((v) => stepClips(lines, l, v)).catch(() => NONE).then((c) => { if (alive) setGot([id, c]); });
+    void voiceInfo().then((v) => stepClips(lines, l, v)).catch(() => NONE).then((c) => {
+      if (!alive) return;
+      prefetchClips(c);
+      setGot([id, c]);
+    });
     return () => { alive = false; };
   }, [id]);
   const ready = got?.[0] === id;
