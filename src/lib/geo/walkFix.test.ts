@@ -35,6 +35,20 @@ describe("which GPS readings a walk believes", () => {
     const s = run([read(HERE, 8, 0), read(north(HERE, 80), 120, 1000), read(north(HERE, 80), 120, 14_000)]);
     expect(s.good!.accuracy).toBe(120);
   });
+
+  it("rejects a single 200 m 15 m-accuracy multipath bounce, but accepts two consecutive agreeing fixes", () => {
+    const s1 = run([read(HERE, 8, 0), read(north(HERE, 200), 15, 1000)]);
+    expect(metresApart([s1.good!.lon, s1.good!.lat], HERE)).toBeLessThan(1);
+    const s2 = steadyFix(s1, read(north(HERE, 205), 15, 2000));
+    expect(metresApart([s2.good!.lon, s2.good!.lat], north(HERE, 205))).toBeLessThan(1);
+  });
+
+  it("smoothly blends moderate 60 m urban-canyon fixes instead of freezing for 12 s", () => {
+    const s = run([read(HERE, 10, 0), read(east(HERE, 20), 60, 5_000)]);
+    const moved = metresApart([s.good!.lon, s.good!.lat], HERE);
+    expect(moved).toBeGreaterThan(1);
+    expect(moved).toBeLessThan(15);
+  });
 });
 
 describe("drawing the rider on the route", () => {

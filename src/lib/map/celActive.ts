@@ -2,12 +2,22 @@
  * Whether the cartoon city (#341) is drawing round the camera, and which of today's street-view layers
  * it replaces there. Those are switched off, not made see-through: an invisible extrusion still writes
  * depth and fought the cartoon walls (the green and blue checker blotches on Broadway). No three.js
- * here, so the textured city's own visibility code can read it too.
+ * here, so the textured city's own visibility code and 2D walk layers can read/subscribe to it too.
  */
 let active = false;
+const subs = new Set<(on: boolean) => void>();
+
 export const celActive = () => active;
+
 export function setCelActive(on: boolean): void {
+  if (on === active) return;
   active = on;
+  subs.forEach((fn) => fn(on));
+}
+
+export function onCelActive(fn: (on: boolean) => void): () => void {
+  subs.add(fn);
+  return () => subs.delete(fn);
 }
 
 /**

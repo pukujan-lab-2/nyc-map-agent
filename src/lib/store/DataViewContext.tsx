@@ -1,3 +1,4 @@
+import { askCompass } from "@/lib/compass/useHeading";
 import {
   createContext,
   useCallback,
@@ -171,7 +172,12 @@ export function DataViewProvider({ children }: { children: ReactNode }) {
   const [routeStart, setRouteStart] = useState<LngLat | null>(null);
   const [routeEnd, setRouteEnd] = useState<LngLat | null>(null);
   const [routePicking, setRoutePicking] = useState<RoutePickTarget | null>(null);
-  const [followingRoute, setFollowingRoute] = useState(false);
+  const [followingRoute, setFollowingState] = useState(false);
+  // Walk me there is a tap: the one moment iOS lets the page ask for the compass that turns the map with you.
+  const setFollowingRoute = useCallback((following: boolean) => {
+    if (following) askCompass();
+    setFollowingState(following);
+  }, []);
   const [restroomWalkPending, setRestroomWalkPending] = useState(false);
 
   const setRoutePoint = useCallback((target: RoutePickTarget, point: LngLat | null) => {
@@ -180,7 +186,7 @@ export function DataViewProvider({ children }: { children: ReactNode }) {
     if (target === "start") setRouteStart(point);
     else setRouteEnd(point);
     setRoutePicking(null);
-    setFollowingRoute(false);
+    setFollowingState(false);
     setRestroomWalkPending(false);
   }, []);
 
@@ -191,7 +197,7 @@ export function DataViewProvider({ children }: { children: ReactNode }) {
     setRouteStart(null);
     setRouteEnd(null);
     setRoutePicking(null);
-    setFollowingRoute(false);
+    setFollowingState(false);
     setRestroomWalkPending(false);
   }, []);
 
@@ -200,7 +206,7 @@ export function DataViewProvider({ children }: { children: ReactNode }) {
     setRouteStart(start);
     setRouteEnd(end);
     setRoutePicking(null);
-    setFollowingRoute(false);
+    setFollowingState(false);
     setRestroomWalkPending(true);
   }, []);
 
@@ -247,6 +253,7 @@ export function DataViewProvider({ children }: { children: ReactNode }) {
       rerouteFrom,
       clearRoute,
       followingRoute,
+      setFollowingRoute,
       restroomWalkPending,
       beginRestroomTrip,
       clearRestroomWalk,

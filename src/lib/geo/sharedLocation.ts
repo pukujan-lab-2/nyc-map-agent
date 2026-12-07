@@ -22,6 +22,8 @@ export interface SharedLocation {
   speed?: number | null;
   /** When `coords` was fixed (ms since 1970): underground the watch stops reporting, so the fix ages. */
   fixAt?: number | null;
+  /** Temporary location hiccup while permission stays granted (e.g. cold-start timeout indoors). */
+  error?: "timeout" | "unavailable" | null;
 }
 
 type Geo = Pick<Geolocation, "watchPosition" | "clearWatch">;
@@ -53,19 +55,24 @@ export function startSharing(g: Geo | null = geo()): Promise<SharedLocation["coo
         if (watchId === null) return;
         const coords = { lon: p.coords.longitude, lat: p.coords.latitude };
         const num = (n: number | null | undefined) => (typeof n === "number" && Number.isFinite(n) ? n : null);
-        set({ status: "on", coords, accuracy: num(p.coords.accuracy), course: num(p.coords.heading), speed: num(p.coords.speed), fixAt: num(p.timestamp) ?? Date.now() });
+        set({ status: "on", coords, accuracy: num(p.coords.accuracy), course: num(p.coords.heading), speed: num(p.coords.speed), fixAt: num(p.timestamp) ?? Date.now(), error: null });
         if (first) { first = false; resolve(coords); }
       },
       (e?: GeolocationPositionError) => {
-        // After a fix, a timeout or a lost signal is not a refusal: a phone standing still sends no new
-        // fix for a while (the 15 s timeout below). Keep the watch and the last fix (#249: a walk's arrival).
-        if (!first && e && e.code !== 1) return;
+        // Only a real permission refusal (code 1, or an unknown empty error) stops the watch and marks denied.
+        // Timeouts (3) and temporary unavailability (2) keep the watch alive so a slow urban-canyon fix still lands (#380).
+        if (e && e.code !== 1) {
+          const errKind = e.code === 3 ? "timeout" : "unavailable";
+          set({ ...state, error: errKind });
+          if (first) { first = false; resolve(null); }
+          return;
+        }
         if (watchId !== null) g.clearWatch(watchId);
         watchId = null;
-        set({ status: "denied", coords: null });
+        set({ status: "denied", coords: null, error: null });
         if (first) { first = false; resolve(null); }
       },
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 },
+      { enableHighAccuracy: true, maximumAge: 3000, timeout: 20_000 },
     );
   });
 }

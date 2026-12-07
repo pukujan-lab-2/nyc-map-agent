@@ -16,6 +16,11 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { onMapInstance } from "@/lib/map/mapInstance";
 import { keepInView } from "@/lib/map/keepInView";
+import { framePadding } from "@/lib/map/mapCover";
+import { followCamera, movedByHand, OVERVIEW_MS, sendWalkFollow, useWalkFollow, WALK_MOVE } from "@/lib/map/walkFollow";
+import { setGuidePuck, setWalkRouteBearing, useRiderHeading } from "@/lib/geo/riderHeading";
+import { setYouCamera } from "@/lib/geo/youCamera";
+import { walkingMapsUrl } from "@/lib/geo/openInMaps";
 import { LOOK_CENTER_DISTANCE_M, poseAlongRoute } from "@/lib/map/walk";
 import { useDataView } from "@/lib/store/DataViewContext";
 import { setTripStep, useTripStep } from "@/lib/store/tripStep";
@@ -248,16 +253,21 @@ export default function RouteGuide() {
   const here = walking ? pos : real ?? (home && followingRoute ? routeStart : null);
   const along = route && here ? distanceAlong(route.coordinates, here) : 0;
   const routeBearing = route ? poseAlongRoute(route.coordinates, along + 1)?.bearing ?? 0 : 0;
-  const heading = walking ? pos?.bearing ?? 0 : fix?.heading ?? routeBearing;
+  // Walking guidance from the answer draws you as the blue dot, with the one heading the dot chose:
+  // the compass, then the way you walk, then this route's direction (src/lib/geo/riderHeading.ts).
+  const homeWalk = home && followingRoute && !walking && !navigating && here !== null;
+  const rider = useRiderHeading();
+  const sharedCourse = shared.course != null && (shared.speed ?? 0) > 0.5 ? shared.course : null;
+  const heading = walking ? pos?.bearing ?? 0 : fix?.heading ?? (homeWalk ? (sharedCourse ?? rider ?? routeBearing) : routeBearing);
   const progress = route && here ? progressAt(route, here) : null;
   const stepStreet = progress && route ? route.steps[progress.nextIndex - 1]?.name ?? "" : "";
   // In street view the eye is below the screen; probe a little ahead along the heading.
   const probe = here && walking ? poseAlongRoute(route?.coordinates ?? [], along + 15) : here;
   const street = stepStreet || (map && active && probe ? roadNameAt(map, probe.lon, probe.lat) : "");
-  // Real walking only (not the street-view camera): warn when you head away from the next turn.
-  const accuracy = believed ? believed.accuracy : null;
+  // Real walking only (not the street-view camera): warn when you head away from the next turn, unless GPS is coarse.
+  const accuracy = believed ? believed.accuracy : (raw ? raw.accuracy : shared.accuracy ?? null);
   const awayFrom = active && !walking && progress && here ? progress.next.name || street : null;
-  const away = useWrongWay(awayFrom !== null && progress && here ? { key: String(progress.nextIndex), metres: metres([here.lon, here.lat], progress.next.location), accuracy, place: awayFrom } : null);
+  const away = useWrongWay(awayFrom !== null && (accuracy === null || accuracy <= 35) && progress && here ? { key: String(progress.nextIndex), metres: metres([here.lon, here.lat], progress.next.location), accuracy, place: awayFrom } : null);
 
   // Off the route, or still walking away from the next turn after a few seconds: a new route from where the rider
   // is, to the same place, as Google and Apple Maps do (owner, Elmhurst, 2026-11-29: it only said to walk back).
@@ -280,8 +290,8 @@ export default function RouteGuide() {
       route,
       along,
       next: progress?.next ?? null,
-      puck: here
-        ? { lon: here.lon, lat: here.lat, bearing: heading, accuracyM: fix?.accuracy ?? 0, show: !walking }
+      puck: here && !homeWalk
+        ? { lon: here.lon, lat: here.lat, bearing: heading, accuracyM: fix?.accuracy ?? accuracy ?? 0, show: !walking }
         : null,
     });
   });
@@ -308,12 +318,50 @@ export default function RouteGuide() {
     }
     keepInView(map, [fix.lon, fix.lat]);
   }, [map, camera.kind, fix, centered, tilt]);
-  // Walking guidance from the answer: your shared dot stays on screen the same way.
-  const homeWalk = home && followingRoute && !walking && !navigating && here !== null;
+  // Walking guidance from the answer, the way Apple and Google Maps navigate on foot (owner, 2026-11-28):
+  // the whole route for a moment, then close in around you, tilted, the way you walk up, moving with you.
+  // A hand on the map pauses that, and Re-center (where Locate sits) resumes it; End returns to the normal map.
   useEffect(() => {
-    if (!map || !homeWalk || !here) return;
-    keepInView(map, [here.lon, here.lat]);
-  }, [map, homeWalk, here?.lon, here?.lat]); // eslint-disable-line react-hooks/exhaustive-deps
+    setWalkRouteBearing(homeWalk ? routeBearing : null);
+  }, [homeWalk, routeBearing]);
+  useEffect(() => () => setWalkRouteBearing(null), []);
+  useEffect(() => {
+    setGuidePuck(active && !homeWalk);
+    return () => setGuidePuck(false);
+  }, [active, homeWalk]);
+  const walkOn = homeWalk && Boolean(route);
+  useEffect(() => {
+    if (!map || !walkOn || !route) return;
+    // The walk drives the camera now; Center on my location's own following would only fight it.
+    setYouCamera("off");
+    sendWalkFollow({ type: "start", now: Date.now() });
+    const xs = route.coordinates.map((c) => c[0]), ys = route.coordinates.map((c) => c[1]);
+    try {
+      map.fitBounds([[Math.min(...xs), Math.min(...ys)], [Math.max(...xs), Math.max(...ys)]],
+        { padding: framePadding(map, { top: 96, bottom: 96, left: 48, right: 72 }), maxZoom: 17, pitch: 0, bearing: 0, duration: 600 }, WALK_MOVE);
+    } catch { /* the map is not ready yet: following picks it up */ }
+    const t = window.setTimeout(() => sendWalkFollow({ type: "tick", now: Date.now() }), OVERVIEW_MS);
+    return () => {
+      window.clearTimeout(t);
+      sendWalkFollow({ type: "end" });
+      map.easeTo({ pitch: 0, bearing: 0, duration: 600 }, WALK_MOVE);
+    };
+  }, [map, walkOn, route]);
+  useEffect(() => {
+    if (!map || !walkOn) return;
+    const start = (e: unknown) => { if (movedByHand(e as { originalEvent?: unknown; byHand?: boolean; walkMove?: boolean })) sendWalkFollow({ type: "user-move" }); };
+    map.on("movestart", start);
+    return () => { map.off("movestart", start); };
+  }, [map, walkOn]);
+  const following = useWalkFollow().kind === "follow" && walkOn;
+  const entered = useRef(false);
+  useEffect(() => {
+    if (!following) { entered.current = false; return; }
+    if (!map || !here) return;
+    // Closing in eases slowly; after that each fix or turn keeps up quickly.
+    map.easeTo({ ...followCamera(here, heading), duration: entered.current ? 400 : 900 }, WALK_MOVE);
+    entered.current = true;
+  }, [map, following, here?.lon, here?.lat, Math.round(heading)]); // eslint-disable-line react-hooks/exhaustive-deps
   const bannerUp = useNavBanner("walk", home && active && !lost);
 
   if (!route) return null;
@@ -380,6 +428,25 @@ export default function RouteGuide() {
             <p className="line-clamp-2 min-w-0 flex-1 text-[15px] font-semibold leading-snug">{tripStep.then}</p>
             <button type="button" className="task-action shrink-0 px-4" onClick={() => { stopNav(); stopWalk(); tripStep.go(); }}>{tripStep.action}</button>
           </div> : null}
+          {(accuracy !== null && accuracy > 40) || shared.error || routeEnd ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-slate-300">
+              {accuracy !== null && accuracy > 40 ? (
+                <span data-testid="weak-gps" className="rounded bg-amber-500/20 px-2 py-0.5 font-medium text-amber-200">
+                  Weak GPS (±{Math.round(accuracy)} m)
+                </span>
+              ) : shared.error ? (
+                <span data-testid="gps-waiting" className="rounded bg-slate-700/70 px-2 py-0.5 text-slate-200">
+                  Finding GPS…
+                </span>
+              ) : <span />}
+              {routeEnd ? (
+                <a href={walkingMapsUrl(real ?? routeStart, routeEnd)} target="_blank" rel="noreferrer"
+                  className="inline-flex min-h-[28px] items-center rounded-md px-2 py-0.5 font-medium text-sky-300 underline-offset-2 hover:underline">
+                  Open in Maps
+                </a>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       </PullSheet>
     </>;

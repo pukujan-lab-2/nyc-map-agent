@@ -21,29 +21,54 @@ export function metresApart(a: Pos, b: Pos): number {
 
 /** Faster than this between two readings is a GPS jump, not a walk (a brisk run is about 4 m/s). */
 const MAX_WALK_MPS = 4;
-/** A reading this sure is believed even after a jump (back from the background, a real place). */
+/** A reading this sure is believed without needing a second confirmation when plausible. */
 const SURE_M = 25;
-/** Readings vaguer than this are only believed when nothing better came for a while. */
+/** Readings vaguer than this are blended smoothly up to BLEND_MAX_M instead of frozen. */
 const VAGUE_M = 40;
+/** Moderate-accuracy readings (40..100 m) blend smoothly rather than freezing for 12 s. */
+const BLEND_MAX_M = 100;
+/** A single-reading jump larger than this beyond the walk envelope needs 2 consecutive agreeing fixes. */
+const TELEPORT_SLACK_M = 35;
 /** How long a held spot waits for a better reading before taking what GPS gives. */
 const HOLD_MS = 12_000;
 
-export interface SteadyState { good: Reading | null; heldSince: number | null }
-export const initialSteady: SteadyState = { good: null, heldSince: null };
+export interface SteadyState { good: Reading | null; heldSince: number | null; pending?: Reading | null }
+export const initialSteady: SteadyState = { good: null, heldSince: null, pending: null };
 
 /** The next believed spot for one reading. */
 export function steadyFix(s: SteadyState, r: Reading): SteadyState {
   const g = s.good;
-  if (!g) return { good: r, heldSince: null };
+  if (!g) return { good: r, heldSince: null, pending: null };
   const dt = Math.max(0.001, (r.at - g.at) / 1000);
   const d = metresApart([g.lon, g.lat], [r.lon, r.lat]);
-  // Sure enough, and either close or a walk's distance away: take it.
-  const plausible = d <= Math.max(g.accuracy, r.accuracy) + MAX_WALK_MPS * dt;
-  if (r.accuracy <= SURE_M || (r.accuracy <= Math.max(VAGUE_M, g.accuracy * 1.5) && plausible)) return { good: r, heldSince: null };
-  // Vaguer than before, or an impossible jump: hold the last good spot, but not forever.
+  const envelope = Math.max(g.accuracy, r.accuracy) + MAX_WALK_MPS * dt;
+  const plausible = d <= envelope;
+  // Two consecutive fixes agreeing at a new spot confirm an app-switch or tunnel exit jump.
+  const confirmedPending = s.pending
+    && (r.at - s.pending.at) <= 15_000
+    && metresApart([s.pending.lon, s.pending.lat], [r.lon, r.lat]) <= 25;
+  if (!plausible && d > envelope + TELEPORT_SLACK_M) {
+    if (confirmedPending && r.accuracy <= BLEND_MAX_M) return { good: r, heldSince: null, pending: null };
+    return { good: g, heldSince: s.heldSince ?? r.at, pending: r };
+  }
+  if (r.accuracy <= SURE_M || (r.accuracy <= Math.max(VAGUE_M, g.accuracy * 1.5) && plausible)) {
+    return { good: r, heldSince: null, pending: null };
+  }
+  // Moderate urban-canyon accuracy (40..100 m): glide smoothly toward the new reading instead of freezing for 12 s.
+  if (r.accuracy <= BLEND_MAX_M && plausible) {
+    const alpha = Math.min(0.35, Math.max(0.12, (g.accuracy / (g.accuracy + r.accuracy)) * 0.45));
+    const blended: Reading = {
+      lon: g.lon + (r.lon - g.lon) * alpha,
+      lat: g.lat + (r.lat - g.lat) * alpha,
+      accuracy: Math.round(g.accuracy + (r.accuracy - g.accuracy) * alpha),
+      at: r.at,
+    };
+    return { good: blended, heldSince: null, pending: null };
+  }
+  // Very coarse (>100 m): hold the last good spot, but not forever.
   const since = s.heldSince ?? r.at;
-  if (r.at - since >= HOLD_MS) return { good: r, heldSince: null };
-  return { good: g, heldSince: since };
+  if (r.at - since >= HOLD_MS) return { good: r, heldSince: null, pending: null };
+  return { good: g, heldSince: since, pending: null };
 }
 
 /** The point on the route nearest `p`, and how far it is, in metres. */

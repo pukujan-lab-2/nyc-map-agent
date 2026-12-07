@@ -1335,3 +1335,51 @@ test("the QR panel offers more than a code", async ({ page }) => {
   await expect(page).toHaveURL(/\/present$/);
   await expect(page.getByRole("heading", { name: "Your trip" })).toBeAttached();
 });
+
+/**
+ * Walking guidance follows the rider on foot (#327, #380): whole route briefly, then close in around you, tilted
+ * and turned your way. A drag pauses following and shows Re-center; Re-center resumes it and End returns north-up.
+ */
+for (const size of SIZES) {
+  test(`walking follows you, a drag pauses it and Re-center resumes it at ${size.name} ${size.width}×${size.height}`, async ({ page }) => {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    const coords = [[-73.9875, 40.7557], [-73.986, 40.757], [-73.9851, 40.758]];
+    const walk = { ...trip, id: "walk-follow", mode: "walk", origin: { label: "7 Av", at: coords[0] }, destination: { label: "Times Square", at: coords[2] }, routes: [], alternatives: [], legs: [{ kind: "walk", label: "Walk to Times Square", coords, durationS: 360, distanceM: 450, turns: [] }] };
+    await open(page, [
+      { type: "command", command: { type: "showRoute", trip: walk } },
+      { type: "command", command: { type: "openPanel", trip: walk } },
+    ], async (p) => {
+      await p.route("**/routed-foot/route/**", (r) => r.fulfill({ json: { code: "Ok", routes: [{ distance: 450, duration: 360, geometry: { type: "LineString", coordinates: coords }, legs: [{ steps: coords.map((location, i) => ({ distance: 150, name: "W 42 St", maneuver: { location, type: i === 2 ? "arrive" : "depart", bearing_after: 30 } })) }] }] } }));
+    });
+    await ask(page, "Walk from 7 Av to Times Square");
+    await page.getByTestId("trip-go").click();
+    await expect(page.getByRole("region", { name: "Walking guidance", exact: true })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Open in Maps" })).toHaveAttribute("href", /google\.com\/maps\/dir|maps\.apple\.com/);
+    const cam = () => page.evaluate(() => {
+      const m = (window as unknown as { __map: { getZoom(): number; getPitch(): number; isMoving(): boolean } }).__map;
+      return { zoom: m.getZoom(), pitch: m.getPitch(), moving: m.isMoving() };
+    });
+    // After the overview, the camera closes in around you and tilts.
+    await expect.poll(async () => { const c = await cam(); return c.pitch > 30 && c.zoom > 17.5 && !c.moving; }, { timeout: slow(15_000) }).toBe(true);
+    const recenter = page.getByTestId("recenter-button");
+    await expect(recenter).toHaveCount(0);
+    // A drag on the clear map pauses following: Re-center takes Locate's place.
+    const box = (await page.locator("canvas.maplibregl-canvas").first().boundingBox())!;
+    const x = box.x + box.width * (size.width >= 640 ? 0.7 : 0.5), y = box.y + box.height * 0.42;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x + 60, y + 30, { steps: 8 });
+    await page.mouse.up();
+    await expect(recenter).toBeVisible();
+    await expect(page.getByTestId("locate-button")).toHaveCount(0);
+    await expectLayout(page);
+    // Re-center follows you again.
+    await recenter.click();
+    await expect(recenter).toHaveCount(0);
+    await expect(page.getByTestId("locate-button")).toBeVisible();
+    await expect.poll(async () => { const c = await cam(); return c.pitch > 30 && !c.moving; }, { timeout: slow(10_000) }).toBe(true);
+    // End returns to the flat, north-up map.
+    await page.getByRole("button", { name: "End walking guidance" }).click();
+    await expect.poll(async () => { const c = await cam(); return c.pitch < 1 && !c.moving; }, { timeout: slow(10_000) }).toBe(true);
+  });
+}

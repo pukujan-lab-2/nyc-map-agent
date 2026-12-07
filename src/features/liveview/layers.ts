@@ -1,4 +1,6 @@
 import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
+import { celActive, onCelActive } from "@/lib/map/celActive";
+import { setWalkRibbon } from "@/lib/map/walkRibbon";
 import type { GuidedRoute, RouteStep } from "./steps";
 import { splitAt } from "./steps";
 
@@ -135,6 +137,9 @@ function putImage(map: MapLibreMap, id: string, img: ImageData | null): void {
 /** Adds (or re-adds after a style reload) every navigation source and layer. */
 export function installNavLayers(map: MapLibreMap, colors: NavColors): void {
   setPlainRouteVisible(map, false);
+  syncCelStripes(map, celActive());
+  celUnsubs.get(map)?.();
+  celUnsubs.set(map, onCelActive((on) => syncCelStripes(map, on)));
   putImage(map, IMG.chevron, chevron(colors.ink));
   putImage(map, IMG.turn, turnArrow(colors.route, colors.ink));
   putImage(map, IMG.puck, puckIcon(colors.route, colors.ink));
@@ -249,11 +254,22 @@ export function installNavLayers(map: MapLibreMap, colors: NavColors): void {
 
 /** The plain Directions line steps aside while the glowing one is shown. */
 const PLAIN_ROUTE = ["walk-route-casing", "walk-route-line"];
+const NAV_STRIPE_LAYERS = [LAYERS.walked, LAYERS.glow, LAYERS.core, LAYERS.chevrons] as const;
+const celUnsubs = new WeakMap<MapLibreMap, () => void>();
+
+function syncCelStripes(map: MapLibreMap, on: boolean): void {
+  const vis = on ? "none" : "visible";
+  for (const id of NAV_STRIPE_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", vis);
+}
+
 function setPlainRouteVisible(map: MapLibreMap, visible: boolean): void {
   for (const id of PLAIN_ROUTE) if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
 }
 
 export function removeNavLayers(map: MapLibreMap): void {
+  celUnsubs.get(map)?.();
+  celUnsubs.delete(map);
+  setWalkRibbon("nav", null);
   for (const id of Object.values(LAYERS)) if (map.getLayer(id)) map.removeLayer(id);
   setPlainRouteVisible(map, true);
   for (const id of Object.values(SRC)) if (map.getSource(id)) map.removeSource(id);
@@ -275,6 +291,7 @@ function pxPerMetre(lat: number, zoom: number): number {
 
 export function updateNavLayers(map: MapLibreMap, f: NavFrame): void {
   const [walked, ahead] = splitAt(f.route.coordinates, f.along);
+  setWalkRibbon("nav", ahead.length >= 2 ? ahead : null);
   const line = (part: string, coordinates: Array<[number, number]>): GeoJSON.Feature => ({
     type: "Feature",
     properties: { part },
