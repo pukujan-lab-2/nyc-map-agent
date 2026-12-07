@@ -52,7 +52,22 @@ export function busRoutesFor(name: string, catalog: readonly string[]): string[]
   return variants.filter((r) => r.endsWith("+") || !variants.includes(`${r}+`));
 }
 
-const metres = (a: Pos, b: Pos) => Math.hypot((a[0] - b[0]) * 111_320 * Math.cos((a[1] * Math.PI) / 180), (a[1] - b[1]) * 110_540);
+export const metres = (a: Pos, b: Pos) => Math.hypot((a[0] - b[0]) * 111_320 * Math.cos((a[1] * Math.PI) / 180), (a[1] - b[1]) * 110_540);
+
+/** Position interpolated smoothly along `line` at track measure `m`. */
+export function posAtMeasure(sys: StaticSystem, line: string, m: number): Pos | undefined {
+  const s = sys.shapes[line];
+  if (!s?.c.length) return undefined;
+  if (m <= s.m[0]) return s.c[0] as Pos;
+  const last = s.m.length - 1;
+  if (m >= s.m[last]) return s.c[last] as Pos;
+  const i = s.m.findIndex((x) => x >= m);
+  if (i <= 0) return s.c[0] as Pos;
+  const span = s.m[i] - s.m[i - 1] || 1;
+  const f = (m - s.m[i - 1]) / span;
+  const a = s.c[i - 1] as Pos, b = s.c[i] as Pos;
+  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+}
 
 /** The shape of `line` from measure `m0` to `m1`, in that order (so the track runs that way). */
 function shapeRun(sys: StaticSystem, line: string, m0: number, m1: number): Pos[] {
@@ -64,7 +79,7 @@ function shapeRun(sys: StaticSystem, line: string, m0: number, m1: number): Pos[
 }
 
 /** The way a track runs at measure `m`, as a unit east/north vector. */
-function headingAt(sys: StaticSystem, line: string, m: number, up: boolean): Pos {
+export function headingAt(sys: StaticSystem, line: string, m: number, up: boolean): Pos {
   const s = sys.shapes[line];
   if (!s?.c.length) return [0, 1];
   let i = s.m.findIndex((x) => x >= m);
@@ -78,13 +93,13 @@ function headingAt(sys: StaticSystem, line: string, m: number, up: boolean): Pos
 }
 
 /** Screen pixels (x right, y down) to the right of travel, for a north-up map. */
-function rightOf(h: Pos, px: number): Pos {
+export function rightOf(h: Pos, px: number): Pos {
   // Right of (east, north) is (north, -east); on screen north is up, so y flips.
   return [round(h[1] * px), round(h[0] * px)];
 }
-const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-const round = (x: number) => Math.round(x * 10) / 10;
-const bearingOf = (h: Pos) => (Math.atan2(h[0], h[1]) * 180) / Math.PI;
+export const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+export const round = (x: number) => Math.round(x * 10) / 10;
+export const bearingOf = (h: Pos) => (Math.atan2(h[0], h[1]) * 180) / Math.PI;
 const ARROWS = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"];
 const arrowOf = (h: Pos) => ARROWS[Math.round((((bearingOf(h) % 360) + 360) % 360) / 45) % 8];
 
@@ -137,7 +152,69 @@ export interface NoticeMapFeatures {
   bounds: [Pos, Pos] | null;
 }
 
-const CHANGE_WORDS = { cross: "Cross to the other platform", same: "Same platform", line: "Change", bus: "Change to the bus" } as const;
+export const CHANGE_WORDS = { cross: "Cross to the other platform", same: "Same platform", line: "Change", bus: "Change to the bus" } as const;
+
+/** A station id resolved onto `line`'s stop measure table (handles complex twins like 718 / R09). */
+export function stationOnLine(sys: StaticSystem, byId: ReadonlyMap<string, StaticSystem["stations"]["features"][number]>, id: string, line: string): string {
+  const sm = sys.stopM[line] ?? {};
+  if (sm[id] !== undefined) return id;
+  const p = byId.get(id)?.geometry.coordinates as Pos | undefined;
+  if (!p) return id;
+  const near = Object.keys(sm).map((o) => {
+    const q = byId.get(o)?.geometry.coordinates as Pos | undefined;
+    return { o, d: q ? metres(q, p) : Infinity };
+  }).sort((x, y) => x.d - y.d)[0];
+  return near && near.d < 350 ? near.o : id;
+}
+
+export interface ResolvedNoticeRide {
+  line: string;
+  track: string;
+  from: string;
+  to: string;
+  fromPos: Pos;
+  toPos: Pos;
+  onTrack: boolean;
+  m0: number;
+  m1: number;
+  up: boolean;
+  toward: string;
+}
+
+/** Resolve the active train ride (explicit `step.ride` or single-side track overview) onto a track polyline. */
+export function resolveNoticeRide(
+  map: StepMap,
+  sys: StaticSystem,
+  byId = new Map(sys.stations.features.map((f) => [f.properties.id, f])),
+): ResolvedNoticeRide | null {
+  const onLine = (id: string, line: string) => stationOnLine(sys, byId, id, line);
+  const t = map.tracks?.find((x) => sideOf(sys, x.line, x.toward) !== null), tm = t ? sys.stopM[t.line] ?? {} : {};
+  const ends = t ? [onLine(t.from, t.line), onLine(t.to, t.line)].sort((x, y) => (tm[x] - tm[y]) * (sideOf(sys, t.line, t.toward) ? 1 : -1)) : [];
+  const ride = map.ride ?? (t && ends.every((id) => tm[id] !== undefined) ? { line: t.line, from: ends[0], to: ends[1], toward: t.toward } : undefined);
+  if (!ride) return null;
+  const routesAt = (id: string) => String(byId.get(id)?.properties.routes ?? "").split(/[\s,]+/).filter(Boolean);
+  const both = (l: string) => sys.stopM[l]?.[onLine(ride.from, l)] !== undefined && sys.stopM[l]?.[onLine(ride.to, l)] !== undefined;
+  const track = [ride.line, ...routesAt(ride.from), ...routesAt(ride.to)].find(both) ?? ride.line;
+  const from = onLine(ride.from, track), to = onLine(ride.to, track), sm = sys.stopM[track] ?? {};
+  const fromPos = byId.get(from)?.geometry.coordinates as Pos | undefined;
+  const toPos = byId.get(to)?.geometry.coordinates as Pos | undefined;
+  if (!fromPos || !toPos) return null;
+  const onTrack = sm[from] !== undefined && sm[to] !== undefined;
+  const m0 = sm[from] ?? 0, m1 = sm[to] ?? 0, up = m1 >= m0;
+  const toward = ride.toward ? cap(ride.toward) : onTrack ? sideNames(sys, track, null)[up ? 1 : 0] : "";
+  return { line: ride.line, track, from, to, fromPos, toPos, onTrack, m0, m1, up, toward };
+}
+
+/** Train point properties for `NoticeMapLayers` at heading `h` and track lane offset `o`. */
+export function trainPointProps(line: string, color: string, toward: string, h: Pos, o: Pos): Props {
+  return {
+    line, color, bullet: bulletId(line, color),
+    bulletOffset: [round(o[0] / 0.8), round(o[1] / 0.8)],
+    bearing: round(bearingOf(h)),
+    tag: toward ? `to ${toward}` : "",
+    tagOffset: [round(o[0] / 12), round(o[1] / 12 + 1.1)],
+  };
+}
 
 /**
  * Every feature one step draws. `color` gives a line's colour; `busShape` gives a loaded bus route (our
@@ -153,16 +230,7 @@ export function noticeMapFeatures(
   const nameOf = (id: string) => formatStationName(String(byId.get(id)?.properties.name ?? id));
   const all: Pos[] = [];
   const keep = (p: Pos | undefined) => { if (p) all.push(p); return p; };
-
-  // A station named by another line's id in the same complex (Queensboro Plaza is 718 on the 7, R09 on the N).
-  const onLine = (id: string, line: string): string => {
-    const sm = sys.stopM[line] ?? {};
-    if (sm[id] !== undefined) return id;
-    const p = at(id);
-    if (!p) return id;
-    const near = Object.keys(sm).map((o) => ({ o, d: at(o) ? metres(at(o)!, p) : Infinity })).sort((x, y) => x.d - y.d)[0];
-    return near && near.d < 350 ? near.o : id;
-  };
+  const onLine = (id: string, line: string): string => stationOnLine(sys, byId, id, line);
   const tracks: Line[] = [], trackStops: Point[] = [], signposts: Point[] = [], closed: Line[] = [], train: Point[] = [];
   const onTrack = new Set<string>();
   const skipIds = new Set<string>();
@@ -206,32 +274,13 @@ export function noticeMapFeatures(
     }
   }
 
-  // A step that shows the tracks but rides nothing (the walk builder's first step, "uptown A trains skip …"): the
-  // train runs the changing side across the stretch, as in the preview, so riders see which way the skip goes.
-  const t = map.tracks?.find((x) => sideOf(sys, x.line, x.toward) !== null), tm = t ? sys.stopM[t.line] ?? {} : {};
-  // Side 1 runs toward the high-measure end, side 0 toward the low one.
-  const ends = t ? [onLine(t.from, t.line), onLine(t.to, t.line)].sort((x, y) => (tm[x] - tm[y]) * (sideOf(sys, t.line, t.toward) ? 1 : -1)) : [];
-  const ride = map.ride ?? (t && ends.every((id) => tm[id] !== undefined) ? { line: t.line, from: ends[0], to: ends[1], toward: t.toward } : undefined);
-
-  if (ride) {
-    // A rerouted train (the A over the F from Delancey St) runs on the track of a line that serves both ends.
-    const routesAt = (id: string) => String(byId.get(id)?.properties.routes ?? "").split(/[\s,]+/).filter(Boolean);
-    const both = (l: string) => sys.stopM[l]?.[onLine(ride.from, l)] !== undefined && sys.stopM[l]?.[onLine(ride.to, l)] !== undefined;
-    const track = [ride.line, ...routesAt(ride.from), ...routesAt(ride.to)].find(both) ?? ride.line;
-    const r = { ...ride, track, from: onLine(ride.from, track), to: onLine(ride.to, track) }, sm = sys.stopM[track] ?? {};
-    const p = keep(at(r.from)), q = keep(at(r.to));
-    if (p && q) {
-      // On one line's track: the train on its own side, heading along the track. Over two lines (a reroute):
-      // at its start, pointing straight at where it is going.
-      const onTrack = sm[r.from] !== undefined && sm[r.to] !== undefined, up = sm[r.to] >= sm[r.from];
-      const k = Math.cos((p[1] * Math.PI) / 180), e = (q[0] - p[0]) * k, n = q[1] - p[1], L = Math.hypot(e, n) || 1;
-      const h: Pos = onTrack ? headingAt(sys, r.track, sm[r.from], up) : [e / L, n / L];
-      const o = onTrack ? rightOf(h, LANE) : [0, 0];
-      // The walk builder writes "uptown"; the tag reads "to Uptown", like the signposts.
-      const toward = r.toward ? cap(r.toward) : onTrack ? sideNames(sys, r.track, null)[up ? 1 : 0] : "";
-      const color = opts.color(r.line);
-      train.push(pt(p, { line: r.line, color, bullet: bulletId(r.line, color), bulletOffset: [round(o[0] / 0.8), round(o[1] / 0.8)], bearing: round(bearingOf(h)), tag: toward ? `to ${toward}` : "", tagOffset: [round(o[0] / 12), round(o[1] / 12 + 1.1)] }));
-    }
+  const r = resolveNoticeRide(map, sys, byId);
+  if (r) {
+    const p = keep(r.fromPos)!, q = keep(r.toPos)!;
+    const k = Math.cos((p[1] * Math.PI) / 180), e = (q[0] - p[0]) * k, n = q[1] - p[1], L = Math.hypot(e, n) || 1;
+    const h: Pos = r.onTrack ? headingAt(sys, r.track, r.m0, r.up) : [e / L, n / L];
+    const o: Pos = r.onTrack ? rightOf(h, LANE) : [0, 0];
+    train.push(pt(p, trainPointProps(r.line, opts.color(r.line), r.toward, h, o)));
   }
 
   const changes: Point[] = [];
