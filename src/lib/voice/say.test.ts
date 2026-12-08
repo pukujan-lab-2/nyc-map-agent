@@ -86,4 +86,16 @@ describe("say and the Voice setting", () => {
     expect(tellNoVoice).toHaveBeenCalledWith("ht");
     expect(onEnd).toHaveBeenCalledTimes(1);
   });
+
+  it("notifies onBlocked when Kokoro was blocked and phone voice falls back or is unavailable", () => {
+    const onEnd = vi.fn();
+    const onBlocked = vi.fn();
+    say("Take the 7 train.", "en-US", onEnd, false, "app", undefined, onBlocked);
+    (speakKokoro.mock.calls.at(-1) as [unknown, unknown, unknown, (b?: boolean) => void])[3](true);
+    expect(speakQueued).toHaveBeenCalledTimes(1);
+    // Forwarded onBlocked handler to speakQueued (6th argument)
+    (speakQueued.mock.calls.at(-1) as [unknown, unknown, unknown, unknown, unknown, (() => void)?])[5]?.();
+    expect(onBlocked).toHaveBeenCalledTimes(1);
+    expect(onEnd).not.toHaveBeenCalled();
+  });
 });

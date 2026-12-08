@@ -3156,6 +3156,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/transit-notices/walk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cached and graph-verified AI notice or outage walkthrough ({ source: cache | model | disabled | cooldown | fallback, walk }); returns walk: null when disabled or fallback applies (alias of /api/v1/transit-notices/walk)
+         * @deprecated
+         */
+        get: {
+            parameters: {
+                query?: {
+                    id?: string;
+                    outages?: string;
+                    route?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Json"];
+                    };
+                };
+                /** @description Invalid query */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Upstream (Octo / R2) error */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transit-segments": {
         parameters: {
             query?: never;
@@ -6529,6 +6590,64 @@ export interface paths {
                 query: {
                     id: string;
                     lang?: "en" | "es" | "zh" | "ru" | "bn" | "ht" | "fr" | "ko";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["Json"];
+                    };
+                };
+                /** @description Invalid query */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Upstream (Octo / R2) error */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/transit-notices/walk": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Cached and graph-verified AI notice or outage walkthrough ({ source: cache | model | disabled | cooldown | fallback, walk }); returns walk: null when disabled or fallback applies */
+        get: {
+            parameters: {
+                query?: {
+                    id?: string;
+                    outages?: string;
+                    route?: string;
                 };
                 header?: never;
                 path?: never;

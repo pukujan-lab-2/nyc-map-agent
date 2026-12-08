@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, Info } from "lucide-react";
+import { ChevronLeft, ChevronRight, Info, RotateCcw } from "lucide-react";
 import { useAppLang } from "@/lib/i18n/appLang";
+import { unlockAudio } from "@/lib/voice/audioUnlock";
 import { useStepClips } from "@/lib/voice/clips";
 import { useVoicePrefs } from "@/lib/voice/voicePrefs";
 import { say } from "@/lib/voice/say";
@@ -47,7 +48,7 @@ export function askPlanKey<S extends AskLine>(plan: AskPlan<S>): string {
 const runOf = <S extends AskLine>(side: AskSide<S> | undefined): AskRun[] | undefined =>
   side && side.question === undefined ? side.chips.flatMap((c) => (c.steps?.length ? [{ key: c.key, steps: c.steps.length }] : [])) : undefined;
 
-const WORDS = [ASK_QUESTIONS.again, "Previous step", "Next step", "The MTA's words"] as const;
+const WORDS = [ASK_QUESTIONS.again, "Previous step", "Next step", "Replay step", "Tap to hear", "All steps", "Hide steps", "The MTA's words"] as const;
 /** More chips than this go on one row that swipes, so the sheet stays short. */
 const ROW = 5;
 
@@ -149,24 +150,49 @@ export function AskWalk<S extends AskLine>({ plan: given, auto, name, mta, onSte
   useEffect(() => { onStepRef.current(step, item.kind); }, [step, item.kind]);
   useEffect(() => () => onStepRef.current(null, "overview"), []);
 
+  const [audioBlocked, setAudioBlocked] = useState(false);
+
   // Say the step, then move on: spoken, once the voice ends and it has been up a moment; muted, paced for reading.
   useEffect(() => {
     if (!s.playing || !ready || sayIndex === null) return;
     // Nothing to say (a side not asked again): the chips are already up.
     if (item.kind === "ask" && !line) { send({ type: "ended" }); return; }
+    setAudioBlocked(false);
     let spoke = muted, dwelt = false, alive = true;
     const next = () => { if (alive && spoke && dwelt) send({ type: "ended" }); };
     const timer = setTimeout(() => { dwelt = true; next(); }, muted ? 1500 + line.length * 45 : 900);
-    const hush = muted ? () => undefined : say(sayings[sayIndex] ?? "", spokenEnglish ? "en-US" : lang, () => { spoke = true; next(); }, false, undefined, clips.clips[sayIndex]);
+    const hush = muted
+      ? () => undefined
+      : say(
+        sayings[sayIndex] ?? "",
+        spokenEnglish ? "en-US" : lang,
+        () => { spoke = true; next(); },
+        false,
+        undefined,
+        clips.clips[sayIndex],
+        () => { if (alive) { setAudioBlocked(true); send({ type: "stop" }); } },
+      );
     return () => { alive = false; clearTimeout(timer); hush(); };
   }, [s.turn, s.playing, ready]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [info, setInfo] = useState(false);
+  const [showSteps, setShowSteps] = useState(false);
   const total = askTotal(s);
   const chipCount = chips.length;
   const chip = "h-9 shrink-0 rounded-lg border px-2.5 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60a5fa]";
   const plain = "border-[rgba(148,163,184,0.3)] text-[#e2e8f0]";
   const arrow = "flex h-9 w-9 items-center justify-center rounded-lg border border-[rgba(148,163,184,0.3)] text-[#f1f5f9] disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60a5fa]";
+  // Scannable step list for the active section when it has 2+ steps (#379).
+  const sectionSteps = item.kind === "overview"
+    ? plan.overview.map((st, k) => ({ text: said.lines[k] ?? st.text, goTo: k, active: item.i === k }))
+    : item.kind === "alt" && picked?.steps?.length
+      ? picked.steps.map((st, k) => ({
+        text: said.lines[(offset.get(picked) ?? 0) + k] ?? st.text,
+        goTo: s.overview + (s.asks && !s.quiet ? 1 : 0) + k,
+        active: item.i === k,
+      }))
+      : [];
+  const replay = () => { unlockAudio(); setAudioBlocked(false); send({ type: "go", to: s.at }); };
   return (
     <div data-testid={`${name}-walk`} data-step={s.at} data-side={s.side || undefined} data-ask={item.kind === "ask" || undefined} data-playing={s.playing || undefined}
       className="relative flex flex-col gap-2.5 text-[#f1f5f9]">
@@ -184,6 +210,20 @@ export function AskWalk<S extends AskLine>({ plan: given, auto, name, mta, onSte
       </div>
       {said.failed ? <p className="text-[12px] text-[#a5b4cb]">Could not translate this notice, so it is in English.</p> : null}
       <p data-testid={`${name}-say`} aria-live="polite" className="min-h-11 text-[16px] font-medium leading-[1.4]">{line}</p>
+      {showSteps && sectionSteps.length > 1 ? (
+        <ol data-testid={`${name}-steps`} className="max-h-24 space-y-1 overflow-y-auto overscroll-contain pr-1 text-[12.5px] leading-[1.35]">
+          {sectionSteps.map((st, k) => (
+            <li key={k}>
+              <button type="button" aria-current={st.active ? "step" : undefined}
+                onClick={() => { unlockAudio(); setAudioBlocked(false); send({ type: "go", to: st.goTo }); }}
+                className={`flex min-h-[26px] w-full items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60a5fa] ${st.active ? "bg-[rgba(37,99,235,0.28)] font-semibold text-white" : "text-[#cbd5e1] hover:bg-white/5"}`}>
+                <span className="shrink-0 tabular-nums text-[#94a3b8]">{k + 1}.</span>
+                <span className="min-w-0 truncate">{st.text}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      ) : null}
       {/* A side that asks nothing shows its chips from the first second, so a stop can be tapped any time
           (owner, 2026-11-29); a question's chips wait for the question. */}
       {asks && (item.kind !== "overview" || side?.question === undefined) ? (
@@ -193,7 +233,7 @@ export function AskWalk<S extends AskLine>({ plan: given, auto, name, mta, onSte
             if (c.side !== undefined) {
               const to = c.side;
               const toRun = runOf(sides.find((x) => x.key === to));
-              return <button key={c.key} type="button" onClick={() => send({ type: "side", to, ...(toRun ? { run: toRun } : {}) })} className={`${chip} ${plain}`}>{labelOf.get(c)}</button>;
+              return <button key={c.key} type="button" onClick={() => { unlockAudio(); setAudioBlocked(false); send({ type: "side", to, ...(toRun ? { run: toRun } : {}) }); }} className={`${chip} ${plain}`}>{labelOf.get(c)}</button>;
             }
             const on = c.key === s.picked;
             const heard = s.heard.includes(c.key) && !on;
@@ -201,7 +241,7 @@ export function AskWalk<S extends AskLine>({ plan: given, auto, name, mta, onSte
             // Anything else left to pick once this plays, on a side that asks? Without, the walk ends after it.
             const more = chips.some((o) => o.key !== c.key && !(side?.again === null && s.heard.includes(o.key)));
             return (
-              <button key={c.key} type="button" aria-pressed={on} data-heard={heard || undefined} onClick={() => (onPick?.(c.key, c.steps) ? send({ type: "stop" }) : send({ type: "pick", key: c.key, steps: n, more }))}
+              <button key={c.key} type="button" aria-pressed={on} data-heard={heard || undefined} onClick={() => { unlockAudio(); setAudioBlocked(false); if (onPick?.(c.key, c.steps)) send({ type: "stop" }); else send({ type: "pick", key: c.key, steps: n, more }); }}
                 className={`${chip} ${on ? "border-[#60a5fa] bg-[rgba(37,99,235,0.24)] text-white" : heard ? "border-[rgba(148,163,184,0.22)] text-[#94a3b8]" : plain}`}>
                 {labelOf.get(c)}
               </button>
@@ -209,9 +249,21 @@ export function AskWalk<S extends AskLine>({ plan: given, auto, name, mta, onSte
           })}
         </div>
       ) : null}
-      <div className="flex items-center gap-1.5">
-        <button type="button" aria-label={t("Previous step")} disabled={s.at <= 0} onClick={() => send({ type: "go", to: s.at - 1 })} className={arrow}><ChevronLeft className="h-4 w-4" aria-hidden /></button>
-        <button type="button" aria-label={t("Next step")} disabled={s.at >= total - 1} onClick={() => send({ type: "go", to: s.at + 1 })} className={arrow}><ChevronRight className="h-4 w-4" aria-hidden /></button>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <button type="button" aria-label={t("Previous step")} disabled={s.at <= 0} onClick={() => { unlockAudio(); setAudioBlocked(false); send({ type: "go", to: s.at - 1 }); }} className={arrow}><ChevronLeft className="h-4 w-4" aria-hidden /></button>
+        <button type="button" aria-label={t("Next step")} disabled={s.at >= total - 1} onClick={() => { unlockAudio(); setAudioBlocked(false); send({ type: "go", to: s.at + 1 }); }} className={arrow}><ChevronRight className="h-4 w-4" aria-hidden /></button>
+        <button type="button" aria-label={t("Replay step")} onClick={replay} className={arrow}><RotateCcw className="h-4 w-4" aria-hidden /></button>
+        {sectionSteps.length > 1 ? (
+          <button type="button" aria-expanded={showSteps} onClick={() => setShowSteps((v) => !v)}
+            className={`${chip} ${showSteps ? "border-[#60a5fa] bg-[rgba(37,99,235,0.24)] text-white" : plain}`}>
+            {showSteps ? t("Hide steps") : `${t("All steps")} (${sectionSteps.length})`}
+          </button>
+        ) : null}
+        {audioBlocked && !muted ? (
+          <button type="button" onClick={replay} className={`${chip} border-[#60a5fa] bg-[rgba(37,99,235,0.24)] text-white`}>
+            {t("Tap to hear")}
+          </button>
+        ) : null}
       </div>
     </div>
   );

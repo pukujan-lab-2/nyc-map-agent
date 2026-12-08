@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { kokoroLang, openSpeech, pcm16ToFloat, speakKokoro } from "./kokoro";
+import { kokoroLang, openSpeech, pcm16ToFloat, speakKokoro, STALL_MS } from "./kokoro";
 
 describe("kokoro", () => {
   it("speaks the app's English, Spanish, French and Chinese, and leaves the rest to the browser", () => {
@@ -56,5 +56,52 @@ describe("a notice walk's clip made ahead", () => {
     speakKokoro("Take the 7.", "en", onEnd, onFail, false, KEY);
     await vi.waitFor(() => expect(onFail).toHaveBeenCalledTimes(1));
     expect(onEnd).not.toHaveBeenCalled();
+  });
+
+  it("falls back within bounded time when a clip or live request hangs", async () => {
+    vi.useFakeTimers();
+    const never = new Promise<Response>(() => undefined);
+    const f = vi.fn((url: string) => (url.includes("/clip/") ? never : Promise.resolve(audio())));
+    const p = openSpeech("Take the 7.", "en", false, KEY, new AbortController().signal, f as unknown as typeof fetch);
+    await vi.advanceTimersByTimeAsync(STALL_MS.clip + 10);
+    const res = await p;
+    expect(res.ok).toBe(true);
+    expect(calls(f)).toEqual([`GET /api/tts/clip/${KEY}`, "POST /api/tts"]);
+
+    vi.stubGlobal("fetch", vi.fn(() => never));
+    const onFail = vi.fn();
+    speakKokoro("Take the 7.", "en", vi.fn(), onFail, false, null);
+    await vi.advanceTimersByTimeAsync(STALL_MS.live + 10);
+    expect(onFail).toHaveBeenCalledWith(false);
+    vi.useRealTimers();
+  });
+
+  it("plays a pre-made clip via Audio element wrapped in WAV and reports NotAllowedError as blocked", async () => {
+    vi.stubGlobal("fetch", vi.fn((url: string) => Promise.resolve(url.includes("/clip/") ? audio() : new Response("", { status: 500 }))));
+    let shouldBlock = false;
+    const elState = {
+      src: "",
+      preload: "",
+      onended: null as (() => void) | null,
+      onerror: null as (() => void) | null,
+      pause: vi.fn(),
+      removeAttribute: vi.fn(),
+      play: vi.fn(() => (shouldBlock ? Promise.reject(Object.assign(new Error("blocked"), { name: "NotAllowedError" })) : Promise.resolve())),
+    };
+    vi.stubGlobal("Audio", function FakeAudio() { return elState; });
+    vi.stubGlobal("URL", { createObjectURL: vi.fn(() => "blob:test-wav"), revokeObjectURL: vi.fn() });
+
+    const onEnd = vi.fn();
+    const onFail = vi.fn();
+    speakKokoro("Take the 7.", "en", onEnd, onFail, false, KEY);
+    await vi.waitFor(() => expect(elState.src).toBe("blob:test-wav"));
+    elState.onended?.();
+    expect(onEnd).toHaveBeenCalledTimes(1);
+    expect(onFail).not.toHaveBeenCalled();
+
+    shouldBlock = true;
+    const onBlockedFail = vi.fn();
+    speakKokoro("Take the 7.", "en", vi.fn(), onBlockedFail, false, KEY);
+    await vi.waitFor(() => expect(onBlockedFail).toHaveBeenCalledWith(true));
   });
 });

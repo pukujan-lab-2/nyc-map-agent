@@ -255,7 +255,7 @@ describe("notice walks over every saved notice (plan step 3)", () => {
   it("walks the shuttle bus with the MTA's corners, and says so when the notice gives none", () => {
     const four = alerts.find((a) => /no \[4\] service between 161 St-Yankee Stadium and Woodlawn/.test(a.text))!;
     const w = noticeWalk(four, sys, "4", { stop: "412", mode: "off" });
-    expect(texts(w)).toContain("Ride the 4 to 161 Street-Yankee Stadium and go up to the street.");
+    expect(texts(w)).toContain("Getting off at 170 Street: ride the 4 to 161 Street-Yankee Stadium and go up to the street.");
     const bus = w.steps.find((s) => s.map.bus)!;
     expect(bus.map.bus?.[0].shuttle).toBe(true);
     expect(texts(w).some((t) => /^Get off the bus at 170 Street/.test(t))).toBe(true);
@@ -328,7 +328,7 @@ describe("the 4's Bronx shuttle notice (alert 36214)", () => {
   });
   it("a stop below Bedford Park Blvd plays the D there and the walk over", () => {
     expect(noticeAsk(a(), sys, "4").alternative("412", "off").map((x) => x.text)).toEqual([
-      "Ride the 4 to 161 Street-Yankee Stadium, the last stop.",
+      "Getting off at 170 Street: ride the 4 to 161 Street-Yankee Stadium, the last stop.",
       "There, change to a Norwood-bound D train.",
       "Get off the D at 170 Street. 170 Street is a 5-minute walk west.",
     ]);
@@ -337,7 +337,7 @@ describe("the 4's Bronx shuttle notice (alert 36214)", () => {
   it("Mosholu Pkwy and Woodlawn take the shuttle from its MTA corner at Bedford Park Blvd, never from the stop itself", () => {
     const ask = noticeAsk(a(), sys, "4");
     expect(ask.alternative("402", "off").map((x) => x.text)).toEqual([
-      "Ride the 4 to 161 Street-Yankee Stadium, the last stop.",
+      "Getting off at Mosholu Parkway: ride the 4 to 161 Street-Yankee Stadium, the last stop.",
       "There, change to a Norwood-bound D train.",
       "Get off the D at Bedford Park Boulevard and go up to the street.",
       "Take the free shuttle bus from Grand Concourse at Bedford Park Boulevard.",
@@ -345,5 +345,42 @@ describe("the 4's Bronx shuttle notice (alert 36214)", () => {
     ]);
     expect(ask.alternative("401", "off").at(-1)!.text).toBe("Get off the bus at Woodlawn, at Jerome Avenue at Bainbridge Avenue.");
     for (const id of ["402", "401"]) expect(ask.alternative(id, "off").some((x) => /from Jerome Avenue at (?:Mosholu Parkway|Bainbridge Avenue)/.test(x.text))).toBe(false);
+  });
+});
+
+describe("other lines sharing closed stations and paired express advice (#379)", () => {
+  it("recommends another line stopping at the same station instead of a distant open stop", () => {
+    const bowling = noticeWalk({
+      id: "lmm:planned_work:5-4",
+      kind: "planned",
+      type: "Suspended",
+      reroute: false,
+      agency: "MTASBWY",
+      routes: ["5"],
+      text: "No [5] trains between E 180 St and Bowling Green",
+      description: "[5] trains run between Eastchester-Dyre Av and E 180 St.",
+      stops: ["222", "420"],
+      period: "Weekends",
+    }, sys, "5", { stop: "420", mode: "off" });
+    expect(bowling.steps.map((s) => s.text).join(" ")).toContain("Take the 4 instead.");
+    expect(bowling.steps.map((s) => s.text).join(" ")).not.toContain("East 180th Street");
+  });
+
+  it("distinguishes going-to vs leaving-from when express advice pairs the same stations", () => {
+    const six = noticeWalk({
+      id: "lmm:planned_work:6-pair",
+      kind: "planned",
+      type: "Express",
+      reroute: false,
+      agency: "MTASBWY",
+      routes: ["6"],
+      text: "Manhattan-bound [6] trains run express from Parkchester to 3 Av-138 St",
+      description: "For service to St Lawrence Av and Morrison Av-Soundview, take the [6] to Hunts Point Av and transfer to a Pelham Bay Park-bound [6]. For service from St Lawrence Av and Morrison Av-Soundview, take a Pelham Bay Park-bound [6] to Parkchester and transfer to a Manhattan-bound [6].",
+      stops: ["611", "610"],
+      period: "Nights",
+    }, sys, "6", null);
+    const joined = six.steps.map((s) => s.text).join("\n");
+    expect(joined).toContain("Going to ");
+    expect(joined).toContain("Leaving ");
   });
 });

@@ -13,18 +13,43 @@
  */
 import { readFileSync } from "node:fs";
 import { json } from "../../../api/_lib/http";
+import type { Outage } from "../../../src/features/transit/hooks";
+import type { StaticSystem } from "../../../src/features/transit/model";
 import { APP_LANGS } from "../../../src/lib/voice/langPref";
+import { spokenText } from "../../../src/lib/voice/clipKey";
 import type { MercuryAlert, SlimAlert } from "./alerts";
 import { slimAlert } from "./alerts";
 import { coverageReport, helpNotice, noticeText, subwayData, type CoverageReport, type NoticeDeps, type SubwayData } from "./noticeHelper";
+import { reasonNoticeWalk } from "./noticeReasoner";
+import { buildAlertSubgraph, buildOutageSubgraph } from "./noticeSubgraph";
+import { NoticeWalkStore, noticeWalkDb } from "./noticeWalkStore";
+import { loadAlertsBetween } from "./routes";
 
 const FEED = "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/camsys%2Fsubway-alerts.json";
 const ID = /^[\w:.-]{1,80}$/;
 
 let subway: SubwayData | null = null;
+let systemCache: StaticSystem | null = null;
+const systemOnDisk = (): StaticSystem =>
+  (systemCache ??= JSON.parse(readFileSync(new URL("../../../public/transit/subway.json", import.meta.url), "utf8")) as StaticSystem);
 /** `public/transit/subway.json`, read once (3 MB). */
-const subwayDataOnDisk = () =>
-  (subway ??= subwayData(JSON.parse(readFileSync(new URL("../../../public/transit/subway.json", import.meta.url), "utf8")) as Parameters<typeof subwayData>[0]));
+const subwayDataOnDisk = () => (subway ??= subwayData(systemOnDisk()));
+
+const walkStore = new NoticeWalkStore(noticeWalkDb());
+
+/** Any cached AI-reasoned spoken sentences for a notice id, so the background clip queue can pre-render them. */
+export function cachedWalkLinesFor(id: string): string[] {
+  const out = new Set<string>();
+  for (const row of walkStore.allCached()) {
+    if (row.noticeId !== id) continue;
+    const steps = [...row.walk.overview, ...row.walk.choices.flatMap((c) => c.steps)];
+    for (const s of steps) {
+      const spoken = spokenText(s.say || s.text);
+      if (spoken) out.add(spoken);
+    }
+  }
+  return [...out];
+}
 
 let feed: { at: number; alerts: Promise<SlimAlert[]> } | null = null;
 /** Every subway notice that has not ended, however far ahead it starts, kept five minutes. */
@@ -37,6 +62,46 @@ function liveNotices(now = Date.now()): Promise<SlimAlert[]> {
   feed = { at: now, alerts };
   alerts.catch(() => { if (feed?.alerts === alerts) feed = null; });
   return alerts;
+}
+
+export async function GET_WALK(
+  req: Request,
+  deps: NoticeDeps,
+  loadAlerts: () => Promise<{ alerts: SlimAlert[]; outages: Outage[] }> = () => {
+    const now = Math.round(Date.now() / 1000);
+    return loadAlertsBetween(now, now + 8 * 86_400);
+  },
+  getSys: () => StaticSystem = systemOnDisk,
+  store: NoticeWalkStore = walkStore,
+): Promise<Response> {
+  const q = new URL(req.url).searchParams;
+  const id = q.get("id") ?? "";
+  const route = (q.get("route") ?? "").trim();
+  const outagesRaw = q.get("outages") ?? "";
+  if (outagesRaw) {
+    const wanted = outagesRaw.split(",").map((s) => s.trim()).filter((s) => ID.test(s));
+    if (!wanted.length) return json({ error: "invalid outages ids" }, { status: 400 });
+    try {
+      const { outages } = await loadAlerts();
+      const matched = outages.filter((o) => wanted.includes(o.id));
+      if (!matched.length) return json({ source: "fallback", walk: null }, { maxAge: 30, browserMaxAge: 15 });
+      const res = await reasonNoticeWalk(buildOutageSubgraph(matched, getSys()), deps, store, { signal: req.signal });
+      return json({ source: res.source, walk: res.walk }, { maxAge: res.walk ? 300 : 30, browserMaxAge: res.walk ? 120 : 15 });
+    } catch {
+      return json({ source: "fallback", walk: null }, { maxAge: 30, browserMaxAge: 15 });
+    }
+  }
+  if (!ID.test(id) || route.length > 12) return json({ error: "id must be a valid notice id" }, { status: 400 });
+  try {
+    const { alerts } = await loadAlerts();
+    const alert = alerts.find((a) => a.id === id);
+    if (!alert) return json({ source: "fallback", walk: null }, { maxAge: 30, browserMaxAge: 15 });
+    const pickedRoute = route || alert.routes[0] || "";
+    const res = await reasonNoticeWalk(buildAlertSubgraph(alert, pickedRoute, getSys()), deps, store, { signal: req.signal });
+    return json({ source: res.source, walk: res.walk }, { maxAge: res.walk ? 300 : 30, browserMaxAge: res.walk ? 120 : 15 });
+  } catch {
+    return json({ source: "fallback", walk: null }, { maxAge: 30, browserMaxAge: 15 });
+  }
 }
 
 export async function GET_FACTS(req: Request, deps: NoticeDeps, load = liveNotices, data = subwayDataOnDisk): Promise<Response> {

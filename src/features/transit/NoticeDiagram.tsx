@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { alertDiagram, isGap } from "./alertDiagram";
+import { aiWalkToAskPlan } from "./aiNoticeWalk";
 import { AskWalk, type AskChip, type AskPlan } from "./ask/AskWalk";
 import { chipName, mtaWords, noticeAsk, noticeWalk, type WalkStep } from "./noticeWalk";
 import { setShuttleFocus, setWalkFocus } from "./alertFocus";
 import type { TransitAlert } from "./hooks";
 import type { StaticSystem } from "./model";
 import { noticeTrip, playNoticeTrip } from "./noticeTrip";
+import { useAiWalk } from "./useAiWalk";
 
 /**
  * An open service notice, as a walk that asks (owner approved `docs/design/notice-ask-preview.html`, 2026-11-29):
@@ -19,7 +21,9 @@ export default function NoticeDiagram({ alert, sys, route, auto, stop }: { alert
   const diagram = useMemo(() => alertDiagram(alert, sys, route), [alert, sys, route]);
   const mta = useMemo(() => mtaWords(alert), [alert]);
   const ask = useMemo(() => noticeAsk(alert, sys, route), [alert, sys, route]);
+  const aiWalk = useAiWalk(`id=${encodeURIComponent(alert.id)}&route=${encodeURIComponent(route)}`);
   const plan = useMemo<AskPlan<WalkStep>>(() => {
+    if (aiWalk) return aiWalkToAskPlan(aiWalk, stop);
     const name = (id: string) => chipName(String(sys?.stations.features.find((f) => f.properties.id === id)?.properties.name ?? id));
     const order = stop && ask.stops.includes(stop) ? [stop, ...ask.stops.filter((x) => x !== stop)] : ask.stops;
     // One chip a stop, named by the stop alone: it plays getting off there, then getting on there, then the nearby
@@ -29,7 +33,7 @@ export default function NoticeDiagram({ alert, sys, route, auto, stop }: { alert
     if (!to.length) return { overview: ask.stops.length ? noticeWalk(alert, sys, route, null).steps : ask.overview, sides: [] };
     // No question (owner, 2026-11-29): the chips stay up and play in turn by themselves; a tap plays only that one.
     return { overview: ask.overview, sides: [{ key: "to", chips: to }] };
-  }, [ask, alert, sys, route, stop]);
+  }, [aiWalk, ask, alert, sys, route, stop]);
   // A chip whose own steps leave the station (a shuttle bus) plays as a trip, in 3D and Street; one that stays on
   // the line keeps this walk (owner, 2026-11-28). A chip's steps are its own way only, so advice never sends it there.
   const onPick = useCallback((key: string) => {

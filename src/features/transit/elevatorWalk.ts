@@ -383,7 +383,11 @@ function busLeg(sys: WalkSystem, c: string): Leg | null {
   const found = [...c.matchAll(BUS)];
   const towards = found.map((r, i) => {
     const start = i ? (found[i - 1].index ?? 0) + found[i - 1][0].length : c.lastIndexOf(before, first);
-    const words = c.slice(start, r.index).replace(/^\s*(?:,|or|and)?\s*(?:an?\s+|the\s+)?/i, "").replace(/^.*?\b(?:take|board|transfer to|ride)\s+(?:an?|the)?\s*/i, "").trim();
+    const words = c.slice(start, r.index)
+      .replace(/^\s*(?:SBS|bus(?:es)?)\b/i, "")
+      .replace(/^(?:\s*(?:,|or|and|\ba\b|\ban\b|\bthe\b|\bbus(?:es)?\b|\bSBS\b))+/i, "")
+      .replace(/^.*?\b(?:take|board|transfer to|ride)\s+(?:an?|the)?\s*/i, "")
+      .trim();
     return /-bound$|^(?:uptown|downtown|northbound|southbound|eastbound|westbound)$/i.test(words) ? words : null;
   });
   let rest = c.slice((lastRoute.index ?? 0) + lastRoute[0].length).replace(/^\s*(?:bus(?:es)?|SBS)\b/i, "").trim();
@@ -403,7 +407,7 @@ function busLeg(sys: WalkSystem, c: string): Leg | null {
     if (s) stations.push(s);
   }
   return {
-    kind: "bus", routes, toward: before ? before.replace(/\s+or$/i, "") : null, towards, from,
+    kind: "bus", routes, toward: before ? before.replace(/\s+(?:or|bus)$/i, "") : null, towards, from,
     to: to && /\bstation$/i.test(to) ? to.replace(/\s+station$/i, "") : to, stations, text: c,
   };
 }
@@ -486,11 +490,19 @@ function sentences(text: string): string[] {
     if (prev !== undefined && !/[.:!?]$/.test(prev) && !/^(?:If you|For |To )/.test(l)) joined[joined.length - 1] = `${prev} ${l}`;
     else joined.push(l);
   }
-  return joined.flatMap((l) =>
-    l.replace(/\bSt\.\s+(?=(?:Nicholas|George|Mark|James|Lawrence|Albans|Edward|John|Felix|Ann|Paul|Peter|Mary|Clair)\b)/g, "St ")
-      .replace(/,\s+Or,?\s+/g, ". Or, ")
-      .split(/(?<=[.!?:])\s+(?=[A-Z(])/),
-  ).map((s) => s.trim()).filter(Boolean);
+  return joined.flatMap((l) => {
+    const saved: string[] = [];
+    const masked = l
+      .replace(/\bSt\.\s+(?=(?:Nicholas|George|Mark|James|Lawrence|Albans|Edward|John|Felix|Ann|Paul|Peter|Mary|Clair)\b)/g, "St ")
+      .replace(/\(\s*Note\.\s*/gi, "(Note: ")
+      .replace(/\([^)]+\)/g, (m) => `\u0000${saved.push(m.replace(/\.\s+(?=[A-Z])/g, "; ")) - 1}\u0000`)
+      .replace(/,\s+Or,?\s+/g, ". Or, ");
+    return masked
+      .split(/(?<=[.!?:])\s+(?=[A-Z(])/)
+      // eslint-disable-next-line no-control-regex
+      .map((s) => s.replace(/\u0000(\d+)\u0000/g, (_m, k) => saved[Number(k)]).trim())
+      .filter(Boolean);
+  });
 }
 
 const SKIP = /out of service for replacement|read on for alternatives|^note that\b/i;

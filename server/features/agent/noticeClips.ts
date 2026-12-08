@@ -87,7 +87,7 @@ export class NoticeClips {
   changedFields: Record<string, number> = {};
   /** True once a feed has been read since start; until then nothing is orphaned, so nothing is cleaned. */
   synced = false;
-  constructor(private store: ClipStore, private queue: ClipQueue, private sys: () => StaticSystem | null, private voice: string, private langs: string[] = clipLangs(), private lines: typeof walkLines = walkLines) {}
+  constructor(private store: ClipStore, private queue: ClipQueue, private sys: () => StaticSystem | null, private voice: string, private langs: string[] = clipLangs(), private lines: typeof walkLines = walkLines, private extraLines?: (id: string) => string[]) {}
 
   /** One poll. `alerts` is null (or empty) when the feed could not be read: then no notice is taken for ended. */
   async sync(alerts: Notice[] | null): Promise<{ changed: number; ended: number; queued: number }> {
@@ -104,7 +104,8 @@ export class NoticeClips {
       if (before) for (const k of differing(before.a, a)) fields[k] = (fields[k] ?? 0) + 1;
       const wants = new Map<string, Want>();
       for (const lang of this.langs) {
-        for (const text of this.lines(a, sys, lang)) {
+        const list = lang === "en" && this.extraLines ? [...this.lines(a, sys, lang), ...this.extraLines(a.id)] : this.lines(a, sys, lang);
+        for (const text of list) {
           const key = await clipKey(text, lang, this.voice);
           wants.set(key, { key, lang, text });
         }
@@ -254,7 +255,7 @@ function loadSubway(): StaticSystem | null {
  * Start making, serving and cleaning clips. Only when SPEECH_CACHE_DIR and a speech server are both set; otherwise
  * every clip is "not ready" and the phone speaks live, as before.
  */
-export function startNoticeClips(loadAlerts: (from: number, to: number) => Promise<{ alerts: Notice[]; outages?: Outage[] }>, env = process.env, log: (m: string) => void = console.warn): void {
+export function startNoticeClips(loadAlerts: (from: number, to: number) => Promise<{ alerts: Notice[]; outages?: Outage[] }>, env = process.env, log: (m: string) => void = console.warn, extraLines?: (id: string) => string[]): void {
   const dir = clipDir(env);
   if (active || !dir || !ttsConfig(env).base) return;
   const voice = voiceTag(env);
@@ -265,7 +266,7 @@ export function startNoticeClips(loadAlerts: (from: number, to: number) => Promi
     return (await store.save(w, voice, got.pcm, got.rate)) || "could not write the clip file";
   }, liveSpeechBusy, undefined, log);
   let sys: StaticSystem | null | undefined;
-  const notices = new NoticeClips(store, queue, () => (sys === undefined ? (sys = loadSubway()) : sys), voice);
+  const notices = new NoticeClips(store, queue, () => (sys === undefined ? (sys = loadSubway()) : sys), voice, clipLangs(), walkLines, extraLines);
   active = { store, queue, notices };
   let syncing = false;
   const poll = async () => {

@@ -36,9 +36,9 @@ describe("161 St-Yankee Stadium, as the owner approved it (2026-11-29)", () => {
     expect(s.map.entrances?.filter((e) => e.state === "use").length).toBeGreaterThan(0);
   });
 
-  it("step-free riders hear every detour in a row, each opening with going in, coming out or changing trains", () => {
+  it("step-free riders hear one primary detour per goal, each opening with going in, coming out or changing trains", () => {
     const heads = stepFreeSteps().filter((x, k, all) => k === 0 || all[k - 1].part !== x.part).map((x) => x.text.split(":")[0]);
-    expect(heads).toEqual(["Going in, for the B or D", "Or, going in, for the 4", "Or, going in, for the 4", "Coming out", "Changing to the B or D", "Heading to Manhattan"]);
+    expect(heads).toEqual(["Going in, for the B or D", "Going in, for the 4", "Coming out", "Changing to the B or D", "Heading to Manhattan"]);
   });
 
   it("says each detour in rider words, never the station's parts or what our data lacks", () => {
@@ -207,9 +207,9 @@ describe("every outage in the live feed of 2026-11-29", () => {
     ]);
   });
 
-  it("keeps one elevator's detours from different places apart (Court Sq)", () => {
+  it("keeps one elevator's detours for distinct goals apart while dropping redundant alternatives (Court Sq)", () => {
     const steps = stepFree("Court Sq").steps!;
-    expect(new Set(steps.map((x) => x.part)).size).toBe(5);
+    expect(new Set(steps.map((x) => x.part)).size).toBe(3);
   });
 
   it("finds stations the MTA spells another way, and the outage's own station among two of one name", () => {
@@ -244,5 +244,38 @@ describe("every outage in the live feed of 2026-11-29", () => {
   it("says no station part a rider can't see, and nothing about our data, in any live walk", () => {
     const said = liveGroups.flatMap((g) => allSteps(outageWalk(g, sys, SUN)!).map((s) => s.text)).join("\n");
     expect(said).not.toMatch(/mezzanine|landing|no elevator entrance is listed|not on the (?:subway )?map|map can't|The MTA gives no/i);
+  });
+
+  it("strips raw equipment IDs, fixes 'or a bus or', expands corner codes, keeps (Note.) whole, and drops empty exit duplicates", () => {
+    const grandSt = {
+      id: "EL786",
+      station: "Grand St",
+      routes: ["L"],
+      equipment: "Elevator" as const,
+      serving: "Street to mezzanine",
+      reason: "",
+      since: "",
+      back: "",
+      ada: "yes" as const,
+      from: 0,
+      to: 0,
+      upcoming: false,
+      stops: ["L12"],
+    };
+    const w = outageWalk([{
+      ...grandSt,
+      alternative: "Take a LaGuardia Airport-bound Q70 SBS bus or a Rockaway Park-bound Q53 SBS to 61 St-Woodside. Elevator access EL785 to Manhattan-bound L is located on the NW corner. Walk north along Smith St to enter Jay St-MetroTech station (Note. Smith St becomes Jay St north of Fulton St). If you are on the train: exit station. If you are on the train: take a downtown C train to 14 St.",
+    }], sys, SUN)!;
+    const texts = stepFreeSteps([
+      {
+        ...grandSt,
+        alternative: "Going in: take a LaGuardia Airport-bound Q70 SBS bus or a Rockaway Park-bound Q53 SBS to 61 St-Woodside. Or, going in: use elevator EL785 on the NW corner. Coming out: leave the station.",
+      },
+    ]);
+    expect(w.overview.length).toBeGreaterThan(0);
+    const joined = texts.map((s) => s.text).join("\n");
+    expect(joined).not.toMatch(/\b(?:EL|ES)\d+\b|or a bus or|\b(?:NE|NW|SE|SW) corner\b|\(Note\./);
+    expect(joined).toContain("northwest corner");
+    expect(texts.some((s) => /^(?:Or,\s*)?(?:coming out|going in):\s*leave the station\.?$/i.test(s.text))).toBe(false);
   });
 });

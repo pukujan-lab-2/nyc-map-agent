@@ -161,4 +161,39 @@ describe("today's outages", () => {
     const gaps = new Set(walks.flatMap((w) => w.detourStations).flatMap((r) => (r.match.status === "found" && !r.match.elevators.length ? [r.match.name] : [])));
     for (const known of ["Mosholu Pkwy", "Grand Central-42 St", "149 St-Hostos", "49 St"]) expect(gaps).toContain(known);
   });
+
+  it("keeps 'bus or a' out of multi-bus directions and keeps (Note. ...) parentheticals whole", () => {
+    const q70 = elevatorWalk({
+      id: "EL420",
+      station: "74 St-Broadway",
+      routes: ["7", "E", "F", "M", "R"],
+      equipment: "Elevator",
+      serving: "Roosevelt Av & 74 St (SE corner) to Flushing-bound 7 platform",
+      reason: "",
+      since: "",
+      back: "",
+      ada: "yes",
+      alternative: "Take a LaGuardia Airport-bound Q70 SBS bus or a Rockaway Park-bound Q53 SBS to 61 St-Woodside.",
+      stops: ["710"],
+    }, sys, opts);
+    expect(q70.journeys[0].legs).toEqual([
+      expect.objectContaining({ kind: "bus", routes: ["Q70-SBS", "Q53-SBS"], towards: ["LaGuardia Airport-bound", "Rockaway Park-bound"] }),
+    ]);
+
+    const jay = elevatorWalk({
+      id: "EL305",
+      station: "Jay St-MetroTech",
+      routes: ["A", "C", "F", "R"],
+      equipment: "Elevator",
+      serving: "Street to mezzanine",
+      reason: "",
+      since: "",
+      back: "",
+      ada: "yes",
+      alternative: "Walk north along Smith St to the NW corner of Jay St and Willoughby St to enter the Jay St-MetroTech station (Note. Smith St becomes Jay St north of Fulton St).",
+      stops: ["A41"],
+    }, sys, opts);
+    expect(jay.journeys[0].legs).toHaveLength(1);
+    expect(jay.journeys[0].legs[0].text).toContain("(Note: Smith St becomes Jay St north of Fulton St)");
+  });
 });

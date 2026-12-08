@@ -272,7 +272,12 @@ function journeySteps(j: Journey, own: string | null, head: string | null, start
       if (l.lines[0] && from && idOf(to) && from !== idOf(to)) map.ride = { line: lineOf(l.lines[0]), from, to: idOf(to)!, toward: l.toward };
       i += exit ? 2 : 1;
     } else if (l.kind === "walk" || l.kind === "bus" || l.kind === "exit") {
-      if (l.kind === "exit") { parts.push("leave the station"); i++; }
+      if (l.kind === "exit") {
+        // Skip bare "leave the station" when the very next leg already says "Use elevator to exit station".
+        const nextIsExit = legs[i + 1]?.kind === "elevator" && /\bexit\b/i.test(legs[i + 1].text);
+        if (!nextIsExit) parts.push("leave the station");
+        i++;
+      }
       // Walks, then the bus they lead to; the first step carries its walk alone, as the prototype does.
       const walks: Array<Extract<Leg, { kind: "walk" }>> = [];
       while (legs[i]?.kind === "walk") walks.push(legs[i++] as Extract<Leg, { kind: "walk" }>);
@@ -363,12 +368,19 @@ function journeySteps(j: Journey, own: string | null, head: string | null, start
 const full = (t: string) => formatStationName(t.replace(/\b(\d+)(St|Av|Ave)\b/g, "$1 $2")); // "42St/Port Authority" too
 /** The MTA's station-office phrases as a rider says them. */
 const riderWords = (t: string) => t
+  .replace(/,?\s*\b(?:EL|ES)\d+[A-Z]?\b,?\s*/g, " ")
+  .replace(/\b(NE|NW|SE|SW)\s+corner\b/g, (_m, c: string) => `${COMPASS[c.toUpperCase()] ?? c} corner`)
+  .replace(/\bPA Bus Terminal\b/g, "Port Authority Bus Terminal")
   .replace(/\b([Uu])se an adjacent elevator\b/g, "$1se the other elevator nearby")
   .replace(/\bto exit via (?:the )?(.+?)(?=\s+(?:and|or)\s|[.,;]|$)/g, "to the $1 exit")
   .replace(/\s+for access to (?:the )?(?:subway|[A-Z0-9/, ]+ service)\b/g, "")
   .replace(/\bto (Port Authority Bus Terminal|Transit Center|Barclays Center)\b/g, "to the $1")
+  .replace(/(\b[A-Z0-9](?:(?:\s*(?:,|or|and)\s*)[A-Z0-9])+),\s+(where (?:the\s+)?\1 stops?\b)/gi, ", $2")
   // "a downtown 2 or 5 to Simpson St" is "a downtown 2 or 5 train": the word keeps a line apart from what follows.
-  .replace(/\b((?:an?|the)\s+(?:(?:uptown|downtown|[\w.'’ -]+?-bound)\s+)?)([A-Z0-9](?:(?:,\s*|\s+or\s+|\s+and\s+)[A-Z0-9])*)(?=\s+(?:to|at|and leave)\b|[.;]|$)/g, "$1$2 train");
+  .replace(/\b((?:an?|the)\s+(?:(?:uptown|downtown|[\w.'’ -]+?-bound)\s+)?)([A-Z0-9](?:(?:,\s*|\s+or\s+|\s+and\s+)[A-Z0-9])*)(?=\s+(?:to|at|and leave)\b|[.;]|$)/g, "$1$2 train")
+  .replace(/\s+([.,:])/g, "$1")
+  .replace(/ {2,}/g, " ")
+  .trim();
 const toStep = (s: Step): OutageStep => { const t = riderWords(full(s.text)); return { text: t, say: spoken(t), map: s.map, ...(s.entrance ? { entrance: s.entrance } : {}), ...(s.legs ? { legs: s.legs } : {}) }; };
 const merge = (maps: StepMap[]): StepMap => ({
   stations: [...new Set(maps.flatMap((m) => m.stations))],
@@ -568,16 +580,30 @@ export function outageWalk(list: Outage[], sys: StaticSystem, nowS = Date.now() 
     });
   }
   const RANK = { in: 0, out: 1, change: 2, other: 3, manhattan: 4 } as const;
-  found.sort((x, y) => RANK[x.kind] - RANK[y.kind]);
+  const lineDest = (d: string | null) => Boolean(d && /^the [A-Z0-9](?:(?:,\s*|\s+or\s+|\s+and\s+)[A-Z0-9])*$/.test(d));
+  const wayKey = (x: Way) => `${x.kind}|${x.kind === "change" ? (x.dest ?? "") : lineDest(x.dest) ? x.dest! : ""}`;
+  const wayCost = (x: Way) => {
+    const active = x.j.legs.slice(x.skip).filter((l) => l.kind !== "agent" && l.kind !== "note");
+    const buses = active.filter((l) => l.kind === "bus").length;
+    return buses * 100 + active.length;
+  };
+  // Keep one best primary detour per goal (kind + destination lines), preferring 0-bus and shorter routes (#379).
+  const bestByGoal = new Map<string, Way>();
+  for (const w of found) {
+    const k = wayKey(w);
+    const prev = bestByGoal.get(k);
+    if (!prev || wayCost(w) < wayCost(prev)) bestByGoal.set(k, w);
+  }
+  const pickedWays = [...bestByGoal.values()].sort((x, y) => RANK[x.kind] - RANK[y.kind]);
   const seenKind = new Map<string, number>();
   const ways = (o: Outage) => o.ways ?? [];
   const stepFree: OutageStep[] = [];
-  found.forEach((x, part) => {
+  pickedWays.forEach((x, part) => {
     const n = seenKind.get(x.kind) ?? 0;
     seenKind.set(x.kind, n + 1);
     // "Going in, for the B or D:" when the way in reaches only some of the station's trains.
-    const forLines = x.dest && /^the [A-Z0-9](?:(?:,\s*|\s+or\s+|\s+and\s+)[A-Z0-9])*$/.test(x.dest) ? `, for ${x.dest}` : "";
-    const head = x.kind === "in" ? `${n ? "Or, going in" : "Going in"}${forLines}:` : x.kind === "out" ? (n ? "Or, coming out:" : "Coming out:")
+    const forLines = lineDest(x.dest) ? `, for ${x.dest}` : "";
+    const head = x.kind === "in" ? `${n && !forLines ? "Or, going in" : "Going in"}${forLines}:` : x.kind === "out" ? (n ? "Or, coming out:" : "Coming out:")
       : x.kind === "change" ? `${n ? "Or, changing" : "Changing"} to ${x.dest}:` : x.kind === "manhattan" ? (n ? "Or, heading to Manhattan:" : "Heading to Manhattan:") : null;
     const at = brokenAt(x.o, walks.find((v) => v.o === x.o)!.w);
     const start: TripPlace = (x.kind === "in" || x.kind === "manhattan") && at ? { name: station, ...(own ? { station: own } : {}), entrance: { id: "", at } } : { name: station, ...(own ? { station: own } : {}) };
@@ -602,7 +628,13 @@ export function outageWalk(list: Outage[], sys: StaticSystem, nowS = Date.now() 
     } else if (x.kind === "in" && at && steps[0]) {
       steps[0].map = { ...steps[0].map, entrances: [...(steps[0].map.entrances ?? []), { station: own ?? "", id: null, at, state: "closed" as const }] };
     }
-    stepFree.push(...steps.map((st) => ({ ...toStep(st), part, ...(start.entrance ? { from: start.entrance.at } : {}) })));
+    const converted = steps
+      .map((st) => ({ ...toStep(st), part, ...(start.entrance ? { from: start.entrance.at } : {}) }))
+      .filter((st) => !/^(?:Or,\s*)?(?:coming out|going in):\s*leave the station\.?$/i.test(st.text));
+    for (const st of converted) {
+      if (stepFree.at(-1)?.text === st.text) continue;
+      stepFree.push(st);
+    }
   });
   // The MTA gives no way around it: the nearest station on the same lines with an elevator entrance.
   if (!stepFree.length) {

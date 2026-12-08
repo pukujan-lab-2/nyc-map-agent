@@ -181,6 +181,25 @@ describe("speakQueued", () => {
     expect(said).toEqual(["A."]);
     expect(onEnd).toHaveBeenCalledTimes(1);
   });
+
+  it("reports not-allowed to onBlocked without silently skipping the line", () => {
+    const said: string[] = [];
+    const synth = {
+      speaking: false, paused: false, cancel: vi.fn(), pause() {}, resume() {},
+      getVoices: () => [{ lang: "en-US", name: "x" }],
+      speak: (u: { text: string; onerror?: (e: { error: string }) => void }) => {
+        said.push(u.text);
+        u.onerror?.({ error: "not-allowed" });
+      },
+    } as unknown as SpeechSynthesis;
+    globalThis.SpeechSynthesisUtterance = class { text: string; constructor(t: string) { this.text = t; } } as unknown as typeof SpeechSynthesisUtterance;
+    const onEnd = vi.fn();
+    const onBlocked = vi.fn();
+    speakQueued(synth, "One. Two.", onEnd, "en-US", undefined, onBlocked);
+    expect(said).toEqual(["One."]);
+    expect(onBlocked).toHaveBeenCalledTimes(1);
+    expect(onEnd).not.toHaveBeenCalled();
+  });
 });
 
 describe("barge-in VAD", () => {

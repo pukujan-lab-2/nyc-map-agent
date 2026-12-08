@@ -116,7 +116,7 @@ export function voiceFor(v: SpeechSynthesisVoice[], text: string, lang = "en-US"
  * language (Haitian Creole on most phones) says nothing and calls `onNoVoice` with the language instead of
  * `onEnd`, rather than reading it in an English voice. English, and a phone that lists no voices yet, speak as before.
  */
-export function speakQueued(synth: SpeechSynthesis, text: string, onEnd: () => void, lang?: string, onNoVoice?: (lang: string) => void): () => void {
+export function speakQueued(synth: SpeechSynthesis, text: string, onEnd: () => void, lang?: string, onNoVoice?: (lang: string) => void, onBlocked?: () => void): () => void {
   const chunks = chunkText(text);
   let done = false;
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -143,7 +143,16 @@ export function speakQueued(synth: SpeechSynthesis, text: string, onEnd: () => v
       u.lang = tag;
       u.rate = 1.02;
       u.onend = next;
-      u.onerror = (e) => (/interr|cancel/.test(e.error) ? end() : next());
+      u.onerror = (e) => {
+        if (/interr|cancel/.test(e.error)) return end();
+        if (e.error === "not-allowed") {
+          done = true;
+          clearInterval(timer);
+          (onBlocked ?? onEnd)();
+          return;
+        }
+        next();
+      };
       // Held globally: Chrome can GC an utterance mid-speech and never fire onend.
       (globalThis as { _tts?: unknown })._tts = u;
       synth.speak(u);

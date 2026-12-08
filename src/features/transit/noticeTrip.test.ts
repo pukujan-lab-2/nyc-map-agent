@@ -75,4 +75,12 @@ describe("an alternative that stays on the line", () => {
     const steps = [{ text: "Take the free shuttle bus from 7 Avenue at 42 Street.", map: { stations: ["127", "128"], lines: ["2"], bus: [{ route: "shuttle", shuttle: true, stops: [{ station: "127", corner: "7 Avenue at 42 Street" }, { station: "128", corner: "7 Avenue at 34 Street" }] }] } }];
     expect(noticeTrip(steps, sys)).toBeNull();
   });
+
+  it("never builds a zero-second same-station subway ride leg (audit E-42)", () => {
+    const port = sys.stations.features.find((f) => f.properties.name.includes("Port Authority"))!;
+    const id = port.properties.id;
+    const pos = port.geometry.coordinates as [number, number];
+    const t = noticeTrip([{ text: "Synthetic same-stop ride", map: { stations: [id], lines: ["A"], ride: { line: "A", from: id, to: id, toward: "uptown" }, entrances: [{ station: id, id: null, at: pos, state: "use" }] } }], sys);
+    expect(t).toBeNull();
+  });
 });

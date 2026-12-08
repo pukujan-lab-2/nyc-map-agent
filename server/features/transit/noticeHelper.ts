@@ -23,6 +23,7 @@ import { findStation, hasFacts, headlineToward, noticeFacts, stationIndex, type 
 /** What the helper needs from outside the transit feature: the agent's model and its translation path. */
 export type NoticeDeps = {
   model: () => LanguageModel;
+  hasModel?: () => boolean;
   translate: (lang: AppLang, lines: string[], opts?: { signal?: AbortSignal }) => Promise<{ lines: string[] } | { error: string }>;
 };
 
