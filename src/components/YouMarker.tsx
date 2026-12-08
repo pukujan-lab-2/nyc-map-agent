@@ -5,6 +5,7 @@ import { useHeading } from "@/lib/compass/useHeading";
 import { startSharing, useSharedLocation } from "@/lib/geo/sharedLocation";
 import { simRequested } from "@/lib/geo/simWalk";
 import { setYouCamera, useYouCamera, youCamera, YOU_MOVE } from "@/lib/geo/youCamera";
+import { guidePuckShown, pickRiderHeading, ROUTE_SPREAD, setRiderHeading, useWalkRouteBearing } from "@/lib/geo/riderHeading";
 import { onMapInstance } from "@/lib/map/mapInstance";
 import { installYouLayer, raiseYouLayer, setYouLayer } from "@/lib/map/youLayer";
 
@@ -23,8 +24,6 @@ function tryInstall(map: MapLibreMap): boolean {
 
 /** A new fix glides in over this long (or the time since the last fix, if shorter) instead of jumping. */
 const GLIDE_MS = 900;
-/** Walking guidance draws its own arrow for you; the dot steps aside while it runs. */
-const GUIDE_SOURCE = "nav-puck";
 
 /**
  * Your marker, on every screen, whenever your location is shared: one place
@@ -35,8 +34,12 @@ export function YouMarker() {
   const shared = useSharedLocation();
   const on = shared.status === "on" && shared.coords !== null;
   const facing = useHeading(on);
-  const heading = facing.heading;
-  const spread = headingSpread(facing);
+  // The compass, then the way you walk, then on a walk the route's direction: one heading for the cone,
+  // the walk camera and street view (src/lib/geo/riderHeading.ts).
+  const chosen = pickRiderHeading(facing, useWalkRouteBearing());
+  const heading = chosen.heading;
+  const spread = chosen.from === "route" ? ROUTE_SPREAD : headingSpread(facing);
+  useEffect(() => setRiderHeading(on ? heading : null), [on, heading]);
   const camera = useYouCamera();
   const [map, setMap] = useState<MapLibreMap | null>(null);
   useEffect(() => onMapInstance(setMap), []);
@@ -63,7 +66,8 @@ export function YouMarker() {
     // The style may not have been ready when the marker mounted; try again with each fix.
     if (!m.getLayer("you-dot") && !tryInstall(m)) return;
     const at = shown.current;
-    const guided = Boolean(m.getSource(GUIDE_SOURCE));
+    // Street-level walking and classic Navigate draw their own arrow for you; the dot steps aside then.
+    const guided = guidePuckShown();
     setYouLayer(m, guided ? null : at, live.current.heading, live.current.accuracy, live.current.spread);
     const mode = live.current.camera;
     if (!at || mode === "off" || foreign.current || performance.now() < easingUntil.current) return;

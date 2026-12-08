@@ -1,7 +1,9 @@
 import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
 import type { LngLatTuple, MapPoint, Trip } from "./schema";
 import { getAppLang, tr } from "@/lib/i18n/appLang";
+import { celActive, onCelActive } from "@/lib/map/celActive";
 import { walkEye } from "@/lib/map/walkEye";
+import { setWalkRibbonSegments } from "@/lib/map/walkRibbon";
 
 /** The planned trip as MapLibre line/circle layers on one GeoJSON source, plus a moving marker. */
 const SRC = "agent-trip";
@@ -18,13 +20,22 @@ const ROUTE_COLOR: Record<string, string> = {
   J: "#996633", Z: "#996633", L: "#A7A9AC", N: "#FCCC0A", Q: "#FCCC0A", R: "#FCCC0A", W: "#FCCC0A", S: "#808183",
 };
 
+const celSubs = new WeakSet<MapLibreMap>();
+const syncAgentWalk = (map: MapLibreMap, on = celActive()) => {
+  if (map.getLayer("agent-walk")) map.setLayoutProperty("agent-walk", "visibility", on ? "none" : "visible");
+};
+
 function ensure(map: MapLibreMap): void {
-  if (map.getSource(SRC)) return;
+  if (map.getSource(SRC)) { syncAgentWalk(map); return; }
   map.addSource(SRC, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   map.addSource(MARKER, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   map.addSource(VEHICLE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   map.addSource(RIDE_STOPS, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-  map.addLayer({ id: "agent-walk", type: "line", source: SRC, filter: ["==", ["get", "kind"], "walk"], paint: { "line-color": "#2563eb", "line-width": 4, "line-dasharray": [1, 1.5] } });
+  map.addLayer({ id: "agent-walk", type: "line", source: SRC, filter: ["==", ["get", "kind"], "walk"], layout: { visibility: celActive() ? "none" : "visible" }, paint: { "line-color": "#2563eb", "line-width": 4, "line-dasharray": [1, 1.5] } });
+  if (!celSubs.has(map)) {
+    celSubs.add(map);
+    onCelActive((on) => syncAgentWalk(map, on));
+  }
   map.addLayer({ id: "agent-drive", type: "line", source: SRC, filter: ["==", ["get", "kind"], "drive"], paint: { "line-color": "#2563eb", "line-width": 6, "line-opacity": 0.85 } });
   map.addLayer({ id: "agent-ride", type: "line", source: SRC, filter: ["==", ["get", "kind"], "ride"], paint: { "line-color": ["get", "color"], "line-width": 6 } });
   map.addLayer({ id: "agent-portal", type: "circle", source: SRC, filter: ["all", ["==", ["geometry-type"], "Point"], ["!", ["has", "note"]]], paint: { "circle-radius": 6, "circle-color": "#ffffff", "circle-stroke-color": "#111827", "circle-stroke-width": 2 } });
@@ -64,6 +75,7 @@ export function tripToGeoJson(trip: Trip): GeoJSON.FeatureCollection {
 export function showTrip(map: MapLibreMap, trip: Trip, { fit = true }: { fit?: boolean } = {}): void {
   ensure(map);
   void (map.getSource(SRC) as GeoJSONSource).setData(tripToGeoJson(trip));
+  setWalkRibbonSegments("trip", trip.legs.flatMap((l) => ((l.kind === "walk" || l.kind === "transfer") && l.coords.length >= 2 ? [l.coords] : [])));
   if (!fit) return;
   const all = trip.legs.flatMap((l) => ("coords" in l ? l.coords : [[l.portal.lon, l.portal.lat] as LngLatTuple]));
   const lons = all.map((c) => c[0]);
@@ -75,6 +87,7 @@ export function showTrip(map: MapLibreMap, trip: Trip, { fit = true }: { fit?: b
 export function clearTrip(map: MapLibreMap): void {
   const source = map.getSource(SRC);
   if (source) void (source as GeoJSONSource).setData({ type: "FeatureCollection", features: [] });
+  setWalkRibbonSegments("trip", null);
 }
 
 export function setMarker(map: MapLibreMap, at: LngLatTuple | null, route?: string): void {

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { sharedCoords, startSharing, stopSharing } from "./sharedLocation";
+import { sharedCoords, startSharing, stopSharing, useSharedLocation } from "./sharedLocation";
 
 type Ok = (p: { coords: { longitude: number; latitude: number } }) => void;
 type Fail = (e?: { code: number }) => void;
@@ -60,5 +60,16 @@ describe("shared location", () => {
     expect(sharedCoords()).toEqual({ lon: -74.001, lat: 40.7 });
     f.fail(1); // PERMISSION_DENIED
     expect(sharedCoords()).toBeNull();
+  });
+
+  it("keeps the watch alive on a first-fix timeout and does not mark denied (#380)", async () => {
+    const f = fakeGeo();
+    const p = startSharing(f.g as unknown as Geolocation);
+    f.fail(3); // TIMEOUT before first fix
+    await expect(p).resolves.toBeNull();
+    expect(f.g.clearWatch).not.toHaveBeenCalled();
+    expect(useSharedLocation).toBeDefined();
+    f.ok(-73.98, 40.75);
+    expect(sharedCoords()).toEqual({ lon: -73.98, lat: 40.75 });
   });
 });

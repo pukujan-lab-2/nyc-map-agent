@@ -24,7 +24,8 @@ import { CITY_Z, ROAD_Z, tileKey, type TileId } from "../celTileIds";
 import type { PlanReply, PlanRequest, RawTile } from "../celWorker";
 import { MercatorCoordinate, type MapLibreMap, LEGACY_LIGHT, sharedRenderer } from "./core";
 import { CEL_REPLACES, setCelActive } from "../celActive";
-import { setCelGround } from "../celWalls";
+import { CEL_KERB_H, setCelGround } from "../celWalls";
+import { buildWalkRibbonGeometry, getWalkRibbonSegments, onWalkRibbon } from "../walkRibbon";
 import { hideRoadNames } from "./roadNames";
 import { cameraTransform } from "../cameraTransform";
 import { CEL_KIT_VERSION } from "../celKitVersion";
@@ -328,9 +329,36 @@ export function createCelCityLayer(): CustomLayerInterface {
     local.makeTranslation(origin.x, origin.y, origin.z ?? 0).scale(new THREE.Vector3(scale, -scale, scale));
   };
   const content = new THREE.Group();
-  const baseGroup = new THREE.Group(), detailGroup = new THREE.Group();
-  content.add(baseGroup, detailGroup);
+  const baseGroup = new THREE.Group(), detailGroup = new THREE.Group(), ribbonGroup = new THREE.Group();
+  content.add(baseGroup, detailGroup, ribbonGroup);
   scene.add(content);
+  const ribbonMat = new THREE.MeshBasicMaterial({ color: 0x2563eb, transparent: true, opacity: 0.82, depthTest: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const chevronMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthTest: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
+  let stopRibbonSub: (() => void) | null = null;
+  const rebuildRibbon = () => {
+    clear(ribbonGroup);
+    if (!drawnAt) return;
+    const z = CEL_KERB_H + 0.08;
+    for (const seg of getWalkRibbonSegments()) {
+      const g = buildWalkRibbonGeometry(seg, drawnAt, z);
+      if (g.ribbonPositions.length) {
+        const rg = new THREE.BufferGeometry();
+        rg.setAttribute("position", new THREE.BufferAttribute(g.ribbonPositions, 3));
+        const rm = new THREE.Mesh(rg, ribbonMat);
+        rm.renderOrder = 22;
+        rm.frustumCulled = false;
+        ribbonGroup.add(rm);
+      }
+      if (g.chevronPositions.length) {
+        const cg = new THREE.BufferGeometry();
+        cg.setAttribute("position", new THREE.BufferAttribute(g.chevronPositions, 3));
+        const cm = new THREE.Mesh(cg, chevronMat);
+        cm.renderOrder = 23;
+        cm.frustumCulled = false;
+        ribbonGroup.add(cm);
+      }
+    }
+  };
   let props: THREE.Object3D[] = [];
   let inks: THREE.Mesh[] = [];
   let haveBase = false;
@@ -535,6 +563,7 @@ export function createCelCityLayer(): CustomLayerInterface {
       stats.at = r.at;
       frameAt(r.at);
       hideOldGround(r.at);
+      rebuildRibbon();
       if (r.walls) setCelGround({ at: r.at, rings: r.walls.rings, segs: r.walls.segs });
       if (stats.active) hideOld(covers());
     }
@@ -666,6 +695,7 @@ export function createCelCityLayer(): CustomLayerInterface {
       content.visible = false;
       map.on("moveend", check);
       map.on("idle", check);
+      stopRibbonSub = onWalkRibbon(() => { rebuildRibbon(); map?.triggerRepaint(); });
       if (import.meta.env.DEV || import.meta.env.VITE_E2E) {
         (window as unknown as { __celCity?: unknown }).__celCity = { stats, setTier,
           // A tier picked by hand (measurements, screenshots) stays: the governor stops judging.
@@ -676,6 +706,8 @@ export function createCelCityLayer(): CustomLayerInterface {
     onRemove() {
       map.off("moveend", check);
       map.off("idle", check);
+      stopRibbonSub?.();
+      stopRibbonSub = null;
       worker?.terminate();
       worker = null;
       if (stats.active) {
@@ -684,7 +716,8 @@ export function createCelCityLayer(): CustomLayerInterface {
       }
       clear(baseGroup);
       clear(detailGroup);
-      for (const m of [toon, ground, wallMat, ink, signMat]) m.dispose();
+      clear(ribbonGroup);
+      for (const m of [toon, ground, wallMat, ink, signMat, ribbonMat, chevronMat]) m.dispose();
       atlas.dispose();
       gradientMap.dispose();
     },
