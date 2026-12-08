@@ -62,19 +62,35 @@ function rangeOf(text: string): string | null {
 }
 
 /**
- * Google's weekday lines as opening_hours ("Mo 10:00-23:00; Tu …; Su off"), or null when they say nothing usable.
+ * Google's weekday schedule as opening_hours ("Mo 10:00-23:00; Tu …; Su off"), or null when nothing usable is present.
+ * Accepts either the legacy array of `"Monday: 10 AM–11 PM"` strings or a day-keyed `{ Monday: "7 AM–7 PM", … }` object.
  * "—" is a closed day, unless every day is "—", which the scrape writes when Google showed no hours at all.
  */
 export function weekdayLinesToOsm(lines: unknown): string | null {
-  if (!Array.isArray(lines) || !lines.length) return null;
+  if (!lines || typeof lines !== "object") return null;
+  const entries: Array<[string, string]> = [];
+  if (Array.isArray(lines)) {
+    if (!lines.length) return null;
+    for (const raw of lines) {
+      if (typeof raw !== "string") return null;
+      const line = raw.replace(/[\u202f\u2009\u00a0]/g, " ");
+      const at = line.indexOf(":");
+      if (at <= 0) return null;
+      entries.push([line.slice(0, at), line.slice(at + 1)]);
+    }
+  } else {
+    const rawEntries = Object.entries(lines as Record<string, unknown>);
+    if (!rawEntries.length) return null;
+    for (const [k, v] of rawEntries) {
+      if (typeof v !== "string") return null;
+      entries.push([k, v.replace(/[\u202f\u2009\u00a0]/g, " ")]);
+    }
+  }
   const byDay = new Map<string, string>();
-  for (const raw of lines) {
-    if (typeof raw !== "string") return null;
-    const line = raw.replace(/[\u202f\u2009\u00a0]/g, " ");
-    const at = line.indexOf(":");
-    const day = DAY[line.slice(0, at).trim().toLowerCase()];
+  for (const [rawDay, rawVal] of entries) {
+    const day = DAY[rawDay.trim().toLowerCase()];
     if (!day) return null;
-    const value = line.slice(at + 1).trim();
+    const value = rawVal.trim();
     if (value === "—" || /^closed$/i.test(value)) byDay.set(day, "off");
     else if (/^open 24 hours$/i.test(value)) byDay.set(day, "00:00-24:00");
     else {
@@ -166,6 +182,8 @@ interface Row {
   restroom_confidence: string | null;
   restroom_basis?: string | null;
   detailed_at: string | Date | null;
+  hours_observed_at?: string | Date | null;
+  permanently_closed?: boolean | null;
   changed_at: string | Date;
 }
 
@@ -182,10 +200,21 @@ export interface Stored {
   detailedAt: string | null;
 }
 
-const iso = (v: string | Date | null): string | null => {
+const iso = (v: string | Date | null | undefined): string | null => {
   if (!v) return null;
   const d = v instanceof Date ? v : new Date(String(v).replace(" ", "T").replace(/([+-]\d\d)$/, "$1:00"));
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
+};
+const latestIso = (...vals: Array<string | Date | null | undefined>): string | null => {
+  let best: string | null = null;
+  let bestMs = -Infinity;
+  for (const v of vals) {
+    const s = iso(v);
+    if (!s) continue;
+    const ms = Date.parse(s);
+    if (ms > bestMs) { best = s; bestMs = ms; }
+  }
+  return best;
 };
 const parsed = (v: unknown): unknown => {
   if (typeof v !== "string") return v;
@@ -195,9 +224,12 @@ const parsed = (v: unknown): unknown => {
     return null;
   }
 };
+const hasRawHours = (h: unknown): boolean =>
+  Array.isArray(h) ? h.length > 0 : Boolean(h && typeof h === "object" && Object.keys(h).length > 0);
 
-/** One row as we keep it, or null when it is outside the city or their scrape thinks a restroom unlikely. */
+/** One row as we keep it, or null when closed permanently, outside the city, or their scrape thinks a restroom unlikely. */
 export function storedFrom(r: Row): Stored | null {
+  if (r.permanently_closed) return null;
   const lat = Number(r.latitude);
   const lon = Number(r.longitude);
   if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < NYC.south || lat > NYC.north || lon < NYC.west || lon > NYC.east) return null;
@@ -216,12 +248,12 @@ export function storedFrom(r: Row): Stored | null {
     lat,
     restroom: r.restroom_confidence === "confirmed" || tagged ? "confirmed" : "likely",
     openingHours: weekdayLinesToOsm(parsed(r.hours)),
-    detailedAt: iso(r.detailed_at),
+    detailedAt: latestIso(r.detailed_at, r.hours_observed_at),
   };
 }
 
-const COLUMNS = `natural_key, name, category, address, latitude, longitude, hours, amenities, restroom_confidence, restroom_basis, detailed_at,
-  greatest(last_seen_at, coalesce(detailed_at, last_seen_at), coalesce(restroom_checked_at, last_seen_at)) AS changed_at`;
+const COLUMNS = `natural_key, name, category, address, latitude, longitude, hours, amenities, restroom_confidence, restroom_basis, detailed_at, hours_observed_at, permanently_closed,
+  greatest(last_seen_at, coalesce(detailed_at, last_seen_at), coalesce(hours_observed_at, last_seen_at), coalesce(restroom_checked_at, last_seen_at)) AS changed_at`;
 
 interface Cache {
   places: Map<string, Stored>;
@@ -242,19 +274,29 @@ async function read(config: OctoConfig, now: number): Promise<void> {
     full
       ? `SELECT ${COLUMNS} FROM meta.business_current ORDER BY natural_key`
       : `SELECT ${COLUMNS} FROM meta.business_current
-         WHERE greatest(last_seen_at, coalesce(detailed_at, last_seen_at), coalesce(restroom_checked_at, last_seen_at)) > $1::timestamptz`,
+         WHERE greatest(last_seen_at, coalesce(detailed_at, last_seen_at), coalesce(hours_observed_at, last_seen_at), coalesce(restroom_checked_at, last_seen_at)) > $1::timestamptz`,
     full ? [] : [cache.since],
     { config, rowLimit: 60_000 },
   );
   const places = full ? new Map<string, Stored>() : new Map(cache.places);
   let since = full ? null : cache.since;
+  let rawWithHours = 0;
+  let storedWithHours = 0;
   for (const r of rows) {
     const s = storedFrom(r);
     const key = `shared:${r.natural_key}`.slice(0, 160);
-    if (s) places.set(key, s);
-    else places.delete(key);
+    if (s) {
+      places.set(key, s);
+      if (hasRawHours(parsed(r.hours))) rawWithHours++;
+      if (s.openingHours) storedWithHours++;
+    } else {
+      places.delete(key);
+    }
     const at = iso(r.changed_at);
     if (at && (!since || at > since)) since = at;
+  }
+  if (full && rawWithHours > 0 && storedWithHours === 0) {
+    console.warn(`place-toilets/shared: ${rawWithHours} kept rows carried raw hours but 0 parsed; upstream hours schema may have changed`);
   }
   cache.places = places;
   cache.since = since;

@@ -86,6 +86,57 @@ describe("which shared rows the app shows", () => {
     expect(toFeature(storedFrom(bubba)!, sundayNight).properties.open?.status).toBe("open");
     expect(toFeature(storedFrom(jollibee)!, sundayNight).properties.open).toBeUndefined();
   });
+  it("reads Elm Roastery's day-keyed hours object and hours_observed_at timestamp", () => {
+    const elmRoastery = {
+      ...jollibee,
+      natural_key: "elm roastery|83-30a broadway",
+      name: "Elm Roastery",
+      category: "Cafe",
+      address: "83-30A Broadway",
+      latitude: 40.7403757,
+      longitude: -73.8792728,
+      hours: {
+        Friday: "7 AM–7 PM",
+        Monday: "7 AM–7 PM",
+        Sunday: "8 AM–7 PM",
+        Tuesday: "7 AM–7 PM",
+        Saturday: "8 AM–7 PM",
+        Thursday: "7 AM–7 PM",
+        Wednesday: "7 AM–7 PM",
+      },
+      amenities: ["Wheelchair accessible restroom"],
+      restroom_confidence: "confirmed",
+      detailed_at: null,
+      hours_observed_at: "2026-12-05T10:01:50.012Z",
+      changed_at: "2026-12-05T10:01:50.012Z",
+    };
+    const s = storedFrom(elmRoastery)!;
+    expect(s.openingHours).toBe("Mo 07:00-19:00; Tu 07:00-19:00; We 07:00-19:00; Th 07:00-19:00; Fr 07:00-19:00; Sa 08:00-19:00; Su 08:00-19:00");
+    expect(s.detailedAt).toBe("2026-12-05T10:01:50.012Z");
+    expect(toFeature(s, new Date("2026-12-08T03:27:00Z")).properties.open?.status).toBe("closed"); // Mon 10:27 PM ET
+    expect(toFeature(s, new Date("2026-12-07T15:00:00Z")).properties.open?.status).toBe("open"); // Mon 10:00 AM ET
+  });
+  it("reads Open 24 hours, Closed, and dash inside hour objects, and rejects partial objects", () => {
+    expect(weekdayLinesToOsm({
+      Monday: "8 AM–11 PM",
+      Tuesday: "Closed",
+      Wednesday: "8 AM–11 PM",
+      Thursday: "8 AM–11 PM",
+      Friday: "8 AM–11:30 PM",
+      Saturday: "Open 24 hours",
+      Sunday: "—",
+    })).toBe("Mo 08:00-23:00; Tu off; We 08:00-23:00; Th 08:00-23:00; Fr 08:00-23:30; Sa 00:00-24:00; Su off");
+    expect(weekdayLinesToOsm({ Monday: "7 AM–7 PM", Tuesday: "7 AM–7 PM" })).toBeNull();
+  });
+  it("drops permanently closed rows and picks the newer timestamp between detailed_at and hours_observed_at", () => {
+    expect(storedFrom({ ...bubba, permanently_closed: true })).toBeNull();
+    const s = storedFrom({
+      ...bubba,
+      detailed_at: "2026-11-30T06:12:49.546Z",
+      hours_observed_at: "2026-12-06T02:50:04.107Z",
+    })!;
+    expect(s.detailedAt).toBe("2026-12-06T02:50:04.107Z");
+  });
 });
 
 describe("reading the shared workspace", () => {
@@ -115,5 +166,16 @@ describe("reading the shared workspace", () => {
     await vi.waitFor(() => expect(err).toHaveBeenCalled());
     expect((await sharedPlaces(config, 1_000 + 33 * 60_000)).length).toBe(2);
     err.mockRestore();
+  });
+  it("warns if a full read sees raw hours on rows that all parse to null", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.mocked(octoQuery).mockResolvedValueOnce({
+      rows: [{ ...jollibee, hours: { Monday: "by appointment" } }],
+      columns: [],
+      rowCount: 1,
+    } as never);
+    await sharedPlaces(config, 1_000);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining("upstream hours schema may have changed"));
+    warn.mockRestore();
   });
 });
