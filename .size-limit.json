@@ -82,7 +82,7 @@
   {
     "name": "feature: notice map layers (lazy, loads with the first notice: tracks, signposts, train, buses, walks, entrances)",
     "path": ".size-build/assets/NoticeMapLayers-*.js",
-    "limit": "6.6 kB"
+    "limit": "9.7 kB"
   },
   {
     "name": "shared 3D layer: threeLayer + three (vehicles, hydrants, street signs, storefronts, street furniture, overpasses; lazy)",
@@ -155,7 +155,7 @@
       "!.size-build/assets/celWorker-*.js",
       "!.size-build/assets/meshopt_decoder.module-*.js"
     ],
-    "limit": "1363 kB"
+    "limit": "1.37 MB"
   },
   {
     "name": "feature: outage walk (lazy, opens with an elevator or escalator outage; reads the MTA's detour and names each entrance's corner)",

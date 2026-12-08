@@ -801,3 +801,26 @@ test("the old layout's Lines list opens the picked line from street view", async
   await expect(page.getByTestId("street-minimap")).toHaveCount(0, { timeout: slow(15_000) });
   await expectLayout(page);
 });
+
+for (const size of SIZES.filter((x) => x.width === 390 || x.width === 1280)) {
+  test(`an open skip notice animates its train along the track while keeping the layout at ${size.width}×${size.height}`, async ({ page }) => {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await silentVoice(page, "all");
+    const { sheet } = await openNotice(page, skipFeed(), "2", "skips");
+    await expect(sheet.getByTestId("notice-walk")).toBeVisible();
+    await expectLayout(page);
+
+    const trainCoord = () => page.evaluate(async () => {
+      const m = (window as unknown as { __map?: { getSource: (id: string) => { getData?: () => Promise<{ features?: Array<{ geometry?: { coordinates?: [number, number] } }> }> } | undefined } }).__map;
+      const data = await m?.getSource("notice-train")?.getData?.();
+      return data?.features?.[0]?.geometry?.coordinates ?? null;
+    });
+
+    await expect.poll(async () => (await trainCoord()) !== null, { timeout: slow(10_000) }).toBe(true);
+    const first = (await trainCoord())!;
+    await expect.poll(async () => {
+      const next = await trainCoord();
+      return next ? Math.hypot(next[0] - first[0], next[1] - first[1]) : 0;
+    }, { timeout: slow(5_000) }).toBeGreaterThan(1e-4);
+  });
+}
