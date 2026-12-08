@@ -2,7 +2,9 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -294,6 +296,23 @@ export function MapStateProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const clearSeed = useCallback(() => setChatSeed(null), []);
+
+  const consumedQueryRef = useRef(false);
+  useEffect(() => {
+    if (consumedQueryRef.current) return;
+    const q = searchParams.get("q")?.trim().slice(0, 240);
+    if (!q) return;
+    consumedQueryRef.current = true;
+    seedChat(q);
+    setSearchParams(
+      (previous) => {
+        const next = new URLSearchParams(typeof window === "undefined" ? previous : window.location.search);
+        next.delete("q");
+        return next;
+      },
+      { replace: true },
+    );
+  }, [searchParams, seedChat, setSearchParams]);
 
   const value = useMemo<MapStateContextValue>(
     () => ({
