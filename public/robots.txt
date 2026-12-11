@@ -3,3 +3,4 @@ Allow: /
 Disallow: /api/
 
 Sitemap: https://nyc.design-bakery.com/sitemap.xml
+Sitemap: https://nyc.design-bakery.com/about/sitemap.xml
