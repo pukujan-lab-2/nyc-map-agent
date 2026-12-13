@@ -78,6 +78,6 @@ graph TD
 | **Phase 2: DuckLake feature store** | `ml/transit/lake.py`, `ml/transit/features.py` (strict `train_max_ts < eval_min_ts` guard, lagged 15-min corridor ratios, travel-only bus stats) | Built & verified |
 | **Phase 3: Online, changepoint & survival models** | `ml/transit/online_river.py`, `ml/transit/changepoints.py`, `ml/transit/elevators.py` | Built & published into Postgres marts |
 | **Phase 4: Multi-horizon GBDT & distillation** | `ml/transit/train_ml.py` (`26,166` serving adjustment rows covering exact segment & route/band fallbacks) | Built & verified |
-| **Phase 5: Shadow promotion gate** | `ml/transit/gate.py`, `ml/transit/publish.py` (`lgbm-20261213T174901Z` promoted after passing all lead & tail checks) | Passed & published to Postgres |
-| **Phase 6: Live serving & frontend sync** | `server/features/transit/segments.ts`, `src/features/transit/history.ts`, `server/features/transit/score.ts`, `server/features/transit/learningHealth.ts` | Built & tested |
-| **Phase 7: Watchdog & 5-layer verification** | `docs/specs/transit_learning_loop.qnt` (Quint 5,000 traces), `scripts/feeds.ts` (`> 45 min` stale alert), `ml/transit/tests/` (pytest + metamorphic checks) | Built & verified |
+| **Phase 5: Shadow promotion gate** | `ml/transit/gate.py`, `ml/transit/publish.py` (`by_legs` holdout parity, lead & p90 tail checks) | Enforced before promotion |
+| **Phase 6: Live serving & frontend sync** | `server/features/transit/segments.ts`, `busSegments.ts`, `src/features/transit/history.ts`, `score.ts`, `learningHealth.ts` | Built, tested & live |
+| **Phase 7: Closed-loop automation & verification** | `ml/transit/retrain_job.py` (weekly DuckLake sync + retrain), `scripts/transit-guardrail.ts` (2 h live auto-rollback), `docs/specs/transit_learning_loop.qnt` (Quint 5,000 traces), `scripts/feeds.ts`, `ml/transit/tests/` | Automated & verified |

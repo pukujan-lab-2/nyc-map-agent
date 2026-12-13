@@ -2575,14 +2575,17 @@ export interface paths {
                         "application/json": {
                             dow: number;
                             hour: number;
+                            modelVersion?: string | null;
                             route: string;
                             segments: {
+                                delta?: number;
                                 dir: number;
                                 from: string;
                                 /** @enum {string} */
                                 kind: "travel" | "dwell";
                                 median: number;
                                 n: number;
+                                rawMedian?: number;
                                 to: string;
                             }[];
                         };
@@ -6188,14 +6191,17 @@ export interface paths {
                         "application/json": {
                             dow: number;
                             hour: number;
+                            modelVersion?: string | null;
                             route: string;
                             segments: {
+                                delta?: number;
                                 dir: number;
                                 from: string;
                                 /** @enum {string} */
                                 kind: "travel" | "dwell";
                                 median: number;
                                 n: number;
+                                rawMedian?: number;
                                 to: string;
                             }[];
                         };

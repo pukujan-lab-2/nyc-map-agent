@@ -16,6 +16,8 @@ from ml.transit.elevators import fit_elevator_survival
 from ml.transit.features import assert_temporal_split
 from ml.transit.gate import evaluate_system_gate
 from ml.transit.online_river import run_river_stream
+from ml.transit.retrain_job import compute_train_cutoff
+from ml.transit.train_ml import apply_lookup_predictions, compile_serving_adjustments
 
 
 def test_corridors_extraction_from_subway_json() -> None:
@@ -110,3 +112,51 @@ def test_river_stream_learns_online_sign() -> None:
     })
     out = run_river_stream(df, max_rows=n)
     assert out["post_warmup_river_mae_s"] < out["post_warmup_base_mae_s"]
+
+
+def test_per_leg_compilation_and_multileg_gate() -> None:
+    # A 60s full-trip error over 5 legs must compile to <= 15s/leg rather than 60s stacked per leg
+    tr = pd.DataFrame({
+        "route": ["A"] * 60,
+        "dir": [0] * 60,
+        "from_stop": ["A42N"] * 60,
+        "to_stop": ["A41N"] * 60,
+        "sched": [1] * 60,
+        "band": [7] * 60,
+        "lead_bucket": [1] * 60,
+        "legs": [5] * 60,
+    })
+    deltas = np.full(60, 60.0)
+    spreads = np.full(60, 25.0)
+    tbl = compile_serving_adjustments("subway", tr, deltas, spreads)
+    assert np.all(tbl["delta_s"] <= 15.0)
+    assert np.all(tbl["delta_s"] >= -15.0)
+
+    ev = tr.copy()
+    ev["legs"] = np.tile([1, 2, 5], 20)
+    applied = apply_lookup_predictions(ev, tbl)
+    # 5-leg trip receives 5x the per-leg delta (capped safely within [-120, 120])
+    assert applied[2] > applied[0]
+    assert np.all(np.abs(applied) <= 120.0)
+
+    # Gate rejects candidate when 4plus_legs regresses even if 1_leg slightly improves
+    err_base = np.where(ev["legs"] >= 4, 40.0, 30.0)
+    err_old = err_base.copy()
+    learned_n = np.full(60, 10)
+    # Construct 120 4plus-leg rows vs 60 1-leg rows so leg bucket passes >=50 sample check
+    legs_big = np.concatenate([np.ones(60, dtype=np.int64), np.full(120, 5, dtype=np.int64)])
+    err_b2 = np.concatenate([np.full(60, 30.0), np.full(120, 40.0)])
+    err_o2 = err_b2.copy()
+    lead2 = np.tile([0, 1, 2], 60)
+    # Helps 1-leg by -10s, harms 4plus-legs by +20s
+    cand_bad_multileg = np.where(legs_big >= 4, 20.0, -10.0)
+    res_bad = evaluate_system_gate(
+        "subway", err_b2, err_o2, lead2, cand_bad_multileg, np.full(180, 10), compare_against_old_model=False, legs=legs_big
+    )
+    assert res_bad["by_legs"]["4plus_legs"]["no_regression"] is False
+    assert res_bad["passed"] is False
+
+
+def test_compute_train_cutoff_is_dynamic_and_utc() -> None:
+    cutoff = compute_train_cutoff("2026-12-20T18:45:12Z", eval_days=5)
+    assert cutoff == "2026-12-15T18:00:00Z"
