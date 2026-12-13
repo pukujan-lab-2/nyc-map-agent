@@ -4833,6 +4833,12 @@
                     "hour": {
                       "type": "integer"
                     },
+                    "modelVersion": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "segments": {
                       "type": "array",
                       "items": {
@@ -4858,6 +4864,12 @@
                             "type": "integer"
                           },
                           "median": {
+                            "type": "number"
+                          },
+                          "rawMedian": {
+                            "type": "number"
+                          },
+                          "delta": {
                             "type": "number"
                           }
                         },
@@ -4960,6 +4972,12 @@
                     "hour": {
                       "type": "integer"
                     },
+                    "modelVersion": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "segments": {
                       "type": "array",
                       "items": {
@@ -4985,6 +5003,12 @@
                             "type": "integer"
                           },
                           "median": {
+                            "type": "number"
+                          },
+                          "rawMedian": {
+                            "type": "number"
+                          },
+                          "delta": {
                             "type": "number"
                           }
                         },

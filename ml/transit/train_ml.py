@@ -144,7 +144,10 @@ def compile_serving_adjustments(
     train_spread: np.ndarray,
     max_rows: int = 12_000,
 ) -> pd.DataFrame:
-    """Distills gradient-boosted outputs into a compact SQL-servable table with segment + route fallbacks."""
+    """Distills gradient-boosted outputs into per-leg SQL adjustments with Bayesian shrinkage."""
+    legs = np.maximum(train_df["legs"].to_numpy(dtype=np.float64), 1.0)
+    per_leg_delta = train_delta.astype(np.float64) / legs
+
     work = pd.DataFrame({
         "system": system,
         "route": train_df["route"].astype(str),
@@ -154,7 +157,7 @@ def compile_serving_adjustments(
         "sched": train_df["sched"].astype(int),
         "band": train_df["band"].astype(int),
         "lead_bucket": train_df["lead_bucket"].astype(int),
-        "delta_s": train_delta,
+        "delta_s": per_leg_delta,
         "p80_spread_s": train_spread,
     })
 
@@ -163,16 +166,20 @@ def compile_serving_adjustments(
         .agg(delta_s=("delta_s", "median"), p80_spread_s=("p80_spread_s", "median"), cnt=("delta_s", "size"))
     )
     seg_grp = seg_grp[seg_grp["cnt"] >= 8].sort_values("cnt", ascending=False).head(max_rows)
-    seg_grp["weight_live"] = np.clip(0.85 - 0.12 * seg_grp["lead_bucket"], 0.4, 0.9)
+    seg_shrink = seg_grp["cnt"] / (seg_grp["cnt"] + 40.0)
+    seg_grp["delta_s"] = np.clip(seg_grp["delta_s"] * seg_shrink, -15.0, 15.0)
+    seg_grp["weight_live"] = np.clip(0.85 - 0.10 * seg_grp["lead_bucket"], 0.50, 0.88)
 
     route_grp = (
         work.groupby(["system", "route", "sched", "band", "lead_bucket"], as_index=False)
         .agg(delta_s=("delta_s", "median"), p80_spread_s=("p80_spread_s", "median"), cnt=("delta_s", "size"))
     )
+    route_shrink = route_grp["cnt"] / (route_grp["cnt"] + 40.0)
     route_grp["dir"] = -1
     route_grp["from_stop"] = "*"
     route_grp["to_stop"] = "*"
-    route_grp["weight_live"] = np.clip(0.85 - 0.12 * route_grp["lead_bucket"], 0.4, 0.9)
+    route_grp["delta_s"] = np.clip(route_grp["delta_s"] * route_shrink, -15.0, 15.0)
+    route_grp["weight_live"] = np.clip(0.85 - 0.10 * route_grp["lead_bucket"], 0.50, 0.88)
 
     cols = ["system", "route", "dir", "from_stop", "to_stop", "sched", "band", "lead_bucket", "weight_live", "delta_s", "p80_spread_s"]
     out = pd.concat([seg_grp[cols], route_grp[cols]], ignore_index=True)
@@ -183,7 +190,7 @@ def compile_serving_adjustments(
 
 
 def apply_lookup_predictions(eval_df: pd.DataFrame, table_df: pd.DataFrame) -> np.ndarray:
-    """Applies exact SQL lookup hierarchy (segment match -> route/band fallback -> 0) on holdout rows."""
+    """Applies exact SQL per-leg lookup hierarchy scaled by legs and capped to [-120, 120] seconds."""
     exact = table_df[table_df["from_stop"] != "*"].set_index(
         ["route", "dir", "from_stop", "to_stop", "sched", "band", "lead_bucket"]
     )["delta_s"].to_dict()
@@ -196,10 +203,12 @@ def apply_lookup_predictions(eval_df: pd.DataFrame, table_df: pd.DataFrame) -> n
         rt = str(r.route)
         k1 = (rt, int(r.dir), str(r.from_stop), str(r.to_stop), int(r.sched), int(r.band), int(r.lead_bucket))
         if k1 in exact:
-            preds[i] = exact[k1]
+            per_leg = exact[k1]
         else:
             k2 = (rt, int(r.sched), int(r.band), int(r.lead_bucket))
-            preds[i] = fallback.get(k2, 0.0)
+            per_leg = fallback.get(k2, 0.0)
+        legs_n = max(float(getattr(r, "legs", 1) or 1), 1.0)
+        preds[i] = float(np.clip(per_leg * legs_n, -120.0, 120.0))
     return preds
 
 
@@ -245,6 +254,7 @@ def run_training_pipeline(
             "eval_err_old_model": sub_ev["err_model_s"].to_numpy(dtype=np.float64),
             "eval_learned_n": sub_ev["learned_n"].to_numpy(dtype=np.int64),
             "eval_lead_bucket": sub_ev["lead_bucket"].to_numpy(dtype=np.int64),
+            "eval_legs": sub_ev["legs"].to_numpy(dtype=np.int64),
             "eval_lgbm_delta": sub_ev_d,
             "eval_lookup_delta": sub_ev_lookup_d,
             "lookup_rows": len(sub_lookup),
@@ -260,6 +270,7 @@ def run_training_pipeline(
             "eval_err_old_model": bus_ev["err_model_s"].to_numpy(dtype=np.float64),
             "eval_learned_n": bus_ev["learned_n"].to_numpy(dtype=np.int64),
             "eval_lead_bucket": bus_ev["lead_bucket"].to_numpy(dtype=np.int64),
+            "eval_legs": bus_ev["legs"].to_numpy(dtype=np.int64),
             "eval_lgbm_delta": bus_ev_d,
             "eval_lookup_delta": bus_ev_lookup_d,
             "lookup_rows": len(bus_lookup),

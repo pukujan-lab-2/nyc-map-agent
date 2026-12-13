@@ -298,6 +298,30 @@ module transit_learning_loop {
     verifiedVersions' = verifiedVersions,
   }
 
+  // Automated live accuracy guardrail rolls back to baseline (version 0) on live MAE or multi-stop regression.
+  action liveGuardrailRollback(regressed: bool): bool = all {
+    regressed,
+    servingVersion != 0,
+    servingVersion' = 0,
+    clock' = clock + 1,
+    freshnessStale' = (clock + 1 - lastScoreClock) > STALE_WINDOW,
+    rawObsWatermark' = rawObsWatermark,
+    ducklakeWatermark' = ducklakeWatermark,
+    retentionCutoff' = retentionCutoff,
+    busWriteTick' = busWriteTick,
+    scoreWriteTick' = scoreWriteTick,
+    lastScoreClock' = lastScoreClock,
+    corridorSlowdown' = corridorSlowdown,
+    lastCompletedBusTick' = busWriteTick,
+    lastCompletedScoreTick' = scoreWriteTick,
+    matviewTimedOut' = matviewTimedOut,
+    latestSnapshotId' = latestSnapshotId,
+    snapshotMaxObs' = snapshotMaxObs,
+    nextVersion' = nextVersion,
+    candidate' = candidate,
+    verifiedVersions' = verifiedVersions,
+  }
+
   action step = any {
     ingestSubway,
     writeBusAndScores,
@@ -312,6 +336,8 @@ module transit_learning_loop {
     nondet t = Set(true, false).oneOf()
     trainAndEvalCandidate(s, b, t),
     promoteCandidate,
+    nondet reg = Set(true, false).oneOf()
+    liveGuardrailRollback(reg),
     rollbackToBaseline,
   }
 

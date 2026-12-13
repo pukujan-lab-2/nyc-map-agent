@@ -32,7 +32,13 @@ class OctoConfig:
                 if s and not s.startswith("#") and "=" in s:
                     k, v = s.split("=", 1)
                     vals[k.strip()] = v.strip().strip('"').strip("'")
-        base = (os.environ.get("OCTO_BASE_URL") or vals.get("OCTO_BASE_URL") or "https://octodb.design-bakery.com").rstrip("/")
+        base = (
+            os.environ.get("OCTO_BASE_URL")
+            or os.environ.get("OCTO_API_URL")
+            or vals.get("OCTO_BASE_URL")
+            or vals.get("OCTO_API_URL")
+            or "https://octodb.design-bakery.com"
+        ).rstrip("/")
         ws = os.environ.get("OCTO_WORKSPACE_ID") or vals["OCTO_WORKSPACE_ID"]
         key = os.environ.get("OCTO_API_KEY") or vals["OCTO_API_KEY"]
         return cls(base_url=base, workspace_id=ws, api_key=key)
