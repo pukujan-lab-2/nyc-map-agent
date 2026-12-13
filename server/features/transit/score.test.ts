@@ -70,7 +70,14 @@ describe("busLegSeconds", () => {
     // Pinned: if busEstimate.ts changes its speeds, acceleration or blend, this must be looked at again.
     expect(busLegSeconds("M15", 300)).toBeCloseTo(78.89, 2);
     expect(busLegSeconds("M15", 300, 60)).toBeCloseTo(63.65, 2);
-    expect(busLegSeconds("M15", 300, 60, 30)).toBeGreaterThan(busLegSeconds("M15", 300, 60));
+    expect(busLegSeconds("M15", 300, undefined, 30)).toBeGreaterThan(busLegSeconds("M15", 300));
+    expect(busLegSeconds("M15", 300, 60, 30)).toBeCloseTo(62.69, 2);
+  });
+
+  it("caps biased high dwell against short segment travel so 65s legs do not inflate over 110s", () => {
+    // Regression for +109.6 s over-prediction when 30s GPS polls inflated median dwell to 53s.
+    expect(busLegSeconds("M15", 250, 65, 53)).toBeLessThan(75);
+    expect(busLegSeconds("M15", 250, 65)).toBeCloseTo(66.18, 1);
   });
 });
 

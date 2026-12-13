@@ -25,7 +25,7 @@
  * counted as unresolved.
  */
 import { blendStops, type SegmentRow } from "../../../src/features/transit/history";
-import { buildShape, defaultSpeed, DWELL_S, legMotion, MAX_SPEED, MIN_SPEED, speedFromTravel, type RouteGeom } from "../../../src/features/transit/busEstimate";
+import { buildShape, defaultSpeed, effectiveDwell, legMotion, MAX_SPEED, MIN_SPEED, speedFromTravel, type RouteGeom } from "../../../src/features/transit/busEstimate";
 import { BusObserver, type BusPos } from "./busObserve";
 import type { TransitTrip } from "./routes";
 
@@ -144,7 +144,7 @@ const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 
 /** Seconds from leaving one stop to leaving the next, `L` metres on: the client's leg, then the dwell. */
 export function busLegSeconds(route: string, L: number, travel?: number, dwell?: number): number {
-  const d = dwell !== undefined && dwell >= 0 ? clamp(dwell, 0, 90) : DWELL_S;
+  const d = effectiveDwell(travel, dwell);
   const v = defaultSpeed(route);
   const learned = travel !== undefined ? speedFromTravel(L, travel, d) : undefined;
   const vs = learned ? clamp(0.7 * learned + 0.3 * v, MIN_SPEED, MAX_SPEED) : v;

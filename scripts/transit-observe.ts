@@ -1,11 +1,13 @@
 /**
  * Polls the subway GTFS-rt feeds for a while and logs observed segment travel
- * and dwell times into Octo (raw.transit_segment_obs), then trims rows older
- * than 60 days and refreshes marts.transit_segment_hourly. With MTA_BUSTIME_KEY
+ * and dwell times into Octo (raw.transit_segment_obs). With MTA_BUSTIME_KEY
  * set it also tracks bus vehicle positions in memory and, at the end of the run,
  * pushes one median per bus segment and hour of week into the bounded reservoir
- * raw.transit_bus_segment_samples (last 15 runs per key; idle keys trimmed at 60 days). Runs on the
- * VPS every 15 minutes (the nyc-transit-observe timer in server-management), not on a laptop.
+ * raw.transit_bus_segment_samples (last 15 runs per key; idle keys trimmed at 60 days).
+ * After writing bus samples, scores, and MTA speeds, it runs batched 60-day retention
+ * cleanup and refreshes marts.transit_segment_hourly once an hour in isolated error
+ * blocks so slow maintenance never drops data writes. Runs on the VPS every 15 minutes
+ * (the nyc-transit-observe timer in server-management), not on a laptop.
  *
  * The same run scores the tracker (#11, server/features/transit/score.ts): it predicts arrivals
  * with the learned times the live site serves, compares them with what the feeds then show, and
@@ -256,12 +258,14 @@ async function main() {
     }
     await new Promise((r) => setTimeout(r, every * 1000));
   }
-  await octoQuery(`DELETE FROM raw.transit_segment_obs WHERE observed_at < now() - interval '${RETENTION_DAYS} days'`);
-  await octoQuery("REFRESH MATERIALIZED VIEW CONCURRENTLY marts.transit_segment_hourly").catch(() =>
-    octoQuery("REFRESH MATERIALIZED VIEW marts.transit_segment_hourly"),
-  );
   console.log(`logged ${total} observations`);
-  if (busKey) console.log(`bus: ${busRows.length} observations -> ${await writeBus(busRows)} segment samples`);
+  if (busKey) {
+    try {
+      console.log(`bus: ${busRows.length} observations -> ${await writeBus(busRows)} segment samples`);
+    } catch (err) {
+      logged("bus: not stored")(err);
+    }
+  }
   try {
     const tallies: Array<[Score["system"], Tally]> = [];
     if (subScore) tallies.push(["subway", subScore.finish()]);
@@ -270,12 +274,31 @@ async function main() {
       const stored = await writeScores(started, scores, tallies, ctx, busScore);
       console.log(`score: ${tallies.map(([s, t]) => `${s} ${t.resolved} of ${t.opened} predictions resolved, ${t.unresolved} unresolved`).join("; ")}; stored ${stored}`);
     }
-    for (const view of ["marts.transit_prediction_summary", "marts.transit_prediction_thin", "marts.transit_prediction_stops", "marts.transit_coverage", "marts.transit_coverage_hourly"]) await refresh(view);
+    for (const view of ["marts.transit_prediction_summary", "marts.transit_prediction_thin", "marts.transit_prediction_stops", "marts.transit_coverage", "marts.transit_coverage_hourly"]) {
+      await refresh(view).catch(logged(`refresh ${view} failed`));
+    }
   } catch (err) {
     logged("score: not stored")(err);
   }
   if (feedRoutes.length && process.env.SPEEDS_OFF !== "1") {
     await importBusSpeeds(feedRoutes).then((n) => { if (n) console.log(`bus speeds: imported ${n} routes from data.ny.gov`); }, logged("bus speeds: not imported"));
+  }
+  try {
+    await octoQuery(
+      `DELETE FROM raw.transit_segment_obs
+       WHERE ctid IN (
+         SELECT ctid FROM raw.transit_segment_obs
+         WHERE observed_at < now() - interval '${RETENTION_DAYS} days'
+         LIMIT 50000
+       )`,
+    );
+  } catch (err) {
+    logged("retention trim failed")(err);
+  }
+  if (started.getUTCMinutes() < 15 || process.env.FORCE_HOURLY_REFRESH === "1") {
+    await octoQuery("REFRESH MATERIALIZED VIEW CONCURRENTLY marts.transit_segment_hourly")
+      .catch(() => octoQuery("REFRESH MATERIALIZED VIEW marts.transit_segment_hourly"))
+      .catch(logged("refresh marts.transit_segment_hourly failed"));
   }
 }
 
