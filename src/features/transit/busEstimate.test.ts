@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BusEstimator, buildShape, deadReckon, legMotion, pointAt, project, slerpBearing, speedFromTravel, type BusReport, type LonLat, type RouteGeom } from "./busEstimate";
+import { BusEstimator, buildShape, deadReckon, effectiveDwell, legMotion, pointAt, project, slerpBearing, speedFromTravel, type BusReport, type LonLat, type RouteGeom } from "./busEstimate";
 import layover from "./busLayover.fixture.json";
 
 // A straight 2 km line heading north along a meridian, stops every 400 m.
@@ -46,11 +46,13 @@ describe("shape geometry", () => {
     const long = deadReckon(sh, "M1", 300, 6, true, 45, 0, { dwell: () => 60 });
     expect(long).toBeCloseTo(400, 0);
   });
-  it("turns learned travel seconds into a plausible cruise speed", () => {
+  it("turns learned travel seconds into a plausible cruise speed and caps biased dwell", () => {
     const v = speedFromTravel(400, 100, 20)!; // 400 m in 80 s of motion
     expect(v).toBeGreaterThan(5);
     expect(v).toBeLessThan(6.5);
     expect(speedFromTravel(400, 10, 20)).toBeUndefined();
+    expect(effectiveDwell(65, 53)).toBeCloseTo(26, 5);
+    expect(effectiveDwell(undefined, 53)).toBe(53);
   });
 });
 

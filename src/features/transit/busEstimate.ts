@@ -201,22 +201,32 @@ export function deadReckon(sh: Shape, route: string, s0: number, v: number, movi
     const end = stop ? stop.s : sh.len;
     const from = k > 0 ? sh.stops[k - 1].id : undefined;
     const secs = from && stop ? hist?.travel?.(route, stopKey(from), stopKey(stop.id)) : undefined;
-    const learned = secs !== undefined && k > 0 && stop ? speedFromTravel(stop.s - sh.stops[k - 1].s, secs, dwellAt(hist, route, stop.id, dwellDefault)) : undefined;
+    const dwell = effectiveDwell(secs, stop ? hist?.dwell?.(route, stopKey(stop.id)) : undefined, dwellDefault);
+    const learned = secs !== undefined && k > 0 && stop ? speedFromTravel(stop.s - sh.stops[k - 1].s, secs, dwell) : undefined;
     // Learned speed replaces the default; the live two-report estimate still nudges it.
     const vs = learned ? clamp(0.7 * learned + 0.3 * v, MIN_SPEED, MAX_SPEED) : v;
     const [d, legT] = legMotion(end - s, vs, v0, t);
     if (t < legT || !stop) return s + d;
     s = end; t -= legT; v0 = 0;
-    t -= dwellAt(hist, route, stop.id, dwellDefault);
+    t -= dwell;
     k++;
   }
   return s;
 }
 
 function clamp(x: number, a: number, b: number) { return Math.max(a, Math.min(b, x)); }
+
+/**
+ * Caps dwell at 40% of total departure-to-departure segment travel time when travel
+ * is known so censored stop dwell never exceeds travel or cancels speedFromTravel.
+ */
+export function effectiveDwell(travel: number | undefined, dwell: number | undefined, def = DWELL_S): number {
+  const base = dwell !== undefined && dwell >= 0 ? clamp(dwell, 0, 90) : def;
+  return travel !== undefined ? Math.min(base, Math.max(0, travel * 0.4)) : base;
+}
+
 function dwellAt(hist: BusHistory | undefined, route: string, stop: string, def: number) {
-  const d = hist?.dwell?.(route, stopKey(stop));
-  return d !== undefined && d >= 0 ? clamp(d, 0, 90) : def;
+  return effectiveDwell(undefined, hist?.dwell?.(route, stopKey(stop)), def);
 }
 
 type State = {

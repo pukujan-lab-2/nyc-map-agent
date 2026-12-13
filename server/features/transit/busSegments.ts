@@ -36,10 +36,11 @@ export async function GET(request: Request): Promise<Response> {
   try {
     const { rows } = await octoQuery<{ dir: number; from_stop: string; to_stop: string; kind: "travel" | "dwell"; n: number; median_s: number }>(
       // Pooled over the schedule and time-of-day band (see segments.ts): the median of every sample in the pool.
+      // Only kind = 'travel' is served: stored kind = 'dwell' rows are right-tail censored by 30s GPS polling.
       `SELECT dir, from_stop, to_stop, kind, count(*)::int AS n,
               percentile_cont(0.5) WITHIN GROUP (ORDER BY x)::real AS median_s
        FROM raw.transit_bus_segment_samples, unnest(samples) AS x
-       WHERE route = $1 AND dow = ANY($2::int[]) AND hour BETWEEN $3 AND $4
+       WHERE route = $1 AND dow = ANY($2::int[]) AND hour BETWEEN $3 AND $4 AND kind = 'travel'
        GROUP BY dir, from_stop, to_stop, kind HAVING count(*) >= 2`,
       [route, scheduleDows(dow), ...bandHours(hour)],
       { rowLimit: 5000 },

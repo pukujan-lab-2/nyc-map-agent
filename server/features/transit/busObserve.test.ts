@@ -5,7 +5,7 @@ const M = 1 / 111_320;
 const pos = (t: number, m: number, next: string): BusPos => ({ id: "v1", route: "M15", dir: 0, lon: -73.98, lat: 40.7 + m * M, next, t });
 
 describe("BusObserver", () => {
-  it("derives travel between consecutive departures and dwell from stationary reports", () => {
+  it("derives unbiased travel between consecutive departures without emitting censored dwell", () => {
     const o = new BusObserver();
     const out = [
       ...o.ingest([pos(0, 0, "A")]),
@@ -16,9 +16,9 @@ describe("BusObserver", () => {
       ...o.ingest([pos(150, 450, "C")]),  // left B at 135
     ];
     expect(out).toEqual([
-      expect.objectContaining({ kind: "dwell", from: "B", to: "B", seconds: 75 }),
       expect.objectContaining({ kind: "travel", from: "A", to: "B", seconds: 120 }),
     ]);
+    expect(out.some((x) => x.kind === "dwell")).toBe(false);
   });
   it("drops gaps, route changes and duplicates", () => {
     const o = new BusObserver();
