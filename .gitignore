@@ -27,3 +27,8 @@ eval-cases/
 
 # Phone app build (pnpm build:app); copied into ios/ and android/ by cap sync, never committed
 dist-app/
+
+# Python ML large compiled artifacts and caches
+ml/**/__pycache__/
+ml/**/.pytest_cache/
+ml/transit/artifacts/learned_adjustments.json

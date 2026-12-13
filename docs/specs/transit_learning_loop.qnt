@@ -1,17 +1,19 @@
 // -*- mode: Bluespec; -*-
 /**
  * Formal state-machine specification for the NYC Map Agent transit learning loop.
- * Models four services across time and storage boundaries:
+ * Models the full multi-service pipeline across time and storage boundaries:
  *   1. VPS Observer (subway writes, bus samples, prediction scoring, maintenance)
  *   2. Octo Postgres (short-window hot serving tables + bounded views)
  *   3. Octo DuckLake (immutable Parquet+Zstd snapshots of full raw history)
  *   4. Offline Trainer / Evaluator & Live Serving Pointer
+ *   5. Freshness Watchdog & Structural Corridor Slowdown Detection
  *
  * Checked invariants:
  *   - noUnarchivedDeletion: Postgres retention pruning never advances past DuckLake archival
  *   - noFutureLeakage: every verified candidate strictly separates trainSnap < evalSnap
  *   - onlyVerifiedServed: the live serving pointer always references a verified version (or baseline 0)
  *   - matviewTimeoutIsolation: a materialized view refresh timeout never resets or halts bus/score writes
+ *   - watchdogDetectsStall: whenever telemetry lag exceeds threshold while inactive, watchdog flags stale
  *   - validServingPointer: the live serving pointer never goes negative
  */
 module transit_learning_loop {
@@ -31,6 +33,9 @@ module transit_learning_loop {
   var retentionCutoff: int
   var busWriteTick: int
   var scoreWriteTick: int
+  var lastScoreClock: int
+  var freshnessStale: bool
+  var corridorSlowdown: bool
   var lastCompletedBusTick: int
   var lastCompletedScoreTick: int
   var matviewTimedOut: bool
@@ -41,6 +46,8 @@ module transit_learning_loop {
   var verifiedVersions: Set[int]
   var servingVersion: int
 
+  val STALE_WINDOW = 3
+
   action init = all {
     clock' = 1,
     rawObsWatermark' = 0,
@@ -48,6 +55,9 @@ module transit_learning_loop {
     retentionCutoff' = 0,
     busWriteTick' = 0,
     scoreWriteTick' = 0,
+    lastScoreClock' = 1,
+    freshnessStale' = false,
+    corridorSlowdown' = false,
     lastCompletedBusTick' = 0,
     lastCompletedScoreTick' = 0,
     matviewTimedOut' = false,
@@ -67,15 +77,18 @@ module transit_learning_loop {
     servingVersion' = 0,
   }
 
-  // Observer ingests live subway segment observations.
+  // Observer ingests live subway segment observations; updates watchdog if clock advanced without scoring.
   action ingestSubway = all {
-    clock < 40,
+    clock < 45,
     clock' = clock + 1,
     rawObsWatermark' = clock + 1,
+    freshnessStale' = (clock + 1 - lastScoreClock) > STALE_WINDOW,
     ducklakeWatermark' = ducklakeWatermark,
     retentionCutoff' = retentionCutoff,
     busWriteTick' = busWriteTick,
     scoreWriteTick' = scoreWriteTick,
+    lastScoreClock' = lastScoreClock,
+    corridorSlowdown' = corridorSlowdown,
     lastCompletedBusTick' = busWriteTick,
     lastCompletedScoreTick' = scoreWriteTick,
     matviewTimedOut' = matviewTimedOut,
@@ -89,13 +102,16 @@ module transit_learning_loop {
 
   // Bus sampling and prediction scoring execute independently of matview refresh health.
   action writeBusAndScores = all {
-    clock < 40,
+    clock < 45,
     clock' = clock + 1,
     rawObsWatermark' = rawObsWatermark,
     ducklakeWatermark' = ducklakeWatermark,
     retentionCutoff' = retentionCutoff,
     busWriteTick' = busWriteTick + 1,
     scoreWriteTick' = scoreWriteTick + 1,
+    lastScoreClock' = clock + 1,
+    freshnessStale' = false,
+    corridorSlowdown' = corridorSlowdown,
     lastCompletedBusTick' = busWriteTick + 1,
     lastCompletedScoreTick' = scoreWriteTick + 1,
     matviewTimedOut' = matviewTimedOut,
@@ -109,16 +125,42 @@ module transit_learning_loop {
 
   // Hourly Postgres materialized view refresh may succeed or time out without affecting prior writes.
   action matviewAttempt(ok: bool): bool = all {
-    clock < 40,
+    clock < 45,
     clock' = clock + 1,
     matviewTimedOut' = not(ok),
+    freshnessStale' = (clock + 1 - lastScoreClock) > STALE_WINDOW,
     rawObsWatermark' = rawObsWatermark,
     ducklakeWatermark' = ducklakeWatermark,
     retentionCutoff' = retentionCutoff,
     busWriteTick' = busWriteTick,
     scoreWriteTick' = scoreWriteTick,
+    lastScoreClock' = lastScoreClock,
+    corridorSlowdown' = corridorSlowdown,
     lastCompletedBusTick' = busWriteTick,
     lastCompletedScoreTick' = scoreWriteTick,
+    latestSnapshotId' = latestSnapshotId,
+    snapshotMaxObs' = snapshotMaxObs,
+    nextVersion' = nextVersion,
+    candidate' = candidate,
+    verifiedVersions' = verifiedVersions,
+    servingVersion' = servingVersion,
+  }
+
+  // Ruptures corridor detector updates structural slowdown status.
+  action toggleCorridorStatus(slow: bool): bool = all {
+    clock < 45,
+    clock' = clock + 1,
+    corridorSlowdown' = slow,
+    freshnessStale' = (clock + 1 - lastScoreClock) > STALE_WINDOW,
+    rawObsWatermark' = rawObsWatermark,
+    ducklakeWatermark' = ducklakeWatermark,
+    retentionCutoff' = retentionCutoff,
+    busWriteTick' = busWriteTick,
+    scoreWriteTick' = scoreWriteTick,
+    lastScoreClock' = lastScoreClock,
+    lastCompletedBusTick' = busWriteTick,
+    lastCompletedScoreTick' = scoreWriteTick,
+    matviewTimedOut' = matviewTimedOut,
     latestSnapshotId' = latestSnapshotId,
     snapshotMaxObs' = snapshotMaxObs,
     nextVersion' = nextVersion,
@@ -134,10 +176,13 @@ module transit_learning_loop {
     ducklakeWatermark' = rawObsWatermark,
     snapshotMaxObs' = snapshotMaxObs.put(latestSnapshotId + 1, rawObsWatermark),
     clock' = clock + 1,
+    freshnessStale' = (clock + 1 - lastScoreClock) > STALE_WINDOW,
     rawObsWatermark' = rawObsWatermark,
     retentionCutoff' = retentionCutoff,
     busWriteTick' = busWriteTick,
     scoreWriteTick' = scoreWriteTick,
+    lastScoreClock' = lastScoreClock,
+    corridorSlowdown' = corridorSlowdown,
     lastCompletedBusTick' = busWriteTick,
     lastCompletedScoreTick' = scoreWriteTick,
     matviewTimedOut' = matviewTimedOut,
@@ -152,10 +197,13 @@ module transit_learning_loop {
     retentionCutoff < ducklakeWatermark,
     retentionCutoff' = ducklakeWatermark,
     clock' = clock + 1,
+    freshnessStale' = (clock + 1 - lastScoreClock) > STALE_WINDOW,
     rawObsWatermark' = rawObsWatermark,
     ducklakeWatermark' = ducklakeWatermark,
     busWriteTick' = busWriteTick,
     scoreWriteTick' = scoreWriteTick,
+    lastScoreClock' = lastScoreClock,
+    corridorSlowdown' = corridorSlowdown,
     lastCompletedBusTick' = busWriteTick,
     lastCompletedScoreTick' = scoreWriteTick,
     matviewTimedOut' = matviewTimedOut,
@@ -186,11 +234,14 @@ module transit_learning_loop {
       verifiedVersions' = if (passes) verifiedVersions.union(Set(nextVersion)) else verifiedVersions,
       nextVersion' = nextVersion + 1,
       clock' = clock + 1,
+      freshnessStale' = (clock + 1 - lastScoreClock) > STALE_WINDOW,
       rawObsWatermark' = rawObsWatermark,
       ducklakeWatermark' = ducklakeWatermark,
       retentionCutoff' = retentionCutoff,
       busWriteTick' = busWriteTick,
       scoreWriteTick' = scoreWriteTick,
+      lastScoreClock' = lastScoreClock,
+      corridorSlowdown' = corridorSlowdown,
       lastCompletedBusTick' = busWriteTick,
       lastCompletedScoreTick' = scoreWriteTick,
       matviewTimedOut' = matviewTimedOut,
@@ -206,11 +257,14 @@ module transit_learning_loop {
     candidate.version.in(verifiedVersions),
     servingVersion' = candidate.version,
     clock' = clock + 1,
+    freshnessStale' = (clock + 1 - lastScoreClock) > STALE_WINDOW,
     rawObsWatermark' = rawObsWatermark,
     ducklakeWatermark' = ducklakeWatermark,
     retentionCutoff' = retentionCutoff,
     busWriteTick' = busWriteTick,
     scoreWriteTick' = scoreWriteTick,
+    lastScoreClock' = lastScoreClock,
+    corridorSlowdown' = corridorSlowdown,
     lastCompletedBusTick' = busWriteTick,
     lastCompletedScoreTick' = scoreWriteTick,
     matviewTimedOut' = matviewTimedOut,
@@ -226,11 +280,14 @@ module transit_learning_loop {
     servingVersion != 0,
     servingVersion' = 0,
     clock' = clock + 1,
+    freshnessStale' = (clock + 1 - lastScoreClock) > STALE_WINDOW,
     rawObsWatermark' = rawObsWatermark,
     ducklakeWatermark' = ducklakeWatermark,
     retentionCutoff' = retentionCutoff,
     busWriteTick' = busWriteTick,
     scoreWriteTick' = scoreWriteTick,
+    lastScoreClock' = lastScoreClock,
+    corridorSlowdown' = corridorSlowdown,
     lastCompletedBusTick' = busWriteTick,
     lastCompletedScoreTick' = scoreWriteTick,
     matviewTimedOut' = matviewTimedOut,
@@ -246,6 +303,8 @@ module transit_learning_loop {
     writeBusAndScores,
     matviewAttempt(true),
     matviewAttempt(false),
+    toggleCorridorStatus(true),
+    toggleCorridorStatus(false),
     exportToDucklake,
     pruneOldRows,
     nondet s = Set(true, false).oneOf()
@@ -262,6 +321,8 @@ module transit_learning_loop {
   val onlyVerifiedServed = servingVersion.in(verifiedVersions)
   val matviewTimeoutIsolation =
     (busWriteTick >= lastCompletedBusTick) and (scoreWriteTick >= lastCompletedScoreTick)
+  val watchdogDetectsStall =
+    ((clock - lastScoreClock) > STALE_WINDOW) implies freshnessStale
   val validServingPointer = servingVersion >= 0
 
   val allInvariants = all {
@@ -269,6 +330,7 @@ module transit_learning_loop {
     noFutureLeakage,
     onlyVerifiedServed,
     matviewTimeoutIsolation,
+    watchdogDetectsStall,
     validServingPointer,
   }
 }

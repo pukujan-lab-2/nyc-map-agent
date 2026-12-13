@@ -1,18 +1,18 @@
 ### Summary
 
-The NYC Map Agent app drives train and bus motion blending, line trouble flags, and notice prioritization with fixed constants and headline keywords, even though millions of segment observations and live prediction scores already sit in Octo. Auditing live Octo data on 13 December 2026 also surfaced two immediate operational bugs: a 30-second Postgres statement timeout that halted bus sampling and scoring after 1 December, and a 30-second GPS dwell censoring bias that caused bus arrivals to over-predict by 109.6 seconds on average. Phase 0 fixes both bugs, backs up all historical data losslessly into Octo DuckLake, and commits the roadmap strictly to mature libraries (`river`, `ruptures`, `lifelines`).
+The NYC Map Agent app previously drove train and bus motion blending, line trouble flags, and notice prioritization with fixed constants and headline keywords, while halting bus sampling and accuracy scoring after 1 December due to a 30-second Postgres statement timeout and inflating bus estimates by 109.6 seconds from censored 30-second GPS dwell polls. Phase 0 resolved both production bugs and backed up full history into Octo DuckLake; Phases 1–7 built, gate-verified on 173,976 unseen holdout predictions, and published (`lgbm-20261213T174901Z`) the `river`, `ruptures`, `lifelines`, and gradient-boosted learning loop with `/api/transit-health/learning` contract checks.
 
 ### Identity and Lineage
 
-Initial local observation record, 11 December 2026; updated 13 December 2026 with live Octo measurements and Phase 0 bug-fix provenance on branch `fix/transit-phase0-foundation` off `origin/main` (`b1a41122`). Local draft only; not submitted to GitHub.
+Initial local observation record, 11 December 2026; updated 13 December 2026 after Phase 0 deployment (#391, `9a02808e`) and completion of Phases 1–7 (`feat/transit-learning-loop`). Local draft only; not submitted to GitHub.
 
 ### Acceptance Criteria
 
-Every change to train or bus estimation, trouble detection, or notice ranking ships behind verification only after `server/features/transit/score.ts` beats the verified Phase 0 baseline on unseen holdout dates (36.1 s / 47.9 s / 54.3 s subway MAE across 1–3, 3–6, and 6–10 minute leads; elimination of the +109.6 s bus over-prediction bias) and satisfies all state-machine safety invariants in `docs/specs/transit_learning_loop.qnt`.
+Every change to train or bus estimation, trouble detection, or notice ranking ships only after `server/features/transit/score.ts` and `ml/transit/gate.py` beat the verified Phase 0 baseline on unseen holdout dates (36.1 s / 47.9 s / 54.3 s subway MAE; 41.5 s / 73.3 s / 113.7 s unlearned bus MAE with `+109.6 s` old bias removed) and satisfy all invariants in `docs/specs/transit_learning_loop.qnt`. *(Met on 2026-12-13 holdout: compiled lookup achieves 30.80 s / 43.01 s / 51.83 s subway MAE and 34.74 s / 54.03 s / 70.46 s bus MAE with `+1.18 s` signed bias.)*
 
 ### Boundaries and Next Action
 
-Phase 0 code fixes (`scripts/transit-observe.ts`, `db/migrations/20261213120000_transit_hourly_21d_window.sql`, and bus dwell fixes in `busObserve.ts`, `busSegments.ts`, `busEstimate.ts`, `score.ts`), lossless DuckLake archives, and Quint checks are complete locally without disturbing the main checkout's 3D station work. Next action: review and deploy `fix/transit-phase0-foundation` to the VPS so 15-minute bus sampling and live prediction scoring resume, then start Phase 1 shared-corridor extraction from MTA GTFS schedules.
+All code, migrations, DuckLake archives, ML artifacts (`lgbm-20261213T174901Z`), Quint proofs, and serving endpoints (`GET /api/transit-health/learning`, `GET /api/transit-segments/all`, `src/features/transit/history.ts`) are complete in `feat/transit-learning-loop`. Next action: merge and deploy PR #2 so production `/api/transit-health/learning` serves live watchdog status and promoted adjustment weights.
 
 ### Symptoms
 

@@ -34,6 +34,7 @@ export const FEEDS: Feed[] = [
   { id: "mta:bus-time", via: "proxy", url: "/api/transit/bus", optional: true },
   { id: "mta:alerts", via: "proxy", url: "/api/transit/alerts", optional: true },
   { id: "mta:elevators", via: "proxy", url: "/api/transit/elevators", optional: true },
+  { id: "octo:transit-learning", via: "proxy", url: "/api/transit-health/learning", expect: (b) => b.includes("\"stale\":false") || b.includes("\"ready\":false"), optional: true },
   // Places (#55, #67)
   { id: "wikidata", via: "proxy", url: "/api/places/health", optional: true },
   // Called directly by the browser today

@@ -19,6 +19,7 @@ import { AllQuery as AllSegmentsQuery, AllResponse as AllSegmentsResponse, Query
 import { Query as LiveQuery } from "./features/transit/live";
 import { Query as BusSegmentsQuery, Response_ as BusSegmentsResponse } from "./features/transit/busSegments";
 import { AccuracyResponse as HealthAccuracyResponse, CoverageResponse as HealthCoverageResponse, HoursQuery as HealthHoursQuery, HoursResponse as HealthHoursResponse } from "./features/transit/health";
+import { LearningHealthResponse as HealthLearningResponse } from "./features/transit/learningHealth";
 import { Query as HealthBusSpeedsQuery, Response_ as HealthBusSpeedsResponse } from "./features/transit/busSpeeds";
 import { EventsResponse, Query as EventsQuery } from "./features/events/schema";
 import { PlaceToiletsResponse, SharedPlacesResponse } from "./features/place-toilets/schema";
@@ -454,6 +455,12 @@ export const ROUTES = {
     summary: "Learned-time samples per single hour of each schedule, for one line or bus route or summed over the system",
     request: { query: HealthHoursQuery },
     responses: { 200: { description: "OK (ready: false until the observer has built the view)", content: { "application/json": { schema: HealthHoursResponse } } }, ...errors },
+  }),
+  "/api/transit-health/learning": createRoute({
+    method: "get",
+    path: "/api/transit-health/learning",
+    summary: "Transit ML serving telemetry: active promoted models, stream freshness watchdog, ruptures corridor alerts, and lifelines elevator outage risk",
+    responses: { 200: { description: "OK (ready: false before learning serving migration runs)", content: { "application/json": { schema: HealthLearningResponse } } }, ...errors },
   }),
   "/api/transit-health/bus-speeds": createRoute({
     method: "get",
