@@ -33,6 +33,7 @@ export function blendStops<S extends { id: string; arr: number; dep?: number }>(
 ): S[] {
   if (!hist || stops.length < 2) return stops;
   const out = stops.map((s) => ({ ...s }));
+  let deltaApplied = false;
   for (let i = 1; i < out.length; i++) {
     const a = stops[i - 1], b = stops[i];
     const median = hist(route, dir, a.id, b.id);
@@ -47,7 +48,11 @@ export function blendStops<S extends { id: string; arr: number; dep?: number }>(
     const baseW = liveWeight(Math.max(0, leave - now));
     const m = hist.meta?.(route, dir, a.id, b.id);
     const w = typeof m?.weight === "number" ? clamp((baseW + m.weight) / 2, 0.4, 0.92) : baseW;
-    const delta = typeof m?.delta === "number" ? clamp(m.delta, -15, 15) : 0;
+    let delta = 0;
+    if (!deltaApplied && typeof m?.delta === "number") {
+      delta = clamp(m.delta, -15, 15);
+      deltaApplied = true;
+    }
     const travel = Math.max(5, w * live + (1 - w) * median + delta);
     const leaveOut = out[i - 1].dep ?? out[i - 1].arr;
     out[i].arr = Math.max(out[i - 1].arr, leaveOut + travel);
