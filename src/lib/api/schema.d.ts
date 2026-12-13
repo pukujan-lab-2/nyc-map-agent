@@ -2970,6 +2970,114 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/transit-health/learning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Transit ML serving telemetry: active promoted models, stream freshness watchdog, ruptures corridor alerts, and lifelines elevator outage risk (alias of /api/v1/transit-health/learning)
+         * @deprecated
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK (ready: false before learning serving migration runs) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            activeModels: {
+                                evalSnapshotId: string;
+                                metrics: {
+                                    [key: string]: unknown;
+                                };
+                                promotedAt: string;
+                                /** @enum {string} */
+                                system: "subway" | "bus";
+                                trainSnapshotId: string;
+                                versionId: string;
+                            }[];
+                            corridors: {
+                                baselineRatio: number;
+                                changepointRatio: number;
+                                corridorId: string;
+                                detectedAt: string;
+                                routes: string[];
+                                /** @enum {string} */
+                                status: "normal" | "elevated" | "slow";
+                            }[];
+                            elevatorRisk: {
+                                highRiskCount: number;
+                                top: {
+                                    ada: boolean;
+                                    equipmentId: string;
+                                    medianRepairH: number;
+                                    p80RepairH: number;
+                                    risk24h: number;
+                                    station: string;
+                                    updatedAt: string;
+                                }[];
+                                total: number;
+                            };
+                            freshness: {
+                                busSamples: {
+                                    lagMinutes: number | null;
+                                    latestAt: string | null;
+                                };
+                                predictionScores: {
+                                    lagMinutes: number | null;
+                                    latestAt: string | null;
+                                };
+                                stale: boolean;
+                                subwayObs: {
+                                    lagMinutes: number | null;
+                                    latestAt: string | null;
+                                };
+                                thresholdMinutes: number;
+                            };
+                            ready: boolean;
+                        };
+                    };
+                };
+                /** @description Invalid query */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Upstream (Octo / R2) error */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/transit-health/notices": {
         parameters: {
             query?: never;
@@ -3250,8 +3358,10 @@ export interface paths {
                         "application/json": {
                             dow: number;
                             hour: number;
+                            modelVersion?: string | null;
                             route: string;
                             segments: {
+                                delta?: number;
                                 dir: number;
                                 from: string;
                                 /** @enum {string} */
@@ -3260,6 +3370,7 @@ export interface paths {
                                 n: number;
                                 p80: number;
                                 to: string;
+                                weight?: number;
                             }[];
                         };
                     };
@@ -3325,8 +3436,10 @@ export interface paths {
                         "application/json": {
                             dow: number;
                             hour: number;
+                            modelVersion?: string | null;
                             routes: {
                                 [key: string]: {
+                                    delta?: number;
                                     dir: number;
                                     from: string;
                                     /** @enum {string} */
@@ -3335,6 +3448,7 @@ export interface paths {
                                     n: number;
                                     p80: number;
                                     to: string;
+                                    weight?: number;
                                 }[];
                             };
                         };
@@ -6457,6 +6571,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/transit-health/learning": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Transit ML serving telemetry: active promoted models, stream freshness watchdog, ruptures corridor alerts, and lifelines elevator outage risk */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK (ready: false before learning serving migration runs) */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            activeModels: {
+                                evalSnapshotId: string;
+                                metrics: {
+                                    [key: string]: unknown;
+                                };
+                                promotedAt: string;
+                                /** @enum {string} */
+                                system: "subway" | "bus";
+                                trainSnapshotId: string;
+                                versionId: string;
+                            }[];
+                            corridors: {
+                                baselineRatio: number;
+                                changepointRatio: number;
+                                corridorId: string;
+                                detectedAt: string;
+                                routes: string[];
+                                /** @enum {string} */
+                                status: "normal" | "elevated" | "slow";
+                            }[];
+                            elevatorRisk: {
+                                highRiskCount: number;
+                                top: {
+                                    ada: boolean;
+                                    equipmentId: string;
+                                    medianRepairH: number;
+                                    p80RepairH: number;
+                                    risk24h: number;
+                                    station: string;
+                                    updatedAt: string;
+                                }[];
+                                total: number;
+                            };
+                            freshness: {
+                                busSamples: {
+                                    lagMinutes: number | null;
+                                    latestAt: string | null;
+                                };
+                                predictionScores: {
+                                    lagMinutes: number | null;
+                                    latestAt: string | null;
+                                };
+                                stale: boolean;
+                                subwayObs: {
+                                    lagMinutes: number | null;
+                                    latestAt: string | null;
+                                };
+                                thresholdMinutes: number;
+                            };
+                            ready: boolean;
+                        };
+                    };
+                };
+                /** @description Invalid query */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+                /** @description Upstream (Octo / R2) error */
+                502: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ApiError"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/transit-health/notices": {
         parameters: {
             query?: never;
@@ -6722,8 +6941,10 @@ export interface paths {
                         "application/json": {
                             dow: number;
                             hour: number;
+                            modelVersion?: string | null;
                             route: string;
                             segments: {
+                                delta?: number;
                                 dir: number;
                                 from: string;
                                 /** @enum {string} */
@@ -6732,6 +6953,7 @@ export interface paths {
                                 n: number;
                                 p80: number;
                                 to: string;
+                                weight?: number;
                             }[];
                         };
                     };
@@ -6794,8 +7016,10 @@ export interface paths {
                         "application/json": {
                             dow: number;
                             hour: number;
+                            modelVersion?: string | null;
                             routes: {
                                 [key: string]: {
+                                    delta?: number;
                                     dir: number;
                                     from: string;
                                     /** @enum {string} */
@@ -6804,6 +7028,7 @@ export interface paths {
                                     n: number;
                                     p80: number;
                                     to: string;
+                                    weight?: number;
                                 }[];
                             };
                         };

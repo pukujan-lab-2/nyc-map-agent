@@ -69,12 +69,16 @@ type SubwayTrip = { route: string; dir: number | null; order: string[]; arr: Map
 
 export class SubwayScorer {
   private trips = new Map<string, SubwayTrip>();
-  private idx = new Map<string, { median: number; n: number }>();
+  private idx = new Map<string, { median: number; n: number; weight?: number; delta?: number }>();
   readonly tally: Tally = { opened: 0, resolved: 0, unresolved: 0 };
 
   /** `segments`: rows as /api/transit-segments/all serves them, by route. `runEnd`: unix seconds. */
   constructor(segments: Record<string, SegmentRow[]>, private runEnd: number) {
-    for (const [route, rows] of Object.entries(segments)) for (const r of rows) if (r.kind === "travel") this.idx.set(`${route}|${r.dir}|${r.from}|${r.to}`, { median: r.median, n: r.n });
+    for (const [route, rows] of Object.entries(segments)) {
+      for (const r of rows) {
+        if (r.kind === "travel") this.idx.set(`${route}|${r.dir}|${r.from}|${r.to}`, { median: r.median, n: r.n, weight: r.weight, delta: r.delta });
+      }
+    }
   }
 
   private seg(route: string, dir: number | null, from: string, to: string) {
@@ -109,7 +113,18 @@ export class SubwayScorer {
       }
       // Open predictions for the stops now 1 to 10 minutes away by the feed.
       const pts = t.stops.map(([id, arr, dep]) => ({ id, arr, dep }));
-      const blended = blendStops(pts, at, t.route, t.dir, (route, dir, from, to) => this.seg(route, dir, from, to)?.median);
+      const lookup = Object.assign(
+        (route: string, dir: number | null, from: string, to: string) => this.seg(route, dir, from, to)?.median,
+        {
+          meta: (route: string, dir: number | null, from: string, to: string) => {
+            const s = this.seg(route, dir, from, to);
+            return s && (typeof s.weight === "number" || typeof s.delta === "number")
+              ? { weight: s.weight, delta: s.delta, n: s.n }
+              : undefined;
+          },
+        },
+      );
+      const blended = blendStops(pts, at, t.route, t.dir, lookup);
       let learnedN: number | null = null;
       // The first stop is scored too: the blend never moves it, so there model and base are the feed's time.
       for (let i = 0; i < pts.length; i++) {

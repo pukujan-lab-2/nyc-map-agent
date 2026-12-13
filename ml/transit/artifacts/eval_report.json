@@ -1,0 +1,199 @@
+{
+  "generated_at": "2026-12-13T17:27:42.093951+00:00",
+  "temporal_leakage_free": true,
+  "promoted": true,
+  "systems": {
+    "subway": {
+      "train_rows": 436000,
+      "eval_rows": 94000,
+      "train_max_ts": "2026-11-26 18:57:15-05:00",
+      "eval_min_ts": "2026-11-26 19:00:12-05:00",
+      "eval_max_ts": "2026-12-13 12:11:55-05:00",
+      "lookup_rows": 13260,
+      "feature_importance": {
+        "model": "HistGradientBoostingRegressor(loss=absolute_error/quantile)"
+      },
+      "lgbm_holdout": {
+        "system": "subway",
+        "rows": 94000,
+        "overall_base_mae_s": 44.96,
+        "overall_old_model_mae_s": 43.53,
+        "overall_candidate_mae_s": 33.81,
+        "signed_bias_base_s": 7.13,
+        "signed_bias_old_s": 9.52,
+        "signed_bias_candidate_s": -3.76,
+        "p90_base_s": 96.0,
+        "p90_old_s": 92.86,
+        "p90_candidate_s": 77.04,
+        "large_surprise_n": 264,
+        "large_surprise_base_mae_s": 361.3,
+        "large_surprise_cand_mae_s": 336.63,
+        "by_lead": {
+          "1-3m": {
+            "n": 37485,
+            "base_mae_s": 36.71,
+            "old_model_mae_s": 35.55,
+            "candidate_mae_s": 26.8,
+            "beats_reference": true
+          },
+          "3-6m": {
+            "n": 31415,
+            "base_mae_s": 48.1,
+            "old_model_mae_s": 46.59,
+            "candidate_mae_s": 37.29,
+            "beats_reference": true
+          },
+          "6-10m": {
+            "n": 18502,
+            "base_mae_s": 55.97,
+            "old_model_mae_s": 53.63,
+            "candidate_mae_s": 44.56,
+            "beats_reference": true
+          }
+        },
+        "all_buckets_pass": true,
+        "no_tail_regression": true,
+        "passed": true
+      },
+      "compiled_lookup_holdout": {
+        "system": "subway",
+        "rows": 94000,
+        "overall_base_mae_s": 44.96,
+        "overall_old_model_mae_s": 43.53,
+        "overall_candidate_mae_s": 39.29,
+        "signed_bias_base_s": 7.13,
+        "signed_bias_old_s": 9.52,
+        "signed_bias_candidate_s": -4.35,
+        "p90_base_s": 96.0,
+        "p90_old_s": 92.86,
+        "p90_candidate_s": 89.66,
+        "large_surprise_n": 264,
+        "large_surprise_base_mae_s": 361.3,
+        "large_surprise_cand_mae_s": 364.39,
+        "by_lead": {
+          "1-3m": {
+            "n": 37485,
+            "base_mae_s": 36.71,
+            "old_model_mae_s": 35.55,
+            "candidate_mae_s": 30.8,
+            "beats_reference": true
+          },
+          "3-6m": {
+            "n": 31415,
+            "base_mae_s": 48.1,
+            "old_model_mae_s": 46.59,
+            "candidate_mae_s": 43.01,
+            "beats_reference": true
+          },
+          "6-10m": {
+            "n": 18502,
+            "base_mae_s": 55.97,
+            "old_model_mae_s": 53.63,
+            "candidate_mae_s": 51.83,
+            "beats_reference": true
+          }
+        },
+        "all_buckets_pass": true,
+        "no_tail_regression": true,
+        "passed": true
+      },
+      "promoted": true
+    },
+    "bus": {
+      "train_rows": 375948,
+      "eval_rows": 79976,
+      "train_max_ts": "2026-11-26 18:57:25.500000-05:00",
+      "eval_min_ts": "2026-11-26 19:01:11.500000-05:00",
+      "eval_max_ts": "2026-12-13 12:11:57-05:00",
+      "lookup_rows": 12906,
+      "feature_importance": {
+        "model": "HistGradientBoostingRegressor(loss=absolute_error/quantile)"
+      },
+      "lgbm_holdout": {
+        "system": "bus",
+        "rows": 79976,
+        "overall_base_mae_s": 60.34,
+        "overall_old_model_mae_s": 119.41,
+        "overall_candidate_mae_s": 37.55,
+        "signed_bias_base_s": 30.1,
+        "signed_bias_old_s": 111.19,
+        "signed_bias_candidate_s": -2.23,
+        "p90_base_s": 130.83,
+        "p90_old_s": 254.21,
+        "p90_candidate_s": 82.99,
+        "large_surprise_n": 149,
+        "large_surprise_base_mae_s": 342.61,
+        "large_surprise_cand_mae_s": 212.16,
+        "by_lead": {
+          "1-3m": {
+            "n": 44367,
+            "base_mae_s": 41.02,
+            "old_model_mae_s": 70.95,
+            "candidate_mae_s": 27.88,
+            "beats_reference": true
+          },
+          "3-6m": {
+            "n": 26731,
+            "base_mae_s": 74.05,
+            "old_model_mae_s": 150.09,
+            "candidate_mae_s": 45.6,
+            "beats_reference": true
+          },
+          "6-10m": {
+            "n": 8878,
+            "base_mae_s": 115.62,
+            "old_model_mae_s": 269.17,
+            "candidate_mae_s": 61.6,
+            "beats_reference": true
+          }
+        },
+        "all_buckets_pass": true,
+        "no_tail_regression": true,
+        "passed": true
+      },
+      "compiled_lookup_holdout": {
+        "system": "bus",
+        "rows": 79976,
+        "overall_base_mae_s": 60.34,
+        "overall_old_model_mae_s": 119.41,
+        "overall_candidate_mae_s": 45.16,
+        "signed_bias_base_s": 30.1,
+        "signed_bias_old_s": 111.19,
+        "signed_bias_candidate_s": 1.18,
+        "p90_base_s": 130.83,
+        "p90_old_s": 254.21,
+        "p90_candidate_s": 97.88,
+        "large_surprise_n": 149,
+        "large_surprise_base_mae_s": 342.61,
+        "large_surprise_cand_mae_s": 255.59,
+        "by_lead": {
+          "1-3m": {
+            "n": 44367,
+            "base_mae_s": 41.02,
+            "old_model_mae_s": 70.95,
+            "candidate_mae_s": 34.74,
+            "beats_reference": true
+          },
+          "3-6m": {
+            "n": 26731,
+            "base_mae_s": 74.05,
+            "old_model_mae_s": 150.09,
+            "candidate_mae_s": 54.03,
+            "beats_reference": true
+          },
+          "6-10m": {
+            "n": 8878,
+            "base_mae_s": 115.62,
+            "old_model_mae_s": 269.17,
+            "candidate_mae_s": 70.46,
+            "beats_reference": true
+          }
+        },
+        "all_buckets_pass": true,
+        "no_tail_regression": true,
+        "passed": true
+      },
+      "promoted": true
+    }
+  }
+}

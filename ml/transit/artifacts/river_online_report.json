@@ -1,0 +1,64 @@
+{
+  "subway": {
+    "rows_streamed": 200000,
+    "warmup_rows": 20000,
+    "post_warmup_base_mae_s": 45.81,
+    "post_warmup_river_mae_s": 81.39,
+    "adwin_drift_events": 180,
+    "first_drift_timestamps": [
+      "2026-11-14 22:38:17-05:00",
+      "2026-11-14 23:46:37-05:00",
+      "2026-11-14 23:57:05-05:00",
+      "2026-11-15 00:10:20-05:00",
+      "2026-11-15 02:57:11-05:00"
+    ],
+    "overall_by_lead": {
+      "1-3m": {
+        "n": 89763,
+        "base_mae_s": 38.92,
+        "river_mae_s": 77.78
+      },
+      "3-6m": {
+        "n": 70154,
+        "base_mae_s": 49.54,
+        "river_mae_s": 84.59
+      },
+      "6-10m": {
+        "n": 40083,
+        "base_mae_s": 55.86,
+        "river_mae_s": 83.61
+      }
+    }
+  },
+  "bus": {
+    "rows_streamed": 200000,
+    "warmup_rows": 20000,
+    "post_warmup_base_mae_s": 60.71,
+    "post_warmup_river_mae_s": 75.27,
+    "adwin_drift_events": 185,
+    "first_drift_timestamps": [
+      "2026-11-14 22:54:12-05:00",
+      "2026-11-14 23:08:52-05:00",
+      "2026-11-14 23:34:05-05:00",
+      "2026-11-15 00:03:35.500000-05:00",
+      "2026-11-15 00:32:54-05:00"
+    ],
+    "overall_by_lead": {
+      "1-3m": {
+        "n": 111430,
+        "base_mae_s": 42.03,
+        "river_mae_s": 72.52
+      },
+      "3-6m": {
+        "n": 66598,
+        "base_mae_s": 74.84,
+        "river_mae_s": 83.35
+      },
+      "6-10m": {
+        "n": 21972,
+        "base_mae_s": 115.48,
+        "river_mae_s": 84.8
+      }
+    }
+  }
+}

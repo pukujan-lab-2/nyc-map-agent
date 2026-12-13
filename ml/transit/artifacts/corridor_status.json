@@ -1,0 +1,129 @@
+{
+  "window_hours": 168,
+  "latest_obs_utc": "2026-12-13 12:19:35-05:00",
+  "corridors": [
+    {
+      "corridor_id": "queens_blvd",
+      "routes": [
+        "E",
+        "F",
+        "M",
+        "R"
+      ],
+      "status": "elevated",
+      "changepoint_count": 6,
+      "last_changepoint_at": "2026-12-13 09:00:00-05:00",
+      "changepoint_ratio": 1.124,
+      "baseline_ratio": 1.137,
+      "active_notice_share": 0.5,
+      "detected_at": "2026-12-13T17:26:28.481896+00:00"
+    },
+    {
+      "corridor_id": "eighth_ave",
+      "routes": [
+        "A",
+        "C",
+        "E"
+      ],
+      "status": "slow",
+      "changepoint_count": 7,
+      "last_changepoint_at": "2026-12-13 09:00:00-05:00",
+      "changepoint_ratio": 1.196,
+      "baseline_ratio": 1.187,
+      "active_notice_share": 1.0,
+      "detected_at": "2026-12-13T17:26:28.484246+00:00"
+    },
+    {
+      "corridor_id": "lexington",
+      "routes": [
+        "4",
+        "5",
+        "6"
+      ],
+      "status": "slow",
+      "changepoint_count": 4,
+      "last_changepoint_at": "2026-12-13 09:00:00-05:00",
+      "changepoint_ratio": 1.229,
+      "baseline_ratio": 1.186,
+      "active_notice_share": 0.667,
+      "detected_at": "2026-12-13T17:26:28.486428+00:00"
+    },
+    {
+      "corridor_id": "broadway",
+      "routes": [
+        "N",
+        "Q",
+        "R",
+        "W"
+      ],
+      "status": "elevated",
+      "changepoint_count": 7,
+      "last_changepoint_at": "2026-12-12 23:00:00-05:00",
+      "changepoint_ratio": 1.085,
+      "baseline_ratio": 1.115,
+      "active_notice_share": 0.333,
+      "detected_at": "2026-12-13T17:26:28.490131+00:00"
+    },
+    {
+      "corridor_id": "sixth_ave",
+      "routes": [
+        "B",
+        "D",
+        "F",
+        "M"
+      ],
+      "status": "slow",
+      "changepoint_count": 4,
+      "last_changepoint_at": "2026-12-13 09:00:00-05:00",
+      "changepoint_ratio": 1.161,
+      "baseline_ratio": 1.171,
+      "active_notice_share": 0.667,
+      "detected_at": "2026-12-13T17:26:28.495319+00:00"
+    },
+    {
+      "corridor_id": "seventh_ave",
+      "routes": [
+        "1",
+        "2",
+        "3"
+      ],
+      "status": "elevated",
+      "changepoint_count": 1,
+      "last_changepoint_at": "2026-12-12 08:00:00-05:00",
+      "changepoint_ratio": 1.141,
+      "baseline_ratio": 1.148,
+      "active_notice_share": 1.0,
+      "detected_at": "2026-12-13T17:26:28.499241+00:00"
+    },
+    {
+      "corridor_id": "eastern_pkwy",
+      "routes": [
+        "2",
+        "3",
+        "4",
+        "5"
+      ],
+      "status": "slow",
+      "changepoint_count": 3,
+      "last_changepoint_at": "2026-12-12 23:00:00-05:00",
+      "changepoint_ratio": 1.233,
+      "baseline_ratio": 1.216,
+      "active_notice_share": 0.75,
+      "detected_at": "2026-12-13T17:26:28.502569+00:00"
+    },
+    {
+      "corridor_id": "nassau_jamaica",
+      "routes": [
+        "J",
+        "Z"
+      ],
+      "status": "slow",
+      "changepoint_count": 3,
+      "last_changepoint_at": "2026-12-12 18:00:00-05:00",
+      "changepoint_ratio": 1.182,
+      "baseline_ratio": 1.191,
+      "active_notice_share": 0.0,
+      "detected_at": "2026-12-13T17:26:28.505837+00:00"
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+"""Unit and integration tests for transit ML pipeline modules (corridors, features, river, ruptures, lifelines, gate)."""
+
+from __future__ import annotations
+
+from datetime import datetime, timezone
+import json
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from ml.transit.changepoints import detect_series_changepoints
+from ml.transit.corridors import build_corridors
+from ml.transit.elevators import fit_elevator_survival
+from ml.transit.features import assert_temporal_split
+from ml.transit.gate import evaluate_system_gate
+from ml.transit.online_river import run_river_stream
+
+
+def test_corridors_extraction_from_subway_json() -> None:
+    sub_json = Path(__file__).resolve().parents[3] / "public" / "transit" / "subway.json"
+    if not sub_json.exists():
+        pytest.skip("subway.json not present in worktree")
+    res = build_corridors(sub_json)
+    assert len(res["segments"]) > 500
+    assert "queens_blvd" in res["corridors"]
+    assert "eighth_ave" in res["corridors"]
+    assert len(res["interlocking_stop_ids"]) >= 10
+
+
+def test_assert_temporal_split_blocks_overlap() -> None:
+    tr = pd.DataFrame({"scored_at": ["2026-11-26T10:00:00Z", "2026-11-27T01:00:00Z"]})
+    ev = pd.DataFrame({"scored_at": ["2026-11-27T00:00:00Z"]})
+    with pytest.raises(AssertionError, match="Temporal leakage"):
+        assert_temporal_split(tr, ev)
+
+    tr_ok = pd.DataFrame({"scored_at": ["2026-11-26T23:59:00Z"]})
+    assert_temporal_split(tr_ok, ev)
+
+
+def test_ruptures_detects_step_shift_and_ignores_flat() -> None:
+    rng = np.random.default_rng(7)
+    flat = 1.0 + rng.normal(0.0, 0.02, size=60)
+    shifted = np.concatenate([1.0 + rng.normal(0.0, 0.02, size=30), 1.45 + rng.normal(0.0, 0.02, size=30)])
+    assert detect_series_changepoints(flat, penalty=2.5, min_size=4) == []
+    bkps = detect_series_changepoints(shifted, penalty=2.5, min_size=4)
+    assert len(bkps) >= 1
+    assert any(24 <= b <= 36 for b in bkps)
+
+
+def test_lifelines_monotonic_repair_quantiles() -> None:
+    df = pd.DataFrame([
+        {
+            "equipment_id": f"EL{i}",
+            "station": "Test Sq",
+            "borough": "MN",
+            "trainno": "1/2/3",
+            "equipmenttype": "EL",
+            "serving": "street to mezzanine",
+            "ada": True,
+            "redundant": i % 2 == 0,
+            "is_upcoming": True,
+            "is_active": True,
+            "outagedate": "12/01/2026 08:00:00 AM",
+            "estimatedreturntoservice": f"12/01/2026 {10 + (i % 4):02d}:00:00 PM" if i % 4 else "12/02/2026 02:00:00 AM",
+            "reason": "Maintenance" if i % 3 else "Repair",
+        }
+        for i in range(1, 20)
+    ])
+    res = fit_elevator_survival(df, now_utc=datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc))
+    assert res["fitted"] is True
+    assert res["total_elevators_modeled"] == 19
+    for eq in res["equipment"]:
+        assert eq["p80_repair_h"] >= eq["median_repair_h"] >= 0
+        assert 0.0 <= eq["risk_24h"] <= 1.0
+
+
+def test_gate_rejects_bad_candidate_and_accepts_winner() -> None:
+    err_base = np.array([40.0, -40.0, 60.0, -60.0, 80.0, -80.0] * 10)
+    err_old = np.array([35.0, -35.0, 55.0, -55.0, 75.0, -75.0] * 10)
+    lead = np.array([0, 0, 1, 1, 2, 2] * 10)
+    learned_n = np.full(60, 10)
+
+    bad_delta = np.zeros(60)  # equals base, fails strict improvement over err_old
+    bad = evaluate_system_gate("subway", err_base, err_old, lead, bad_delta, learned_n, compare_against_old_model=True)
+    assert bad["passed"] is False
+
+    good_delta = -0.5 * err_base
+    good = evaluate_system_gate("subway", err_base, err_old, lead, good_delta, learned_n, compare_against_old_model=True)
+    assert good["passed"] is True
+    assert good["all_buckets_pass"] is True
+    assert good["no_tail_regression"] is True
+
+
+def test_river_stream_learns_online_sign() -> None:
+    n = 300
+    lead_s = np.tile([100.0, 250.0, 420.0], n // 3)
+    err_base = -0.2 * lead_s
+    df = pd.DataFrame({
+        "scored_at": pd.date_range("2026-11-15", periods=n, freq="1min", tz="UTC"),
+        "lead_s": lead_s,
+        "lead_bucket": np.tile([0, 1, 2], n // 3),
+        "legs": 2,
+        "is_rush": 1,
+        "notice": 0,
+        "rain_mm": 0.0,
+        "err_base_s": err_base,
+        "target_delta_s": -err_base,
+    })
+    out = run_river_stream(df, max_rows=n)
+    assert out["post_warmup_river_mae_s"] < out["post_warmup_base_mae_s"]

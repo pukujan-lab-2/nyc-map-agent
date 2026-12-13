@@ -4132,6 +4132,12 @@
                     "hour": {
                       "type": "integer"
                     },
+                    "modelVersion": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "routes": {
                       "type": "object",
                       "additionalProperties": {
@@ -4162,6 +4168,12 @@
                               "type": "number"
                             },
                             "p80": {
+                              "type": "number"
+                            },
+                            "weight": {
+                              "type": "number"
+                            },
+                            "delta": {
                               "type": "number"
                             }
                           },
@@ -4263,6 +4275,12 @@
                     "hour": {
                       "type": "integer"
                     },
+                    "modelVersion": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "routes": {
                       "type": "object",
                       "additionalProperties": {
@@ -4293,6 +4311,12 @@
                               "type": "number"
                             },
                             "p80": {
+                              "type": "number"
+                            },
+                            "weight": {
+                              "type": "number"
+                            },
+                            "delta": {
                               "type": "number"
                             }
                           },
@@ -4395,6 +4419,12 @@
                     "hour": {
                       "type": "integer"
                     },
+                    "modelVersion": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "segments": {
                       "type": "array",
                       "items": {
@@ -4423,6 +4453,12 @@
                             "type": "number"
                           },
                           "p80": {
+                            "type": "number"
+                          },
+                          "weight": {
+                            "type": "number"
+                          },
+                          "delta": {
                             "type": "number"
                           }
                         },
@@ -4526,6 +4562,12 @@
                     "hour": {
                       "type": "integer"
                     },
+                    "modelVersion": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
                     "segments": {
                       "type": "array",
                       "items": {
@@ -4554,6 +4596,12 @@
                             "type": "number"
                           },
                           "p80": {
+                            "type": "number"
+                          },
+                          "weight": {
+                            "type": "number"
+                          },
+                          "delta": {
                             "type": "number"
                           }
                         },
@@ -6217,6 +6265,537 @@
                     "system",
                     "route",
                     "cells"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream (Octo / R2) error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/transit-health/learning": {
+      "get": {
+        "summary": "Transit ML serving telemetry: active promoted models, stream freshness watchdog, ruptures corridor alerts, and lifelines elevator outage risk",
+        "responses": {
+          "200": {
+            "description": "OK (ready: false before learning serving migration runs)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ready": {
+                      "type": "boolean"
+                    },
+                    "activeModels": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "versionId": {
+                            "type": "string"
+                          },
+                          "system": {
+                            "type": "string",
+                            "enum": [
+                              "subway",
+                              "bus"
+                            ]
+                          },
+                          "promotedAt": {
+                            "type": "string"
+                          },
+                          "trainSnapshotId": {
+                            "type": "string"
+                          },
+                          "evalSnapshotId": {
+                            "type": "string"
+                          },
+                          "metrics": {
+                            "type": "object",
+                            "additionalProperties": {}
+                          }
+                        },
+                        "required": [
+                          "versionId",
+                          "system",
+                          "promotedAt",
+                          "trainSnapshotId",
+                          "evalSnapshotId",
+                          "metrics"
+                        ]
+                      }
+                    },
+                    "freshness": {
+                      "type": "object",
+                      "properties": {
+                        "stale": {
+                          "type": "boolean"
+                        },
+                        "thresholdMinutes": {
+                          "type": "integer"
+                        },
+                        "subwayObs": {
+                          "type": "object",
+                          "properties": {
+                            "latestAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "lagMinutes": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "latestAt",
+                            "lagMinutes"
+                          ]
+                        },
+                        "busSamples": {
+                          "type": "object",
+                          "properties": {
+                            "latestAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "lagMinutes": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "latestAt",
+                            "lagMinutes"
+                          ]
+                        },
+                        "predictionScores": {
+                          "type": "object",
+                          "properties": {
+                            "latestAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "lagMinutes": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "latestAt",
+                            "lagMinutes"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "stale",
+                        "thresholdMinutes",
+                        "subwayObs",
+                        "busSamples",
+                        "predictionScores"
+                      ]
+                    },
+                    "corridors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "corridorId": {
+                            "type": "string"
+                          },
+                          "routes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "normal",
+                              "elevated",
+                              "slow"
+                            ]
+                          },
+                          "changepointRatio": {
+                            "type": "number"
+                          },
+                          "baselineRatio": {
+                            "type": "number"
+                          },
+                          "detectedAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "corridorId",
+                          "routes",
+                          "status",
+                          "changepointRatio",
+                          "baselineRatio",
+                          "detectedAt"
+                        ]
+                      }
+                    },
+                    "elevatorRisk": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "integer"
+                        },
+                        "highRiskCount": {
+                          "type": "integer"
+                        },
+                        "top": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "equipmentId": {
+                                "type": "string"
+                              },
+                              "station": {
+                                "type": "string"
+                              },
+                              "ada": {
+                                "type": "boolean"
+                              },
+                              "medianRepairH": {
+                                "type": "number"
+                              },
+                              "p80RepairH": {
+                                "type": "number"
+                              },
+                              "risk24h": {
+                                "type": "number"
+                              },
+                              "updatedAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "equipmentId",
+                              "station",
+                              "ada",
+                              "medianRepairH",
+                              "p80RepairH",
+                              "risk24h",
+                              "updatedAt"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "highRiskCount",
+                        "top"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ready",
+                    "activeModels",
+                    "freshness",
+                    "corridors",
+                    "elevatorRisk"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "Upstream (Octo / R2) error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/transit-health/learning": {
+      "get": {
+        "summary": "Transit ML serving telemetry: active promoted models, stream freshness watchdog, ruptures corridor alerts, and lifelines elevator outage risk (alias of /api/v1/transit-health/learning)",
+        "deprecated": true,
+        "responses": {
+          "200": {
+            "description": "OK (ready: false before learning serving migration runs)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ready": {
+                      "type": "boolean"
+                    },
+                    "activeModels": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "versionId": {
+                            "type": "string"
+                          },
+                          "system": {
+                            "type": "string",
+                            "enum": [
+                              "subway",
+                              "bus"
+                            ]
+                          },
+                          "promotedAt": {
+                            "type": "string"
+                          },
+                          "trainSnapshotId": {
+                            "type": "string"
+                          },
+                          "evalSnapshotId": {
+                            "type": "string"
+                          },
+                          "metrics": {
+                            "type": "object",
+                            "additionalProperties": {}
+                          }
+                        },
+                        "required": [
+                          "versionId",
+                          "system",
+                          "promotedAt",
+                          "trainSnapshotId",
+                          "evalSnapshotId",
+                          "metrics"
+                        ]
+                      }
+                    },
+                    "freshness": {
+                      "type": "object",
+                      "properties": {
+                        "stale": {
+                          "type": "boolean"
+                        },
+                        "thresholdMinutes": {
+                          "type": "integer"
+                        },
+                        "subwayObs": {
+                          "type": "object",
+                          "properties": {
+                            "latestAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "lagMinutes": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "latestAt",
+                            "lagMinutes"
+                          ]
+                        },
+                        "busSamples": {
+                          "type": "object",
+                          "properties": {
+                            "latestAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "lagMinutes": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "latestAt",
+                            "lagMinutes"
+                          ]
+                        },
+                        "predictionScores": {
+                          "type": "object",
+                          "properties": {
+                            "latestAt": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "lagMinutes": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "latestAt",
+                            "lagMinutes"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "stale",
+                        "thresholdMinutes",
+                        "subwayObs",
+                        "busSamples",
+                        "predictionScores"
+                      ]
+                    },
+                    "corridors": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "corridorId": {
+                            "type": "string"
+                          },
+                          "routes": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "normal",
+                              "elevated",
+                              "slow"
+                            ]
+                          },
+                          "changepointRatio": {
+                            "type": "number"
+                          },
+                          "baselineRatio": {
+                            "type": "number"
+                          },
+                          "detectedAt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "corridorId",
+                          "routes",
+                          "status",
+                          "changepointRatio",
+                          "baselineRatio",
+                          "detectedAt"
+                        ]
+                      }
+                    },
+                    "elevatorRisk": {
+                      "type": "object",
+                      "properties": {
+                        "total": {
+                          "type": "integer"
+                        },
+                        "highRiskCount": {
+                          "type": "integer"
+                        },
+                        "top": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "equipmentId": {
+                                "type": "string"
+                              },
+                              "station": {
+                                "type": "string"
+                              },
+                              "ada": {
+                                "type": "boolean"
+                              },
+                              "medianRepairH": {
+                                "type": "number"
+                              },
+                              "p80RepairH": {
+                                "type": "number"
+                              },
+                              "risk24h": {
+                                "type": "number"
+                              },
+                              "updatedAt": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "equipmentId",
+                              "station",
+                              "ada",
+                              "medianRepairH",
+                              "p80RepairH",
+                              "risk24h",
+                              "updatedAt"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "total",
+                        "highRiskCount",
+                        "top"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "ready",
+                    "activeModels",
+                    "freshness",
+                    "corridors",
+                    "elevatorRisk"
                   ]
                 }
               }

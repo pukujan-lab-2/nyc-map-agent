@@ -6,12 +6,27 @@
  * times are used unchanged. The next stop's live ETA is never moved, so the
  * monotonic hold and the displayed ETA stay tied to the feed.
  */
-export type SegmentRow = { dir: number; from: string; to: string; kind: "travel" | "dwell"; n: number; median: number; p80: number };
-/** Median travel seconds from one stop to the next, if known. */
-export type SegmentLookup = (route: string, dir: number | null, from: string, to: string) => number | undefined;
+export type SegmentRow = {
+  dir: number;
+  from: string;
+  to: string;
+  kind: "travel" | "dwell";
+  n: number;
+  median: number;
+  p80: number;
+  weight?: number;
+  delta?: number;
+};
+type SegmentMeta = { weight?: number; delta?: number; n?: number; p80?: number };
+/** Median travel seconds from one stop to the next, if known (with optional promoted ML meta hook). */
+export type SegmentLookup = ((route: string, dir: number | null, from: string, to: string) => number | undefined) & {
+  meta?: (route: string, dir: number | null, from: string, to: string) => SegmentMeta | undefined;
+};
 
 /** Weight of the live ETA for a leg starting `lead` seconds from now. */
 export const liveWeight = (lead: number) => Math.min(0.9, Math.max(0.4, 0.9 - (lead / 1200) * 0.5));
+
+const clamp = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x));
 
 export function blendStops<S extends { id: string; arr: number; dep?: number }>(
   stops: S[], now: number, route: string, dir: number | null, hist?: SegmentLookup,
@@ -29,8 +44,11 @@ export function blendStops<S extends { id: string; arr: number; dep?: number }>(
     }
     const leave = a.dep ?? a.arr;
     const live = b.arr - leave;
-    const w = liveWeight(Math.max(0, leave - now));
-    const travel = w * live + (1 - w) * median;
+    const baseW = liveWeight(Math.max(0, leave - now));
+    const m = hist.meta?.(route, dir, a.id, b.id);
+    const w = typeof m?.weight === "number" ? clamp(m.weight, 0.35, 0.92) : baseW;
+    const delta = typeof m?.delta === "number" ? clamp(m.delta, -120, 120) : 0;
+    const travel = w * live + (1 - w) * median + delta;
     const leaveOut = out[i - 1].dep ?? out[i - 1].arr;
     out[i].arr = Math.max(out[i - 1].arr, leaveOut + travel);
     if (b.dep !== undefined) out[i].dep = out[i].arr + (b.dep - b.arr);
@@ -40,9 +58,22 @@ export function blendStops<S extends { id: string; arr: number; dep?: number }>(
 
 /** Lookup over rows from /api/transit-segments, keyed by route. */
 export function lookupFrom(byRoute: Map<string, SegmentRow[]>): SegmentLookup {
-  const idx = new Map<string, number>();
-  for (const [route, rows] of byRoute) for (const r of rows) if (r.kind === "travel") idx.set(`${route}|${r.dir}|${r.from}|${r.to}`, r.median);
-  return (route, dir, from, to) => idx.get(`${route}|${dir ?? -1}|${from}|${to}`) ?? idx.get(`${route}|-1|${from}|${to}`);
+  const idx = new Map<string, { median: number; meta?: SegmentMeta }>();
+  for (const [route, rows] of byRoute) {
+    for (const r of rows) {
+      if (r.kind !== "travel") continue;
+      const hasMl = typeof r.weight === "number" || typeof r.delta === "number";
+      idx.set(`${route}|${r.dir}|${r.from}|${r.to}`, {
+        median: r.median,
+        ...(hasMl ? { meta: { weight: r.weight, delta: r.delta, n: r.n, p80: r.p80 } } : {}),
+      });
+    }
+  }
+  const get = (route: string, dir: number | null, from: string, to: string) =>
+    idx.get(`${route}|${dir ?? -1}|${from}|${to}`) ?? idx.get(`${route}|-1|${from}|${to}`);
+  const fn: SegmentLookup = (route, dir, from, to) => get(route, dir, from, to)?.median;
+  fn.meta = (route, dir, from, to) => get(route, dir, from, to)?.meta;
+  return fn;
 }
 
 /** ISO weekday (1 = Monday) and hour in New York; mirrors the server's nyHourOfWeek so segment URLs stay stable for the hour. */

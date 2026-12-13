@@ -44,6 +44,7 @@ import * as transitSegments from "./features/transit/segments";
 import * as transitLive from "./features/transit/live";
 import * as transitBusSegments from "./features/transit/busSegments";
 import * as transitHealth from "./features/transit/health";
+import * as transitLearningHealth from "./features/transit/learningHealth";
 import * as transitBusSpeeds from "./features/transit/busSpeeds";
 import * as transitNotices from "./features/transit/noticeRoutes";
 import type { NoticeDeps } from "./features/transit/noticeHelper";
@@ -130,6 +131,7 @@ const routes: Array<[string, Handler]> = [
   ["/api/transit-health/coverage", { GET: transitHealth.GET_COVERAGE }],
   ["/api/transit-health/accuracy", { GET: transitHealth.GET_ACCURACY }],
   ["/api/transit-health/hours", { GET: transitHealth.GET_HOURS }],
+  ["/api/transit-health/learning", { GET: transitLearningHealth.GET }],
   ["/api/transit-health/bus-speeds", transitBusSpeeds],
   ["/api/transit-health/notices", { GET: transitNotices.GET_REPORT }],
   ["/api/transit-notices", { GET: (r) => transitNotices.GET_FACTS(r, noticeDeps) }],
