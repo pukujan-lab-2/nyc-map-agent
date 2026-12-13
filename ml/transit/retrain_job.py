@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 from datetime import datetime, timedelta, timezone
 import json
 from pathlib import Path
@@ -11,7 +12,6 @@ from typing import Any
 import urllib.request
 
 import duckdb
-import numpy as np
 import pandas as pd
 
 from .changepoints import analyze_corridors
@@ -24,15 +24,36 @@ from .train_ml import run_training_pipeline
 MTA_ELEVATORS_URL = "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fnyct_ene.json"
 
 
-def compute_train_cutoff(max_scored_at: pd.Timestamp | str, eval_days: int = 5) -> str:
-    """Computes leakage-free holdout cutoff dynamically from the newest scored observation."""
-    ts = pd.Timestamp(max_scored_at)
-    if ts.tzinfo is None:
-        ts = ts.tz_localize("UTC")
+def compute_train_cutoff(
+    scored_at: pd.Timestamp | str | pd.Series | pd.DataFrame,
+    eval_days: int = 5,
+    min_eval_rows: int = 30_000,
+) -> str:
+    """Computes leakage-free holdout cutoff, falling back to 80th percentile after outage gaps."""
+    if isinstance(scored_at, pd.DataFrame):
+        series = pd.to_datetime(scored_at["scored_at"], utc=True)
+    elif isinstance(scored_at, pd.Series):
+        series = pd.to_datetime(scored_at, utc=True)
     else:
-        ts = ts.tz_convert("UTC")
-    cutoff = (ts - timedelta(days=eval_days)).replace(minute=0, second=0, microsecond=0)
-    return cutoff.isoformat().replace("+00:00", "Z")
+        ts = pd.Timestamp(scored_at)
+        ts = ts.tz_localize("UTC") if ts.tzinfo is None else ts.tz_convert("UTC")
+        cutoff = (ts - timedelta(days=eval_days)).replace(minute=0, second=0, microsecond=0)
+        return cutoff.isoformat().replace("+00:00", "Z")
+
+    max_ts = series.max()
+    min_ts = series.min()
+    candidate = (max_ts - timedelta(days=eval_days)).replace(minute=0, second=0, microsecond=0)
+    ev = series[series >= candidate]
+    ev_days = int(ev.dt.date.nunique()) if not ev.empty else 0
+    if len(ev) < min_eval_rows or ev_days < 2:
+        q80 = pd.Timestamp(series.quantile(0.80))
+        q80 = q80.tz_localize("UTC") if q80.tzinfo is None else q80.tz_convert("UTC")
+        candidate = q80.replace(minute=0, second=0, microsecond=0)
+        if candidate >= max_ts:
+            candidate = (max_ts - timedelta(hours=1)).replace(minute=0, second=0, microsecond=0)
+        if candidate <= min_ts:
+            candidate = min_ts + (max_ts - min_ts) / 2
+    return candidate.isoformat().replace("+00:00", "Z")
 
 
 def normalize_elevator_rows(items: list[dict[str, Any]]) -> pd.DataFrame:
@@ -74,51 +95,92 @@ def _write_zstd_parquet(df: pd.DataFrame, path: Path) -> None:
     tmp.replace(path)
 
 
+def _non_empty_concat(frames: list[pd.DataFrame]) -> pd.DataFrame:
+    valid = [df for df in frames if df is not None and not df.empty]
+    if not valid:
+        return pd.DataFrame()
+    return pd.concat(valid, ignore_index=True)
+
+
+def _ducklake_sql_type(dtype: Any) -> str:
+    if pd.api.types.is_datetime64_any_dtype(dtype):
+        return "TIMESTAMP"
+    if pd.api.types.is_bool_dtype(dtype):
+        return "BOOLEAN"
+    if pd.api.types.is_integer_dtype(dtype):
+        return "BIGINT"
+    if pd.api.types.is_float_dtype(dtype):
+        return "DOUBLE"
+    return "VARCHAR"
+
+
+def _query_time_slices(
+    cfg: OctoConfig,
+    sql: str,
+    t_start: pd.Timestamp,
+    t_end: pd.Timestamp,
+    initial_step: timedelta,
+    min_step: timedelta = timedelta(minutes=5),
+    row_limit: int = 50_000,
+    query_fn: Callable[[OctoConfig, str, list[Any], int], dict[str, Any]] = sql_query,
+) -> list[pd.DataFrame]:
+    """Fetches [t_start, t_end] cleanly, bisecting any truncated window so zero rows drop."""
+    out: list[pd.DataFrame] = []
+    windows: list[tuple[pd.Timestamp, pd.Timestamp]] = []
+    cur = t_start
+    while cur <= t_end:
+        nxt = min(cur + initial_step, t_end + timedelta(microseconds=1))
+        windows.append((cur, nxt))
+        cur = nxt
+
+    while windows:
+        lo, hi = windows.pop(0)
+        res = query_fn(cfg, sql, [lo.isoformat(), hi.isoformat()], row_limit)
+        rows = res.get("rows") or []
+        truncated = bool(res.get("truncated")) or len(rows) >= row_limit
+        if truncated and (hi - lo) > min_step:
+            mid = lo + (hi - lo) / 2
+            windows.insert(0, (mid, hi))
+            windows.insert(0, (lo, mid))
+            continue
+        if rows:
+            out.append(pd.DataFrame(rows))
+    return out
+
+
 def _sync_scores(cfg: OctoConfig, out_path: Path, keep_days: int) -> pd.DataFrame:
     existing = pd.read_parquet(out_path) if out_path.exists() else pd.DataFrame()
-    if not existing.empty:
-        max_ts = pd.to_datetime(existing["scored_at"], utc=True).max() - timedelta(hours=1)
-        since_iso = max_ts.isoformat()
-    else:
-        since_iso = (datetime.now(timezone.utc) - timedelta(days=min(keep_days, 25))).isoformat()
-
-    bounds = sql_query(cfg, "SELECT max(scored_at)::text AS hi FROM raw.transit_prediction_scores")["rows"]
+    bounds = sql_query(
+        cfg,
+        "SELECT min(scored_at)::text AS lo, max(scored_at)::text AS hi FROM raw.transit_prediction_scores",
+    )["rows"]
     hi_str = bounds[0]["hi"] if bounds and bounds[0].get("hi") else None
-    if not hi_str:
+    lo_str = bounds[0]["lo"] if bounds and bounds[0].get("lo") else None
+    if not hi_str or not lo_str:
         return existing
 
-    t_cur = pd.Timestamp(since_iso)
-    if t_cur.tzinfo is None:
-        t_cur = t_cur.tz_localize("UTC")
     t_end = pd.Timestamp(hi_str)
-    if t_end.tzinfo is None:
-        t_end = t_end.tz_localize("UTC")
+    t_end = t_end.tz_localize("UTC") if t_end.tzinfo is None else t_end.tz_convert("UTC")
+
+    if not existing.empty:
+        t_start = pd.to_datetime(existing["scored_at"], utc=True).max() - timedelta(hours=1)
     else:
-        t_end = t_end.tz_convert("UTC")
+        floor_ts = pd.Timestamp(datetime.now(timezone.utc) - timedelta(days=keep_days))
+        db_lo = pd.Timestamp(lo_str)
+        db_lo = db_lo.tz_localize("UTC") if db_lo.tzinfo is None else db_lo.tz_convert("UTC")
+        t_start = max(floor_ts, db_lo)
 
-    chunks: list[pd.DataFrame] = [existing] if not existing.empty else []
-    new_chunks: list[pd.DataFrame] = []
-    step = timedelta(hours=12)
-    while t_cur <= t_end:
-        t_nxt = t_cur + step
-        res = sql_query(
-            cfg,
-            """SELECT scored_at, system, route, dir, from_stop, to_stop, legs, lead_s,
-                      actual_s, err_model_s, err_base_s, learned_n, truth, notice, weather, traffic
-               FROM raw.transit_prediction_scores
-               WHERE scored_at >= $1::timestamptz AND scored_at < $2::timestamptz""",
-            [t_cur.isoformat(), t_nxt.isoformat()],
-        )
-        rows = res.get("rows") or []
-        if rows:
-            df_part = pd.DataFrame(rows)
-            chunks.append(df_part)
-            new_chunks.append(df_part)
-        t_cur = t_nxt
-
-    merged = pd.concat(chunks, ignore_index=True) if chunks else pd.DataFrame()
+    sql = """
+      SELECT scored_at, system, route, dir, from_stop, to_stop, legs, lead_s,
+             actual_s, err_model_s, err_base_s, learned_n, truth, notice, weather, traffic
+      FROM raw.transit_prediction_scores
+      WHERE scored_at >= $1::timestamptz AND scored_at < $2::timestamptz
+    """
+    new_chunks = _query_time_slices(cfg, sql, t_start, t_end, initial_step=timedelta(hours=6))
+    merged = _non_empty_concat([existing, *new_chunks])
     if merged.empty:
         raise RuntimeError("No scores returned from Octo Postgres")
+
     merged["scored_at"] = pd.to_datetime(merged["scored_at"], utc=True)
     merged = merged.drop_duplicates(subset=["scored_at", "system", "route", "from_stop", "to_stop", "legs"])
     cutoff = pd.Timestamp(datetime.now(timezone.utc) - timedelta(days=keep_days))
@@ -127,11 +189,11 @@ def _sync_scores(cfg: OctoConfig, out_path: Path, keep_days: int) -> pd.DataFram
 
     if new_chunks:
         try:
-            inc = pd.concat(new_chunks, ignore_index=True)
+            inc = _non_empty_concat(new_chunks)
             inc["scored_at"] = pd.to_datetime(inc["scored_at"], utc=True)
             with tempfile.NamedTemporaryFile(suffix=".parquet") as tf:
                 inc.to_parquet(tf.name, index=False, compression="zstd")
-                schema = [{"name": c, "type": "TIMESTAMP" if c == "scored_at" else "STRING"} for c in inc.columns]
+                schema = [{"name": c, "type": _ducklake_sql_type(inc[c].dtype)} for c in inc.columns]
                 part = datetime.now(timezone.utc).strftime("inc-%Y%m%dT%H%M%SZ")
                 register_parquet_part(cfg, "transit-prediction-scores", Path(tf.name), schema, "retrain-job", part, append=True)
         except Exception as exc:
@@ -139,35 +201,31 @@ def _sync_scores(cfg: OctoConfig, out_path: Path, keep_days: int) -> pd.DataFram
     return merged
 
 
-def _sync_obs(cfg: OctoConfig, out_path: Path, obs_days: int = 21) -> None:
+def _sync_obs(cfg: OctoConfig, out_path: Path, obs_days: int = 14) -> None:
     existing = pd.read_parquet(out_path) if out_path.exists() else pd.DataFrame()
+    bounds = sql_query(
+        cfg,
+        "SELECT min(observed_at)::text AS lo, max(observed_at)::text AS hi FROM raw.transit_segment_obs WHERE system = 'subway' AND kind = 'travel'",
+    )["rows"]
+    hi_str = bounds[0]["hi"] if bounds and bounds[0].get("hi") else None
+    if not hi_str:
+        return
+    t_end = pd.Timestamp(hi_str)
+    t_end = t_end.tz_localize("UTC") if t_end.tzinfo is None else t_end.tz_convert("UTC")
+
     if not existing.empty:
-        since_ts = pd.to_datetime(existing["observed_at"], utc=True).max() - timedelta(hours=1)
+        t_start = pd.to_datetime(existing["observed_at"], utc=True).max() - timedelta(hours=1)
     else:
-        since_ts = pd.Timestamp(datetime.now(timezone.utc) - timedelta(days=obs_days))
-    if since_ts.tzinfo is None:
-        since_ts = since_ts.tz_localize("UTC")
-    end_ts = pd.Timestamp(datetime.now(timezone.utc) + timedelta(minutes=5))
+        t_start = pd.Timestamp(datetime.now(timezone.utc) - timedelta(days=obs_days))
 
-    chunks: list[pd.DataFrame] = [existing] if not existing.empty else []
-    cur = since_ts
-    step = timedelta(hours=6)
-    while cur <= end_ts:
-        nxt = cur + step
-        res = sql_query(
-            cfg,
-            """SELECT observed_at, system, route, dir, from_stop, to_stop, kind, seconds
-               FROM raw.transit_segment_obs
-               WHERE system = 'subway' AND kind = 'travel'
-                 AND observed_at >= $1::timestamptz AND observed_at < $2::timestamptz""",
-            [cur.isoformat(), nxt.isoformat()],
-        )
-        rows = res.get("rows") or []
-        if rows:
-            chunks.append(pd.DataFrame(rows))
-        cur = nxt
-
-    merged = pd.concat(chunks, ignore_index=True) if chunks else pd.DataFrame()
+    sql = """
+      SELECT observed_at, system, route, dir, from_stop, to_stop, kind, seconds
+      FROM raw.transit_segment_obs
+      WHERE system = 'subway' AND kind = 'travel'
+        AND observed_at >= $1::timestamptz AND observed_at < $2::timestamptz
+    """
+    new_chunks = _query_time_slices(cfg, sql, t_start, t_end, initial_step=timedelta(hours=4))
+    merged = _non_empty_concat([existing, *new_chunks])
     if not merged.empty:
         merged["observed_at"] = pd.to_datetime(merged["observed_at"], utc=True)
         merged = merged.drop_duplicates(subset=["observed_at", "route", "dir", "from_stop", "to_stop"])
@@ -178,9 +236,8 @@ def _sync_obs(cfg: OctoConfig, out_path: Path, obs_days: int = 21) -> None:
 
 def _sync_bus_samples(cfg: OctoConfig, out_path: Path) -> None:
     existing = pd.read_parquet(out_path) if out_path.exists() else pd.DataFrame()
-    chunks: list[pd.DataFrame] = [existing] if not existing.empty else []
+    new_chunks: list[pd.DataFrame] = []
     if not existing.empty:
-        # Refresh routes modified in the past 8 days
         for dow in range(1, 8):
             res = sql_query(
                 cfg,
@@ -192,28 +249,33 @@ def _sync_bus_samples(cfg: OctoConfig, out_path: Path) -> None:
                 [dow],
             )
             if res.get("rows"):
-                chunks.append(pd.DataFrame(res["rows"]))
+                new_chunks.append(pd.DataFrame(res["rows"]))
     else:
+        base_sql = """
+          SELECT route, dir, from_stop, to_stop, kind, dow, hour,
+                 array_to_json(samples)::text AS samples_json
+          FROM raw.transit_bus_segment_samples
+          WHERE kind = 'travel' AND dow = $1 AND hour = $2
+        """
         for dow in range(1, 8):
-            for band_lo, band_hi in [(0, 6), (7, 13), (14, 19), (20, 23)]:
-                res = sql_query(
-                    cfg,
-                    """SELECT route, dir, from_stop, to_stop, kind, dow, hour,
-                              array_to_json(samples)::text AS samples_json
-                       FROM raw.transit_bus_segment_samples
-                       WHERE kind = 'travel' AND dow = $1 AND hour BETWEEN $2 AND $3""",
-                    [dow, band_lo, band_hi],
-                )
-                if res.get("rows"):
-                    chunks.append(pd.DataFrame(res["rows"]))
+            for hr in range(24):
+                res = sql_query(cfg, base_sql, [dow, hr])
+                rows = res.get("rows") or []
+                if bool(res.get("truncated")) or len(rows) >= 50_000:
+                    for dir_clause in ("dir = 0", "dir = 1", "(dir IS NULL OR dir NOT IN (0, 1))"):
+                        sub = sql_query(cfg, f"{base_sql} AND {dir_clause}", [dow, hr])
+                        if sub.get("rows"):
+                            new_chunks.append(pd.DataFrame(sub["rows"]))
+                elif rows:
+                    new_chunks.append(pd.DataFrame(rows))
 
-    merged = pd.concat(chunks, ignore_index=True) if chunks else pd.DataFrame()
+    merged = _non_empty_concat([existing, *new_chunks])
     if not merged.empty:
         merged = merged.drop_duplicates(subset=["route", "dir", "from_stop", "to_stop", "kind", "dow", "hour"], keep="last")
         _write_zstd_parquet(merged, out_path)
 
 
-def _sync_context_tables(cfg: OctoConfig, lake_dir: Path, min_score_ts: pd.Timestamp, max_score_ts: pd.Timestamp) -> None:
+def _sync_context_tables(cfg: OctoConfig, lake_dir: Path, min_score_ts: pd.Timestamp) -> None:
     # 1. Street events
     ev_rows = sql_query(cfg, "SELECT kind, start_at, end_at FROM core.street_events").get("rows") or []
     ev_df = pd.DataFrame(ev_rows) if ev_rows else pd.DataFrame(columns=["kind", "start_at", "end_at"])
@@ -222,7 +284,7 @@ def _sync_context_tables(cfg: OctoConfig, lake_dir: Path, min_score_ts: pd.Times
         ev_df["end_at"] = pd.to_datetime(ev_df["end_at"], utc=True)
     _write_zstd_parquet(ev_df, lake_dir / "nyc-street-events.parquet")
 
-    # 2. MTA Bus Speeds (fetch route batches cleanly < 50k limit)
+    # 2. MTA Bus Speeds (fetch route batches cleanly under 50k limit)
     rt_rows = sql_query(cfg, "SELECT DISTINCT route FROM raw.mta_bus_segment_speeds ORDER BY route").get("rows") or []
     routes = [r["route"] for r in rt_rows]
     spd_chunks: list[pd.DataFrame] = []
@@ -235,7 +297,9 @@ def _sync_context_tables(cfg: OctoConfig, lake_dir: Path, min_score_ts: pd.Times
         ).get("rows") or []
         if r_spd:
             spd_chunks.append(pd.DataFrame(r_spd))
-    spd_df = pd.concat(spd_chunks, ignore_index=True) if spd_chunks else pd.DataFrame(columns=["route", "sched", "hour", "avg_s", "distance_m"])
+    spd_df = _non_empty_concat(spd_chunks)
+    if spd_df.empty:
+        spd_df = pd.DataFrame(columns=["route", "sched", "hour", "avg_s", "distance_m"])
     _write_zstd_parquet(spd_df, lake_dir / "mta-bus-segment-speeds.parquet")
 
     # 3. Open-Meteo Archive + recent Forecast weather
@@ -263,7 +327,7 @@ def _sync_context_tables(cfg: OctoConfig, lake_dir: Path, min_score_ts: pd.Times
             print(f"retrain_job: soft warning fetching weather ({url[:48]}): {exc}")
     w_path = lake_dir / "nyc-weather-hourly.parquet"
     if w_frames:
-        w_df = pd.concat(w_frames, ignore_index=True).drop_duplicates(subset=["ny_hour"], keep="last")
+        w_df = _non_empty_concat(w_frames).drop_duplicates(subset=["ny_hour"], keep="last")
         w_df["ny_hour"] = pd.to_datetime(w_df["ny_hour"])
         _write_zstd_parquet(w_df, w_path)
     elif not w_path.exists():
@@ -278,11 +342,9 @@ def _sync_context_tables(cfg: OctoConfig, lake_dir: Path, min_score_ts: pd.Times
     except Exception as exc:
         print(f"retrain_job: soft warning fetching MTA elevators: {exc}")
         fresh_el = pd.DataFrame()
-    frames_el = [df for df in (existing_el, fresh_el) if not df.empty]
-    if frames_el:
-        merged_el = pd.concat(frames_el, ignore_index=True).drop_duplicates(
-            subset=["equipment_id", "outagedate", "is_upcoming"], keep="last"
-        )
+    merged_el = _non_empty_concat([existing_el, fresh_el])
+    if not merged_el.empty:
+        merged_el = merged_el.drop_duplicates(subset=["equipment_id", "outagedate", "is_upcoming"], keep="last")
         _write_zstd_parquet(merged_el, el_path)
 
 
@@ -292,15 +354,14 @@ def run_retrain_job(lake_dir: Path, publish: bool = False, days: int = 35, eval_
 
     scores_df = _sync_scores(cfg, lake_dir / "scores_full.parquet", keep_days=days)
     min_ts = pd.to_datetime(scores_df["scored_at"], utc=True).min()
-    max_ts = pd.to_datetime(scores_df["scored_at"], utc=True).max()
     _sync_obs(cfg, lake_dir / "obs.parquet", obs_days=min(days, 21))
     _sync_bus_samples(cfg, lake_dir / "bus_samples.parquet")
-    _sync_context_tables(cfg, lake_dir, min_ts, max_ts)
+    _sync_context_tables(cfg, lake_dir, min_ts)
 
     pkg_dir = Path(__file__).resolve().parent
     artifacts = pkg_dir / "artifacts"
     corridors_json = artifacts / "corridors.json"
-    cutoff_utc = compute_train_cutoff(max_ts, eval_days=eval_days)
+    cutoff_utc = compute_train_cutoff(scores_df["scored_at"], eval_days=eval_days)
 
     con: duckdb.DuckDBPyConnection = open_lake_connection(lake_dir)
     train_res = run_training_pipeline(con, corridors_json, artifacts, train_end_utc=cutoff_utc)

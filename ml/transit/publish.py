@@ -10,12 +10,12 @@ from typing import Any
 from .lake import OctoConfig, latest_snapshot, octo_request
 
 
-def sql_query(cfg: OctoConfig, sql: str, params: list[Any] | None = None) -> dict[str, Any]:
+def sql_query(cfg: OctoConfig, sql: str, params: list[Any] | None = None, row_limit: int = 50_000) -> dict[str, Any]:
     return octo_request(
         cfg,
         f"/api/workspaces/{cfg.workspace_id}/query",
         method="POST",
-        body={"sql": sql, "params": params or []},
+        body={"sql": sql, "params": params or [], "rowLimit": row_limit},
     )
 
 

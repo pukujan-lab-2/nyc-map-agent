@@ -10,13 +10,17 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from datetime import timedelta
+
 from ml.transit.changepoints import detect_series_changepoints
 from ml.transit.corridors import build_corridors
 from ml.transit.elevators import fit_elevator_survival
 from ml.transit.features import assert_temporal_split
 from ml.transit.gate import evaluate_system_gate
+from ml.transit.lake import OctoConfig
 from ml.transit.online_river import run_river_stream
-from ml.transit.retrain_job import compute_train_cutoff
+from ml.transit.publish import sql_query
+from ml.transit.retrain_job import _query_time_slices, compute_train_cutoff
 from ml.transit.train_ml import apply_lookup_predictions, compile_serving_adjustments
 
 
@@ -160,3 +164,42 @@ def test_per_leg_compilation_and_multileg_gate() -> None:
 def test_compute_train_cutoff_is_dynamic_and_utc() -> None:
     cutoff = compute_train_cutoff("2026-12-20T18:45:12Z", eval_days=5)
     assert cutoff == "2026-12-15T18:00:00Z"
+
+    # Continuous multi-day distribution keeps standard eval_days cutoff when >= min_eval_rows across >=2 days
+    continuous = pd.date_range("2026-12-01", "2026-12-15", periods=40_000, tz="UTC")
+    c_norm = compute_train_cutoff(pd.Series(continuous), eval_days=5, min_eval_rows=5_000)
+    assert c_norm == "2026-12-10T00:00:00Z"
+
+    # After a multi-day outage gap where last 5 days have too few rows, fall back to 80th percentile
+    pre_gap = pd.date_range("2026-11-22", "2026-12-01", periods=1000, tz="UTC")
+    post_gap = pd.date_range("2026-12-13 17:00", "2026-12-13 21:00", periods=20, tz="UTC")
+    combined = pd.Series(list(pre_gap) + list(post_gap))
+    c_gap = compute_train_cutoff(combined, eval_days=5, min_eval_rows=200)
+    assert pd.Timestamp(c_gap) < pd.Timestamp("2026-12-01T00:00:00Z")
+
+
+def test_sql_query_sends_row_limit_and_time_slice_bisects(monkeypatch: pytest.MonkeyPatch) -> None:
+    seen: list[dict] = []
+
+    def fake_octo(_cfg, _path, method="GET", body=None, timeout=120):
+        seen.append(body)
+        return {"rows": []}
+
+    monkeypatch.setattr("ml.transit.publish.octo_request", fake_octo)
+    cfg = OctoConfig(base_url="https://example.com", workspace_id="ws", api_key="k")
+    sql_query(cfg, "SELECT 1")
+    assert seen[0]["rowLimit"] == 50_000
+
+    calls = []
+
+    def fake_slice(_cfg, _sql, params, row_limit):
+        calls.append(params)
+        if len(calls) == 1:
+            return {"rows": [{"x": 1}], "truncated": True}
+        return {"rows": [{"x": 2}], "truncated": False}
+
+    t0 = pd.Timestamp("2026-12-13T00:00:00Z")
+    t1 = pd.Timestamp("2026-12-13T01:00:00Z")
+    out = _query_time_slices(cfg, "SELECT 1", t0, t1, timedelta(hours=2), query_fn=fake_slice)
+    assert len(calls) == 3  # 1 truncated root + 2 bisected halves
+    assert len(out) == 2
