@@ -119,7 +119,7 @@ def test_river_stream_learns_online_sign() -> None:
 
 
 def test_per_leg_compilation_and_multileg_gate() -> None:
-    # A 60s full-trip error over 5 legs must compile to <= 15s/leg rather than 60s stacked per leg
+    # Subway keeps single-trip adjustments bounded in [-15, 15] regardless of legs; bus scales per leg in [-120, 120]
     tr = pd.DataFrame({
         "route": ["A"] * 60,
         "dir": [0] * 60,
@@ -132,16 +132,21 @@ def test_per_leg_compilation_and_multileg_gate() -> None:
     })
     deltas = np.full(60, 60.0)
     spreads = np.full(60, 25.0)
-    tbl = compile_serving_adjustments("subway", tr, deltas, spreads)
-    assert np.all(tbl["delta_s"] <= 15.0)
-    assert np.all(tbl["delta_s"] >= -15.0)
 
     ev = tr.copy()
     ev["legs"] = np.tile([1, 2, 5], 20)
-    applied = apply_lookup_predictions(ev, tbl)
-    # 5-leg trip receives 5x the per-leg delta (capped safely within [-120, 120])
-    assert applied[2] > applied[0]
-    assert np.all(np.abs(applied) <= 120.0)
+
+    sub_tbl = compile_serving_adjustments("subway", tr, deltas, spreads)
+    assert np.all(sub_tbl["delta_s"] <= 15.0)
+    sub_applied = apply_lookup_predictions(ev, sub_tbl, system="subway")
+    assert np.isclose(sub_applied[2], sub_applied[0])
+    assert np.all(np.abs(sub_applied) <= 15.0)
+
+    bus_tbl = compile_serving_adjustments("bus", tr, deltas, spreads)
+    assert np.all(bus_tbl["delta_s"] <= 15.0)
+    bus_applied = apply_lookup_predictions(ev, bus_tbl, system="bus")
+    assert bus_applied[2] > bus_applied[0]
+    assert np.all(np.abs(bus_applied) <= 120.0)
 
     # Gate rejects candidate when 4plus_legs regresses even if 1_leg slightly improves
     err_base = np.where(ev["legs"] >= 4, 40.0, 30.0)

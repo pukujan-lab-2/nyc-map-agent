@@ -144,9 +144,13 @@ def compile_serving_adjustments(
     train_spread: np.ndarray,
     max_rows: int = 12_000,
 ) -> pd.DataFrame:
-    """Distills gradient-boosted outputs into per-leg SQL adjustments with Bayesian shrinkage."""
-    legs = np.maximum(train_df["legs"].to_numpy(dtype=np.float64), 1.0)
-    per_leg_delta = train_delta.astype(np.float64) / legs
+    """Distills gradient-boosted outputs into SQL adjustments matching live runtime application."""
+    if system == "subway":
+        # Live subway applies delta once per trip (i === 1 in blendStops) without stacking.
+        delta_vals = train_delta.astype(np.float64)
+    else:
+        legs = np.maximum(train_df["legs"].to_numpy(dtype=np.float64), 1.0)
+        delta_vals = train_delta.astype(np.float64) / legs
 
     work = pd.DataFrame({
         "system": system,
@@ -157,7 +161,7 @@ def compile_serving_adjustments(
         "sched": train_df["sched"].astype(int),
         "band": train_df["band"].astype(int),
         "lead_bucket": train_df["lead_bucket"].astype(int),
-        "delta_s": per_leg_delta,
+        "delta_s": delta_vals,
         "p80_spread_s": train_spread,
     })
 
@@ -189,8 +193,8 @@ def compile_serving_adjustments(
     return out.drop_duplicates(subset=["system", "route", "dir", "from_stop", "to_stop", "sched", "band", "lead_bucket"], keep="first")
 
 
-def apply_lookup_predictions(eval_df: pd.DataFrame, table_df: pd.DataFrame) -> np.ndarray:
-    """Applies exact SQL per-leg lookup hierarchy scaled by legs and capped to [-120, 120] seconds."""
+def apply_lookup_predictions(eval_df: pd.DataFrame, table_df: pd.DataFrame, system: str = "bus") -> np.ndarray:
+    """Applies exact SQL lookup hierarchy mirroring live subway (1x trip) vs bus (per-leg) scaling."""
     exact = table_df[table_df["from_stop"] != "*"].set_index(
         ["route", "dir", "from_stop", "to_stop", "sched", "band", "lead_bucket"]
     )["delta_s"].to_dict()
@@ -203,12 +207,15 @@ def apply_lookup_predictions(eval_df: pd.DataFrame, table_df: pd.DataFrame) -> n
         rt = str(r.route)
         k1 = (rt, int(r.dir), str(r.from_stop), str(r.to_stop), int(r.sched), int(r.band), int(r.lead_bucket))
         if k1 in exact:
-            per_leg = exact[k1]
+            val = exact[k1]
         else:
             k2 = (rt, int(r.sched), int(r.band), int(r.lead_bucket))
-            per_leg = fallback.get(k2, 0.0)
-        legs_n = max(float(getattr(r, "legs", 1) or 1), 1.0)
-        preds[i] = float(np.clip(per_leg * legs_n, -120.0, 120.0))
+            val = fallback.get(k2, 0.0)
+        if system == "subway":
+            preds[i] = float(np.clip(val, -15.0, 15.0))
+        else:
+            legs_n = max(float(getattr(r, "legs", 1) or 1), 1.0)
+            preds[i] = float(np.clip(val * legs_n, -120.0, 120.0))
     return preds
 
 
@@ -236,8 +243,8 @@ def run_training_pipeline(
     bus_lookup = compile_serving_adjustments("bus", bus_tr, bus_tr_d, bus_tr_s)
     all_lookup = pd.concat([sub_lookup, bus_lookup], ignore_index=True)
 
-    sub_ev_lookup_d = apply_lookup_predictions(sub_ev, sub_lookup)
-    bus_ev_lookup_d = apply_lookup_predictions(bus_ev, bus_lookup)
+    sub_ev_lookup_d = apply_lookup_predictions(sub_ev, sub_lookup, system="subway")
+    bus_ev_lookup_d = apply_lookup_predictions(bus_ev, bus_lookup, system="bus")
 
     lookup_path = artifacts_dir / "learned_adjustments.json"
     lookup_path.write_text(all_lookup.to_json(orient="records") + "\n", encoding="utf-8")

@@ -30,17 +30,20 @@ describe("historical segment blend", () => {
     expect(out[2].arr).toBeCloseTo(200 + w * 1100 + (1 - w) * 150 + 15, 6);
   });
 
-  it("caps per-leg adjustment across multi-stop trips without violating monotonic arrivals", () => {
+  it("applies delta once per trip on leg 1 without stacking onto downstream legs", () => {
     const multi = [{ id: "S0", arr: 100 }, { id: "S1", arr: 200 }, { id: "S2", arr: 320 }, { id: "S3", arr: 450 }, { id: "S4", arr: 600 }];
     const rows = [
       { dir: 0, from: "S1", to: "S2", kind: "travel" as const, n: 30, median: 110, p80: 130, weight: 0.7, delta: -40 },
       { dir: 0, from: "S2", to: "S3", kind: "travel" as const, n: 30, median: 120, p80: 140, weight: 0.7, delta: 35 },
-      { dir: 0, from: "S3", to: "S4", kind: "travel" as const, n: 30, median: 140, p80: 170, weight: 0.7, delta: -5 },
+      { dir: 0, from: "S3", to: "S4", kind: "travel" as const, n: 30, median: 140, p80: 170, weight: 0.7, delta: -10 },
     ];
     const out = blendStops(multi, 100, "A", 0, lookupFrom(new Map([["A", rows]])));
     for (let i = 1; i < out.length; i++) expect(out[i].arr).toBeGreaterThanOrEqual(out[i - 1].arr + 5);
     const w1 = (liveWeight(100) + 0.7) / 2;
-    expect(out[2].arr).toBeCloseTo(200 + w1 * 120 + (1 - w1) * 110 - 15, 6);
+    const leg1Arr = 200 + w1 * 120 + (1 - w1) * 110 - 15;
+    expect(out[2].arr).toBeCloseTo(leg1Arr, 6);
+    const w2 = (liveWeight(220) + 0.7) / 2;
+    expect(out[3].arr).toBeCloseTo(leg1Arr + w2 * 130 + (1 - w2) * 120, 6);
   });
 
   it("metamorphic: constant arrival time shift preserves relative inter-stop duration and monotonicity", () => {
