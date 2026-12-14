@@ -12,7 +12,7 @@ Every change to train or bus estimation, trouble detection, or notice ranking sh
 
 ### Boundaries and Next Action
 
-All code, migrations, DuckLake archives, ML artifacts (`lgbm-20261213T174901Z`), Quint proofs, and serving endpoints (`GET /api/transit-health/learning`, `GET /api/transit-segments/all`, `src/features/transit/history.ts`) are complete in `feat/transit-learning-loop`. Next action: merge and deploy PR #2 so production `/api/transit-health/learning` serves live watchdog status and promoted adjustment weights.
+All code, migrations, DuckLake archives, 5-year seasonal archives, 5-borough flood and weather joins, causal terminal-holding and bus-bunching features, live health telemetry (`GET /api/transit-health/learning`), Quint proofs, and serving endpoints (`GET /api/transit-segments/all`, `GET /api/transit-bus-segments`, `src/features/transit/history.ts`) are verified on `lgbm-20261214T031550Z` and extended on `feat/transit-holds-bunching-sync`. Next action: merge and retrain on the VPS to verify promoted accuracy and clean DuckLake snapshot creation with zero 404 or timeout warnings.
 
 ### Symptoms
 
@@ -48,9 +48,9 @@ Unit tests and Octo SQL audits verify the root causes of the Dec 1 timeout, the 
 Problems evidenced in live data and code: symptoms 1–8 above (especially the verified Dec 1 30 s timeout crash, the `+109.6 s` bus dwell censoring error, and unused `p80`/`n` statistics).
 
 Gaps separated as unbuilt missing capabilities:
-- **Terminal and origin holdups (explicit gap):** Layover holding at terminals and dispatching delays at origin stations are not modeled by either mainline rail benchmarks (`RIDE`) or our live segment observer, which treats origin departures separately and leaves terminal hold behavior unmodeled beyond static dwell constants.
-- **Shared-track corridors and interlockings:** No table currently links shared trunk lines (Queens Blvd E/F/M/R, 8th Ave A/C) or switches (DeKalb Junction, Jay St–MetroTech). Because `subs.nyc` is proprietary ("All rights reserved"), this must be built from MTA GTFS schedules plus open OpenRailwayMap/OSM geometry.
-- **Sparse arterial traffic coverage for buses:** Live DOT highway speed links sit within 80 m of only ~2.1% (`9,615 / 455,536`) of scored bus stops, so Phase 1–4 bus models must integrate `raw.mta_bus_segment_speeds` (`190,276` rows across 349 routes), `core.street_events`, and 511NY road closures.
+- **Terminal and origin holdups (closed offline + telemetry):** Offline GBDT training now models `is_terminal_origin`, `is_near_terminal`, `lagged_terminal_hold_ratio_15m`, and `lagged_terminal_gap_ratio_15m` from `public/transit/subway.json` endpoints, while `/api/transit-health/learning` reports overdue origin holds (`180–3600 s`) without flagging scheduled layovers. Similarly, causal preceding-bus headway (`prev_bus_headway_s`, `bus_headway_ratio`, `is_bus_bunched`, `is_bus_big_gap`, `lagged_bus_route_ratio_15m`) models bus bunching alongside live nose-to-tail pair counts.
+- **Shared-track corridors and interlockings (closed):** Derived 1,422 shared/interlocking segments across 18 subway corridors directly from MTA GTFS schedules in `public/transit/subway.json` (proprietary `subs.nyc` excluded).
+- **Sparse arterial traffic coverage for buses (closed):** Integrated Open NY MTA historical route segment speeds (`58t6-89vi`, `kufs-yh3x`), `core.street_events`, 5-borough weather, and causal bus headway features alongside live DOT traffic.
 - **Owner cost table:** No written cost weights exist yet for missed suspensions vs noisy banners.
 
 ### Issue Type
@@ -131,7 +131,7 @@ manual
 
 ### Recovery Evidence
 
-All 985,136 prediction scores, 5,300,220 bus samples, and 6,674,460 subway observations are archived in Octo DuckLake; applying the 21-day migration reduced `marts.transit_segment_hourly` refresh time to `20.7 s`. After catching multi-stop subway delta stacking in Run 1 (`lgbm-20261213T174901Z`, rolled back) and adding mandatory `by_legs` holdout gating plus the 2h live guardrail (`scripts/transit-guardrail.ts`), Run 2 (`lgbm-20261213T235719Z`) passed holdout (`43.78 s` subway / `53.12 s` bus) and beat live baselines across all 8 lead and leg buckets on `2026-12-14` (`36.31 s` vs `40.66 s` subway; `48.65 s` vs `50.60 s` bus). Live weather/alert states (`normal`, `wet`, `alert`, `wet_alert`), US/MTA holiday schedules, 5-year (1,825-day) Subwaydata + multi-year Open NY backfill, 5-borough local Open-Meteo weather, NYC Flood Vulnerability zones (`mrjc-v9pm`), live and historical FloodNet (`aq7i-eu5q`, `kb2e-tjy3`) + 311 flooding (`erm2-nwe9`), and `core.transit_retrain_runs` audit logging are now integrated (see `docs/eval/transit-learning/AUDIT_LEDGER.md`).
+All 985,136 prediction scores, 5,300,220 bus samples, and 6,674,460 subway observations are archived in Octo DuckLake; applying the 21-day migration reduced `marts.transit_segment_hourly` refresh time to `20.7 s`. After catching multi-stop subway delta stacking in Run 1 (`lgbm-20261213T174901Z`, rolled back) and adding mandatory `by_legs` holdout gating plus the 2h live guardrail (`scripts/transit-guardrail.ts`), Run 2 (`lgbm-20261213T235719Z`) passed holdout (`43.78 s` subway / `53.12 s` bus) and beat live baselines across all 8 lead and leg buckets on `2026-12-14` (`36.31 s` vs `40.66 s` subway; `48.65 s` vs `50.60 s` bus). Run 3 (`lgbm-20261214T031550Z`) added US/MTA holiday schedules, 5-year (1,825-day) Subwaydata + multi-year Open NY backfill, 5-borough local Open-Meteo weather, NYC Flood Vulnerability zones (`mrjc-v9pm`), live and historical FloodNet (`aq7i-eu5q`, `kb2e-tjy3`) + 311 flooding (`erm2-nwe9`), and `core.transit_retrain_runs` audit logging (`42.99 s` subway / `52.40 s` bus lookup MAE across `96,524` unseen eval predictions). Run 4 (`feat/transit-holds-bunching-sync`) adds year-by-year non-clobbering open-data sync, DuckLake HTTP 404 dataset creation fallback, subway terminal-holding features, bus bunching/headway features, and live overdue-hold/bunching operational telemetry (`see docs/eval/transit-learning/AUDIT_LEDGER.md`).
 
 ### Risk if the Observation Remains Unresolved
 
@@ -184,5 +184,5 @@ related: docs/research/2026-12-13-mta-multiyear-archives-and-service-states.md
 
 ### Non-Binding Proposed Next Actions
 
-1. Complete the 5-year Subwaydata + multi-year Open NY backfill (`ml.transit.backfill_mta --subway-days 1825`) on `ssh vps` and verify promoted `core.transit_retrain_runs` entries in `/api/transit-health/learning`.
+1. Deploy `feat/transit-holds-bunching-sync` on `ssh vps`, re-run `nyc-transit-retrain.service`, confirm zero DuckLake 404 or Socrata timeout warnings, and verify holdout gate promotion.
 2. Monitor live wet/alert prediction slice accuracy alongside `1_leg`/`2_3_legs`/`4plus_legs` metrics in `raw.transit_prediction_scores`.

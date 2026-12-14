@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 import tempfile
 from typing import Any
+import urllib.error
 import urllib.request
 
 import duckdb
@@ -17,6 +18,7 @@ import pandas as pd
 from .backfill_mta import (
     ensure_borough_weather,
     fetch_311_flood_history,
+    fetch_bus_seasonal,
     fetch_elevator_inventory,
     fetch_flood_zones,
     fetch_floodnet_history,
@@ -203,7 +205,13 @@ def _sync_scores(cfg: OctoConfig, out_path: Path, keep_days: int) -> pd.DataFram
                 inc.to_parquet(tf.name, index=False, compression="zstd")
                 schema = [{"name": c, "type": _ducklake_sql_type(inc[c].dtype)} for c in inc.columns]
                 part = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-                register_parquet_part(cfg, "transit-prediction-scores-inc", Path(tf.name), schema, "retrain-job", part, append=True)
+                try:
+                    register_parquet_part(cfg, "transit-prediction-scores-inc", Path(tf.name), schema, "retrain-job", part, append=True)
+                except urllib.error.HTTPError as exc:
+                    if exc.code == 404:
+                        register_parquet_part(cfg, "transit-prediction-scores-inc", Path(tf.name), schema, "retrain-job", part, append=False)
+                    else:
+                        raise
         except Exception as exc:
             print(f"retrain_job: soft warning appending DuckLake scores snapshot: {exc}")
     return merged
@@ -364,6 +372,7 @@ def _sync_context_tables(cfg: OctoConfig, lake_dir: Path, min_score_ts: pd.Times
 
     now_s = datetime.now(timezone.utc).timestamp()
     for fname, fn in (
+        ("mta-bus-segment-speeds-seasonal.parquet", lambda: fetch_bus_seasonal(lake_dir)),
         ("mta-elevator-inventory.parquet", lambda: fetch_elevator_inventory(lake_dir)),
         ("mta-subway-delays.parquet", lambda: fetch_subway_delays(lake_dir)),
         ("nyc-stop-flood-risk.parquet", lambda: fetch_flood_zones(lake_dir)),

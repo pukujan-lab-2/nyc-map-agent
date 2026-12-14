@@ -3061,6 +3061,28 @@ export interface paths {
                                 floodBoroughs: string[];
                                 wetBoroughs: string[];
                             };
+                            liveTelemetry?: {
+                                busBunching: {
+                                    activeBuses: number;
+                                    bunchedPairs: number;
+                                    bunchedRoutes: string[];
+                                    top: {
+                                        bunchedPairs: number;
+                                        dir: number;
+                                        route: string;
+                                    }[];
+                                };
+                                terminalHolds: {
+                                    count: number;
+                                    maxOverdueSec: number;
+                                    routes: string[];
+                                    top: {
+                                        overdueSec: number;
+                                        route: string;
+                                        stopId: string;
+                                    }[];
+                                };
+                            };
                             ready: boolean;
                             recentRuns?: {
                                 notes: string | null;
@@ -6692,6 +6714,28 @@ export interface paths {
                                 activeFloodSensors: number;
                                 floodBoroughs: string[];
                                 wetBoroughs: string[];
+                            };
+                            liveTelemetry?: {
+                                busBunching: {
+                                    activeBuses: number;
+                                    bunchedPairs: number;
+                                    bunchedRoutes: string[];
+                                    top: {
+                                        bunchedPairs: number;
+                                        dir: number;
+                                        route: string;
+                                    }[];
+                                };
+                                terminalHolds: {
+                                    count: number;
+                                    maxOverdueSec: number;
+                                    routes: string[];
+                                    top: {
+                                        overdueSec: number;
+                                        route: string;
+                                        stopId: string;
+                                    }[];
+                                };
                             };
                             ready: boolean;
                             recentRuns?: {

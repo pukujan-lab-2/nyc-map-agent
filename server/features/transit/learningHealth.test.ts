@@ -17,6 +17,18 @@ vi.mock("./liveConditions", () => ({
     }),
   ),
 }));
+vi.mock("./liveTelemetry", () => ({
+  emptyLiveTelemetry: () => ({
+    terminalHolds: { count: 0, routes: [], maxOverdueSec: 0, top: [] },
+    busBunching: { activeBuses: 0, bunchedPairs: 0, bunchedRoutes: [], top: [] },
+  }),
+  loadLiveTelemetry: vi.fn(() =>
+    Promise.resolve({
+      terminalHolds: { count: 1, routes: ["A"], maxOverdueSec: 210, top: [{ route: "A", stopId: "A02S", overdueSec: 210 }] },
+      busBunching: { activeBuses: 12, bunchedPairs: 1, bunchedRoutes: ["Q58"], top: [{ route: "Q58", dir: 0, bunchedPairs: 1 }] },
+    }),
+  ),
+}));
 
 const { GET } = await import("./learningHealth");
 
@@ -92,6 +104,8 @@ describe("/api/transit-health/learning", () => {
     expect(body.corridors[0].corridorId).toBe("eighth_ave");
     expect(body.elevatorRisk.highRiskCount).toBe(1);
     expect(body.recentRuns?.[0]?.runId).toBe("run-1");
+    expect(body.liveTelemetry?.terminalHolds.count).toBe(1);
+    expect(body.liveTelemetry?.busBunching.bunchedRoutes).toEqual(["Q58"]);
   });
 
   it("flags stale: true when telemetry timestamps lag past 45 minutes", async () => {

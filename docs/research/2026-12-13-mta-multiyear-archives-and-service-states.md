@@ -14,9 +14,16 @@ This reference document records the open historical transit datasets, the comple
 | **Open-Meteo 5-Borough Hourly Weather** | `archive-api.open-meteo.com` & `/v1/forecast` (batched 5 borough centroids) | Verified 5-element batched response for Manhattan, Brooklyn, Queens, Bronx, and Staten Island (`nyc-weather-boroughs.parquet` + live 5-min cache). | Distinguishes localized Queens/Brooklyn downpours from dry Manhattan conditions for both offline GBDT training (`features.py`) and live bus/single-borough subway endpoints. |
 | **NYC Flood Vulnerability Index** | `mrjc-v9pm` (NYC Open Data) | Verified `2,209` census tracts with `the_geom`, `fshri` (Flood Susceptibility/Risk Index), and `ss_80s` (storm surge risk). Mapped to `subway.json` stations via ray-casting (`nyc-stop-flood-risk.parquet`). | Static `stop_flood_risk` vulnerability covariate (`0–5`) without triggering standalone false alarms. |
 | **NYC FloodNet Sensors & Historical Events** | Live `api.floodnet.nyc` (`/api/hazards` cache) + Open Data `aq7i-eu5q` (`3,714` events) / `kb2e-tjy3` (`496` sensors) | Verified ultrasonic street depth readings (`>= 25 mm` active threshold live) and full interval flood event archive (`nyc-floodnet-events.parquet`). | Live flood confirmation per borough (`floodActive`, forces wet adjustment) plus causal `active_floodnet_events` feature. |
-| **NYC 311 Street Flooding Reports (5y)** | `erm2-nwe9` (NYC Open Data) | Verified `52,026` street flooding complaints over the trailing 5 years (`descriptor LIKE '%Flood%'`), aggregated by `(borough, event_hour)` in UTC (`nyc-311-flood-events.parquet`). | Causal trailing 3-hour street-flooding signal (`recent_311_floods_3h`) for flood-sensitive corridors. |
+| **NYC 311 Street Flooding Reports (5y)** | `erm2-nwe9` (NYC Open Data) | Year-chunked Socrata SoQL filtered on indexed `complaint_type IN ('Sewer', 'Street Condition') AND descriptor LIKE '%Flood%'`, aggregated by `(borough, event_hour)` (`33,781` hourly buckets across 2021–2026). | Causal trailing 3-hour street-flooding signal (`recent_311_floods_3h`) for flood-sensitive corridors, with non-clobbering Parquet cache guards. |
 
-## 2. Service-state matrix modeled offline and served live
+## 2. Terminal holding and bus bunching features
+
+Two real-world transit failure modes sit outside stop-to-stop link times: trains held past scheduled departure at an origin terminal, and buses bunched nose-to-tail along the same route and direction. Both are now extracted strictly causally from timestamps before each scored prediction and surfaced in operational health telemetry with zero added client JavaScript:
+
+- **Subway terminal holding (`ml/transit/corridors.py`, `ml/transit/features.py`):** Endpoint stops (`route_terminals`, `route_near_terminals`) are extracted directly from MTA GTFS stop order in `public/transit/subway.json`. Offline GBDT training joins `is_terminal_origin`, `is_near_terminal`, `lagged_terminal_hold_ratio_15m` (trailing 15-minute terminal departure stretch vs route training median), and `lagged_terminal_gap_ratio_15m` (trailing 15-minute gap between consecutive terminal departures vs training median). Live health (`GET /api/transit-health/learning` `liveTelemetry.terminalHolds`) flags origin departures overdue by 180–3600 seconds while ignoring scheduled layovers.
+- **Bus bunching and headway spacing (`ml/transit/features.py`, `server/features/transit/liveTelemetry.ts`):** Multi-leg predictions emitted by the same bus departure are deduplicated by 5-second departure buckets (`dep_epoch`) before computing `prev_bus_headway_s`, `bus_headway_ratio` (normalized against training `(route, sched, band)` median headways), `is_bus_bunched` (`<= 0.45x` expected headway), `is_bus_big_gap` (`>= 1.75x`), and `lagged_bus_route_ratio_15m` strictly prior to departure. Live health (`liveTelemetry.busBunching`) reports active vehicles paired within 8–220 meters on the same route and direction while ignoring parked duplicate GPS reports.
+
+## 3. Service-state matrix modeled offline and served live
 
 Live transit travel times vary simultaneously across time of day, schedule regime, weather, active service advisories/reroutes, and calendar seasonality:
 
@@ -28,7 +35,7 @@ Live transit travel times vary simultaneously across time of day, schedule regim
 | **Live condition state (`condition`)** | `normal`, `wet`, `alert`, `wet_alert` | `condition` column derived from live/archive weather + `notice` boolean; trained as categorical feature + compiled into condition-specific slices | `liveConditions.ts` resolves query args (`weather`, `alert`, `alertRoutes`) or cached feeds into per-route/system `ConditionKey` |
 | **Seasonality & network context** | `month` (`1–12`), corridor shared tracks & interlockings (`1,422` segments), 15-min lagged route ratio, NYC street closures (`core.street_events`) | Joined cleanly prior to `train_end_utc` (`assert_temporal_split` enforced) | Fed to GBDT training (`SUBWAY_NUMS` / `BUS_NUMS`) |
 
-## 3. Four-level live fallback hierarchy and latency budget
+## 4. Four-level live fallback hierarchy and latency budget
 
 1. **Exact segment + live condition** (`from_stop != '*'`, `condition = live_condition`, requires `cnt >= 12` offline).
 2. **Exact segment + normal** (`from_stop != '*'`, `condition = 'normal'`, requires `cnt >= 8` offline).
@@ -38,8 +45,8 @@ Live transit travel times vary simultaneously across time of day, schedule regim
 
 All lookups execute inside existing server SQL queries (`/api/transit-segments/all`, `/api/transit-segments`, `/api/transit-bus-segments`) using indexed `(version_id, system, route, sched, band, condition)` access with zero additional client JavaScript loaded (`0 B` bundle delta).
 
-## 4. Verified facts vs. open assumptions
+## 5. Verified facts vs. open assumptions
 
-- **Verified:** All four Open NY Socrata schemas/aggregations and Subwaydata `.tar.xz` stop IDs (`701S`, `A42N`) match production telemetry keys directly without synthetic cross-walking. Postgres migration `20261214010000_transit_learning_conditions_and_audit.sql` preserves all existing `'normal'` rows on primary-key upgrade.
-- **Unverified prior to Run 3 VPS backfill:** Exact holdout MAE delta once all 5 years (1,825 days) of Subwaydata and 2023–2026 Open NY bus speeds populate DuckLake on the VPS; holdout promotion remains strictly gated by `ml/transit/gate.py` without relaxation.
+- **Verified:** All four Open NY Socrata schemas/aggregations and Subwaydata `.tar.xz` stop IDs (`701S`, `A42N`) match production telemetry keys directly without synthetic cross-walking. Postgres migration `20261214010000_transit_learning_conditions_and_audit.sql` preserves all existing `'normal'` rows on primary-key upgrade. Run 3 (`lgbm-20261214T031550Z`) promoted across all 5 years of Subwaydata (`865,698` rows), 2023–2026 bus speeds (`92,647` rows), 5-borough Open-Meteo weather (`219,000` rows), FloodNet (`3,714` events), and 311 flooding (`33,781` hourly buckets), cutting subway lookup holdout MAE to `42.99 s` and bus lookup holdout MAE to `52.40 s`.
+- **Resilient sync safeguards:** Year-by-year Socrata queries prevent weekly timer timeouts, empty upstream fetches preserve non-empty local Parquet caches, and DuckLake score snapshots fall back from `append=True` HTTP 404 to initial dataset creation.
 - **Boundary assumption:** Live condition overrides at segment level require `>= 12` historical wet/alert trips and at route level `>= 15`; routes with rare rain/snow exposure fall back automatically to their normal adjustment without extrapolation risk.

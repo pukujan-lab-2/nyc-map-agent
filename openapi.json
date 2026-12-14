@@ -6852,6 +6852,105 @@
                         "floodBoroughs",
                         "activeFloodSensors"
                       ]
+                    },
+                    "liveTelemetry": {
+                      "type": "object",
+                      "properties": {
+                        "terminalHolds": {
+                          "type": "object",
+                          "properties": {
+                            "count": {
+                              "type": "integer"
+                            },
+                            "routes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "maxOverdueSec": {
+                              "type": "number"
+                            },
+                            "top": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "route": {
+                                    "type": "string"
+                                  },
+                                  "stopId": {
+                                    "type": "string"
+                                  },
+                                  "overdueSec": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "route",
+                                  "stopId",
+                                  "overdueSec"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "count",
+                            "routes",
+                            "maxOverdueSec",
+                            "top"
+                          ]
+                        },
+                        "busBunching": {
+                          "type": "object",
+                          "properties": {
+                            "activeBuses": {
+                              "type": "integer"
+                            },
+                            "bunchedPairs": {
+                              "type": "integer"
+                            },
+                            "bunchedRoutes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "top": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "route": {
+                                    "type": "string"
+                                  },
+                                  "dir": {
+                                    "type": "integer"
+                                  },
+                                  "bunchedPairs": {
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "route",
+                                  "dir",
+                                  "bunchedPairs"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "activeBuses",
+                            "bunchedPairs",
+                            "bunchedRoutes",
+                            "top"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "terminalHolds",
+                        "busBunching"
+                      ]
                     }
                   },
                   "required": [
@@ -7185,6 +7284,105 @@
                         "wetBoroughs",
                         "floodBoroughs",
                         "activeFloodSensors"
+                      ]
+                    },
+                    "liveTelemetry": {
+                      "type": "object",
+                      "properties": {
+                        "terminalHolds": {
+                          "type": "object",
+                          "properties": {
+                            "count": {
+                              "type": "integer"
+                            },
+                            "routes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "maxOverdueSec": {
+                              "type": "number"
+                            },
+                            "top": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "route": {
+                                    "type": "string"
+                                  },
+                                  "stopId": {
+                                    "type": "string"
+                                  },
+                                  "overdueSec": {
+                                    "type": "number"
+                                  }
+                                },
+                                "required": [
+                                  "route",
+                                  "stopId",
+                                  "overdueSec"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "count",
+                            "routes",
+                            "maxOverdueSec",
+                            "top"
+                          ]
+                        },
+                        "busBunching": {
+                          "type": "object",
+                          "properties": {
+                            "activeBuses": {
+                              "type": "integer"
+                            },
+                            "bunchedPairs": {
+                              "type": "integer"
+                            },
+                            "bunchedRoutes": {
+                              "type": "array",
+                              "items": {
+                                "type": "string"
+                              }
+                            },
+                            "top": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "route": {
+                                    "type": "string"
+                                  },
+                                  "dir": {
+                                    "type": "integer"
+                                  },
+                                  "bunchedPairs": {
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "route",
+                                  "dir",
+                                  "bunchedPairs"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "activeBuses",
+                            "bunchedPairs",
+                            "bunchedRoutes",
+                            "top"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "terminalHolds",
+                        "busBunching"
                       ]
                     }
                   },

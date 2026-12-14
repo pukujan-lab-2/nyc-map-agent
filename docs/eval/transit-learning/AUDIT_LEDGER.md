@@ -52,11 +52,12 @@ Related documents:
 
 ---
 
-## Run 3 — Seasonal 5-year backfill & live weather/alert state architecture (`2026-12-14`)
+## Run 3 — `lgbm-20261214T031550Z` (5-year archive + 5-borough local weather & floods — promoted live)
 
-- **Changes landed in `feat/transit-seasonal-and-audit`:**
-  - Applied Octo Postgres migration `20261214010000_transit_learning_conditions_and_audit.sql` adding `condition IN ('normal', 'wet', 'alert', 'wet_alert')` to `marts.transit_learned_adjustments` and creating `core.transit_retrain_runs`.
-  - Implemented live condition detection (`server/features/transit/liveConditions.ts`), 4-level fallback lookup in `/api/transit-segments`, `/api/transit-segments/all`, and `/api/transit-bus-segments`, and live `weather` + `notice` scoring in `scripts/transit-observe.ts`.
-  - Implemented 5-year (1,825-day, Dec 2021–Dec 2026) `subwaydata.nyc` + Open-Meteo weather streaming backfill, multi-year Open NY bus speeds (`58t6-89vi` + `kufs-yh3x`), elevator inventory age (`94fv-bak7`), and monthly subway delay incidents (`g937-7k7c`) in `ml/transit/backfill_mta.py`.
-  - Extended Quint verification (`docs/specs/transit_learning_loop.qnt`) with audit-log completeness (`auditRecordsEveryRun`) and condition fallback invariants (`servedConditionValid`).
-- **Live VPS Run 3 status:** Deployed 5-year Subwaydata + multi-year Open NY backfill in Stage 1 (`ml.transit.backfill_mta --subway-days 1825`), followed cleanly by Stage 2 adding 5-borough local weather (`nyc-weather-boroughs`), NYC Flood Vulnerability Index (`mrjc-v9pm`), live & historical FloodNet street sensors (`aq7i-eu5q`, `kb2e-tjy3`), and 5-year 311 street-flood reports (`erm2-nwe9`), with live endpoints sharing `server/lib/floodHazards.ts` (`0 B` client JS increase) and every run audited in `core.transit_retrain_runs`.
+- **Outcome:** Promoted cleanly (`run-20261214T031501Z`, `promoted: true`, `temporal_leakage_free: true`, `16,610` learned adjustments across all 4 conditions) on the full 5-year Subwaydata (`865,698` rows), 2023–2026 bus speeds (`92,647` rows), 5-borough Open-Meteo weather (`219,000` rows), Flood Vulnerability Index (`496` stations), FloodNet (`3,714` events), and 311 flood reports (`33,781` hourly buckets) lake.
+- **Holdout metrics (`50,354` subway / `46,170` bus unseen eval rows):**
+  - **Subway:** Lookup `42.99 s` MAE (`+0.3 s` bias, `p90 94.26 s`; `1-3m 34.39 s`, `3-6m 46.59 s`, `6-10m 54.15 s`; `1_leg 41.06 s`, `2_3_legs 41.83 s`, `4plus_legs 47.24 s`) vs `44.62 s` prior / `45.44 s` base; full GBDT `34.87 s` MAE (`p90 80.63 s`).
+  - **Bus:** Lookup `52.40 s` MAE (`p90 115.12 s`; `1-3m 37.54 s`, `3-6m 63.23 s`, `6-10m 97.71 s`; `1_leg 40.46 s`, `2_3_legs 41.01 s`, `4plus_legs 72.07 s`) vs `58.15 s` base / `98.26 s` prior; full GBDT `39.83 s` MAE (`p90 88.45 s`).
+- **Operational upgrades queued for Run 4 (`feat/transit-holds-bunching-sync`):**
+  - Year-by-year Socrata sync for Open NY bus speeds and 311 floods, non-clobbering Parquet cache protection on transient 0-row upstream fetches, and DuckLake HTTP 404 fallback creation in `retrain_job.py`.
+  - Subway terminal-holding features (`is_terminal_origin`, `is_near_terminal`, `lagged_terminal_hold_ratio_15m`, `lagged_terminal_gap_ratio_15m`) and bus bunching/headway features (`prev_bus_headway_s`, `bus_headway_ratio`, `is_bus_bunched`, `is_bus_big_gap`, `lagged_bus_route_ratio_15m`), plus live overdue-hold and bunched-bus telemetry in `GET /api/transit-health/learning` (`0 B` client JS delta).

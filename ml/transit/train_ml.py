@@ -41,6 +41,10 @@ SUBWAY_NUMS = [
     "stop_flood_risk",
     "active_floodnet_events",
     "recent_311_floods_3h",
+    "is_terminal_origin",
+    "is_near_terminal",
+    "lagged_terminal_hold_ratio_15m",
+    "lagged_terminal_gap_ratio_15m",
 ]
 
 BUS_CATS = ["route", "from_stop", "to_stop", "condition"]
@@ -74,6 +78,11 @@ BUS_NUMS = [
     "active_floodnet_events",
     "recent_311_floods_3h",
     "active_street_closures",
+    "prev_bus_headway_s",
+    "bus_headway_ratio",
+    "is_bus_bunched",
+    "is_bus_big_gap",
+    "lagged_bus_route_ratio_15m",
 ]
 
 

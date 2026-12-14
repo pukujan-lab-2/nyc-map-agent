@@ -2,15 +2,14 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import json
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
 import pytest
-
-from datetime import timedelta
 
 from ml.transit.changepoints import detect_series_changepoints
 from ml.transit.corridors import build_corridors
@@ -412,3 +411,163 @@ def test_borough_flood_geometry_and_causal_feature_joins(tmp_path: Path) -> None
     assert int(bus_ev.iloc[0]["active_floodnet_events"]) == 1
     # Only the 13:00 UTC report count (4) applies at 14:00 UTC; future 16:00 UTC report (99) is strictly excluded
     assert int(bus_ev.iloc[0]["recent_311_floods_3h"]) == 4
+
+
+def test_backfill_year_chunking_and_non_clobber(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import ml.transit.backfill_mta as bm
+
+    calls: list[tuple[str, dict[str, Any]]] = []
+
+    def fake_fetch(dataset_id: str, params: dict[str, Any], page_size: int = 50_000, max_rows: int = 500_000) -> list[dict[str, Any]]:
+        calls.append((dataset_id, dict(params)))
+        if dataset_id == bm.OPEN_NY_BUS_2023_2024:
+            return [{
+                "route_id": "Q58", "month": "12", "day_of_week": "Monday", "hour_of_day": "8",
+                "trips": "10", "avg_min": "2.0", "avg_mph": "8.0",
+            }]
+        if dataset_id == bm.OPEN_NYC_311:
+            return [{"created_date": "2026-12-01T12:00:00", "borough": "QUEENS"}]
+        return []
+
+    monkeypatch.setattr(bm, "_fetch_socrata", fake_fetch)
+    bus_df = bm.fetch_bus_seasonal(tmp_path, ref_year=2025)
+    assert len(bus_df) == 1
+    bus_wheres = [p["$where"] for ds, p in calls if ds in (bm.OPEN_NY_BUS_2023_2024, bm.OPEN_NY_BUS_2025_PLUS)]
+    assert any("year = '2023'" in w for w in bus_wheres)
+    assert any("year = '2024'" in w for w in bus_wheres)
+    assert any("year = '2025'" in w for w in bus_wheres)
+
+    flood_df = bm.fetch_311_flood_history(tmp_path, years=2, ref_date=date(2026, 12, 1))
+    assert len(flood_df) == 1
+    flood_calls = [p["$where"] for ds, p in calls if ds == bm.OPEN_NYC_311]
+    assert len(flood_calls) == 2
+    assert all("complaint_type IN ('Sewer', 'Street Condition')" in w for w in flood_calls)
+
+    # Guard: a subsequent 0-row / failed refetch must never overwrite existing non-empty Parquet files
+    monkeypatch.setattr(bm, "_fetch_socrata", lambda *a, **kw: [])
+    preserved_bus = bm.fetch_bus_seasonal(tmp_path, ref_year=2025)
+    preserved_311 = bm.fetch_311_flood_history(tmp_path, years=2, ref_date=date(2026, 12, 1))
+    assert len(preserved_bus) == 1
+    assert len(preserved_311) == 1
+
+
+def test_sync_scores_404_creates_dataset(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import urllib.error
+    import ml.transit.retrain_job as rj
+    from ml.transit.lake import OctoConfig
+
+    seen_appends: list[bool] = []
+
+    def fake_sql(cfg: OctoConfig, query: str, params: list[Any] | None = None, limit: int = 50_000) -> dict[str, Any]:
+        if "SELECT min(scored_at)" in query:
+            return {"rows": [{"lo": "2026-12-01T00:00:00Z", "hi": "2026-12-01T02:00:00Z"}]}
+        return {"rows": []}
+
+    monkeypatch.setattr(rj, "sql_query", fake_sql)
+    monkeypatch.setattr(
+        rj,
+        "_query_time_slices",
+        lambda *a, **kw: [pd.DataFrame([{
+            "scored_at": "2026-12-01T01:00:00Z",
+            "system": "subway",
+            "route": "A",
+            "dir": 0,
+            "from_stop": "A02S",
+            "to_stop": "A03S",
+            "legs": 1,
+            "lead_s": 120.0,
+            "actual_s": 130.0,
+            "err_model_s": -10.0,
+            "err_base_s": -10.0,
+            "learned_n": 5,
+            "truth": 1,
+            "notice": False,
+            "weather": None,
+            "traffic": None,
+        }])],
+    )
+
+    def fake_register(cfg: OctoConfig, slug: str, path: Path, schema: Any, source: str, part: str, append: bool = False) -> dict[str, Any]:
+        seen_appends.append(append)
+        if append:
+            raise urllib.error.HTTPError("https://octodb.example/api", 404, "Not Found", None, None)  # type: ignore[arg-type]
+        return {"ok": True}
+
+    monkeypatch.setattr(rj, "register_parquet_part", fake_register)
+    cfg = OctoConfig(base_url="https://octodb.example", workspace_id="ws", api_key="k")
+    out = rj._sync_scores(cfg, tmp_path / "scores.parquet", keep_days=3650)
+    assert len(out) == 1
+    assert seen_appends == [True, False]
+
+
+def test_terminal_holds_and_bus_bunching_causal_features(tmp_path: Path) -> None:
+    import duckdb
+    from ml.transit.corridors import build_corridors
+    from ml.transit.features import assert_temporal_split, build_bus_features, build_subway_features
+
+    corridors_out = build_corridors(Path(__file__).resolve().parents[3] / "public" / "transit" / "subway.json")
+    assert "route_terminals" in corridors_out and "1" in corridors_out["route_terminals"]
+    assert "101" in corridors_out["route_terminals"]["1"]
+
+    corridors = tmp_path / "corridors.json"
+    corridors.write_text(
+        json.dumps({
+            "segments": {},
+            "corridors": {},
+            "interlocking_stop_ids": [],
+            "route_terminals": {"1": ["101", "142"]},
+            "route_near_terminals": {"1": ["101", "103", "140", "142"]},
+        }),
+        encoding="utf-8",
+    )
+
+    con = duckdb.connect(":memory:")
+    # Train scores strictly before 2026-11-27T00:00Z, eval scores after;
+    # two bus legs emitted from the SAME departure (offset by 60s/120s actual_s) must deduplicate,
+    # followed 120s later by a bunched second bus when baseline headway is 600s -> ratio 0.20 (is_bus_bunched = 1).
+    con.execute("""
+    CREATE TABLE scores AS
+    SELECT * FROM (VALUES
+      -- Subway train (101S terminal) and eval
+      (TIMESTAMPTZ '2026-11-26 12:00:00Z', 'subway', '1', 1::SMALLINT, '101S', '103S', 1::SMALLINT, 120.0::DOUBLE, 130.0::DOUBLE, 5.0::DOUBLE, 5.0::DOUBLE, 5::INTEGER, false, NULL::VARCHAR, NULL::SMALLINT),
+      (TIMESTAMPTZ '2026-11-27 14:30:00Z', 'subway', '1', 1::SMALLINT, '101S', '103S', 1::SMALLINT, 120.0::DOUBLE, 180.0::DOUBLE, 5.0::DOUBLE, 5.0::DOUBLE, 5::INTEGER, false, NULL::VARCHAR, NULL::SMALLINT),
+      -- Bus train departures establishing 600s median headway
+      (TIMESTAMPTZ '2026-11-26 12:01:00Z', 'bus', 'Q58', 0::SMALLINT, '500101', '500102', 1::SMALLINT, 60.0::DOUBLE, 60.0::DOUBLE, 0.0::DOUBLE, 0.0::DOUBLE, 5::INTEGER, false, NULL::VARCHAR, NULL::SMALLINT),
+      (TIMESTAMPTZ '2026-11-26 12:11:00Z', 'bus', 'Q58', 0::SMALLINT, '500101', '500102', 1::SMALLINT, 60.0::DOUBLE, 60.0::DOUBLE, 0.0::DOUBLE, 0.0::DOUBLE, 5::INTEGER, false, NULL::VARCHAR, NULL::SMALLINT),
+      (TIMESTAMPTZ '2026-11-26 12:21:00Z', 'bus', 'Q58', 0::SMALLINT, '500101', '500102', 1::SMALLINT, 60.0::DOUBLE, 60.0::DOUBLE, 0.0::DOUBLE, 0.0::DOUBLE, 5::INTEGER, false, NULL::VARCHAR, NULL::SMALLINT),
+      (TIMESTAMPTZ '2026-11-26 12:31:00Z', 'bus', 'Q58', 0::SMALLINT, '500101', '500102', 1::SMALLINT, 60.0::DOUBLE, 60.0::DOUBLE, 0.0::DOUBLE, 0.0::DOUBLE, 5::INTEGER, false, NULL::VARCHAR, NULL::SMALLINT),
+      -- Eval bus departures: first bus at 14:00:00 dep (legs 1 & 2 deduplicate to 14:00:00), bunched bus departing 120s later
+      (TIMESTAMPTZ '2026-11-27 14:01:00Z', 'bus', 'Q58', 0::SMALLINT, '500101', '500102', 1::SMALLINT, 60.0::DOUBLE, 60.0::DOUBLE, 0.0::DOUBLE, 0.0::DOUBLE, 5::INTEGER, false, NULL::VARCHAR, NULL::SMALLINT),
+      (TIMESTAMPTZ '2026-11-27 14:02:00Z', 'bus', 'Q58', 0::SMALLINT, '500101', '500103', 2::SMALLINT, 120.0::DOUBLE, 120.0::DOUBLE, 0.0::DOUBLE, 0.0::DOUBLE, 5::INTEGER, false, NULL::VARCHAR, NULL::SMALLINT),
+      (TIMESTAMPTZ '2026-11-27 14:03:00Z', 'bus', 'Q58', 0::SMALLINT, '500101', '500102', 1::SMALLINT, 60.0::DOUBLE, 60.0::DOUBLE, 0.0::DOUBLE, 0.0::DOUBLE, 5::INTEGER, false, NULL::VARCHAR, NULL::SMALLINT)
+    ) AS t(scored_at, system, route, dir, from_stop, to_stop, legs, lead_s, actual_s, err_model_s, err_base_s, learned_n, notice, weather, traffic)
+    """)
+    con.execute("""
+    CREATE TABLE obs AS
+    SELECT * FROM (VALUES
+      -- Baseline 100s terminal departure travel, 300s headway
+      (TIMESTAMPTZ '2026-11-26 12:00:00Z', 'subway', '1', 1::SMALLINT, '101S', '103S', 'travel', 100.0::DOUBLE),
+      (TIMESTAMPTZ '2026-11-26 12:05:00Z', 'subway', '1', 1::SMALLINT, '101S', '103S', 'travel', 100.0::DOUBLE),
+      -- Previous 15m bucket before 14:30 UTC (14:00..14:15 UTC): held at terminal (200s = 2x ratio)
+      (TIMESTAMPTZ '2026-11-27 14:05:00Z', 'subway', '1', 1::SMALLINT, '101S', '103S', 'travel', 200.0::DOUBLE),
+      -- Same bucket as eval (14:15..14:30): 14:05 bucket is what prev_bkt=14:15 uses, wait use 14:15 bucket
+      (TIMESTAMPTZ '2026-11-27 14:20:00Z', 'subway', '1', 1::SMALLINT, '101S', '103S', 'travel', 200.0::DOUBLE)
+    ) AS o(observed_at, system, route, dir, from_stop, to_stop, kind, seconds)
+    """)
+    con.execute("CREATE TABLE bus_samples AS SELECT 'Q58' AS route, 0::SMALLINT AS dir, '500101' AS from_stop, '500102' AS to_stop, 'travel' AS kind, 4::SMALLINT AS dow, 9::SMALLINT AS hour, '[60.0]' AS samples_json")
+    con.execute("CREATE TABLE weather AS SELECT TIMESTAMP '2026-11-26 09:00:00' AS ny_hour, 12.0::DOUBLE AS temp_c, 0.0::DOUBLE AS precip_mm, 0.0::DOUBLE AS rain_mm, 0.0::DOUBLE AS snow_cm, 5.0::DOUBLE AS wind_kmh, 1::BIGINT AS weather_code")
+    con.execute("CREATE TABLE street_events AS SELECT 'closure' AS kind, TIMESTAMPTZ '2026-11-25 00:00:00Z' AS start_at, TIMESTAMPTZ '2026-11-25 01:00:00Z' AS end_at WHERE 1=0")
+    con.execute("CREATE TABLE mta_bus_speeds AS SELECT 'Q58' AS route, 1::SMALLINT AS sched, 9::SMALLINT AS hour, 60.0::DOUBLE AS avg_s, 400.0::DOUBLE AS distance_m WHERE 1=0")
+
+    sub_tr, sub_ev = build_subway_features(con, corridors, train_end_utc="2026-11-27T00:00:00Z")
+    assert_temporal_split(sub_tr, sub_ev)
+    assert int(sub_ev.iloc[0]["is_terminal_origin"]) == 1
+    assert int(sub_ev.iloc[0]["is_near_terminal"]) == 1
+    assert abs(float(sub_ev.iloc[0]["lagged_terminal_hold_ratio_15m"]) - 2.0) < 0.05
+
+    bus_tr, bus_ev = build_bus_features(con, train_end_utc="2026-11-27T00:00:00Z")
+    assert_temporal_split(bus_tr, bus_ev)
+    bunched = bus_ev[bus_ev["scored_at"] == pd.Timestamp("2026-11-27T14:03:00Z")].iloc[0]
+    assert abs(float(bunched["prev_bus_headway_s"]) - 120.0) < 1e-3
+    assert int(bunched["is_bus_bunched"]) == 1
+    assert float(bunched["bus_headway_ratio"]) < 0.45

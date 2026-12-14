@@ -8,6 +8,7 @@ import { z } from "zod";
 import { octoQuery } from "../../../api/_lib/octo";
 import { fail, json } from "../../../api/_lib/http";
 import { loadLiveConditions, type BoroughCode, type LiveConditions } from "./liveConditions";
+import { emptyLiveTelemetry, loadLiveTelemetry } from "./liveTelemetry";
 
 const ActiveModel = z.object({
   versionId: z.string(),
@@ -75,6 +76,34 @@ export const LearningHealthResponse = z.object({
       activeFloodSensors: z.number().int(),
     })
     .optional(),
+  liveTelemetry: z
+    .object({
+      terminalHolds: z.object({
+        count: z.number().int(),
+        routes: z.array(z.string()),
+        maxOverdueSec: z.number(),
+        top: z.array(
+          z.object({
+            route: z.string(),
+            stopId: z.string(),
+            overdueSec: z.number(),
+          }),
+        ),
+      }),
+      busBunching: z.object({
+        activeBuses: z.number().int(),
+        bunchedPairs: z.number().int(),
+        bunchedRoutes: z.array(z.string()),
+        top: z.array(
+          z.object({
+            route: z.string(),
+            dir: z.number().int(),
+            bunchedPairs: z.number().int(),
+          }),
+        ),
+      }),
+    })
+    .optional(),
 });
 export type LearningHealth = z.infer<typeof LearningHealthResponse>;
 
@@ -94,7 +123,7 @@ function streamFreshness(iso: string | null | undefined, nowMs: number): z.infer
 export async function GET(): Promise<Response> {
   const nowMs = Date.now();
   try {
-    const [models, fresh, corridors, elevators, runs, liveCond] = await Promise.all([
+    const [models, fresh, corridors, elevators, runs, liveCond, liveTel] = await Promise.all([
       octoQuery<{
         version_id: string;
         system: "subway" | "bus";
@@ -153,6 +182,7 @@ export async function GET(): Promise<Response> {
           alertRoutes: new Set<string>(),
         }),
       ),
+      Promise.resolve(loadLiveTelemetry()).catch(() => emptyLiveTelemetry()),
     ]);
 
     const f = fresh.rows[0] ?? { sub_max: null, bus_max: null, score_max: null };
@@ -214,6 +244,7 @@ export async function GET(): Promise<Response> {
         floodBoroughs: [...(liveCond?.floodBoroughs ?? [])].sort(),
         activeFloodSensors: liveCond?.floodSensorCount ?? 0,
       },
+      liveTelemetry: liveTel,
     };
     return json(body, { maxAge: 120, browserMaxAge: 60 });
   } catch (err) {
