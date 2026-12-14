@@ -255,7 +255,7 @@ for (const size of SIZES) {
       await open(page);
       const card = await openYou(page);
       for (const id of ["you-settings", "you-language", "you-memory", "open-city-data", "open-presenter", "open-recorder", "open-tracker-health", "open-coming-soon", "qr-button", "open-info", "open-about"]) await expect(card.getByTestId(id)).toBeAttached();
-      await expect(card.getByTestId("open-about")).toHaveAttribute("href", "/about");
+      await expect(card.getByTestId("open-about")).toHaveAttribute("href", "/");
       await expectLayout(page);
       await card.getByTestId("you-memory").click();
       await expect(card.getByTestId("data-panel")).toBeVisible();
@@ -272,7 +272,7 @@ for (const size of SIZES) {
       await expect(page.getByTestId("city-data-bar")).toBeVisible();
       await expectLayout(page);
       await page.getByTestId("city-data-back").click();
-      await expect(page).toHaveURL(/\/$/);
+      await expect(page).toHaveURL(/\/app$/);
       await expect(page.getByTestId("me-button")).toBeVisible();
     });
 
@@ -1314,6 +1314,7 @@ test("the QR panel offers more than a code", async ({ page }) => {
     await card.getByTestId("qr-button").click();
     const sheet = page.getByTestId("qr-sheet");
     await expect(sheet).toBeVisible();
+    await expect(sheet.getByRole("img")).toHaveAttribute("alt", "QR code for https://nyc.design-bakery.com/app");
     await expect(sheet.getByTestId("qr-more-presenter")).toBeVisible();
     await expect(sheet.getByTestId("qr-more-record")).toBeVisible();
     await expect(sheet.getByTestId("coming-soon-link")).toBeVisible();

@@ -457,7 +457,7 @@ export default function TrackerHealthPage() {
     <main data-testid="tracker-health" className="fixed inset-0 overflow-y-auto overflow-x-hidden bg-[#0b1220] text-white">
       <div className="mx-auto flex max-w-6xl flex-col gap-3 px-3 pb-10 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5">
         <header className="flex flex-wrap items-center gap-2">
-          <Link to="/" data-testid="tracker-health-back" aria-label="Back to the map" className="grid h-9 w-9 place-items-center rounded-full bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"><ArrowLeft size={18} aria-hidden /></Link>
+          <Link to="/app" data-testid="tracker-health-back" aria-label="Back to the map" className="grid h-9 w-9 place-items-center rounded-full bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"><ArrowLeft size={18} aria-hidden /></Link>
           <h1 className="mr-auto text-lg font-bold">Tracker health</h1>
           <div role="tablist" aria-label="System" className="flex gap-1">
             {SYSTEMS.map(([id, label]) => <button key={id} type="button" role="tab" aria-selected={system === id} data-testid={`system-${id}`} className={chip(system === id)} onClick={() => { setAll(false); setStation(null); setParams({ system: id }, { replace: true }); }}>{label}</button>)}

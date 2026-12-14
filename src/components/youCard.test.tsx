@@ -15,6 +15,6 @@ describe("the You card (person button)", () => {
       expect(i, label).toBeGreaterThan(at);
       at = i;
     }
-    for (const href of ["/city-data", "/present", "/record", "/tracker-health", "/coming-soon.html", "/info/", "/about"]) expect(html).toContain(`href="${href}"`);
+    for (const href of ["/city-data", "/present", "/record", "/tracker-health", "/coming-soon.html", "/info/", "/"]) expect(html).toContain(`href="${href}"`);
   });
 });

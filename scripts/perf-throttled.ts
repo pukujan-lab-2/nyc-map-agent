@@ -15,7 +15,7 @@ import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 
-const URL_BASE = process.argv[2] ?? "https://nyc.design-bakery.com/";
+const URL_BASE = process.argv[2] ?? "https://nyc.design-bakery.com/app";
 const RUNS = Number(process.argv[3] ?? 3);
 const LIGHTHOUSE = "lighthouse@13.5.0";
 

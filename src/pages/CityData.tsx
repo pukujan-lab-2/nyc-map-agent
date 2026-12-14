@@ -186,7 +186,7 @@ export default function CityData() {
       <MapView model={model} boundaries={data.boundaries} areas={areas} route={null} />
 
       <nav aria-label={t("cityData")} data-testid="city-data-bar" className="pointer-events-none absolute left-3 z-40 flex max-w-[calc(100vw-80px)] flex-wrap gap-2" style={{ top: "calc(env(safe-area-inset-top) + 16px + var(--topbar-h, 0px))" }}>
-        <Link to={`/${keepFlags(search)}`} data-testid="city-data-back" className={BTN}><ArrowLeft className="h-[18px] w-[18px]" aria-hidden />Map</Link>
+        <Link to={`/app${keepFlags(search)}`} data-testid="city-data-back" className={BTN}><ArrowLeft className="h-[18px] w-[18px]" aria-hidden />Map</Link>
         <button type="button" data-testid="open-dashboard" className={BTN} onClick={() => setControlsOpen(true)}><BarChart3 className="h-[18px] w-[18px]" aria-hidden />{t("crashes311")}</button>
         {flags.dataLayers ? <button type="button" className={BTN} onClick={() => setSourcesOpen(true)}><Database className="h-[18px] w-[18px]" aria-hidden />{t("dataLayers")}</button> : null}
         <button type="button" data-testid="open-caveats" className={BTN} onClick={() => setCaveatsOpen(true)}><Info className="h-[18px] w-[18px]" aria-hidden />{t("aboutData")}</button>
