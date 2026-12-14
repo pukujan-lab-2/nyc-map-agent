@@ -261,7 +261,7 @@ def build_subway_features(
         upper(o.route) AS route,
         o.observed_at,
         time_bucket(INTERVAL '15 minutes', o.observed_at) AS bkt,
-        EXTRACT(epoch FROM (o.observed_at - LAG(o.observed_at) OVER (
+        (EXTRACT(epoch FROM o.observed_at) - EXTRACT(epoch FROM LAG(o.observed_at) OVER (
           PARTITION BY upper(o.route), regexp_replace(o.from_stop, '[NS]$', '')
           ORDER BY o.observed_at
         ))) AS gap_s

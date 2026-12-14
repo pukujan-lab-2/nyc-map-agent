@@ -522,11 +522,9 @@ def test_terminal_holds_and_bus_bunching_causal_features(tmp_path: Path) -> None
     )
 
     con = duckdb.connect(":memory:")
-    # Train scores strictly before 2026-11-27T00:00Z, eval scores after;
-    # two bus legs emitted from the SAME departure (offset by 60s/120s actual_s) must deduplicate,
-    # followed 120s later by a bunched second bus when baseline headway is 600s -> ratio 0.20 (is_bus_bunched = 1).
+    # Use TIMESTAMPTZ_NS (matching zstd Parquet schema on VPS) so nanosecond timestamp arithmetic is verified.
     con.execute("""
-    CREATE TABLE scores AS
+    CREATE TABLE _scores_raw AS
     SELECT * FROM (VALUES
       -- Subway train (101S terminal) and eval
       (TIMESTAMPTZ '2026-11-26 12:00:00Z', 'subway', '1', 1::SMALLINT, '101S', '103S', 1::SMALLINT, 120.0::DOUBLE, 130.0::DOUBLE, 5.0::DOUBLE, 5.0::DOUBLE, 5::INTEGER, false, NULL::VARCHAR, NULL::SMALLINT),
@@ -540,10 +538,11 @@ def test_terminal_holds_and_bus_bunching_causal_features(tmp_path: Path) -> None
       (TIMESTAMPTZ '2026-11-27 14:01:00Z', 'bus', 'Q58', 0::SMALLINT, '500101', '500102', 1::SMALLINT, 60.0::DOUBLE, 60.0::DOUBLE, 0.0::DOUBLE, 0.0::DOUBLE, 5::INTEGER, false, NULL::VARCHAR, NULL::SMALLINT),
       (TIMESTAMPTZ '2026-11-27 14:02:00Z', 'bus', 'Q58', 0::SMALLINT, '500101', '500103', 2::SMALLINT, 120.0::DOUBLE, 120.0::DOUBLE, 0.0::DOUBLE, 0.0::DOUBLE, 5::INTEGER, false, NULL::VARCHAR, NULL::SMALLINT),
       (TIMESTAMPTZ '2026-11-27 14:03:00Z', 'bus', 'Q58', 0::SMALLINT, '500101', '500102', 1::SMALLINT, 60.0::DOUBLE, 60.0::DOUBLE, 0.0::DOUBLE, 0.0::DOUBLE, 5::INTEGER, false, NULL::VARCHAR, NULL::SMALLINT)
-    ) AS t(scored_at, system, route, dir, from_stop, to_stop, legs, lead_s, actual_s, err_model_s, err_base_s, learned_n, notice, weather, traffic)
+    ) AS t(scored_at, system, route, dir, from_stop, to_stop, legs, lead_s, actual_s, err_model_s, err_base_s, learned_n, notice, weather, traffic);
+    CREATE TABLE scores AS SELECT scored_at::TIMESTAMPTZ_NS AS scored_at, system, route, dir, from_stop, to_stop, legs, lead_s, actual_s, err_model_s, err_base_s, learned_n, notice, weather, traffic FROM _scores_raw;
     """)
     con.execute("""
-    CREATE TABLE obs AS
+    CREATE TABLE _obs_raw AS
     SELECT * FROM (VALUES
       -- Baseline 100s terminal departure travel, 300s headway
       (TIMESTAMPTZ '2026-11-26 12:00:00Z', 'subway', '1', 1::SMALLINT, '101S', '103S', 'travel', 100.0::DOUBLE),
@@ -552,7 +551,8 @@ def test_terminal_holds_and_bus_bunching_causal_features(tmp_path: Path) -> None
       (TIMESTAMPTZ '2026-11-27 14:05:00Z', 'subway', '1', 1::SMALLINT, '101S', '103S', 'travel', 200.0::DOUBLE),
       -- Same bucket as eval (14:15..14:30): 14:05 bucket is what prev_bkt=14:15 uses, wait use 14:15 bucket
       (TIMESTAMPTZ '2026-11-27 14:20:00Z', 'subway', '1', 1::SMALLINT, '101S', '103S', 'travel', 200.0::DOUBLE)
-    ) AS o(observed_at, system, route, dir, from_stop, to_stop, kind, seconds)
+    ) AS o(observed_at, system, route, dir, from_stop, to_stop, kind, seconds);
+    CREATE TABLE obs AS SELECT observed_at::TIMESTAMPTZ_NS AS observed_at, system, route, dir, from_stop, to_stop, kind, seconds FROM _obs_raw;
     """)
     con.execute("CREATE TABLE bus_samples AS SELECT 'Q58' AS route, 0::SMALLINT AS dir, '500101' AS from_stop, '500102' AS to_stop, 'travel' AS kind, 4::SMALLINT AS dow, 9::SMALLINT AS hour, '[60.0]' AS samples_json")
     con.execute("CREATE TABLE weather AS SELECT TIMESTAMP '2026-11-26 09:00:00' AS ny_hour, 12.0::DOUBLE AS temp_c, 0.0::DOUBLE AS precip_mm, 0.0::DOUBLE AS rain_mm, 0.0::DOUBLE AS snow_cm, 5.0::DOUBLE AS wind_kmh, 1::BIGINT AS weather_code")
@@ -567,7 +567,7 @@ def test_terminal_holds_and_bus_bunching_causal_features(tmp_path: Path) -> None
 
     bus_tr, bus_ev = build_bus_features(con, train_end_utc="2026-11-27T00:00:00Z")
     assert_temporal_split(bus_tr, bus_ev)
-    bunched = bus_ev[bus_ev["scored_at"] == pd.Timestamp("2026-11-27T14:03:00Z")].iloc[0]
+    bunched = bus_ev[pd.to_datetime(bus_ev["scored_at"], utc=True) == pd.Timestamp("2026-11-27T14:03:00Z")].iloc[0]
     assert abs(float(bunched["prev_bus_headway_s"]) - 120.0) < 1e-3
     assert int(bunched["is_bus_bunched"]) == 1
     assert float(bunched["bus_headway_ratio"]) < 0.45
