@@ -8,10 +8,17 @@
 import { z } from "zod";
 import { octoQuery } from "../../../api/_lib/octo";
 import { fail, json, parseQuery } from "../../../api/_lib/http";
-import { conditionKey, loadLiveConditions, type ConditionKey } from "./liveConditions";
+import {
+  boroughForBusRoute,
+  conditionKey,
+  loadLiveConditions,
+  type BoroughCode,
+  type ConditionKey,
+} from "./liveConditions";
 import { bandHours, nyHourOfWeek, scheduleDows } from "./segments";
 
 const ConditionEnum = z.enum(["normal", "wet", "alert", "wet_alert"]);
+const BoroughEnum = z.enum(["MN", "BK", "QN", "BX", "SI"]);
 
 export const Query = z.object({
   route: z.string().regex(/^[A-Za-z]{1,3}\d{1,3}[A-Za-z+]{0,2}$/),
@@ -37,6 +44,8 @@ export const Response_ = z.object({
   hour: z.number().int(),
   modelVersion: z.string().nullable().optional(),
   condition: ConditionEnum.optional(),
+  borough: BoroughEnum.optional(),
+  floodActive: z.boolean().optional(),
   segments: z.array(BusSegment),
 });
 export type BusSegmentsResponse = z.infer<typeof Response_>;
@@ -73,13 +82,22 @@ function toBusSegment(r: BusSegmentRow): z.infer<typeof BusSegment> {
   };
 }
 
-async function resolveBusCondition(route: string, q: z.infer<typeof Query>, isLiveHour: boolean): Promise<ConditionKey> {
+async function resolveBusCondition(
+  route: string,
+  q: z.infer<typeof Query>,
+  isLiveHour: boolean,
+): Promise<{ cond: ConditionKey; borough: BoroughCode | null; floodActive: boolean }> {
+  const borough = boroughForBusRoute(route);
   const hasExplicit = q.weather !== undefined || q.alert !== undefined;
-  if (!hasExplicit && !isLiveHour) return "normal";
+  if (!hasExplicit && !isLiveHour) return { cond: "normal", borough, floodActive: false };
   const live = !hasExplicit || q.weather === undefined || q.alert === undefined ? await loadLiveConditions() : null;
-  const wet = q.weather !== undefined ? q.weather === "wet" : Boolean(live?.wet);
+  const localWet = borough && live?.wetBoroughs && live.wetBoroughs.size > 0
+    ? live.wetBoroughs.has(borough)
+    : Boolean(live?.wet);
+  const wet = q.weather !== undefined ? q.weather === "wet" : localWet;
   const alert = q.alert !== undefined ? q.alert === "1" : Boolean(live?.alertRoutes.has(route));
-  return conditionKey(wet, alert);
+  const floodActive = Boolean(isLiveHour && live?.floodBoroughs && (borough ? live.floodBoroughs.has(borough) : live.floodBoroughs.size > 0));
+  return { cond: conditionKey(wet, alert), borough, floodActive };
 }
 
 export async function GET(request: Request): Promise<Response> {
@@ -90,7 +108,7 @@ export async function GET(request: Request): Promise<Response> {
   const route = q.route.toUpperCase();
   const isLiveHour = (q.dow == null && q.hour == null) || (dow === now.dow && hour === now.hour);
   try {
-    const cond = await resolveBusCondition(route, q, isLiveHour);
+    const { cond, borough, floodActive } = await resolveBusCondition(route, q, isLiveHour);
     const joinSql =
       cond === "normal"
         ? `COALESCE(a_seg.delta_s, a_rt.delta_s) AS delta_s
@@ -168,6 +186,8 @@ export async function GET(request: Request): Promise<Response> {
       hour,
       ...(modelVersion !== undefined ? { modelVersion } : {}),
       ...(cond !== "normal" ? { condition: cond } : {}),
+      ...(borough && (cond !== "normal" || floodActive) ? { borough } : {}),
+      ...(floodActive ? { floodActive: true } : {}),
       segments: rows.map(toBusSegment),
     };
     return json(body, cond !== "normal" ? { maxAge: 300, browserMaxAge: 180 } : { maxAge: 900, browserMaxAge: 600 });

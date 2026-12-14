@@ -71,13 +71,22 @@ class OctoConfig:
     @classmethod
     def from_env(cls, env_path: Path | None = None) -> "OctoConfig":
         vals: dict[str, str] = {}
-        candidate = env_path or Path("/Users/pujanbajracharya/development/nyc-map-agent/.env")
-        if candidate.exists():
-            for line in candidate.read_text(encoding="utf-8").splitlines():
-                s = line.strip()
-                if s and not s.startswith("#") and "=" in s:
-                    k, v = s.split("=", 1)
-                    vals[k.strip()] = v.strip().strip('"').strip("'")
+        candidates = (
+            [env_path]
+            if env_path is not None
+            else [
+                Path("/Users/pujanbajracharya/development/nyc-map-agent/.env"),
+                Path("/home/ubuntu/apps/nyc-map-agent.env"),
+                Path(".env"),
+            ]
+        )
+        for candidate in candidates:
+            if candidate.exists():
+                for line in candidate.read_text(encoding="utf-8").splitlines():
+                    s = line.strip()
+                    if s and not s.startswith("#") and "=" in s:
+                        k, v = s.split("=", 1)
+                        vals.setdefault(k.strip(), v.strip().strip('"').strip("'"))
         base = (
             os.environ.get("OCTO_BASE_URL")
             or os.environ.get("OCTO_API_URL")
@@ -177,6 +186,29 @@ OPTIONAL_LAKE_SCHEMAS: dict[str, tuple[str, str]] = {
         "mta-subway-delays.parquet",
         "SELECT CAST(NULL AS VARCHAR) AS route, CAST(NULL AS SMALLINT) AS month, "
         "CAST(NULL AS BOOLEAN) AS is_weekend, CAST(NULL AS DOUBLE) AS avg_incidents WHERE 1=0",
+    ),
+    "weather_boroughs": (
+        "nyc-weather-boroughs.parquet",
+        "SELECT CAST(NULL AS VARCHAR) AS borough, CAST(NULL AS TIMESTAMP) AS ny_hour, "
+        "CAST(NULL AS DOUBLE) AS temp_c, CAST(NULL AS DOUBLE) AS precip_mm, "
+        "CAST(NULL AS DOUBLE) AS rain_mm, CAST(NULL AS DOUBLE) AS snow_cm, "
+        "CAST(NULL AS DOUBLE) AS wind_kmh, CAST(NULL AS BIGINT) AS weather_code WHERE 1=0",
+    ),
+    "stop_flood_risk": (
+        "nyc-stop-flood-risk.parquet",
+        "SELECT CAST(NULL AS VARCHAR) AS station_id, CAST(NULL AS VARCHAR) AS borough, "
+        "CAST(NULL AS DOUBLE) AS flood_risk_index, CAST(NULL AS DOUBLE) AS storm_surge_index WHERE 1=0",
+    ),
+    "floodnet_events": (
+        "nyc-floodnet-events.parquet",
+        "SELECT CAST(NULL AS VARCHAR) AS sensor_id, CAST(NULL AS VARCHAR) AS borough, "
+        "CAST(NULL AS TIMESTAMPTZ) AS start_at, CAST(NULL AS TIMESTAMPTZ) AS end_at, "
+        "CAST(NULL AS DOUBLE) AS max_depth_in, CAST(NULL AS DOUBLE) AS duration_mins WHERE 1=0",
+    ),
+    "flood_311_events": (
+        "nyc-311-flood-events.parquet",
+        "SELECT CAST(NULL AS VARCHAR) AS borough, CAST(NULL AS TIMESTAMPTZ) AS event_hour, "
+        "CAST(NULL AS BIGINT) AS report_count WHERE 1=0",
     ),
 }
 

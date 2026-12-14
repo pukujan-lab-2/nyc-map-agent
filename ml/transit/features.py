@@ -23,11 +23,21 @@ END::SMALLINT
 WEATHER_WET_SQL = """
 (
   lower(coalesce(s.weather, '')) IN ('rain', 'snow', 'drizzle', 'sleet', 'storm', 'wet')
-  OR coalesce(w.rain_mm, 0.0) >= 0.3
-  OR coalesce(w.snow_cm, 0.0) >= 0.05
-  OR coalesce(w.precip_mm, 0.0) >= 0.4
-  OR coalesce(w.weather_code, 0) >= 51
+  OR coalesce(wb.rain_mm, w.rain_mm, 0.0) >= 0.3
+  OR coalesce(wb.snow_cm, w.snow_cm, 0.0) >= 0.05
+  OR coalesce(wb.precip_mm, w.precip_mm, 0.0) >= 0.4
+  OR coalesce(wb.weather_code, w.weather_code, 0) >= 51
 )
+"""
+
+BUS_BOROUGH_SQL = """
+CASE
+  WHEN upper(s.route) ~ '^(BXM|BX)' THEN 'BX'
+  WHEN upper(s.route) ~ '^(QM|Q)' THEN 'QN'
+  WHEN upper(s.route) ~ '^(BM|B)' THEN 'BK'
+  WHEN upper(s.route) ~ '^(SIM|S|X)' THEN 'SI'
+  ELSE 'MN'
+END
 """
 
 SCHED_HOLIDAY_SQL = """
@@ -234,10 +244,10 @@ def build_subway_features(
         (EXTRACT(isodow FROM s.ts_ny) <= 5
           AND NOT EXISTS (SELECT 1 FROM _hol_df h WHERE h.cal_date = CAST(s.ts_ny AS DATE))
           AND (EXTRACT(hour FROM s.ts_ny) BETWEEN 7 AND 9 OR EXTRACT(hour FROM s.ts_ny) BETWEEN 16 AND 19))::INTEGER AS is_rush,
-        coalesce(w.temp_c, 10.0)::FLOAT AS temp_c,
-        coalesce(w.rain_mm, 0.0)::FLOAT AS rain_mm,
-        coalesce(w.snow_cm, 0.0)::FLOAT AS snow_cm,
-        coalesce(w.wind_kmh, 10.0)::FLOAT AS wind_kmh,
+        coalesce(wb.temp_c, w.temp_c, 10.0)::FLOAT AS temp_c,
+        coalesce(wb.rain_mm, w.rain_mm, 0.0)::FLOAT AS rain_mm,
+        coalesce(wb.snow_cm, w.snow_cm, 0.0)::FLOAT AS snow_cm,
+        coalesce(wb.wind_kmh, w.wind_kmh, 10.0)::FLOAT AS wind_kmh,
         coalesce(c.shared_count, 1)::INTEGER AS shared_routes_count,
         coalesce(c.is_interlocking, false)::INTEGER AS is_interlocking,
         coalesce(p.prior_n, 0)::INTEGER AS prior_n,
@@ -247,8 +257,13 @@ def build_subway_features(
         coalesce(sc.seasonal_med_s, sa.seasonal_med_s, p.prior_med_s, 110.0)::FLOAT AS seasonal_med_s,
         coalesce(sc.seasonal_p80_s, sa.seasonal_p80_s, p.prior_p80_s, 135.0)::FLOAT AS seasonal_p80_s,
         coalesce(sc.seasonal_rewrite_rate, sa.seasonal_rewrite_rate, 0.0)::FLOAT AS seasonal_rewrite_rate,
-        coalesce(dl.avg_incidents, 0.0)::FLOAT AS seasonal_delay_incidents
+        coalesce(dl.avg_incidents, 0.0)::FLOAT AS seasonal_delay_incidents,
+        coalesce(sfr.flood_risk_index, 0.0)::FLOAT AS stop_flood_risk,
+        coalesce((SELECT count(*)::INTEGER FROM floodnet_events fn WHERE fn.borough = coalesce(sfr.borough, 'MN') AND fn.start_at <= s.scored_at AND fn.end_at >= s.scored_at), 0)::INTEGER AS active_floodnet_events,
+        coalesce((SELECT sum(f3.report_count)::INTEGER FROM flood_311_events f3 WHERE f3.borough = coalesce(sfr.borough, 'MN') AND f3.event_hour >= (s.scored_at - INTERVAL '3 hours') AND f3.event_hour <= s.scored_at), 0)::INTEGER AS recent_311_floods_3h
       FROM scored s
+      LEFT JOIN stop_flood_risk sfr ON sfr.station_id = regexp_replace(s.from_stop, '[NS]$', '')
+      LEFT JOIN weather_boroughs wb ON wb.borough = coalesce(sfr.borough, 'MN') AND wb.ny_hour = date_trunc('hour', s.ts_ny)
       LEFT JOIN weather_ny w ON w.ny_hour = date_trunc('hour', s.ts_ny)
       LEFT JOIN corridor_segs c ON c.from_stop = s.from_stop AND c.to_stop = s.to_stop
       LEFT JOIN sub_hist_prior p
@@ -339,6 +354,15 @@ def build_bus_features(
     GROUP BY 1, 2, 3
     """)
 
+    con.execute("""
+    CREATE OR REPLACE TEMP TABLE borough_flood_avg AS
+    SELECT
+      borough,
+      avg(flood_risk_index)::FLOAT AS borough_flood_risk
+    FROM stop_flood_risk
+    GROUP BY 1
+    """)
+
     eval_filter = f"AND s.scored_at < TIMESTAMPTZ '{eval_end_utc}'" if eval_end_utc else ""
     sql = f"""
     WITH scored AS (
@@ -383,18 +407,23 @@ def build_bus_features(
         (EXTRACT(isodow FROM s.ts_ny) <= 5
           AND NOT EXISTS (SELECT 1 FROM _hol_df h WHERE h.cal_date = CAST(s.ts_ny AS DATE))
           AND (EXTRACT(hour FROM s.ts_ny) BETWEEN 7 AND 9 OR EXTRACT(hour FROM s.ts_ny) BETWEEN 16 AND 19))::INTEGER AS is_rush,
-        coalesce(w.temp_c, 10.0)::FLOAT AS temp_c,
-        coalesce(w.rain_mm, 0.0)::FLOAT AS rain_mm,
-        coalesce(w.snow_cm, 0.0)::FLOAT AS snow_cm,
-        coalesce(w.wind_kmh, 10.0)::FLOAT AS wind_kmh,
+        coalesce(wb.temp_c, w.temp_c, 10.0)::FLOAT AS temp_c,
+        coalesce(wb.rain_mm, w.rain_mm, 0.0)::FLOAT AS rain_mm,
+        coalesce(wb.snow_cm, w.snow_cm, 0.0)::FLOAT AS snow_cm,
+        coalesce(wb.wind_kmh, w.wind_kmh, 10.0)::FLOAT AS wind_kmh,
         coalesce(bp.bus_travel_n, 0)::INTEGER AS bus_travel_n,
         coalesce(bp.bus_travel_med_s, 70.0)::FLOAT AS bus_travel_med_s,
         coalesce(mp.mta_avg_leg_s, 70.0)::FLOAT AS mta_avg_leg_s,
         coalesce(mp.mta_speed_mps, 5.2)::FLOAT AS mta_speed_mps,
         coalesce(ms.speed_mps, mp.mta_speed_mps, 5.2)::FLOAT AS seasonal_bus_speed_mps,
         coalesce(ms.avg_leg_s, mp.mta_avg_leg_s, 70.0)::FLOAT AS seasonal_bus_leg_s,
+        coalesce(bfa.borough_flood_risk, 0.0)::FLOAT AS stop_flood_risk,
+        coalesce((SELECT count(*)::INTEGER FROM floodnet_events fn WHERE fn.borough = ({BUS_BOROUGH_SQL}) AND fn.start_at <= s.scored_at AND fn.end_at >= s.scored_at), 0)::INTEGER AS active_floodnet_events,
+        coalesce((SELECT sum(f3.report_count)::INTEGER FROM flood_311_events f3 WHERE f3.borough = ({BUS_BOROUGH_SQL}) AND f3.event_hour >= (s.scored_at - INTERVAL '3 hours') AND f3.event_hour <= s.scored_at), 0)::INTEGER AS recent_311_floods_3h,
         coalesce((SELECT count(*)::INTEGER FROM street_events se WHERE se.kind IN ('closure', 'fair', 'market') AND se.start_at <= s.scored_at AND (se.end_at IS NULL OR se.end_at >= s.scored_at)), 0)::INTEGER AS active_street_closures
       FROM scored s
+      LEFT JOIN weather_boroughs wb ON wb.borough = ({BUS_BOROUGH_SQL}) AND wb.ny_hour = date_trunc('hour', s.ts_ny)
+      LEFT JOIN borough_flood_avg bfa ON bfa.borough = ({BUS_BOROUGH_SQL})
       LEFT JOIN weather_ny w ON w.ny_hour = date_trunc('hour', s.ts_ny)
       LEFT JOIN bus_travel_priors bp
         ON bp.route = upper(s.route)

@@ -14,7 +14,14 @@ import urllib.request
 import duckdb
 import pandas as pd
 
-from .backfill_mta import fetch_elevator_inventory, fetch_subway_delays
+from .backfill_mta import (
+    ensure_borough_weather,
+    fetch_311_flood_history,
+    fetch_elevator_inventory,
+    fetch_flood_zones,
+    fetch_floodnet_history,
+    fetch_subway_delays,
+)
 from .changepoints import analyze_corridors
 from .elevators import fit_elevator_survival
 from .gate import run_gate
@@ -195,7 +202,7 @@ def _sync_scores(cfg: OctoConfig, out_path: Path, keep_days: int) -> pd.DataFram
             with tempfile.NamedTemporaryFile(suffix=".parquet") as tf:
                 inc.to_parquet(tf.name, index=False, compression="zstd")
                 schema = [{"name": c, "type": _ducklake_sql_type(inc[c].dtype)} for c in inc.columns]
-                part = datetime.now(timezone.utc).strftime("inc-%Y%m%dT%H%M%SZ")
+                part = datetime.now(timezone.utc).strftime("%Y-%m-%d")
                 register_parquet_part(cfg, "transit-prediction-scores-inc", Path(tf.name), schema, "retrain-job", part, append=True)
         except Exception as exc:
             print(f"retrain_job: soft warning appending DuckLake scores snapshot: {exc}")
@@ -348,11 +355,20 @@ def _sync_context_tables(cfg: OctoConfig, lake_dir: Path, min_score_ts: pd.Times
         merged_el = merged_el.drop_duplicates(subset=["equipment_id", "outagedate", "is_upcoming"], keep="last")
         _write_zstd_parquet(merged_el, el_path)
 
-    # 5. Lightweight Open NY seasonal delays & elevator inventory (weekly refresh when stale)
+    # 5. Refresh 5-borough Open-Meteo weather + weekly Open NY seasonal/flood snapshots
+    try:
+        end_d = datetime.now(timezone.utc).date()
+        ensure_borough_weather(lake_dir, min_score_ts.date() - timedelta(days=2), end_d)
+    except Exception as exc:
+        print(f"retrain_job: soft warning refreshing borough weather: {exc}")
+
     now_s = datetime.now(timezone.utc).timestamp()
     for fname, fn in (
         ("mta-elevator-inventory.parquet", lambda: fetch_elevator_inventory(lake_dir)),
         ("mta-subway-delays.parquet", lambda: fetch_subway_delays(lake_dir)),
+        ("nyc-stop-flood-risk.parquet", lambda: fetch_flood_zones(lake_dir)),
+        ("nyc-floodnet-events.parquet", lambda: fetch_floodnet_history(lake_dir)),
+        ("nyc-311-flood-events.parquet", lambda: fetch_311_flood_history(lake_dir, years=5)),
     ):
         p = lake_dir / fname
         if (not p.exists()) or ((now_s - p.stat().st_mtime) > 7 * 86_400):
