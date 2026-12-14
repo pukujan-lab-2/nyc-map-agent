@@ -558,6 +558,73 @@ def build_bus_features(
     JOIN base_avg a USING (route)
     """)
 
+    # Causal shared-avenue bus corridor speed index: pools all bus routes crossing each stop
+    con.execute(f"""
+    CREATE OR REPLACE TEMP TABLE bus_stop_shared_routes AS
+    SELECT
+      to_stop,
+      count(DISTINCT upper(route))::INTEGER AS shared_routes_n
+    FROM scores
+    WHERE system = 'bus' AND scored_at < TIMESTAMPTZ '{train_end_utc}'
+    GROUP BY 1
+    """)
+
+    con.execute(f"""
+    CREATE OR REPLACE TEMP TABLE bus_stop_corridor_15m_ratio AS
+    WITH buckets AS (
+      SELECT
+        to_stop,
+        time_bucket(INTERVAL '15 minutes', scored_at) AS bkt,
+        avg(actual_s / GREATEST(lead_s, 15.0))::FLOAT AS avg_r
+      FROM scores
+      WHERE system = 'bus' AND actual_s BETWEEN 15 AND 1800 AND lead_s > 0
+      GROUP BY 1, 2
+    ),
+    base_avg AS (
+      SELECT
+        to_stop,
+        avg(actual_s / GREATEST(lead_s, 15.0))::FLOAT AS base_r
+      FROM scores
+      WHERE system = 'bus'
+        AND scored_at < TIMESTAMPTZ '{train_end_utc}'
+        AND actual_s BETWEEN 15 AND 1800
+        AND lead_s > 0
+      GROUP BY 1
+    )
+    SELECT
+      b.to_stop,
+      b.bkt,
+      LEAST(GREATEST(b.avg_r / GREATEST(a.base_r, 0.25), 0.25), 4.0)::FLOAT AS corridor_ratio
+    FROM buckets b
+    JOIN base_avg a USING (to_stop)
+    """)
+
+    con.execute("""
+    CREATE OR REPLACE TEMP TABLE bus_street_agg AS
+    SELECT
+      from_stop,
+      to_stop,
+      max(signal_count)::INTEGER AS signal_count,
+      max(signals_per_km)::FLOAT AS signals_per_km,
+      max(has_tsp_signal)::INTEGER AS has_tsp_signal,
+      max(has_queue_jump)::INTEGER AS has_queue_jump,
+      max(has_bus_lane)::INTEGER AS has_bus_lane,
+      max(is_busway)::INTEGER AS is_busway,
+      min(TRY_CAST(NULLIF(bus_lane_open_date, '') AS DATE)) AS open_date,
+      max(bus_lane_install_year)::INTEGER AS bus_lane_install_year
+    FROM bus_street_context
+    GROUP BY 1, 2
+    """)
+
+    con.execute("""
+    CREATE OR REPLACE TEMP TABLE bus_cam_agg AS
+    SELECT
+      upper(route) AS route,
+      min(TRY_CAST(NULLIF(implementation_date, '') AS DATE)) AS impl_date
+    FROM bus_camera_routes
+    GROUP BY 1
+    """)
+
     eval_filter = f"AND s.scored_at < TIMESTAMPTZ '{eval_end_utc}'" if eval_end_utc else ""
     sql = f"""
     WITH scored AS (
@@ -625,7 +692,22 @@ def build_bus_features(
         END)::FLOAT AS bus_headway_ratio,
         (bd.prev_headway_s IS NOT NULL AND (bd.prev_headway_s / GREATEST(coalesce(hwp.med_hw_s, hwr.med_hw_s, 600.0), 60.0)) <= 0.45)::INTEGER AS is_bus_bunched,
         (bd.prev_headway_s IS NOT NULL AND (bd.prev_headway_s / GREATEST(coalesce(hwp.med_hw_s, hwr.med_hw_s, 600.0), 60.0)) >= 1.75)::INTEGER AS is_bus_big_gap,
-        coalesce(br15.bus_route_ratio, 1.0)::FLOAT AS lagged_bus_route_ratio_15m
+        coalesce(br15.bus_route_ratio, 1.0)::FLOAT AS lagged_bus_route_ratio_15m,
+        coalesce(st.signal_count, 0)::INTEGER AS seg_signal_count,
+        coalesce(st.signals_per_km, 0.0)::FLOAT AS seg_signals_per_km,
+        coalesce(st.has_tsp_signal, 0)::INTEGER AS seg_has_tsp,
+        coalesce(st.has_queue_jump, 0)::INTEGER AS seg_has_queue_jump,
+        (coalesce(st.has_bus_lane, 0) = 1 AND (st.open_date IS NULL OR st.open_date <= CAST(s.ts_ny AS DATE)))::INTEGER AS seg_has_bus_lane,
+        (coalesce(st.is_busway, 0) = 1 AND (st.open_date IS NULL OR st.open_date <= CAST(s.ts_ny AS DATE)))::INTEGER AS seg_is_busway,
+        (
+          coalesce(st.has_bus_lane, 0) = 1
+          AND st.open_date IS NOT NULL
+          AND st.open_date <= CAST(s.ts_ny AS DATE)
+          AND (date_diff('day', st.open_date, CAST(s.ts_ny AS DATE)) <= 365 OR coalesce(st.bus_lane_install_year, 0) >= 2025)
+        )::INTEGER AS seg_bus_lane_is_new,
+        (cam.impl_date IS NOT NULL AND cam.impl_date <= CAST(s.ts_ny AS DATE))::INTEGER AS route_has_camera_enforcement,
+        coalesce(sh.shared_routes_n, 1)::INTEGER AS shared_bus_routes_at_stop,
+        coalesce(bc15.corridor_ratio, 1.0)::FLOAT AS lagged_bus_corridor_ratio_15m
       FROM scored s
       LEFT JOIN weather_boroughs wb ON wb.borough = ({BUS_BOROUGH_SQL}) AND wb.ny_hour = date_trunc('hour', s.ts_ny)
       LEFT JOIN borough_flood_avg bfa ON bfa.borough = ({BUS_BOROUGH_SQL})
@@ -657,6 +739,10 @@ def build_bus_features(
         AND hwp.band = ({BAND_CASE_SQL.replace('ts_ny', 's.ts_ny')})
       LEFT JOIN bus_hw_route_prior hwr ON hwr.route = upper(s.route)
       LEFT JOIN bus_route_15m_ratio br15 ON br15.route = upper(s.route) AND br15.bkt = s.prev_bkt
+      LEFT JOIN bus_street_agg st ON st.from_stop = s.from_stop AND st.to_stop = s.to_stop
+      LEFT JOIN bus_cam_agg cam ON cam.route = upper(s.route)
+      LEFT JOIN bus_stop_shared_routes sh ON sh.to_stop = s.to_stop
+      LEFT JOIN bus_stop_corridor_15m_ratio bc15 ON bc15.to_stop = s.to_stop AND bc15.bkt = s.prev_bkt
     )
     SELECT * FROM enriched ORDER BY scored_at
     """

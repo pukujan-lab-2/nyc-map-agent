@@ -29,6 +29,12 @@ OPEN_NYC_FLOOD_ZONES = "mrjc-v9pm"
 OPEN_NYC_FLOODNET_SENSORS = "kb2e-tjy3"
 OPEN_NYC_FLOODNET_EVENTS = "aq7i-eu5q"
 OPEN_NYC_311 = "erm2-nwe9"
+OPEN_NY_BUS_STOPS = "2ucp-7wg5"
+OPEN_NY_BUS_CAMERA_ROUTES = "ki2b-sg5y"
+OPEN_NYC_BUS_LANES = "ycrg-ses3"
+OPEN_NYC_TSP_SIGNALS = "ps5m-zmfg"
+OPEN_NYC_QUEUE_JUMP_SIGNALS = "9tj3-ecrv"
+OPEN_NYC_CENTERLINE = "inkn-q76z"
 
 BOROUGH_CENTROIDS: tuple[tuple[str, float, float], ...] = (
     ("MN", 40.7831, -73.9712),
@@ -141,12 +147,18 @@ def _fetch_bytes(url: str, timeout: int = 45) -> bytes:
         return resp.read()
 
 
-def _fetch_socrata(dataset_id: str, params: dict[str, Any], page_size: int = 50_000, max_rows: int = 400_000) -> list[dict[str, Any]]:
+def _fetch_socrata(
+    dataset_id: str,
+    params: dict[str, Any],
+    page_size: int = 50_000,
+    max_rows: int = 400_000,
+    domain: str = "data.ny.gov",
+) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     offset = 0
     while len(rows) < max_rows:
         q = {**params, "$limit": page_size, "$offset": offset}
-        url = f"https://data.ny.gov/resource/{dataset_id}.json?" + urllib.parse.urlencode(q)
+        url = f"https://{domain}/resource/{dataset_id}.json?" + urllib.parse.urlencode(q)
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
         with urllib.request.urlopen(req, timeout=120) as resp:
             batch = json.loads(resp.read().decode("utf-8"))
@@ -884,6 +896,439 @@ def fetch_311_flood_history(lake_dir: Path, years: int = 5, ref_date: date | Non
     return agg
 
 
+def _bus_route_aliases(route: Any) -> list[str]:
+    rt = str(route or "").strip().upper()
+    if not rt:
+        return []
+    out = [rt]
+    if rt.endswith("+") and len(rt) > 1:
+        out.append(rt[:-1] + "-SBS")
+    elif rt.endswith("-SBS") and len(rt) > 4:
+        out.append(rt[:-4] + "+")
+    return list(dict.fromkeys(out))
+
+
+def parse_bus_lane_open_date(open_dates: Any, year1: Any, fallback_year: int | None = None) -> tuple[int, str]:
+    """Parses earliest valid installation year and ISO date from DOT Bus Lanes fields."""
+    parsed_dates: list[date] = []
+    raw = str(open_dates or "").strip()
+    if raw:
+        for token in raw.replace(";", ",").split(","):
+            t = token.strip()
+            if not t:
+                continue
+            for fmt in ("%m/%d/%Y", "%m/%d/%y", "%Y-%m-%d"):
+                try:
+                    d = datetime.strptime(t, fmt).date()
+                    if 1990 <= d.year <= 2035:
+                        parsed_dates.append(d)
+                    break
+                except ValueError:
+                    continue
+    if parsed_dates:
+        earliest = min(parsed_dates)
+        return earliest.year, earliest.isoformat()
+
+    try:
+        y = int(float(str(year1 or "").strip()))
+    except ValueError:
+        y = 0
+    if 1990 <= y <= 2035:
+        return y, f"{y}-01-01"
+    if fallback_year and 1990 <= fallback_year <= 2035:
+        return fallback_year, f"{fallback_year}-01-01"
+    return 0, ""
+
+
+def _point_seg_dist_m(px: float, py: float, ax: float, ay: float, bx: float, by: float) -> float:
+    import math
+
+    ky = 111_320.0
+    kx = ky * math.cos(math.radians((ay + by) * 0.5))
+    dx = (bx - ax) * kx
+    dy = (by - ay) * ky
+    vx = (px - ax) * kx
+    vy = (py - ay) * ky
+    l2 = dx * dx + dy * dy
+    u = max(0.0, min(1.0, (vx * dx + vy * dy) / l2)) if l2 > 0 else 0.0
+    return math.hypot(vx - u * dx, vy - u * dy)
+
+
+class _SpatialGrid:
+    """Fast 0.002-degree grid (~220m) for matching NYC intersections and bus lanes onto stop stretches."""
+
+    def __init__(self, cell: float = 0.002) -> None:
+        self.cell = cell
+        self.buckets: dict[tuple[int, int], list[tuple[float, float, Any]]] = {}
+
+    def add(self, lon: float, lat: float, payload: Any) -> None:
+        cx = int(lon // self.cell)
+        cy = int(lat // self.cell)
+        self.buckets.setdefault((cx, cy), []).append((lon, lat, payload))
+
+    def query_segment(self, ax: float, ay: float, bx: float, by: float) -> list[tuple[float, float, Any]]:
+        lo_x = int(min(ax, bx) // self.cell) - 1
+        hi_x = int(max(ax, bx) // self.cell) + 1
+        lo_y = int(min(ay, by) // self.cell) - 1
+        hi_y = int(max(ay, by) // self.cell) + 1
+        hits: list[tuple[float, float, Any]] = []
+        for cx in range(lo_x, hi_x + 1):
+            for cy in range(lo_y, hi_y + 1):
+                pts = self.buckets.get((cx, cy))
+                if pts:
+                    hits.extend(pts)
+        return hits
+
+
+def fetch_bus_camera_routes(lake_dir: Path) -> pd.DataFrame:
+    """Fetches MTA Automated Camera Enforced Bus Routes (ki2b-sg5y) with start dates."""
+    out_path = lake_dir / "nyc-bus-camera-routes.parquet"
+    cols = ["route", "program", "implementation_date"]
+    try:
+        rows = _fetch_socrata(
+            OPEN_NY_BUS_CAMERA_ROUTES,
+            {"$select": "route,program,implementation_date", "$order": "implementation_date ASC"},
+            page_size=5_000,
+            max_rows=20_000,
+            domain="data.ny.gov",
+        )
+    except Exception as exc:
+        print(f"backfill_mta: soft warning fetching bus camera routes: {exc}")
+        return _preserve_existing_or_write_empty(out_path, cols)
+
+    recs: list[dict[str, str]] = []
+    for r in rows:
+        imp_raw = str(r.get("implementation_date") or "").strip()[:10]
+        if len(imp_raw) < 10:
+            continue
+        prog = str(r.get("program") or "ACE").strip().upper()
+        for alias in _bus_route_aliases(r.get("route")):
+            recs.append({"route": alias, "program": prog, "implementation_date": imp_raw})
+
+    if not recs:
+        return _preserve_existing_or_write_empty(out_path, cols)
+
+    df = pd.DataFrame(recs)
+    df = df.sort_values("implementation_date").drop_duplicates(subset=["route"], keep="first").reset_index(drop=True)
+    _write_zstd_parquet(df, out_path)
+    print(f"backfill_mta: wrote {len(df)} automated camera-enforced bus route rows -> {out_path}")
+    return df
+
+
+def _collect_bus_segment_pairs(lake_dir: Path) -> list[tuple[str, str, str]]:
+    pairs: set[tuple[str, str, str]] = set()
+    con = duckdb.connect(":memory:")
+    try:
+        scores_p = lake_dir / "scores_full.parquet"
+        if scores_p.exists():
+            q = str(scores_p).replace("'", "''")
+            for rt, f, t in con.execute(
+                f"SELECT DISTINCT upper(route), from_stop, to_stop FROM read_parquet('{q}') WHERE system = 'bus'"
+            ).fetchall():
+                if rt and f and t:
+                    pairs.add((str(rt), str(f), str(t)))
+        samples_p = lake_dir / "bus_samples.parquet"
+        if samples_p.exists():
+            q = str(samples_p).replace("'", "''")
+            for rt, f, t in con.execute(
+                f"SELECT DISTINCT upper(route), from_stop, to_stop FROM read_parquet('{q}')"
+            ).fetchall():
+                if rt and f and t:
+                    pairs.add((str(rt), str(f), str(t)))
+    finally:
+        con.close()
+    return sorted(pairs)
+
+
+def _sample_polyline(coords: list[Any], step_m: float = 40.0) -> list[tuple[float, float]]:
+    import math
+
+    pts: list[tuple[float, float]] = []
+    prev: tuple[float, float] | None = None
+    for c in coords:
+        if not isinstance(c, (list, tuple)) or len(c) < 2:
+            continue
+        lon, lat = float(c[0]), float(c[1])
+        if prev is not None:
+            kx = 111_320.0 * math.cos(math.radians(lat))
+            dist = math.hypot((lon - prev[0]) * kx, (lat - prev[1]) * 111_320.0)
+            steps = max(1, int(dist // step_m))
+            for k in range(1, steps):
+                u = k / steps
+                pts.append((prev[0] + u * (lon - prev[0]), prev[1] + u * (lat - prev[1])))
+        pts.append((lon, lat))
+        prev = (lon, lat)
+    return pts
+
+
+def build_bus_street_context_rows(
+    segments: list[tuple[str, str, str]],
+    stop_coords: dict[str, tuple[float, float]],
+    intersections: list[tuple[float, float]],
+    tsp_pts: list[tuple[float, float]],
+    queue_jump_pts: list[tuple[float, float]],
+    bus_lane_rows: list[dict[str, Any]],
+    ref_year: int | None = None,
+) -> pd.DataFrame:
+    """Spatially joins bus stop-to-stop stretches with intersections, TSP, queue jumps, and bus lanes."""
+    import math
+
+    cols = [
+        "route", "from_stop", "to_stop", "segment_dist_m",
+        "signal_count", "signals_per_km", "has_tsp_signal", "has_queue_jump",
+        "has_bus_lane", "is_busway", "bus_lane_install_year",
+        "bus_lane_open_date", "bus_lane_hours_24_7",
+    ]
+    year_now = ref_year or datetime.now(timezone.utc).year
+    sig_grid = _SpatialGrid()
+    for lon, lat in intersections:
+        sig_grid.add(lon, lat, (round(lon, 4), round(lat, 4)))
+    tsp_grid = _SpatialGrid()
+    for lon, lat in tsp_pts:
+        tsp_grid.add(lon, lat, True)
+    qj_grid = _SpatialGrid()
+    for lon, lat in queue_jump_pts:
+        qj_grid.add(lon, lat, True)
+    lane_grid = _SpatialGrid()
+    for lane in bus_lane_rows:
+        meta = (
+            bool(lane.get("is_busway")),
+            int(lane.get("install_year") or 0),
+            str(lane.get("open_date") or ""),
+            bool(lane.get("hours_24_7")),
+        )
+        for lon, lat in lane.get("points") or []:
+            lane_grid.add(lon, lat, meta)
+
+    recs: list[dict[str, Any]] = []
+    for route, from_stop, to_stop in segments:
+        fa = stop_coords.get(from_stop) or stop_coords.get(from_stop.removeprefix("MTA_"))
+        fb = stop_coords.get(to_stop) or stop_coords.get(to_stop.removeprefix("MTA_"))
+        if not fa or not fb:
+            continue
+        ax, ay = fa
+        bx, by = fb
+        kx = 111_320.0 * math.cos(math.radians((ay + by) * 0.5))
+        dist_m = math.hypot((bx - ax) * kx, (by - ay) * 111_320.0)
+        if dist_m <= 1.0 or dist_m > 15_000.0:
+            continue
+
+        seen_sigs: set[tuple[float, float]] = set()
+        for px, py, snap in sig_grid.query_segment(ax, ay, bx, by):
+            if _point_seg_dist_m(px, py, ax, ay, bx, by) <= 45.0:
+                seen_sigs.add(snap)
+        sig_n = len(seen_sigs)
+        sig_per_km = round(sig_n / max(dist_m / 1000.0, 0.1), 2)
+
+        has_tsp = int(any(_point_seg_dist_m(px, py, ax, ay, bx, by) <= 55.0 for px, py, _ in tsp_grid.query_segment(ax, ay, bx, by)))
+        has_qj = int(any(_point_seg_dist_m(px, py, ax, ay, bx, by) <= 55.0 for px, py, _ in qj_grid.query_segment(ax, ay, bx, by)))
+
+        matched_lanes = [
+            meta
+            for px, py, meta in lane_grid.query_segment(ax, ay, bx, by)
+            if _point_seg_dist_m(px, py, ax, ay, bx, by) <= 45.0
+        ]
+        has_lane = int(bool(matched_lanes))
+        is_busway = int(any(m[0] for m in matched_lanes))
+        hours_24_7 = int(any(m[3] for m in matched_lanes))
+        open_dates = sorted(m[2] for m in matched_lanes if m[2])
+        years = [m[1] for m in matched_lanes if m[1] > 0]
+        if open_dates:
+            open_date = open_dates[0]
+            install_yr = int(open_date[:4])
+        elif years:
+            install_yr = min(years)
+            open_date = f"{install_yr}-01-01"
+        elif has_lane:
+            install_yr = year_now
+            open_date = f"{year_now}-01-01"
+        else:
+            install_yr = 0
+            open_date = ""
+
+        recs.append({
+            "route": route,
+            "from_stop": from_stop,
+            "to_stop": to_stop,
+            "segment_dist_m": round(dist_m, 1),
+            "signal_count": sig_n,
+            "signals_per_km": sig_per_km,
+            "has_tsp_signal": has_tsp,
+            "has_queue_jump": has_qj,
+            "has_bus_lane": has_lane,
+            "is_busway": is_busway,
+            "bus_lane_install_year": install_yr,
+            "bus_lane_open_date": open_date,
+            "bus_lane_hours_24_7": hours_24_7,
+        })
+
+    return pd.DataFrame(recs) if recs else pd.DataFrame(columns=cols)
+
+
+def fetch_bus_street_context(lake_dir: Path, ref_year: int | None = None) -> pd.DataFrame:
+    """Fetches MTA bus stops, DOT Bus Lanes (incl. 2025/2026), TSP, Queue Jumps, and CSCL intersections."""
+    out_path = lake_dir / "nyc-bus-street-context.parquet"
+    cols = [
+        "route", "from_stop", "to_stop", "segment_dist_m",
+        "signal_count", "signals_per_km", "has_tsp_signal", "has_queue_jump",
+        "has_bus_lane", "is_busway", "bus_lane_install_year",
+        "bus_lane_open_date", "bus_lane_hours_24_7",
+    ]
+    segments = _collect_bus_segment_pairs(lake_dir)
+    if not segments:
+        return _preserve_existing_or_write_empty(out_path, cols)
+
+    try:
+        raw_stops = _fetch_socrata(
+            OPEN_NY_BUS_STOPS,
+            {"$select": "stop_id,latitude,longitude", "$where": "in_effect='true'"},
+            page_size=50_000,
+            max_rows=60_000,
+            domain="data.ny.gov",
+        )
+        raw_lanes = _fetch_socrata(
+            OPEN_NYC_BUS_LANES,
+            {"$select": "the_geom,year1,open_dates,lane_type,lane_type1,lane_type2,hours,days"},
+            page_size=10_000,
+            max_rows=50_000,
+            domain="data.cityofnewyork.us",
+        )
+        raw_tsp = _fetch_socrata(
+            OPEN_NYC_TSP_SIGNALS,
+            {"$select": "latitude,longitude"},
+            page_size=10_000,
+            max_rows=20_000,
+            domain="data.cityofnewyork.us",
+        )
+        raw_qj = _fetch_socrata(
+            OPEN_NYC_QUEUE_JUMP_SIGNALS,
+            {"$select": "latitude,longitude"},
+            page_size=5_000,
+            max_rows=10_000,
+            domain="data.cityofnewyork.us",
+        )
+        raw_centerline = _fetch_socrata(
+            OPEN_NYC_CENTERLINE,
+            {"$select": "street_name,the_geom", "$where": "rw_type='1'"},
+            page_size=50_000,
+            max_rows=200_000,
+            domain="data.cityofnewyork.us",
+        )
+    except Exception as exc:
+        print(f"backfill_mta: soft warning fetching bus street context layers: {exc}")
+        return _preserve_existing_or_write_empty(out_path, cols)
+
+    stop_coords: dict[str, tuple[float, float]] = {}
+    for s in raw_stops:
+        sid = str(s.get("stop_id") or "").strip().removeprefix("MTA_")
+        try:
+            lat = float(s["latitude"])
+            lon = float(s["longitude"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if sid and 40.4 <= lat <= 41.0 and -74.3 <= lon <= -73.6:
+            stop_coords.setdefault(sid, (lon, lat))
+
+    if not stop_coords:
+        return _preserve_existing_or_write_empty(out_path, cols)
+
+    # Extract true cross-street intersections where >= 2 distinct street names meet
+    node_streets: dict[tuple[float, float], set[str]] = {}
+    for seg in raw_centerline:
+        sname = str(seg.get("street_name") or "").strip().upper()
+        geom = seg.get("the_geom") or {}
+        lines = geom.get("coordinates") or []
+        if not sname or not isinstance(lines, list):
+            continue
+        for line in lines:
+            if not isinstance(line, list) or len(line) < 2:
+                continue
+            for endpoint in (line[0], line[-1]):
+                if isinstance(endpoint, list) and len(endpoint) >= 2:
+                    key = (round(float(endpoint[0]), 4), round(float(endpoint[1]), 4))
+                    node_streets.setdefault(key, set()).add(sname)
+    intersections = [pt for pt, names in node_streets.items() if len(names) >= 2]
+
+    def _pts_from_rows(rows: list[dict[str, Any]]) -> list[tuple[float, float]]:
+        out: list[tuple[float, float]] = []
+        for r in rows:
+            try:
+                out.append((float(r["longitude"]), float(r["latitude"])))
+            except (KeyError, TypeError, ValueError):
+                continue
+        return out
+
+    tsp_pts = _pts_from_rows(raw_tsp)
+    qj_pts = _pts_from_rows(raw_qj)
+
+    bus_lane_rows: list[dict[str, Any]] = []
+    for ln in raw_lanes:
+        geom = ln.get("the_geom") or {}
+        gtype = geom.get("type")
+        coords = geom.get("coordinates") or []
+        parts = [coords] if gtype == "LineString" else (coords if gtype == "MultiLineString" else [])
+        pts: list[tuple[float, float]] = []
+        for part in parts:
+            pts.extend(_sample_polyline(part, step_m=40.0))
+        if not pts:
+            continue
+        lane_desc = " ".join(str(ln.get(k) or "") for k in ("lane_type", "lane_type1", "lane_type2")).lower()
+        hrs = str(ln.get("hours") or "").lower()
+        days = str(ln.get("days") or "").lower()
+        install_yr, open_date = parse_bus_lane_open_date(ln.get("open_dates"), ln.get("year1"))
+        bus_lane_rows.append({
+            "points": pts,
+            "is_busway": "busway" in lane_desc,
+            "install_year": install_yr,
+            "open_date": open_date,
+            "hours_24_7": ("24" in hrs and ("7" in days or "24/7" in hrs)),
+        })
+
+    # Optional Overpass enrichment for newly mapped OSM bus lanes & traffic signals (soft fallback)
+    try:
+        q = (
+            '[out:json][timeout:18];('
+            'way["bus:lanes"](40.49,-74.26,40.92,-73.70);'
+            'way["lanes:bus"](40.49,-74.26,40.92,-73.70);'
+            ');out center;'
+        )
+        req = urllib.request.Request(
+            "https://overpass-api.de/api/interpreter",
+            data=urllib.parse.urlencode({"data": q}).encode("utf-8"),
+            headers={"User-Agent": "nyc-map-agent/1.0"},
+        )
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            els = json.loads(resp.read().decode("utf-8")).get("elements") or []
+        yr_now = ref_year or datetime.now(timezone.utc).year
+        for el in els:
+            ctr = el.get("center") or {}
+            if "lon" in ctr and "lat" in ctr:
+                bus_lane_rows.append({
+                    "points": [(float(ctr["lon"]), float(ctr["lat"]))],
+                    "is_busway": False,
+                    "install_year": yr_now,
+                    "open_date": f"{yr_now}-01-01",
+                    "hours_24_7": False,
+                })
+    except Exception:
+        pass
+
+    df = build_bus_street_context_rows(
+        segments,
+        stop_coords,
+        intersections,
+        tsp_pts,
+        qj_pts,
+        bus_lane_rows,
+        ref_year=ref_year,
+    )
+    if df.empty:
+        return _preserve_existing_or_write_empty(out_path, cols)
+    _write_zstd_parquet(df, out_path)
+    print(f"backfill_mta: wrote {len(df)} bus street-context rows -> {out_path}")
+    return df
+
+
 def _ducklake_schema(df: pd.DataFrame) -> list[dict[str, str]]:
     out = []
     for c in df.columns:
@@ -913,6 +1358,8 @@ def register_backfill_datasets(lake_dir: Path, cfg: OctoConfig | None = None) ->
         ("nyc-stop-flood-risk", lake_dir / "nyc-stop-flood-risk.parquet", "nyc-open-data-mrjc-v9pm"),
         ("nyc-floodnet-events", lake_dir / "nyc-floodnet-events.parquet", "nyc-open-data-aq7i-eu5q"),
         ("nyc-311-flood-events", lake_dir / "nyc-311-flood-events.parquet", "nyc-open-data-erm2-nwe9"),
+        ("nyc-bus-street-context", lake_dir / "nyc-bus-street-context.parquet", "nyc-open-data-ycrg-ses3-inkn-q76z"),
+        ("nyc-bus-camera-routes", lake_dir / "nyc-bus-camera-routes.parquet", "open-ny-ki2b-sg5y"),
     ]
     part = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     for slug, path, source in specs:
@@ -936,18 +1383,32 @@ def main() -> None:
     parser.add_argument("--skip-subway", action="store_true")
     parser.add_argument("--skip-bus", action="store_true")
     parser.add_argument("--skip-flood", action="store_true")
+    parser.add_argument(
+        "--only",
+        action="append",
+        choices=["all", "subway", "bus", "flood", "bus_street_context", "bus_camera_routes"],
+        help="Run only named backfill target(s); defaults to all",
+    )
     parser.add_argument("--register-ducklake", action="store_true")
     args = parser.parse_args()
 
     args.lake_dir.mkdir(parents=True, exist_ok=True)
-    if not args.skip_subway and args.subway_days > 0:
-        fetch_subwaydata_year(args.lake_dir, subway_days=args.subway_days, workers=args.workers)
-    if not args.skip_bus:
-        fetch_bus_seasonal(args.lake_dir)
-    fetch_elevator_inventory(args.lake_dir)
-    fetch_subway_delays(args.lake_dir)
+    only = set(args.only or ["all"])
+    run_all = "all" in only
 
-    if not args.skip_flood:
+    if (run_all and not args.skip_subway and args.subway_days > 0) or ("subway" in only and args.subway_days > 0):
+        fetch_subwaydata_year(args.lake_dir, subway_days=args.subway_days, workers=args.workers)
+    if (run_all and not args.skip_bus) or ("bus" in only):
+        fetch_bus_seasonal(args.lake_dir)
+    if run_all:
+        fetch_elevator_inventory(args.lake_dir)
+        fetch_subway_delays(args.lake_dir)
+    if (run_all and not args.skip_bus) or ("bus_camera_routes" in only):
+        fetch_bus_camera_routes(args.lake_dir)
+    if (run_all and not args.skip_bus) or ("bus_street_context" in only):
+        fetch_bus_street_context(args.lake_dir)
+
+    if (run_all and not args.skip_flood) or ("flood" in only):
         end_d = datetime.now(timezone.utc).date() - timedelta(days=1)
         start_d = end_d - timedelta(days=max(1, args.subway_days) - 1)
         ensure_borough_weather(args.lake_dir, start_d, end_d)

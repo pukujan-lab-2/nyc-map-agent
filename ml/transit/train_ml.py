@@ -83,6 +83,16 @@ BUS_NUMS = [
     "is_bus_bunched",
     "is_bus_big_gap",
     "lagged_bus_route_ratio_15m",
+    "seg_signal_count",
+    "seg_signals_per_km",
+    "seg_has_tsp",
+    "seg_has_queue_jump",
+    "seg_has_bus_lane",
+    "seg_is_busway",
+    "seg_bus_lane_is_new",
+    "route_has_camera_enforcement",
+    "shared_bus_routes_at_stop",
+    "lagged_bus_corridor_ratio_15m",
 ]
 
 

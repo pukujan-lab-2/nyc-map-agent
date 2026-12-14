@@ -571,3 +571,109 @@ def test_terminal_holds_and_bus_bunching_causal_features(tmp_path: Path) -> None
     assert abs(float(bunched["prev_bus_headway_s"]) - 120.0) < 1e-3
     assert int(bunched["is_bus_bunched"]) == 1
     assert float(bunched["bus_headway_ratio"]) < 0.45
+
+
+def test_bus_street_lanes_signals_and_causal_corridor_gating(tmp_path: Path, monkeypatch) -> None:
+    import duckdb
+    from ml.transit.backfill_mta import (
+        build_bus_street_context_rows,
+        fetch_bus_camera_routes,
+        parse_bus_lane_open_date,
+    )
+    from ml.transit.features import assert_temporal_split, build_bus_features
+
+    # 1. Open-date parser across 2-digit year, 4-digit year, multi-date, and missing fallback
+    assert parse_bus_lane_open_date("9/15/2025", "2025") == (2025, "2025-09-15")
+    assert parse_bus_lane_open_date("07/13/15, 08/01/18", "2018") == (2015, "2015-07-13")
+    assert parse_bus_lane_open_date("", "2026") == (2026, "2026-01-01")
+    assert parse_bus_lane_open_date("", "0", fallback_year=2026) == (2026, "2026-01-01")
+
+    # 2. Spatial join for stop-to-stop segment (supports optional MTA_ prefix)
+    df_ctx = build_bus_street_context_rows(
+        segments=[("M15+", "400101", "MTA_400102"), ("B44", "900001", "900002")],
+        stop_coords={
+            "400101": (-73.9800, 40.7300),
+            "400102": (-73.9800, 40.7336),  # ~400m north
+            "900001": (-73.9500, 40.6600),
+            "900002": (-73.9500, 40.6636),
+        },
+        intersections=[
+            (-73.9800, 40.7310),
+            (-73.9800, 40.7320),
+            (-73.9800, 40.7330),
+        ],
+        tsp_pts=[(-73.9801, 40.7320)],
+        queue_jump_pts=[(-73.9800, 40.7305)],
+        bus_lane_rows=[
+            {
+                "points": [(-73.9800, 40.7315), (-73.9800, 40.7325)],
+                "is_busway": True,
+                "install_year": 2026,
+                "open_date": "2026-11-27",
+                "hours_24_7": True,
+            }
+        ],
+        ref_year=2026,
+    )
+    assert len(df_ctx) == 2
+    m15 = df_ctx[df_ctx["route"] == "M15+"].iloc[0]
+    assert int(m15["signal_count"]) == 3
+    assert float(m15["signals_per_km"]) > 6.0
+    assert int(m15["has_tsp_signal"]) == 1
+    assert int(m15["has_queue_jump"]) == 1
+    assert int(m15["has_bus_lane"]) == 1
+    assert int(m15["is_busway"]) == 1
+    assert str(m15["bus_lane_open_date"]) == "2026-11-27"
+    b44 = df_ctx[df_ctx["route"] == "B44"].iloc[0]
+    assert int(b44["signal_count"]) == 0
+    assert int(b44["has_bus_lane"]) == 0
+
+    # 3. Non-clobber guard on camera routes fetch
+    cam_path = tmp_path / "nyc-bus-camera-routes.parquet"
+    pd.DataFrame([{"route": "M15+", "program": "ACE", "implementation_date": "2026-11-27"}]).to_parquet(cam_path, index=False)
+    monkeypatch.setattr("ml.transit.backfill_mta._fetch_socrata", lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("offline")))
+    kept = fetch_bus_camera_routes(tmp_path)
+    assert len(kept) == 1 and kept.iloc[0]["route"] == "M15+"
+
+    # 4. Strict causal open-date & camera-date gating + shared-avenue bus corridor ratio
+    con = duckdb.connect(":memory:")
+    con.execute("""
+    CREATE TABLE _scores_raw AS
+    SELECT * FROM (VALUES
+      -- Baseline train rows for two routes sharing stop '400102' (M15+ and M101)
+      (TIMESTAMPTZ '2026-11-26 12:00:00Z', 'bus', 'M15+', 0::SMALLINT, '400101', '400102', 1::SMALLINT, 100.0::DOUBLE, 100.0::DOUBLE, 0.0::DOUBLE, 0.0::DOUBLE, 5::INTEGER, false, NULL::VARCHAR, NULL::SMALLINT),
+      (TIMESTAMPTZ '2026-11-26 12:15:00Z', 'bus', 'M101', 0::SMALLINT, '400199', '400102', 1::SMALLINT, 100.0::DOUBLE, 100.0::DOUBLE, 0.0::DOUBLE, 0.0::DOUBLE, 5::INTEGER, false, NULL::VARCHAR, NULL::SMALLINT),
+      -- Eval slowdown reported ONLY by M101 in 14:00 bucket (2x slower at shared stop 400102)
+      (TIMESTAMPTZ '2026-11-27 14:05:00Z', 'bus', 'M101', 0::SMALLINT, '400199', '400102', 1::SMALLINT, 100.0::DOUBLE, 200.0::DOUBLE, 0.0::DOUBLE, 0.0::DOUBLE, 5::INTEGER, false, NULL::VARCHAR, NULL::SMALLINT),
+      -- Eval row for M15+ one bucket later (14:25 UTC -> prev_bkt = 14:00 when dep_epoch ~14:23), ON open_date 2026-11-27
+      (TIMESTAMPTZ '2026-11-27 14:25:00Z', 'bus', 'M15+', 0::SMALLINT, '400101', '400102', 1::SMALLINT, 100.0::DOUBLE, 120.0::DOUBLE, 0.0::DOUBLE, 0.0::DOUBLE, 5::INTEGER, false, NULL::VARCHAR, NULL::SMALLINT)
+    ) AS t(scored_at, system, route, dir, from_stop, to_stop, legs, lead_s, actual_s, err_model_s, err_base_s, learned_n, notice, weather, traffic);
+    CREATE TABLE scores AS SELECT scored_at::TIMESTAMPTZ_NS AS scored_at, system, route, dir, from_stop, to_stop, legs, lead_s, actual_s, err_model_s, err_base_s, learned_n, notice, weather, traffic FROM _scores_raw;
+    """)
+    con.execute("CREATE TABLE bus_samples AS SELECT 'M15+' AS route, 0::SMALLINT AS dir, '400101' AS from_stop, '400102' AS to_stop, 'travel' AS kind, 4::SMALLINT AS dow, 9::SMALLINT AS hour, '[100.0]' AS samples_json")
+    con.execute("CREATE TABLE weather AS SELECT TIMESTAMP '2026-11-26 09:00:00' AS ny_hour, 12.0::DOUBLE AS temp_c, 0.0::DOUBLE AS precip_mm, 0.0::DOUBLE AS rain_mm, 0.0::DOUBLE AS snow_cm, 5.0::DOUBLE AS wind_kmh, 1::BIGINT AS weather_code")
+    con.execute("CREATE TABLE street_events AS SELECT 'closure' AS kind, TIMESTAMPTZ '2026-11-25 00:00:00Z' AS start_at, TIMESTAMPTZ '2026-11-25 01:00:00Z' AS end_at WHERE 1=0")
+    con.execute("CREATE TABLE mta_bus_speeds AS SELECT 'M15+' AS route, 1::SMALLINT AS sched, 9::SMALLINT AS hour, 100.0::DOUBLE AS avg_s, 400.0::DOUBLE AS distance_m WHERE 1=0")
+    con.register("_bsc_df", df_ctx.assign(to_stop="400102"))
+    con.execute("CREATE TABLE bus_street_context AS SELECT * FROM _bsc_df WHERE route = 'M15+'")
+    con.register("_bcam_df", kept)
+    con.execute("CREATE TABLE bus_camera_routes AS SELECT * FROM _bcam_df")
+
+    bus_tr, bus_ev = build_bus_features(con, train_end_utc="2026-11-27T00:00:00Z")
+    assert_temporal_split(bus_tr, bus_ev)
+
+    # 2026-11-26 trip predates the 2026-11-27 bus lane & camera rollout -> must be 0
+    pre = bus_tr[bus_tr["route"] == "M15+"].iloc[0]
+    assert int(pre["seg_has_bus_lane"]) == 0
+    assert int(pre["seg_bus_lane_is_new"]) == 0
+    assert int(pre["route_has_camera_enforcement"]) == 0
+    assert int(pre["seg_signal_count"]) == 3
+
+    # 2026-11-27 M15+ trip is on/after rollout -> sees 1 + picks up M101's 2x shared-stop slowdown from 15m ago!
+    post = bus_ev[bus_ev["route"] == "M15+"].iloc[0]
+    assert int(post["seg_has_bus_lane"]) == 1
+    assert int(post["seg_is_busway"]) == 1
+    assert int(post["seg_bus_lane_is_new"]) == 1
+    assert int(post["route_has_camera_enforcement"]) == 1
+    assert int(post["shared_bus_routes_at_stop"]) == 2
+    assert abs(float(post["lagged_bus_corridor_ratio_15m"]) - 2.0) < 0.05

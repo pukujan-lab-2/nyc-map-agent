@@ -18,7 +18,9 @@ import pandas as pd
 from .backfill_mta import (
     ensure_borough_weather,
     fetch_311_flood_history,
+    fetch_bus_camera_routes,
     fetch_bus_seasonal,
+    fetch_bus_street_context,
     fetch_elevator_inventory,
     fetch_flood_zones,
     fetch_floodnet_history,
@@ -210,6 +212,8 @@ def _sync_scores(cfg: OctoConfig, out_path: Path, keep_days: int) -> pd.DataFram
                 except urllib.error.HTTPError as exc:
                     if exc.code == 404:
                         register_parquet_part(cfg, "transit-prediction-scores-inc", Path(tf.name), schema, "retrain-job", part, append=False)
+                    elif exc.code == 409:
+                        print(f"retrain_job: DuckLake partition {part} already exists for today; skipping append")
                     else:
                         raise
         except Exception as exc:
@@ -378,6 +382,8 @@ def _sync_context_tables(cfg: OctoConfig, lake_dir: Path, min_score_ts: pd.Times
         ("nyc-stop-flood-risk.parquet", lambda: fetch_flood_zones(lake_dir)),
         ("nyc-floodnet-events.parquet", lambda: fetch_floodnet_history(lake_dir)),
         ("nyc-311-flood-events.parquet", lambda: fetch_311_flood_history(lake_dir, years=5)),
+        ("nyc-bus-camera-routes.parquet", lambda: fetch_bus_camera_routes(lake_dir)),
+        ("nyc-bus-street-context.parquet", lambda: fetch_bus_street_context(lake_dir)),
     ):
         p = lake_dir / fname
         if (not p.exists()) or ((now_s - p.stat().st_mtime) > 7 * 86_400):
