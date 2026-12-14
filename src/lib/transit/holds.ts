@@ -109,3 +109,61 @@ export function heldTrains(live: { at: number; trips: HoldTrip[] } | undefined):
   verdicts.set(live, out);
   return out;
 }
+
+const MAX_ORIGIN_OVERDUE_S = 3600;
+const MAX_BUS_STALE_S = 180;
+const MIN_BUNCH_M = 8;
+const MAX_BUNCH_M = 220;
+
+export const BUNCH_CUE = "May be delayed";
+
+/** Label beside a vehicle when zoomed in: confirmed mid-line hold duration or soft advisory. */
+export function heldLabel(held: { since: number } | undefined, cue: string | undefined, nowMs = Date.now()): string {
+  return held ? `Held ${Math.max(1, Math.floor((nowMs / 1000 - held.since) / 60))} min` : (cue ?? "");
+}
+
+/** Advisory label for an overdue origin train, or undefined during normal layovers. */
+export function originCue(trip: HoldTrip, nowSec: number): string | undefined {
+  return terminalOverdue(trip, nowSec) !== null ? "May be held" : undefined;
+}
+
+/** Seconds past planned departure for a train still at its origin terminal, or null during normal layovers. */
+export function terminalOverdue(trip: HoldTrip, nowSec: number): number | null {
+  if (!trip.origin || trip.stops.length < 2) return null;
+  const first = trip.stops[0];
+  const dep = first[2] ?? first[1];
+  const overdue = Math.round(nowSec - dep);
+  return overdue >= STILL_S && overdue <= MAX_ORIGIN_OVERDUE_S ? overdue : null;
+}
+
+/** Vehicle IDs of live buses trailing another bus 8–220 m away on the same route and direction. */
+export function bunchedBusIds(
+  buses: ReadonlyArray<{ id: string; route: string; dir: number | null; lon: number; lat: number; next: string | null; t: number }>,
+  nowSec: number,
+): Set<string> {
+  const groups = new Map<string, typeof buses[number][]>();
+  for (const b of buses) {
+    if (!b.route || b.dir === null || !b.next || nowSec - b.t > MAX_BUS_STALE_S) continue;
+    const k = `${b.route}|${b.dir}`;
+    let g = groups.get(k);
+    if (!g) groups.set(k, (g = []));
+    g.push(b);
+  }
+  const out = new Set<string>();
+  for (const list of groups.values()) {
+    for (let i = 0; i < list.length; i += 1) {
+      const a = list[i];
+      const kx = Math.cos((a.lat * Math.PI) / 180) * 111_320;
+      for (let j = i + 1; j < list.length; j += 1) {
+        const b = list[j];
+        if (a.id === b.id) continue;
+        const d = Math.hypot((b.lon - a.lon) * kx, (b.lat - a.lat) * 111_320);
+        if (d >= MIN_BUNCH_M && d <= MAX_BUNCH_M) {
+          out.add(a.id);
+          out.add(b.id);
+        }
+      }
+    }
+  }
+  return out;
+}

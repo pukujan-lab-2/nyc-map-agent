@@ -57,6 +57,8 @@ export type Vehicle = {
   stopped?: { kind: "at" | "departs" | "arrived"; stop: string; t: number };
   /** Held per the live feed (src/lib/transit/holds.ts): since when, and at or before which stop. */
   held?: { since: number; stop: string; stopped: boolean };
+  /** Soft advisory shown next to the icon when zoomed in (e.g. overdue origin hold or bunched bus). */
+  cue?: string;
 };
 
 /** Subway platform ids are the station id plus N/S. */

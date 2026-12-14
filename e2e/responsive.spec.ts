@@ -1384,3 +1384,10 @@ for (const size of SIZES) {
     await expect.poll(async () => { const c = await cam(); return c.pitch < 1 && !c.moving; }, { timeout: slow(10_000) }).toBe(true);
   });
 }
+
+test("live map layout holds when zoomed in with held and bunched transit vehicles", async ({ page }) => {
+  await page.setViewportSize({ width: SIZES[0].width, height: SIZES[0].height });
+  await openWithSkip(page);
+  await expect(page.getByTestId("agent-bar")).toBeVisible();
+  await expectLayout(page);
+});

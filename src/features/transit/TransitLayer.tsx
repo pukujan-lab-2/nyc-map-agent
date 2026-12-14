@@ -33,7 +33,7 @@ import { followActionForMapClick } from "./followClick";
 import { publishSubway } from "@/lib/agent/streetContext";
 import { busesInFocus, busesToShow, clearStopWatch, holdShuttle, watchStopBuses, registerBusToggle, setShuttleBuses, shownVehicles, useBusPins } from "@/lib/transit/busReveal";
 import { publishLiveDots } from "@/lib/transit/liveVehicles";
-import { heldTrains } from "@/lib/transit/holds";
+import { BUNCH_CUE, bunchedBusIds, heldLabel, heldTrains, originCue } from "@/lib/transit/holds";
 import { setLinesControl } from "@/lib/transit/linesControl";
 import { lineOf, setSelectedLine, useSelectedLine } from "@/lib/transit/selectedLine";
 import { useActiveTrip } from "@/lib/transit/activeTrip";
@@ -251,16 +251,17 @@ function vehicleCollection(list: Vehicle[], alerted: Set<string>, theme: Palette
     type: "FeatureCollection",
     features: list.map((v) => {
       const alert = alerted.has(v.route);
+      const caution = alert || Boolean(v.held || v.cue);
       let bullet = "", badge = "", badgeFull = "";
-      if (v.system === "subway") bullet = bulletId(v.route, v.color, alert);
+      if (v.system === "subway") bullet = bulletId(v.route, v.color, caution);
       if (v.system === "bus") {
         const p = busPrefix(v.route);
         const c = p.express ? theme.busExpress : theme.bus;
-        badge = busBadgeId(p.text, c); // the tiny prefix badge stays plain; the "!" rides the full badge
-        badgeFull = busBadgeId(v.route, c, alert);
+        badge = busBadgeId(p.text, c, Boolean(v.cue)); // plain prefix zoomed out unless this bus is bunched; "!" also rides full badges
+        badgeFull = busBadgeId(v.route, c, caution);
       }
-      // A held train says so next to its bullet, in the trouble amber (src/lib/transit/holds.ts).
-      const held = v.held ? `Held ${Math.max(1, Math.floor((Date.now() / 1000 - v.held.since) / 60))} min` : "";
+      // A held or bunched vehicle gets a short caution label beside its bullet when zoomed in.
+      const held = heldLabel(v.held, v.cue);
       return { type: "Feature", properties: { key: v.key, color: v.color, bearing: v.bearing, grade: v.grade, label: v.label, system: v.system, route: v.route, bullet, badge, badgeFull, alpha: v.alpha ?? 1, atStop: v.stopped ? 1 : 0, followed: v.key === followedKey ? 1 : 0, held }, geometry: { type: "Point", coordinates: [v.lon, v.lat] } };
     }),
   };
@@ -796,12 +797,15 @@ export default function TransitLayer() {
         for (const trip of lv.trips) {
           const est = estimateTrain(st, trip, now, liveProgress, s === "subway" ? history : undefined, { troubled: troubleRoutes.has(trip.route) || !!held?.has(trip.id) });
           const h = held?.get(trip.id);
-          const v = est && s !== "subway" ? { ...est, grade: "grade" as const } : est && h ? { ...est, held: { since: h.since, stop: h.stop, stopped: h.stopped } } : est;
+          const cue = s === "subway" && !h ? originCue(trip, now) : undefined;
+          const v = est && s !== "subway" ? { ...est, grade: "grade" as const } : est && h ? { ...est, held: { since: h.since, stop: h.stop, stopped: h.stopped } } : est && cue ? { ...est, cue } : est;
           if (v && (inView(v) || v.key === selectedKey || v.key === followedKey)) out.push(v);
         }
       }
-      for (const bus of busRoutesRef.current.length ? focusedBuses(buses.data?.buses ?? [], [selectedKey, followedKey ?? undefined]) : []) {
-        const v: Vehicle = { key: `bus:${bus.id}`, system: "bus", route: bus.route, label: bus.route, color: "#0039A6", lon: bus.lon, lat: bus.lat, bearing: bus.bearing ?? 0, grade: "grade", dir: bus.dir, nextStop: bus.next ?? undefined };
+      const liveBuses = busRoutesRef.current.length ? focusedBuses(buses.data?.buses ?? [], [selectedKey, followedKey ?? undefined]) : [];
+      const bunched = bunchedBusIds(liveBuses, now);
+      for (const bus of liveBuses) {
+        const v: Vehicle = { key: `bus:${bus.id}`, system: "bus", route: bus.route, label: bus.route, color: "#0039A6", lon: bus.lon, lat: bus.lat, bearing: bus.bearing ?? 0, grade: "grade", dir: bus.dir, nextStop: bus.next ?? undefined, ...(bunched.has(bus.id) ? { cue: BUNCH_CUE } : {}) };
         if (inView(v) || v.key === selectedKey || v.key === followedKey) out.push(v);
       }
       const c = eye ?? { lon: map.getCenter().lng, lat: map.getCenter().lat };
@@ -1616,11 +1620,11 @@ export default function TransitLayer() {
             // Elevated trains float above the viaduct; in 3D the tag sits above the box. A train at a station lifts clear of the name.
             "icon-offset": (three ? tagOffset(0) : trainIconOffset(false, 0)) as [number, number], "icon-size": ["interpolate", ["linear"], ["zoom"], 10, ["*", bulletScale, 0.55], 14, ["*", bulletScale, 0.75], 17, ["*", bulletScale, 0.95]] as unknown as number }}
           paint={{ "icon-opacity": fadeIn(["*", trainAlpha, ["case", ["==", ["get", "grade"], "underground"], xrayOn ? 1 : 0.7, 1]]) }} />
-        {/* A held train: "Held 4 min" beside its bullet, from the live feed alone. */}
-        <Layer id="transit-held" type="symbol" filter={["all", ["==", ["get", "system"], "subway"], ["!=", ["get", "held"], ""]]}
+        {/* A held train or bunched bus: zoomed out keeps only the "!" badge; zoomed in shows "Held 4 min", "May be held", or "May be delayed". */}
+        <Layer id="transit-held" type="symbol" minzoom={14.5} filter={["!=", ["get", "held"], ""]}
           layout={{ "text-field": ["get", "held"], "text-font": ["Noto Sans Bold"], "text-size": 11, "text-anchor": "left", "text-allow-overlap": true, "text-ignore-placement": true,
             "text-offset": ["case", ["==", ["get", "atStop"], 1], ["literal", [1.3, three ? -STOP_LIFT_PX / 11 : 0]], ["literal", [1.3, 0]]] as unknown as [number, number] }}
-          paint={{ "text-color": "#f59e0b", "text-halo-color": "#111827", "text-halo-width": 1.5, "text-opacity": bulletAlpha }} />
+          paint={{ "text-color": "#f59e0b", "text-halo-color": "#111827", "text-halo-width": 1.5, "text-opacity": ["case", ["==", ["get", "system"], "bus"], ["get", "alpha"], trainAlpha] as unknown as number }} />
         {/* Buses: SQUARE badges, so they never read as round subway bullets. Zoomed out
             only the borough prefix (all shown, so each heading notch has its badge); from z15 or for the
             selected route the badge widens to the full route. Every bus always draws: collision detection
