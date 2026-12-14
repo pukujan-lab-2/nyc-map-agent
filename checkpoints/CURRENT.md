@@ -14,7 +14,7 @@ The map was blank at `/app`. The map now opens there and installed shortcuts use
 
 ## In flight
 
-The public homepage needs the map to work at `/app` before the site and Cloudflare switch over. The map still accepts `/` for native launches.
+The map server forwards the homepage, stories and events to the site over the private network. Native launches still use the bundled map at `/`.
 
 **Run 5 (`lgbm-20261214T072821Z`) promoted live with full bus street-context coverage (`42,609` active bus segments, `1,884` live `/api/traffic` features including TomTom avenues), PR #402 added NYC DOT `R1-1` stop-sign braking on live animated buses and backfilled `86,806` street-context rows into DuckLake (`22,429 / 42,758` active bus stretches across `339 / 351` routes have `78,008` stop-sign corners), and Run 6 passed every holdout check on buses (`52.68 s` compiled lookup, `39.75 s` full tree model) while an unchanged subway lookup tied itself and blocked publishing both together (`fix/transit-per-system-promote`).** Updating `ml/transit/gate.py`, `ml/transit/publish.py`, and `ml/transit/retrain_job.py` so passing `subway` and `bus` upgrades publish independently without touching the other system's active version or adjustments table. Next: merge PR, retrain on `ssh vps`, and verify the live upgraded bus predictions.
 
