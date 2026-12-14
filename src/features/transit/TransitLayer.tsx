@@ -117,7 +117,8 @@ const XRAY_DEPTH_M = -12;
 const ENTRANCE_LABEL_ZOOM = 17;
 /** Street view's camera is at eye level from about this tilt; raised higher, the map reads as overhead. */
 const EYE_PITCH = 60;
-const EMPTY_FC: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
+const collection = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features });
+const EMPTY = collection([]);
 
 function streetEye(map: MaplibreMap): { lon: number; lat: number } {
   const c = map.getCenter();
@@ -149,7 +150,6 @@ function metresApart(a: { lon: number; lat: number }, b: { lon: number; lat: num
   const k = 111_320;
   return Math.hypot((a.lon - b.lon) * k * Math.cos((a.lat * Math.PI) / 180), (a.lat - b.lat) * k);
 }
-const EMPTY: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
 /** Stable "no buses" result so the draw loop does not restart every render. */
 const BUS_OFF = { why: "off" as const, routes: [] as string[] };
 const ICONS: Record<string, { node: JSX.Element; sdf: boolean }> = {
@@ -561,8 +561,7 @@ export default function TransitLayer() {
   const subLive = data.subway?.live;
   const picked = useMemo(() => {
     const sub = statics.find((s) => s.system === "subway");
-    const none: GeoJSON.FeatureCollection = { type: "FeatureCollection", features: [] };
-    if (!shownRoutes.length || !sub) return { used: none, unused: none, detour: none };
+    if (!shownRoutes.length || !sub) return { used: EMPTY, unused: EMPTY, detour: EMPTY };
     const used: GeoJSON.Feature[] = [];
     const unused: GeoJSON.Feature[] = [];
     const detour: GeoJSON.Feature[] = [];
@@ -571,8 +570,7 @@ export default function TransitLayer() {
       if (b) { used.push(...b.used); unused.push(...b.unused); detour.push(...b.detour); continue; }
       used.push(...sub.lines.features.filter((f) => lineOf(String(f.properties.route)) === r));
     }
-    const fc = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features });
-    return { used: fc(used), unused: fc(unused), detour: fc(detour) };
+    return { used: collection(used), unused: collection(unused), detour: collection(detour) };
   }, [staticKey, shownRoutes, subLive]); // eslint-disable-line react-hooks/exhaustive-deps
   const stations = useMemo<GeoJSON.FeatureCollection>(() => {
     // One name per station complex: same-name neighbours would stack the label twice (#312).
@@ -636,8 +634,7 @@ export default function TransitLayer() {
         access.push({ type: "Feature", properties: { ...st.properties }, geometry: st.geometry });
       }
     }
-    const fc = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features });
-    return { points: fc(points), segs: fc(segs), skips: fc(skips), access: fc(access) };
+    return { points: collection(points), segs: collection(segs), skips: collection(skips), access: collection(access) };
   }, [alerts.data, stations, staticKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Alert focus (#253): fly to the affected stretch, dim the rest, Back restores the camera.
@@ -654,17 +651,16 @@ export default function TransitLayer() {
     return alertFocus && sub ? alertGeometry(alertFocus, sub) : null;
   }, [alertFocus, staticKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const alertFc = useMemo(() => {
-    const fc = (features: GeoJSON.Feature[]): GeoJSON.FeatureCollection => ({ type: "FeatureCollection", features });
     const change = alertFocus?.routes.flatMap((route) => noticeSkips(alertFocus, route)).find((c) => c.toward);
     const oneWay = change?.toward;
     const variant = change?.route.endsWith("X") ? ` ${change.route} express` : "";
     const line = (coords: GeoJSON.Position[], route: string): GeoJSON.Feature => ({ type: "Feature", properties: { route, color: lineColorOf(route) }, geometry: { type: "LineString", coordinates: coords } });
     return {
-      affected: fc((alertGeo?.affected ?? []).map((x) => line(x.coords, x.route))),
-      reroute: fc((alertGeo?.reroute ?? []).map((x) => line(x.coords, alertFocus?.routes[0] ?? x.route))),
-      skipped: fc((alertGeo?.skipped ?? []).map((x) => ({ type: "Feature", properties: { id: x.id, name: oneWay ? `${x.name} · ${oneWay}-bound${variant} skipped` : x.name, icon: oneWay ? "transit-skip-half" : "transit-skip-x" }, geometry: { type: "Point", coordinates: x.coord } }))),
+      affected: collection((alertGeo?.affected ?? []).map((x) => line(x.coords, x.route))),
+      reroute: collection((alertGeo?.reroute ?? []).map((x) => line(x.coords, alertFocus?.routes[0] ?? x.route))),
+      skipped: collection((alertGeo?.skipped ?? []).map((x) => ({ type: "Feature", properties: { id: x.id, name: oneWay ? `${x.name} · ${oneWay}-bound${variant} skipped` : x.name, icon: oneWay ? "transit-skip-half" : "transit-skip-x" }, geometry: { type: "Point", coordinates: x.coord } }))),
       // Where a suspension ends: take the shuttle from here, or at least know the trains stop here.
-      ends: fc((alertGeo?.ends ?? []).map((x) => {
+      ends: collection((alertGeo?.ends ?? []).map((x) => {
         const bus = alertFocus?.replacement ?? [];
         const label = endLabel(x.name, bus, alertFocus?.routes[0] ?? "");
         return { type: "Feature", properties: { label }, geometry: { type: "Point", coordinates: x.coord } };
@@ -1009,7 +1005,7 @@ export default function TransitLayer() {
   // Street level: the 3D entrance kit within ~300 m of the camera; elevator entrances gray when out.
   const outKey = work.access.features.map((f) => String(f.properties?.id)).sort().join(",");
   const outStations = useMemo(() => new Set(outKey ? outKey.split(",") : []), [outKey]);
-  const [entrLabels, setEntrLabels] = useState<GeoJSON.FeatureCollection>(EMPTY_FC);
+  const [entrLabels, setEntrLabels] = useState<GeoJSON.FeatureCollection>(EMPTY);
   // Street labels may overlap only at eye level: raised overhead in street view, they stacked on each other.
   const [eyeLevel, setEyeLevel] = useState(false);
   useEffect(() => {
@@ -1029,10 +1025,10 @@ export default function TransitLayer() {
       const eye = walking && map.getPitch() >= EYE_PITCH;
       setEyeLevel(eye);
       const close = !eye && map.getZoom() >= ENTRANCE_LABEL_ZOOM;
-      setEntrLabels(!sub ? EMPTY_FC
+      setEntrLabels(!sub ? EMPTY
         : eye ? entranceLabels(sub, outStations, [c.lng, c.lat], (read ?? readMap(map)).placeAt, { max: phone ? 2 : 4, phone })
         : close ? entranceLabels(sub, outStations, [c.lng, c.lat], readMap(map).placeAt, { max: phone ? 4 : 8, phone, radiusM: 300, overhead: true })
-        : EMPTY_FC);
+        : EMPTY);
       // Over the 3D storefronts and kiosks, which are added after it and would hide it.
       if (walking && map.getLayer("transit-entrance-label")) map.moveLayer("transit-entrance-label");
     };
@@ -1507,7 +1503,7 @@ export default function TransitLayer() {
           layout={{ "icon-image": "transit-wrench", "icon-size": ["interpolate", ["linear"], ["zoom"], 11, 0.35, 16, 0.6], "icon-offset": [18, -18], "icon-allow-overlap": true }} />
       </Source>
       {/* An open notice's walk crosses out its skips on their own track (NoticeMapLayers). */}
-      <Source id="transit-skips" type="geojson" data={noticeView?.tracks ? EMPTY_FC : work.skips}>
+      <Source id="transit-skips" type="geojson" data={noticeView?.tracks ? EMPTY : work.skips}>
         <Layer id="transit-skip" type="symbol" minzoom={11} filter={["all", lineSel ? ["in", ` ${lineSel} `, ["get", "skipRoutes"]] : ["boolean", true], ...nearEye] as never}
           layout={{ "icon-image": ["get", "icon"], "icon-size": ["interpolate", ["linear"], ["zoom"], 11, 0.5, 16, 0.9], "icon-allow-overlap": true, "icon-ignore-placement": true,
             "icon-offset": [18, -18],
@@ -1534,7 +1530,7 @@ export default function TransitLayer() {
                 paint={{ "line-color": ["get", "color"], "line-width": ["interpolate", ["linear"], ["zoom"], 10, 5, 16, 11], "line-opacity": 0.95 }} />
             </Source>
           )}
-          <Source id="transit-alert-ends" type="geojson" data={shuttleFocus ? EMPTY_FC : alertFc.ends}>
+          <Source id="transit-alert-ends" type="geojson" data={shuttleFocus ? EMPTY : alertFc.ends}>
             {/* A ring on the station itself, so the label is tied to a place and not left floating. */}
             <Layer id="transit-alert-end-dot" type="circle"
               paint={{ "circle-radius": ["interpolate", ["linear"], ["zoom"], 10, 5, 16, 9], "circle-color": theme.dark ? "#0b1220" : "#ffffff", "circle-stroke-color": theme.dark ? "#7dd3fc" : "#0369a1", "circle-stroke-width": 3 }} />
@@ -1560,7 +1556,7 @@ export default function TransitLayer() {
             <Layer id="transit-alert-reroute" type="line" layout={{ "line-join": "round" }}
               paint={{ "line-color": ["get", "color"], "line-width": ["interpolate", ["linear"], ["zoom"], 10, 3, 16, 7], "line-dasharray": [1.4, 1.2] }} />
           </Source>
-          <Source id="transit-alert-skipped" type="geojson" data={shuttleFocus || alertGeo?.stopping || noticeView?.tracks ? EMPTY_FC : alertFc.skipped}>
+          <Source id="transit-alert-skipped" type="geojson" data={shuttleFocus || alertGeo?.stopping || noticeView?.tracks ? EMPTY : alertFc.skipped}>
             <Layer id="transit-alert-skipped" type="symbol"
               layout={{ "icon-image": ["get", "icon"], "icon-size": ["interpolate", ["linear"], ["zoom"], 10, 0.6, 16, 1], "icon-allow-overlap": true, "icon-ignore-placement": true,
                 "icon-offset": [18, -18],

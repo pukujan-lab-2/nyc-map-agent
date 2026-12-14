@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { Link } from "react-router-dom";
 
-const LIVE_URL = "https://nyc.design-bakery.com";
+const LIVE_URL = "https://nyc.design-bakery.com/app";
 
 /** The live app's QR code, so someone nearby can scan it. A tap around the code or Escape closes it. */
 export function QrSheet({ onClose }: { onClose: () => void }) {
@@ -19,7 +19,7 @@ export function QrSheet({ onClose }: { onClose: () => void }) {
           className="absolute right-2 top-2 flex h-11 w-11 items-center justify-center rounded-full bg-[#0b1220] text-xl leading-none text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60a5fa]">×</button>
         <p className="pr-10 text-left text-[15px] font-semibold">Scan to open the app</p>
         <img src="/qr-live.svg" alt={`QR code for ${LIVE_URL}`} width={220} height={220} className="h-[220px] w-[220px] [image-rendering:pixelated]" />
-        <p className="text-[13px] font-medium text-[#334155]">nyc.design-bakery.com</p>
+        <p className="text-[13px] font-medium text-[#334155]">nyc.design-bakery.com/app</p>
         {/* More than a code: what the project is, in one tap (owner, 2026-11-18). */}
         <Link to="/present" data-testid="qr-more-presenter" onClick={onClose}
           className="flex min-h-11 w-full items-center justify-center rounded-[10px] bg-[#0b1220] px-4 text-[14px] font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60a5fa]">Meet Design Baker →</Link>

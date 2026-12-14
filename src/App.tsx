@@ -13,6 +13,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<Index />} />
+      <Route path="/app" element={<Index />} />
       <Route path="/city-data" element={<Suspense fallback={<div className="fixed inset-0 bg-background" />}><CityDataPage /></Suspense>} />
       <Route path="/present" element={<Suspense fallback={<div className="fixed inset-0 bg-black" />}><PresentPage /></Suspense>} />
       <Route path="/record" element={<Suspense fallback={<div className="fixed inset-0 bg-black" />}><RecordPage /></Suspense>} />

@@ -11,10 +11,31 @@ import { startNoticeReport } from "./features/transit/noticeRoutes";
 import { startSharedRefresh } from "./features/place-toilets/shared";
 
 /** Exported so tests can exercise routing without binding a port. */
-export function createRoot(): Hono {
+export function createRoot(site = process.env.NYC_PUBLIC_SITE): Hono {
   const root = new Hono();
   // Before the SPA fallback, so a health check never receives index.html.
   root.get("/healthz", (c) => c.json({ ok: true }));
+  // The tunnel already sends /about, /_next and /_site to the public site.
+  // Forward only its three entry pages. No map cookies or authorization leave this service.
+  if (site) root.on("GET", ["/", "/events", "/stories", "/events/", "/stories/"], async (c, next) => {
+    const url = new URL(site);
+    url.pathname = c.req.path;
+    url.search = new URL(c.req.url).search;
+    const headers = new Headers({ "accept-encoding": "identity" });
+    for (const key of ["accept", "rsc", "next-router-state-tree", "next-router-prefetch", "next-url", "next-router-segment-prefetch"]) {
+      const value = c.req.header(key);
+      if (value) headers.set(key, value);
+    }
+    try {
+      const response = await fetch(url, { headers, redirect: "manual", signal: AbortSignal.timeout(10000) });
+      if (response.ok || (response.status >= 300 && response.status < 400)) return response;
+      await response.body?.cancel();
+    } catch {
+      // During the cutover or a site outage the original map is still available.
+    }
+    if (c.req.path === "/") return next();
+    return c.text("The feed is temporarily unavailable.", 503);
+  });
   root.route("/", api);
   // Build files carry a content hash in their name, so a phone can keep them until the name changes.
   root.use("/assets/*", async (c, next) => {

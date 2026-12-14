@@ -25,8 +25,8 @@ function Label({ text, sub }: { text: string; sub?: string }) {
 }
 
 function Go({ to, testId, text, sub, end }: { to: string; testId: string; text: string; sub?: string; end?: ReactNode }) {
-  // Static pages and /about (served by command-center) are outside the app's router, so they load as plain links.
-  const page = to.endsWith(".html") || to.endsWith("/") || to === "/about" || to.startsWith("/about/");
+  // Static pages and the public homepage are outside the app's router, so they load as plain links.
+  const page = to.endsWith(".html") || to.endsWith("/");
   const body = <><Label text={text} sub={sub} />{end}<Chev /></>;
   return page
     ? <a href={to} data-testid={testId} className={ROW}>{body}</a>
@@ -88,7 +88,7 @@ export default function SettingsSheet({ onClose }: { onClose: () => void }) {
                   <Label text={t("shareApp")} /><span className="text-[14px] text-[#a5b4cb]">QR</span><Chev />
                 </button>
                 <Go to="/info/" testId="open-info" text={t("aboutProject")} />
-                <Go to="/about" testId="open-about" text={t("aboutStories")} />
+                <Go to="/" testId="open-about" text={t("aboutStories")} />
               </div>
             </>}
         </div>

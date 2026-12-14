@@ -23,6 +23,7 @@ services:
         required: false
     environment:
       PORT: "8080"
+      NYC_PUBLIC_SITE: http://nyc-map-site-web:8080
       OTP_URL: http://nyc-map-otp:8080
       VALHALLA_URL: http://nyc-map-valhalla:8002
       MOTIS_URL: http://nyc-map-motis:8080

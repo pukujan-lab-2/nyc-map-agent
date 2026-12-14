@@ -16,12 +16,12 @@
  * origin (basemap tiles, live feeds). Live data is never served from here as
  * if it were fresh; the page labels anything it saved itself with its age.
  */
-const VERSION = "uw-2";
+const VERSION = "uw-3";
 const CACHE = `nyc-map-offline-${VERSION}`;
 /** Filled by the page (src/features/underground/offline.ts), small: one station area at a time. */
 const TILE_CACHE = "nyc-map-tiles-v1";
 /** Fetched at install so the first offline open works. */
-const PRECACHE = ["/", "/favicon.svg", "/transit/subway.json", "/transit/equipment.json"];
+const PRECACHE = ["/app", "/favicon.svg", "/transit/subway.json", "/transit/equipment.json"];
 /** A slow station signal should not hold the page hostage: fall back to the saved copy. */
 const NAV_TIMEOUT_MS = 3500;
 /** The same for station data, when a saved copy exists; with none, it waits for the network. */
@@ -54,7 +54,8 @@ function strategyFor(url, req) {
   if (url.origin !== req.origin) return "network-then-tiles";
   if (url.pathname.startsWith("/api/") || url.pathname === "/api") return "bypass";
   if (url.pathname === "/sw.js") return "bypass";
-  if (req.mode === "navigate") return "network-first-shell";
+  // Only map routes share the offline shell. The public homepage and stories have separate HTML.
+  if (req.mode === "navigate") return /^\/(app|city-data|tracker-health|station-3d|present|record)\/?$/.test(url.pathname) ? "network-first-shell" : "bypass";
   // Vite's hashed build output never changes under the same name.
   if (url.pathname.startsWith("/assets/")) return "cache-first";
   // Rebuilt daily (or with the station model): fresh when online, the saved copy when not.
@@ -198,7 +199,7 @@ self.addEventListener("fetch", (event) => {
     );
     return;
   }
-  if (how === "network-first-shell") event.respondWith(networkFirst(req, "/", NAV_TIMEOUT_MS));
+  if (how === "network-first-shell") event.respondWith(networkFirst(req, "/app", NAV_TIMEOUT_MS));
   else if (how === "network-first") event.respondWith(networkFirst(req, req, DATA_TIMEOUT_MS));
   else event.respondWith(cacheFirst(req));
 });

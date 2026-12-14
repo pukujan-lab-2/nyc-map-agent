@@ -13,4 +13,4 @@ export function asksForStationWalk(question: string): boolean {
 }
 
 /** Where the film of the trip and its map live. */
-export const STATION_WALK_URL = "/?flags=+stationReplay";
+export const STATION_WALK_URL = "/app?flags=+stationReplay";

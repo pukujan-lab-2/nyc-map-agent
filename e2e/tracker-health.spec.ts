@@ -164,7 +164,7 @@ for (const size of SIZES) {
       await expect(page).toHaveURL(/\/tracker-health$/);
       await expect(page.getByTestId("tracker-health")).toBeVisible({ timeout: slow(15_000) });
       await page.getByTestId("tracker-health-back").click();
-      await expect(page).toHaveURL(/\/$/);
+      await expect(page).toHaveURL(/\/app$/);
     });
   });
 }

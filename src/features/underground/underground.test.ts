@@ -326,7 +326,7 @@ describe("offline cache list (public/sw.js)", () => {
   const how = (path: string, mode = "cors", method = "GET") => strategyFor(new URL(path, "https://map.test"), { mode, method, origin: "https://map.test" });
 
   it("precaches the app shell, stations and entrances, and the equipment list; no station layouts", () => {
-    expect(PRECACHE).toEqual(expect.arrayContaining(["/", "/transit/subway.json", "/transit/equipment.json"]));
+    expect(PRECACHE).toEqual(expect.arrayContaining(["/app", "/transit/subway.json", "/transit/equipment.json"]));
     expect(PRECACHE).not.toContain("/transit/xray.json");
     expect(PRECACHE.some((u) => u.startsWith("/api"))).toBe(false);
   });
@@ -340,7 +340,8 @@ describe("offline cache list (public/sw.js)", () => {
   });
 
   it("serves the shell, built assets and transit files from the cache when offline", () => {
-    expect(how("/some/route?at=1,2", "navigate")).toBe("network-first-shell");
+    for (const path of ["/", "/about/story", "/events", "/stories", "/info/"]) expect(how(path, "navigate")).toBe("bypass");
+    expect(how("/app?at=1,2", "navigate")).toBe("network-first-shell");
     expect(how("/assets/index-abc123.js")).toBe("cache-first");
     expect(how("/transit/subway.json")).toBe("network-first");
     expect(how("/transit/equipment.json")).toBe("network-first");
