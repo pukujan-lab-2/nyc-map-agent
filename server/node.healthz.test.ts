@@ -5,13 +5,13 @@ import { createRoot } from "./node";
 describe("root app", () => {
   it("forwards public pages and Next navigation without forwarding map credentials", async () => {
     const root = createRoot("http://site.test");
-    const request = vi.spyOn(globalThis, "fetch").mockImplementation(async () => new Response("public"));
+    const request = vi.spyOn(globalThis, "fetch").mockImplementation(() => Promise.resolve(new Response("public")));
     try {
       for (const path of ["/?q=hi", "/stories?view=list", "/events"]) {
         const response = await root.request(path, { headers: { rsc: "1", cookie: "private", authorization: "private" } });
         expect(await response.text()).toBe("public");
         const [url, init] = request.mock.calls.at(-1)!;
-        expect(String(url)).toBe("http://site.test" + path);
+        expect((url as URL).href).toBe("http://site.test" + path);
         const headers = new Headers(init?.headers);
         expect(headers.get("rsc")).toBe("1");
         expect(headers.has("cookie")).toBe(false);
