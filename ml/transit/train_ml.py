@@ -93,6 +93,8 @@ BUS_NUMS = [
     "route_has_camera_enforcement",
     "shared_bus_routes_at_stop",
     "lagged_bus_corridor_ratio_15m",
+    "seg_stop_sign_count",
+    "seg_has_stop_sign",
 ]
 
 

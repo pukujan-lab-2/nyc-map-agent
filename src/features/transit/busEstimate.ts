@@ -24,7 +24,7 @@
  */
 export type LonLat = [number, number];
 /** `offsets[i][j]`: metres right of vertex j to the travel lane (street-centerline snapped shapes). */
-export type RouteGeom = { route: string; lines: LonLat[][]; offsets?: number[][]; stops: Array<{ id: string; lon: number; lat: number }> };
+export type RouteGeom = { route: string; lines: LonLat[][]; offsets?: number[][]; stops: Array<{ id: string; lon: number; lat: number }>; stopSigns?: LonLat[] };
 /** `next` is the feed's next stop id, with or without the Bus Time "MTA_" prefix. */
 export type BusReport = { id: string; route: string; lon: number; lat: number; bearing: number | null; t: number; next?: string | null };
 export type BusFrame = { lon: number; lat: number; bearing: number; alpha: number };
@@ -93,7 +93,7 @@ type Stop = { id: string; s: number };
 export type Shape = { x: Float64Array; y: Float64Array; cum: Float64Array; off: Float64Array; len: number; lon0: number; lat0: number; kx: number; stops: Stop[] };
 const KY = 111_320;
 
-export function buildShape(line: LonLat[], stops: RouteGeom["stops"] = [], offsets?: number[]): Shape {
+export function buildShape(line: LonLat[], stops: RouteGeom["stops"] = [], offsets?: number[], stopSigns?: LonLat[]): Shape {
   const lat0 = line[0][1], lon0 = line[0][0], kx = KY * Math.cos((lat0 * Math.PI) / 180);
   const n = line.length, x = new Float64Array(n), y = new Float64Array(n), cum = new Float64Array(n);
   for (let i = 0; i < n; i++) {
@@ -103,10 +103,12 @@ export function buildShape(line: LonLat[], stops: RouteGeom["stops"] = [], offse
   const off = new Float64Array(n);
   if (offsets?.length === n) off.set(offsets);
   const shape: Shape = { x, y, cum, off, len: cum[n - 1], lon0, lat0, kx, stops: [] };
-  for (const st of stops) {
-    const p = project(shape, st.lon, st.lat);
-    if (p.d < STOP_SNAP_M) shape.stops.push({ id: st.id, s: p.s });
-  }
+  const add = (id: string, lon: number, lat: number) => {
+    const p = project(shape, lon, lat);
+    if (p.d < STOP_SNAP_M) shape.stops.push({ id, s: p.s });
+  };
+  for (const st of stops) add(st.id, st.lon, st.lat);
+  for (const [lon, lat] of stopSigns ?? []) add("", lon, lat);
   shape.stops.sort((a, b) => a.s - b.s);
   return shape;
 }
@@ -196,19 +198,20 @@ export function deadReckon(sh: Shape, route: string, s0: number, v: number, movi
   if (t <= 0) return s0;
   let s = s0, v0 = moving ? v : 0;
   let k = sh.stops.findIndex((st) => st.s > s0 + 5);
+  let from: Stop | undefined = k > 0 && sh.stops[k - 1].id ? sh.stops[k - 1] : undefined;
   for (let guard = 0; guard < 50 && t > 0; guard++) {
     const stop = k >= 0 && k < sh.stops.length ? sh.stops[k] : undefined;
     const end = stop ? stop.s : sh.len;
-    const from = k > 0 ? sh.stops[k - 1].id : undefined;
-    const secs = from && stop ? hist?.travel?.(route, stopKey(from), stopKey(stop.id)) : undefined;
-    const dwell = effectiveDwell(secs, stop ? hist?.dwell?.(route, stopKey(stop.id)) : undefined, dwellDefault);
-    const learned = secs !== undefined && k > 0 && stop ? speedFromTravel(stop.s - sh.stops[k - 1].s, secs, dwell) : undefined;
-    // Learned speed replaces the default; the live two-report estimate still nudges it.
+    const next = stop?.id ? stop : sh.stops.find((st, i) => i > k && st.id);
+    const secs = from && next ? hist?.travel?.(route, stopKey(from.id), stopKey(next.id)) : undefined;
+    const dwell = effectiveDwell(secs, next ? hist?.dwell?.(route, stopKey(next.id)) : undefined, dwellDefault);
+    const learned = secs !== undefined && from && next ? speedFromTravel(next.s - from.s, secs, dwell) : undefined;
     const vs = learned ? clamp(0.7 * learned + 0.3 * v, MIN_SPEED, MAX_SPEED) : v;
     const [d, legT] = legMotion(end - s, vs, v0, t);
     if (t < legT || !stop) return s + d;
     s = end; t -= legT; v0 = 0;
-    t -= dwell;
+    t -= stop.id ? dwell : 2.5;
+    if (stop.id) from = stop;
     k++;
   }
   return s;
@@ -257,7 +260,7 @@ export class BusEstimator {
     g.lines.forEach((l, i) => {
       if (l.length < 2) return;
       const off = g.offsets?.[i];
-      out.push(buildShape(l, g.stops, off), buildShape([...l].reverse(), g.stops, off && [...off].reverse()));
+      out.push(buildShape(l, g.stops, off, g.stopSigns), buildShape([...l].reverse(), g.stops, off && [...off].reverse(), g.stopSigns));
     });
     this.shapes.set(g.route, out);
   }
@@ -321,7 +324,7 @@ export class BusEstimator {
     } else if (kept && dt < 5) {
       v = kept.v; moving = kept.moving; still = kept.still; lead = kept.lead;
     }
-    const atStop = sh.stops.find((st) => Math.abs(st.s - bestP.s) < 20);
+    const atStop = sh.stops.find((st) => st.id && Math.abs(st.s - bestP.s) < 20);
     if (atStop && !moving) dwellLeft = dwellAt(this.hist, b.route, atStop.id, DWELL_S) / 2;
     const anchor = kept && !moved ? { alon: kept.alon, alat: kept.alat, as: kept.as } : { alon: b.lon, alat: b.lat, as: bestP.s };
     const fresh: State = { route: b.route, shape: best, s: bestP.s, t: b.t, v, moving, dwellLeft, disp: bestP.s, at: nowS, alpha: 1, fade: "none", lon: b.lon, lat: b.lat, ...anchor, still, lead };

@@ -578,17 +578,23 @@ def test_bus_street_lanes_signals_and_causal_corridor_gating(tmp_path: Path, mon
     from ml.transit.backfill_mta import (
         build_bus_street_context_rows,
         fetch_bus_camera_routes,
+        norm_street_name,
+        ny_sp_to_wgs84,
         parse_bus_lane_open_date,
     )
     from ml.transit.features import assert_temporal_split, build_bus_features
 
-    # 1. Open-date parser across 2-digit year, 4-digit year, multi-date, and missing fallback
+    # 1. Open-date parser & NYC EPSG:2263 + street normalization
     assert parse_bus_lane_open_date("9/15/2025", "2025") == (2025, "2025-09-15")
     assert parse_bus_lane_open_date("07/13/15, 08/01/18", "2018") == (2015, "2015-07-13")
     assert parse_bus_lane_open_date("", "2026") == (2026, "2026-01-01")
     assert parse_bus_lane_open_date("", "0", fallback_year=2026) == (2026, "2026-01-01")
+    bk_ll = ny_sp_to_wgs84(993832, 174891)
+    assert bk_ll is not None and abs(bk_ll[0] - (-73.9655)) < 0.002 and abs(bk_ll[1] - 40.6467) < 0.002
+    assert norm_street_name("3RD AVENUE") == "3 AV"
+    assert norm_street_name("MARLBOROUGH ROAD") == "MARLBOROUGH RD"
 
-    # 2. Spatial join for stop-to-stop segment (supports optional MTA_ prefix)
+    # 2. Spatial join for stop-to-stop segment (supports optional MTA_ prefix & directional stop signs)
     df_ctx = build_bus_street_context_rows(
         segments=[("M15+", "400101", "MTA_400102"), ("B44", "900001", "900002")],
         stop_coords={
@@ -613,6 +619,12 @@ def test_bus_street_lanes_signals_and_causal_corridor_gating(tmp_path: Path, mon
                 "hours_24_7": True,
             }
         ],
+        stop_signs=[
+            (-73.9800, 40.7315, "2 AV", "2026-11-27"),
+            # Cross-street stop sign facing E 14 St -> ignored for 2 AV corridor!
+            (-73.9800, 40.7325, "E 14 ST", "2020-01-01"),
+        ],
+        street_pts=[(-73.9800, 40.7318, "2 AV")],
         ref_year=2026,
     )
     assert len(df_ctx) == 2
@@ -624,9 +636,12 @@ def test_bus_street_lanes_signals_and_causal_corridor_gating(tmp_path: Path, mon
     assert int(m15["has_bus_lane"]) == 1
     assert int(m15["is_busway"]) == 1
     assert str(m15["bus_lane_open_date"]) == "2026-11-27"
+    assert int(m15["stop_sign_count"]) == 1
+    assert int(m15["has_stop_sign"]) == 1
     b44 = df_ctx[df_ctx["route"] == "B44"].iloc[0]
     assert int(b44["signal_count"]) == 0
     assert int(b44["has_bus_lane"]) == 0
+    assert int(b44["stop_sign_count"]) == 0
 
     # 3. Non-clobber guard on camera routes fetch
     cam_path = tmp_path / "nyc-bus-camera-routes.parquet"
@@ -635,7 +650,7 @@ def test_bus_street_lanes_signals_and_causal_corridor_gating(tmp_path: Path, mon
     kept = fetch_bus_camera_routes(tmp_path)
     assert len(kept) == 1 and kept.iloc[0]["route"] == "M15+"
 
-    # 4. Strict causal open-date & camera-date gating + shared-avenue bus corridor ratio
+    # 4. Strict causal open-date & camera-date & stop-sign gating + shared-avenue bus corridor ratio
     con = duckdb.connect(":memory:")
     con.execute("""
     CREATE TABLE _scores_raw AS
@@ -662,11 +677,13 @@ def test_bus_street_lanes_signals_and_causal_corridor_gating(tmp_path: Path, mon
     bus_tr, bus_ev = build_bus_features(con, train_end_utc="2026-11-27T00:00:00Z")
     assert_temporal_split(bus_tr, bus_ev)
 
-    # 2026-11-26 trip predates the 2026-11-27 bus lane & camera rollout -> must be 0
+    # 2026-11-26 trip predates the 2026-11-27 bus lane, camera rollout & stop sign -> must be 0
     pre = bus_tr[bus_tr["route"] == "M15+"].iloc[0]
     assert int(pre["seg_has_bus_lane"]) == 0
     assert int(pre["seg_bus_lane_is_new"]) == 0
     assert int(pre["route_has_camera_enforcement"]) == 0
+    assert int(pre["seg_has_stop_sign"]) == 0
+    assert int(pre["seg_stop_sign_count"]) == 0
     assert int(pre["seg_signal_count"]) == 3
 
     # 2026-11-27 M15+ trip is on/after rollout -> sees 1 + picks up M101's 2x shared-stop slowdown from 15m ago!
@@ -675,5 +692,7 @@ def test_bus_street_lanes_signals_and_causal_corridor_gating(tmp_path: Path, mon
     assert int(post["seg_is_busway"]) == 1
     assert int(post["seg_bus_lane_is_new"]) == 1
     assert int(post["route_has_camera_enforcement"]) == 1
+    assert int(post["seg_has_stop_sign"]) == 1
+    assert int(post["seg_stop_sign_count"]) == 1
     assert int(post["shared_bus_routes_at_stop"]) == 2
     assert abs(float(post["lagged_bus_corridor_ratio_15m"]) - 2.0) < 0.05

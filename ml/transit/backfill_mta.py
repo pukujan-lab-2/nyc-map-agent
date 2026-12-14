@@ -35,6 +35,7 @@ OPEN_NYC_BUS_LANES = "ycrg-ses3"
 OPEN_NYC_TSP_SIGNALS = "ps5m-zmfg"
 OPEN_NYC_QUEUE_JUMP_SIGNALS = "9tj3-ecrv"
 OPEN_NYC_CENTERLINE = "inkn-q76z"
+OPEN_NYC_STOP_SIGNS = "qt6m-xctn"
 
 BOROUGH_CENTROIDS: tuple[tuple[str, float, float], ...] = (
     ("MN", 40.7831, -73.9712),
@@ -896,6 +897,77 @@ def fetch_311_flood_history(lake_dir: Path, years: int = 5, ref_date: date | Non
     return agg
 
 
+_STREET_SUFFIX_MAP = {
+    "AVENUE": "AV", "AVE": "AV", "STREET": "ST", "STR": "ST",
+    "ROAD": "RD", "BOULEVARD": "BLVD", "DRIVE": "DR", "PLACE": "PL",
+    "LANE": "LN", "PARKWAY": "PKWY", "PKY": "PKWY", "COURT": "CT",
+    "TERRACE": "TER", "EXPRESSWAY": "EXPY", "TURNPIKE": "TPKE", "HIGHWAY": "HWY",
+}
+
+
+def norm_street_name(raw: Any) -> str:
+    """Normalizes NYC street names across CSCL centerlines and DOT stop-sign orders."""
+    import re
+
+    cleaned = re.sub(r"[^A-Z0-9\s]", " ", str(raw or "").upper()).strip()
+    if not cleaned:
+        return ""
+    tokens: list[str] = []
+    for tok in cleaned.split():
+        m = re.match(r"^(\d+)(?:ST|ND|RD|TH)$", tok)
+        if m:
+            tokens.append(m.group(1))
+        else:
+            tokens.append(_STREET_SUFFIX_MAP.get(tok, tok))
+    return " ".join(tokens)
+
+
+def ny_sp_to_wgs84(x_ft: float, y_ft: float) -> tuple[float, float] | None:
+    """Converts NY Long Island State Plane feet (EPSG:2263) to WGS84 (lon, lat)."""
+    import math
+
+    if not (800_000.0 <= x_ft <= 1_200_000.0 and 80_000.0 <= y_ft <= 350_000.0):
+        return None
+    a = 6_378_137.0
+    f = 1.0 / 298.257222101
+    e = math.sqrt(2 * f - f * f)
+    phi0 = math.radians(40.0 + 10.0 / 60.0)
+    phi1 = math.radians(40.0 + 40.0 / 60.0)
+    phi2 = math.radians(41.0 + 2.0 / 60.0)
+    lam0 = math.radians(-74.0)
+    fe = 300_000.0
+    ft_to_m = 1200.0 / 3937.0
+
+    def m_fn(phi: float) -> float:
+        return math.cos(phi) / math.sqrt(1.0 - (e * math.sin(phi)) ** 2)
+
+    def t_fn(phi: float) -> float:
+        s = e * math.sin(phi)
+        return math.tan(math.pi / 4.0 - phi / 2.0) / ((1.0 - s) / (1.0 + s)) ** (e / 2.0)
+
+    m1, m2 = m_fn(phi1), m_fn(phi2)
+    t0, t1, t2 = t_fn(phi0), t_fn(phi1), t_fn(phi2)
+    n = (math.log(m1) - math.log(m2)) / (math.log(t1) - math.log(t2))
+    big_f = m1 / (n * (t1 ** n))
+    rho0 = a * big_f * (t0 ** n)
+
+    x = x_ft * ft_to_m - fe
+    y = y_ft * ft_to_m
+    rho = math.hypot(x, rho0 - y)
+    theta = math.atan2(x, rho0 - y)
+    t = (rho / (a * big_f)) ** (1.0 / n)
+    phi = math.pi / 2.0 - 2.0 * math.atan(t)
+    for _ in range(6):
+        s = e * math.sin(phi)
+        phi = math.pi / 2.0 - 2.0 * math.atan(t * ((1.0 - s) / (1.0 + s)) ** (e / 2.0))
+    lam = theta / n + lam0
+    lon = round(math.degrees(lam), 6)
+    lat = round(math.degrees(phi), 6)
+    if not (-74.3 <= lon <= -73.65 and 40.45 <= lat <= 40.95):
+        return None
+    return lon, lat
+
+
 def _bus_route_aliases(route: Any) -> list[str]:
     rt = str(route or "").strip().upper()
     if not rt:
@@ -1068,9 +1140,11 @@ def build_bus_street_context_rows(
     tsp_pts: list[tuple[float, float]],
     queue_jump_pts: list[tuple[float, float]],
     bus_lane_rows: list[dict[str, Any]],
+    stop_signs: list[tuple[float, float, str, str]] | None = None,
+    street_pts: list[tuple[float, float, str]] | None = None,
     ref_year: int | None = None,
 ) -> pd.DataFrame:
-    """Spatially joins bus stop-to-stop stretches with intersections, TSP, queue jumps, and bus lanes."""
+    """Spatially joins bus stop-to-stop stretches with intersections, TSP, queue jumps, bus lanes, and stop signs."""
     import math
 
     cols = [
@@ -1078,6 +1152,7 @@ def build_bus_street_context_rows(
         "signal_count", "signals_per_km", "has_tsp_signal", "has_queue_jump",
         "has_bus_lane", "is_busway", "bus_lane_install_year",
         "bus_lane_open_date", "bus_lane_hours_24_7",
+        "stop_sign_count", "has_stop_sign", "stop_sign_open_date",
     ]
     year_now = ref_year or datetime.now(timezone.utc).year
     sig_grid = _SpatialGrid()
@@ -1099,6 +1174,13 @@ def build_bus_street_context_rows(
         )
         for lon, lat in lane.get("points") or []:
             lane_grid.add(lon, lat, meta)
+    sign_grid = _SpatialGrid()
+    for lon, lat, on_st, odate in (stop_signs or []):
+        sign_grid.add(lon, lat, (on_st, odate, (round(lon, 4), round(lat, 4))))
+    st_grid = _SpatialGrid()
+    for lon, lat, sname in (street_pts or []):
+        if sname:
+            st_grid.add(lon, lat, sname)
 
     recs: list[dict[str, Any]] = []
     for route, from_stop, to_stop in segments:
@@ -1146,6 +1228,26 @@ def build_bus_street_context_rows(
             install_yr = 0
             open_date = ""
 
+        # Directional stop-sign matching along dominant segment street(s)
+        seg_streets: set[str] = set()
+        for px, py, sname in st_grid.query_segment(ax, ay, bx, by):
+            if _point_seg_dist_m(px, py, ax, ay, bx, by) <= 25.0:
+                seg_streets.add(sname)
+
+        seen_signs: set[tuple[float, float]] = set()
+        sign_dates: list[str] = []
+        max_sign_dist = 35.0 if seg_streets else 25.0
+        for px, py, (on_st, odate, snap) in sign_grid.query_segment(ax, ay, bx, by):
+            if seg_streets and on_st not in seg_streets:
+                continue
+            if _point_seg_dist_m(px, py, ax, ay, bx, by) <= max_sign_dist:
+                seen_signs.add(snap)
+                if odate:
+                    sign_dates.append(odate)
+        stop_sign_n = len(seen_signs)
+        has_stop_sign = int(stop_sign_n > 0)
+        stop_sign_open = min(sign_dates) if sign_dates else ""
+
         recs.append({
             "route": route,
             "from_stop": from_stop,
@@ -1160,19 +1262,23 @@ def build_bus_street_context_rows(
             "bus_lane_install_year": install_yr,
             "bus_lane_open_date": open_date,
             "bus_lane_hours_24_7": hours_24_7,
+            "stop_sign_count": stop_sign_n,
+            "has_stop_sign": has_stop_sign,
+            "stop_sign_open_date": stop_sign_open,
         })
 
     return pd.DataFrame(recs) if recs else pd.DataFrame(columns=cols)
 
 
 def fetch_bus_street_context(lake_dir: Path, ref_year: int | None = None) -> pd.DataFrame:
-    """Fetches MTA bus stops, DOT Bus Lanes (incl. 2025/2026), TSP, Queue Jumps, and CSCL intersections."""
+    """Fetches MTA bus stops, DOT Bus Lanes (incl. 2025/2026), TSP, Queue Jumps, stop signs, and CSCL intersections."""
     out_path = lake_dir / "nyc-bus-street-context.parquet"
     cols = [
         "route", "from_stop", "to_stop", "segment_dist_m",
         "signal_count", "signals_per_km", "has_tsp_signal", "has_queue_jump",
         "has_bus_lane", "is_busway", "bus_lane_install_year",
         "bus_lane_open_date", "bus_lane_hours_24_7",
+        "stop_sign_count", "has_stop_sign", "stop_sign_open_date",
     ]
     segments = _collect_bus_segment_pairs(lake_dir)
     if not segments:
@@ -1209,7 +1315,7 @@ def fetch_bus_street_context(lake_dir: Path, ref_year: int | None = None) -> pd.
         )
         raw_centerline = _fetch_socrata(
             OPEN_NYC_CENTERLINE,
-            {"$select": "street_name,the_geom", "$where": "rw_type='1'"},
+            {"$select": "street_name,full_street_name,the_geom", "$where": "rw_type='1'"},
             page_size=50_000,
             max_rows=200_000,
             domain="data.cityofnewyork.us",
@@ -1217,6 +1323,34 @@ def fetch_bus_street_context(lake_dir: Path, ref_year: int | None = None) -> pd.
     except Exception as exc:
         print(f"backfill_mta: soft warning fetching bus street context layers: {exc}")
         return _preserve_existing_or_write_empty(out_path, cols)
+
+    stop_signs: list[tuple[float, float, str, str]] = []
+    try:
+        raw_signs = _fetch_socrata(
+            OPEN_NYC_STOP_SIGNS,
+            {
+                "$select": "on_street,sign_x_coord,sign_y_coord,order_completed_on_date",
+                "$where": "record_type='Current' AND sign_code like 'R1-1%'",
+            },
+            page_size=50_000,
+            max_rows=60_000,
+            domain="data.cityofnewyork.us",
+        )
+        for sg in raw_signs:
+            on_st = norm_street_name(sg.get("on_street"))
+            if not on_st:
+                continue
+            try:
+                pt = ny_sp_to_wgs84(float(sg["sign_x_coord"]), float(sg["sign_y_coord"]))
+            except (KeyError, TypeError, ValueError):
+                continue
+            if not pt:
+                continue
+            odate_raw = str(sg.get("order_completed_on_date") or "").strip()[:10]
+            odate = odate_raw if len(odate_raw) == 10 else ""
+            stop_signs.append((pt[0], pt[1], on_st, odate))
+    except Exception as exc:
+        print(f"backfill_mta: soft warning fetching stop signs: {exc}")
 
     stop_coords: dict[str, tuple[float, float]] = {}
     for s in raw_stops:
@@ -1232,10 +1366,12 @@ def fetch_bus_street_context(lake_dir: Path, ref_year: int | None = None) -> pd.
     if not stop_coords:
         return _preserve_existing_or_write_empty(out_path, cols)
 
-    # Extract true cross-street intersections where >= 2 distinct street names meet
+    # Extract true cross-street intersections + centerline street points for directional stop-sign matching
     node_streets: dict[tuple[float, float], set[str]] = {}
+    street_pts: list[tuple[float, float, str]] = []
     for seg in raw_centerline:
         sname = str(seg.get("street_name") or "").strip().upper()
+        full_norm = norm_street_name(seg.get("full_street_name") or sname)
         geom = seg.get("the_geom") or {}
         lines = geom.get("coordinates") or []
         if not sname or not isinstance(lines, list):
@@ -1243,6 +1379,11 @@ def fetch_bus_street_context(lake_dir: Path, ref_year: int | None = None) -> pd.
         for line in lines:
             if not isinstance(line, list) or len(line) < 2:
                 continue
+            if full_norm:
+                mid = line[len(line) // 2]
+                for pt_raw in (line[0], mid, line[-1]):
+                    if isinstance(pt_raw, list) and len(pt_raw) >= 2:
+                        street_pts.append((float(pt_raw[0]), float(pt_raw[1]), full_norm))
             for endpoint in (line[0], line[-1]):
                 if isinstance(endpoint, list) and len(endpoint) >= 2:
                     key = (round(float(endpoint[0]), 4), round(float(endpoint[1]), 4))
@@ -1320,6 +1461,8 @@ def fetch_bus_street_context(lake_dir: Path, ref_year: int | None = None) -> pd.
         tsp_pts,
         qj_pts,
         bus_lane_rows,
+        stop_signs=stop_signs,
+        street_pts=street_pts,
         ref_year=ref_year,
     )
     if df.empty:
