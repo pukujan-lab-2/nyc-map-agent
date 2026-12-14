@@ -259,4 +259,17 @@ describe("lane placement and heading", () => {
     expect(prev).toBeGreaterThan(80);
     expect(maxStep).toBeLessThan(15);
   });
+
+  it("brakes gently and pauses briefly at mid-block stop signs before resuming toward the next bus stop", () => {
+    const signAt150: LonLat = [LON0, LAT0 + 150 * M];
+    const sh = buildShape(line, stops, undefined, [signAt150]);
+    const signs = sh.stops.filter((st) => !st.id);
+    expect(signs).toHaveLength(1);
+    expect(signs[0].s).toBeCloseTo(150, 0);
+
+    // Leg from 0 m to 150 m at v=5 m/s, v0=0: ramp 5s (12.5m), cruise 25s (125m), brake 5s (12.5m) -> arrives at 150 m at t=35s, pauses 2.5s until 37.5s.
+    expect(deadReckon(sh, "M1", 0, 5, false, 35.1, 0)).toBeCloseTo(150, 1);
+    expect(deadReckon(sh, "M1", 0, 5, false, 37.0, 0)).toBeCloseTo(150, 1);
+    expect(deadReckon(sh, "M1", 0, 5, false, 42.0, 0)).toBeGreaterThan(155);
+  });
 });

@@ -218,7 +218,8 @@ OPTIONAL_LAKE_SCHEMAS: dict[str, tuple[str, str]] = {
         "CAST(NULL AS INTEGER) AS has_tsp_signal, CAST(NULL AS INTEGER) AS has_queue_jump, "
         "CAST(NULL AS INTEGER) AS has_bus_lane, CAST(NULL AS INTEGER) AS is_busway, "
         "CAST(NULL AS INTEGER) AS bus_lane_install_year, CAST(NULL AS VARCHAR) AS bus_lane_open_date, "
-        "CAST(NULL AS INTEGER) AS bus_lane_hours_24_7 WHERE 1=0",
+        "CAST(NULL AS INTEGER) AS bus_lane_hours_24_7, CAST(NULL AS INTEGER) AS stop_sign_count, "
+        "CAST(NULL AS INTEGER) AS has_stop_sign, CAST(NULL AS VARCHAR) AS stop_sign_open_date WHERE 1=0",
     ),
     "bus_camera_routes": (
         "nyc-bus-camera-routes.parquet",

@@ -111,9 +111,6 @@ export function heldTrains(live: { at: number; trips: HoldTrip[] } | undefined):
 }
 
 const MAX_ORIGIN_OVERDUE_S = 3600;
-const MAX_BUS_STALE_S = 180;
-const MIN_BUNCH_M = 8;
-const MAX_BUNCH_M = 220;
 
 export const BUNCH_CUE = "May be delayed";
 
@@ -131,8 +128,7 @@ export function originCue(trip: HoldTrip, nowSec: number): string | undefined {
 export function terminalOverdue(trip: HoldTrip, nowSec: number): number | null {
   if (!trip.origin || trip.stops.length < 2) return null;
   const first = trip.stops[0];
-  const dep = first[2] ?? first[1];
-  const overdue = Math.round(nowSec - dep);
+  const overdue = Math.round(nowSec - (first[2] ?? first[1]));
   return overdue >= STILL_S && overdue <= MAX_ORIGIN_OVERDUE_S ? overdue : null;
 }
 
@@ -141,27 +137,19 @@ export function bunchedBusIds(
   buses: ReadonlyArray<{ id: string; route: string; dir: number | null; lon: number; lat: number; next: string | null; t: number }>,
   nowSec: number,
 ): Set<string> {
-  const groups = new Map<string, typeof buses[number][]>();
-  for (const b of buses) {
-    if (!b.route || b.dir === null || !b.next || nowSec - b.t > MAX_BUS_STALE_S) continue;
-    const k = `${b.route}|${b.dir}`;
-    let g = groups.get(k);
-    if (!g) groups.set(k, (g = []));
-    g.push(b);
-  }
   const out = new Set<string>();
-  for (const list of groups.values()) {
-    for (let i = 0; i < list.length; i += 1) {
-      const a = list[i];
-      const kx = Math.cos((a.lat * Math.PI) / 180) * 111_320;
-      for (let j = i + 1; j < list.length; j += 1) {
-        const b = list[j];
-        if (a.id === b.id) continue;
-        const d = Math.hypot((b.lon - a.lon) * kx, (b.lat - a.lat) * 111_320);
-        if (d >= MIN_BUNCH_M && d <= MAX_BUNCH_M) {
-          out.add(a.id);
-          out.add(b.id);
-        }
+  const ky = 111_320;
+  for (let i = 0; i < buses.length; i += 1) {
+    const a = buses[i];
+    if (!a.route || a.dir === null || !a.next || nowSec - a.t > STILL_S) continue;
+    const kx = Math.cos((a.lat * Math.PI) / 180) * ky;
+    for (let j = i + 1; j < buses.length; j += 1) {
+      const b = buses[j];
+      if (b.route !== a.route || b.dir !== a.dir || !b.next || b.id === a.id || nowSec - b.t > STILL_S) continue;
+      const d = Math.hypot((b.lon - a.lon) * kx, (b.lat - a.lat) * ky);
+      if (d >= 8 && d <= 220) {
+        out.add(a.id);
+        out.add(b.id);
       }
     }
   }

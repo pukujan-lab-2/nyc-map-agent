@@ -611,7 +611,10 @@ def build_bus_features(
       max(has_bus_lane)::INTEGER AS has_bus_lane,
       max(is_busway)::INTEGER AS is_busway,
       min(TRY_CAST(NULLIF(bus_lane_open_date, '') AS DATE)) AS open_date,
-      max(bus_lane_install_year)::INTEGER AS bus_lane_install_year
+      max(bus_lane_install_year)::INTEGER AS bus_lane_install_year,
+      max(stop_sign_count)::INTEGER AS stop_sign_count,
+      max(has_stop_sign)::INTEGER AS has_stop_sign,
+      min(TRY_CAST(NULLIF(stop_sign_open_date, '') AS DATE)) AS stop_sign_open_date
     FROM bus_street_context
     GROUP BY 1, 2
     """)
@@ -707,7 +710,13 @@ def build_bus_features(
         )::INTEGER AS seg_bus_lane_is_new,
         (cam.impl_date IS NOT NULL AND cam.impl_date <= CAST(s.ts_ny AS DATE))::INTEGER AS route_has_camera_enforcement,
         coalesce(sh.shared_routes_n, 1)::INTEGER AS shared_bus_routes_at_stop,
-        coalesce(bc15.corridor_ratio, 1.0)::FLOAT AS lagged_bus_corridor_ratio_15m
+        coalesce(bc15.corridor_ratio, 1.0)::FLOAT AS lagged_bus_corridor_ratio_15m,
+        (CASE
+          WHEN coalesce(st.has_stop_sign, 0) = 1 AND (st.stop_sign_open_date IS NULL OR st.stop_sign_open_date <= CAST(s.ts_ny AS DATE))
+          THEN coalesce(st.stop_sign_count, 0)
+          ELSE 0
+        END)::INTEGER AS seg_stop_sign_count,
+        (coalesce(st.has_stop_sign, 0) = 1 AND (st.stop_sign_open_date IS NULL OR st.stop_sign_open_date <= CAST(s.ts_ny AS DATE)))::INTEGER AS seg_has_stop_sign
       FROM scored s
       LEFT JOIN weather_boroughs wb ON wb.borough = ({BUS_BOROUGH_SQL}) AND wb.ny_hour = date_trunc('hour', s.ts_ny)
       LEFT JOIN borough_flood_avg bfa ON bfa.borough = ({BUS_BOROUGH_SQL})

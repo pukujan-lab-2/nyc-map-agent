@@ -9,7 +9,7 @@
  * a quarter of the street width on two-way streets (middle of the right
  * half) and the curb lane on one-way streets.
  */
-export type Centerline = { coords: Array<[number, number]>; twoWay: boolean; widthM: number };
+export type Centerline = { coords: Array<[number, number]>; twoWay: boolean; widthM: number; street?: string };
 type LonLat = [number, number];
 
 const SNAP_M = 18, KY = 111_320, CELL = 0.001;
@@ -19,8 +19,10 @@ export function laneOffset(c: Pick<Centerline, "twoWay" | "widthM">): number {
   return c.twoWay ? Math.min(6, Math.max(1.8, w / 4)) : Math.min(6, Math.max(0, w / 2 - 4));
 }
 
-export function conflate(lines: LonLat[][], streets: Centerline[]): { lines: LonLat[][]; offsets: number[][] } {
-  if (!streets.length) return { lines, offsets: lines.map((l) => l.map(() => 0)) };
+export function conflate(lines: LonLat[][], streets: Centerline[]): { lines: LonLat[][]; offsets: number[][]; streets: string[][] } {
+  if (!streets.length) {
+    return { lines, offsets: lines.map((l) => l.map(() => 0)), streets: lines.map((l) => l.map(() => "")) };
+  }
   const kx = KY * Math.cos((40.7 * Math.PI) / 180);
   type Seg = { a: LonLat; b: LonLat; c: Centerline };
   const grid = new Map<string, Seg[]>();
@@ -32,9 +34,9 @@ export function conflate(lines: LonLat[][], streets: Centerline[]): { lines: Lon
     for (let k = 0; k <= n; k++) { const u = k / n; keys.add(cell(seg.a[0] + u * (seg.b[0] - seg.a[0]), seg.a[1] + u * (seg.b[1] - seg.a[1]))); }
     for (const key of keys) { let a = grid.get(key); if (!a) grid.set(key, (a = [])); a.push(seg); }
   }
-  const outLines: LonLat[][] = [], offsets: number[][] = [];
+  const outLines: LonLat[][] = [], offsets: number[][] = [], outStreets: string[][] = [];
   for (const line of lines) {
-    const ol: LonLat[] = [], oo: number[] = [];
+    const ol: LonLat[] = [], oo: number[] = [], os: string[] = [];
     for (let i = 0; i < line.length; i++) {
       const p = line[i], q = line[Math.max(0, i - 1)], r = line[Math.min(line.length - 1, i + 1)];
       const dir = Math.atan2((r[0] - q[0]) * kx, (r[1] - q[1]) * KY);
@@ -51,10 +53,11 @@ export function conflate(lines: LonLat[][], streets: Centerline[]): { lines: Lon
       }
       ol.push(best ? [Math.round(best.pt[0] * 1e6) / 1e6, Math.round(best.pt[1] * 1e6) / 1e6] : p);
       oo.push(best ? Math.round(laneOffset(best.c) * 10) / 10 : 0);
+      os.push(best?.c.street ?? "");
     }
-    outLines.push(ol); offsets.push(oo);
+    outLines.push(ol); offsets.push(oo); outStreets.push(os);
   }
-  return { lines: outLines, offsets };
+  return { lines: outLines, offsets, streets: outStreets };
 }
 
 const CSCL = "https://data.cityofnewyork.us/resource/inkn-q76z.json";
@@ -63,17 +66,17 @@ const CSCL = "https://data.cityofnewyork.us/resource/inkn-q76z.json";
 export async function loadCenterlines(bbox: [number, number, number, number]): Promise<Centerline[]> {
   const [w, s, e, n] = bbox.map((x, i) => x + (i < 2 ? -0.0005 : 0.0005));
   const qs = new URLSearchParams({
-    $select: "the_geom,trafdir,streetwidth",
+    $select: "the_geom,trafdir,streetwidth,full_street_name",
     $where: `within_box(the_geom, ${n}, ${w}, ${s}, ${e}) AND rw_type = '1'`,
     $limit: "50000",
   });
   try {
     const r = await fetch(`${CSCL}?${qs}`, { signal: AbortSignal.timeout(20_000) });
     if (!r.ok) return [];
-    const rows = (await r.json()) as Array<{ the_geom?: { type: string; coordinates: LonLat[][] }; trafdir?: string; streetwidth?: string }>;
+    const rows = (await r.json()) as Array<{ the_geom?: { type: string; coordinates: LonLat[][] }; trafdir?: string; streetwidth?: string; full_street_name?: string }>;
     const out: Centerline[] = [];
     for (const row of rows) for (const coords of row.the_geom?.coordinates ?? []) {
-      if (coords.length > 1) out.push({ coords, twoWay: row.trafdir === "TW", widthM: Number(row.streetwidth ?? 0) * 0.3048 });
+      if (coords.length > 1) out.push({ coords, twoWay: row.trafdir === "TW", widthM: Number(row.streetwidth ?? 0) * 0.3048, street: row.full_street_name });
     }
     return out;
   } catch {

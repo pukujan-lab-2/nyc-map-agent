@@ -19,6 +19,7 @@ import GtfsRealtimeBindings from "gtfs-realtime-bindings";
 import { json } from "../../../api/_lib/http";
 import { busCatalog, filterBuses, parseBusRoutes } from "./busLines";
 import { conflate, loadCenterlines } from "./conflate";
+import { loadNycStopSigns, matchRouteStopSigns } from "./stopSigns";
 import { slimAlert, type MercuryAlert, type SlimAlert } from "./alerts";
 import { outagesBetween, slimOutages } from "./outages";
 import { stationNear } from "./outagePlaces";
@@ -266,8 +267,10 @@ async function loadBusRoute(key: string, route: string) {
     // Snap to street centerlines and attach the right-hand lane offset (m) per vertex.
     const pts = lines.flat();
     const bbox: [number, number, number, number] = [Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))];
-    const snapped = conflate(lines, await loadCenterlines(bbox));
-    return { route, lines: snapped.lines, offsets: snapped.offsets, stops };
+    const [streets, signGrid] = await Promise.all([loadCenterlines(bbox), loadNycStopSigns()]);
+    const snapped = conflate(lines, streets);
+    const stopSigns = matchRouteStopSigns(snapped.lines, snapped.streets, signGrid, stops);
+    return stopSigns.length ? { route, lines: snapped.lines, offsets: snapped.offsets, stops, stopSigns } : { route, lines: snapped.lines, offsets: snapped.offsets, stops };
   }
   return { route, lines: [], stops: [] };
 }
