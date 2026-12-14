@@ -210,6 +210,21 @@ OPTIONAL_LAKE_SCHEMAS: dict[str, tuple[str, str]] = {
         "SELECT CAST(NULL AS VARCHAR) AS borough, CAST(NULL AS TIMESTAMPTZ) AS event_hour, "
         "CAST(NULL AS BIGINT) AS report_count WHERE 1=0",
     ),
+    "bus_street_context": (
+        "nyc-bus-street-context.parquet",
+        "SELECT CAST(NULL AS VARCHAR) AS route, CAST(NULL AS VARCHAR) AS from_stop, "
+        "CAST(NULL AS VARCHAR) AS to_stop, CAST(NULL AS DOUBLE) AS segment_dist_m, "
+        "CAST(NULL AS INTEGER) AS signal_count, CAST(NULL AS DOUBLE) AS signals_per_km, "
+        "CAST(NULL AS INTEGER) AS has_tsp_signal, CAST(NULL AS INTEGER) AS has_queue_jump, "
+        "CAST(NULL AS INTEGER) AS has_bus_lane, CAST(NULL AS INTEGER) AS is_busway, "
+        "CAST(NULL AS INTEGER) AS bus_lane_install_year, CAST(NULL AS VARCHAR) AS bus_lane_open_date, "
+        "CAST(NULL AS INTEGER) AS bus_lane_hours_24_7 WHERE 1=0",
+    ),
+    "bus_camera_routes": (
+        "nyc-bus-camera-routes.parquet",
+        "SELECT CAST(NULL AS VARCHAR) AS route, CAST(NULL AS VARCHAR) AS program, "
+        "CAST(NULL AS VARCHAR) AS implementation_date WHERE 1=0",
+    ),
 }
 
 

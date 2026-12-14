@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { fail, json, parseQuery } from "../../../api/_lib/http";
 import { cached, getJson } from "../../lib/ttlCache";
+import { hereTrafficLinks, ny511Events, tomtomCorridorFlow, tomtomIncidents } from "./externalTraffic";
 
 /**
  * Live traffic: NYC DOT Real-Time Traffic Speed Data (Socrata i4gi-tjb9).
@@ -91,6 +92,17 @@ async function freeFlow(latest: string): Promise<Map<string, number>> {
 }
 
 export async function trafficLinks(): Promise<TrafficLink[]> {
+  const [dot, ttFlow, ttInc, here, ny511] = await Promise.all([
+    dotTrafficLinks().catch(() => [] as TrafficLink[]),
+    tomtomCorridorFlow().catch(() => [] as TrafficLink[]),
+    tomtomIncidents().catch(() => ({ links: [] as TrafficLink[], features: [] as GeoJSON.Feature[] })),
+    hereTrafficLinks().catch(() => [] as TrafficLink[]),
+    ny511Events().catch(() => ({ links: [] as TrafficLink[], features: [] as GeoJSON.Feature[] })),
+  ]);
+  return [...dot, ...ttFlow, ...ttInc.links, ...here, ...ny511.links];
+}
+
+async function dotTrafficLinks(): Promise<TrafficLink[]> {
   return cached("traffic:links", 5 * 60_000, async () => {
     const [latest] = z
       .array(z.object({ max: z.string() }))
@@ -132,6 +144,15 @@ export async function trafficLinks(): Promise<TrafficLink[]> {
 }
 
 async function closures(): Promise<GeoJSON.Feature[]> {
+  const [dot, ttInc, ny511] = await Promise.all([
+    dotClosures().catch(() => [] as GeoJSON.Feature[]),
+    tomtomIncidents().catch(() => ({ links: [] as TrafficLink[], features: [] as GeoJSON.Feature[] })),
+    ny511Events().catch(() => ({ links: [] as TrafficLink[], features: [] as GeoJSON.Feature[] })),
+  ]);
+  return [...dot, ...ttInc.features, ...ny511.features];
+}
+
+async function dotClosures(): Promise<GeoJSON.Feature[]> {
   return cached("traffic:closures", 3600_000, async () => {
     const today = new Date().toISOString().slice(0, 10);
     const rows = z.array(Closure).parse(
