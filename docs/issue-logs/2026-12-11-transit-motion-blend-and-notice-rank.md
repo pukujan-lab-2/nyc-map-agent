@@ -131,7 +131,7 @@ manual
 
 ### Recovery Evidence
 
-All 985,136 prediction scores, 5,300,220 bus samples, and 6,674,460 subway observations are archived in Octo DuckLake; applying the 21-day migration reduced `marts.transit_segment_hourly` refresh time to `20.7 s`. After catching multi-stop subway delta stacking in Run 1 (`lgbm-20261213T174901Z`, rolled back) and adding mandatory `by_legs` holdout gating plus the 2h live guardrail (`scripts/transit-guardrail.ts`), Run 2 (`lgbm-20261213T235719Z`) passed holdout (`43.78 s` subway / `53.12 s` bus) and beat live baselines across all 8 lead and leg buckets on `2026-12-14` (`36.31 s` vs `40.66 s` subway; `48.65 s` vs `50.60 s` bus). Live weather/alert states (`normal`, `wet`, `alert`, `wet_alert`), US/MTA holiday schedules, 1-year Subwaydata + multi-year Open NY backfill, and `core.transit_retrain_runs` audit logging are now integrated (see `docs/eval/transit-learning/AUDIT_LEDGER.md`).
+All 985,136 prediction scores, 5,300,220 bus samples, and 6,674,460 subway observations are archived in Octo DuckLake; applying the 21-day migration reduced `marts.transit_segment_hourly` refresh time to `20.7 s`. After catching multi-stop subway delta stacking in Run 1 (`lgbm-20261213T174901Z`, rolled back) and adding mandatory `by_legs` holdout gating plus the 2h live guardrail (`scripts/transit-guardrail.ts`), Run 2 (`lgbm-20261213T235719Z`) passed holdout (`43.78 s` subway / `53.12 s` bus) and beat live baselines across all 8 lead and leg buckets on `2026-12-14` (`36.31 s` vs `40.66 s` subway; `48.65 s` vs `50.60 s` bus). Live weather/alert states (`normal`, `wet`, `alert`, `wet_alert`), US/MTA holiday schedules, 5-year (1,825-day) Subwaydata + multi-year Open NY backfill, and `core.transit_retrain_runs` audit logging are now integrated (see `docs/eval/transit-learning/AUDIT_LEDGER.md`).
 
 ### Risk if the Observation Remains Unresolved
 
@@ -184,5 +184,5 @@ related: docs/research/2026-12-13-mta-multiyear-archives-and-service-states.md
 
 ### Non-Binding Proposed Next Actions
 
-1. Complete the 1-year Subwaydata + multi-year Open NY backfill (`ml.transit.backfill_mta --subway-days 365`) on `ssh vps` and verify promoted `core.transit_retrain_runs` entries in `/api/transit-health/learning`.
+1. Complete the 5-year Subwaydata + multi-year Open NY backfill (`ml.transit.backfill_mta --subway-days 1825`) on `ssh vps` and verify promoted `core.transit_retrain_runs` entries in `/api/transit-health/learning`.
 2. Monitor live wet/alert prediction slice accuracy alongside `1_leg`/`2_3_legs`/`4plus_legs` metrics in `raw.transit_prediction_scores`.

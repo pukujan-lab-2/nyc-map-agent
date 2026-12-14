@@ -52,11 +52,11 @@ Related documents:
 
 ---
 
-## Run 3 — Seasonal 1-year backfill & live weather/alert state architecture (`2026-12-14`)
+## Run 3 — Seasonal 5-year backfill & live weather/alert state architecture (`2026-12-14`)
 
 - **Changes landed in `feat/transit-seasonal-and-audit`:**
   - Applied Octo Postgres migration `20261214010000_transit_learning_conditions_and_audit.sql` adding `condition IN ('normal', 'wet', 'alert', 'wet_alert')` to `marts.transit_learned_adjustments` and creating `core.transit_retrain_runs`.
   - Implemented live condition detection (`server/features/transit/liveConditions.ts`), 4-level fallback lookup in `/api/transit-segments`, `/api/transit-segments/all`, and `/api/transit-bus-segments`, and live `weather` + `notice` scoring in `scripts/transit-observe.ts`.
-  - Implemented 1-year `subwaydata.nyc` + Open-Meteo weather backfill, multi-year Open NY bus speeds (`58t6-89vi` + `kufs-yh3x`), elevator inventory age (`94fv-bak7`), and monthly subway delay incidents (`g937-7k7c`) in `ml/transit/backfill_mta.py`.
+  - Implemented 5-year (1,825-day, Dec 2021–Dec 2026) `subwaydata.nyc` + Open-Meteo weather streaming backfill, multi-year Open NY bus speeds (`58t6-89vi` + `kufs-yh3x`), elevator inventory age (`94fv-bak7`), and monthly subway delay incidents (`g937-7k7c`) in `ml/transit/backfill_mta.py`.
   - Extended Quint verification (`docs/specs/transit_learning_loop.qnt`) with audit-log completeness (`auditRecordsEveryRun`) and condition fallback invariants (`servedConditionValid`).
-- **Live VPS Run 3 status:** Pending merge & execution of `ml.transit.backfill_mta --subway-days 365` + `nyc-transit-retrain.service`; exact live numbers will be recorded in `core.transit_retrain_runs` and viewable in `/api/transit-health/learning`.
+- **Live VPS Run 3 status:** Pending merge & execution of `ml.transit.backfill_mta --subway-days 1825` + `nyc-transit-retrain.service`; exact live numbers will be recorded in `core.transit_retrain_runs` and viewable in `/api/transit-health/learning`.

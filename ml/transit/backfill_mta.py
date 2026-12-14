@@ -85,12 +85,15 @@ def ensure_historical_weather(lake_dir: Path, start_date: date, end_date: date) 
     frames: list[pd.DataFrame] = [existing] if not existing.empty else []
 
     urls: list[str] = []
-    if start_date <= arch_end:
+    cur = start_date
+    while cur <= arch_end:
+        chunk_end = min(cur + timedelta(days=364), arch_end)
         urls.append(
             "https://archive-api.open-meteo.com/v1/archive"
-            f"?latitude=40.7128&longitude=-74.0060&start_date={start_date.isoformat()}&end_date={arch_end.isoformat()}"
+            f"?latitude=40.7128&longitude=-74.0060&start_date={cur.isoformat()}&end_date={chunk_end.isoformat()}"
             "&hourly=temperature_2m,precipitation,rain,snowfall,wind_speed_10m,weather_code&timezone=America%2FNew_York"
         )
+        cur = chunk_end + timedelta(days=1)
     urls.append(
         "https://api.open-meteo.com/v1/forecast"
         "?latitude=40.7128&longitude=-74.0060&past_days=5&forecast_days=1"
@@ -273,13 +276,42 @@ def parse_subwaydata_tar_bytes(
             con.close()
 
 
+SUBWAY_GROUP_COLS = ["route", "dir", "from_stop", "to_stop", "month", "sched", "band", "condition"]
+
+
+def _rollup_subway_batch(
+    frames: list[pd.DataFrame],
+    running: pd.DataFrame | None = None,
+) -> pd.DataFrame | None:
+    """Folds daily Subwaydata segment summaries incrementally to keep 5-year RAM usage bounded."""
+    parts: list[pd.DataFrame] = []
+    if running is not None and not running.empty:
+        parts.append(running)
+    for f in frames:
+        if f is not None and not f.empty:
+            w = f.copy()
+            w["w_med"] = w["med_s"] * w["sample_n"]
+            w["w_p80"] = w["p80_s"] * w["sample_n"]
+            w["w_rew"] = w["avg_rewrites"] * w["sample_n"]
+            parts.append(w[[*SUBWAY_GROUP_COLS, "sample_n", "w_med", "w_p80", "w_rew"]])
+    if not parts:
+        return running
+    merged = pd.concat(parts, ignore_index=True)
+    return merged.groupby(SUBWAY_GROUP_COLS, as_index=False).agg(
+        sample_n=("sample_n", "sum"),
+        w_med=("w_med", "sum"),
+        w_p80=("w_p80", "sum"),
+        w_rew=("w_rew", "sum"),
+    )
+
+
 def fetch_subwaydata_year(
     lake_dir: Path,
-    subway_days: int = 365,
+    subway_days: int = 1825,
     end_date: date | None = None,
-    workers: int = 6,
+    workers: int = 8,
 ) -> pd.DataFrame:
-    """Downloads & aggregates up to subway_days of subwaydata.nyc daily feeds paired with Open-Meteo weather."""
+    """Downloads & streams up to subway_days of subwaydata.nyc daily feeds paired with Open-Meteo weather."""
     end_d = end_date or (datetime.now(timezone.utc).date() - timedelta(days=2))
     start_d = end_d - timedelta(days=max(1, subway_days) - 1)
     years = list(range(start_d.year - 1, end_d.year + 2))
@@ -289,6 +321,7 @@ def fetch_subwaydata_year(
 
     dates = [start_d + timedelta(days=i) for i in range((end_d - start_d).days + 1)]
     daily_frames: list[pd.DataFrame] = []
+    running_agg: pd.DataFrame | None = None
     ok_days = 0
     miss_days = 0
 
@@ -309,11 +342,17 @@ def fetch_subwaydata_year(
                 ok_days += 1
             else:
                 miss_days += 1
-            if idx % 50 == 0:
+            if len(daily_frames) >= 60:
+                running_agg = _rollup_subway_batch(daily_frames, running_agg)
+                daily_frames.clear()
+            if idx % 50 == 0 or idx == len(dates):
                 print(f"backfill_mta: processed {idx}/{len(dates)} subwaydata days (ok={ok_days}, miss={miss_days})")
 
+    agg = _rollup_subway_batch(daily_frames, running_agg)
+    daily_frames.clear()
+
     out_path = lake_dir / "subwaydata-seasonal.parquet"
-    if not daily_frames:
+    if agg is None or agg.empty:
         empty = pd.DataFrame(
             columns=[
                 "route", "dir", "from_stop", "to_stop", "month", "sched", "band",
@@ -323,20 +362,6 @@ def fetch_subwaydata_year(
         _write_zstd_parquet(empty, out_path)
         return empty
 
-    raw_df = pd.concat(daily_frames, ignore_index=True)
-    raw_df["w_med"] = raw_df["med_s"] * raw_df["sample_n"]
-    raw_df["w_p80"] = raw_df["p80_s"] * raw_df["sample_n"]
-    raw_df["w_rew"] = raw_df["avg_rewrites"] * raw_df["sample_n"]
-
-    agg = (
-        raw_df.groupby(["route", "dir", "from_stop", "to_stop", "month", "sched", "band", "condition"], as_index=False)
-        .agg(
-            sample_n=("sample_n", "sum"),
-            w_med=("w_med", "sum"),
-            w_p80=("w_p80", "sum"),
-            w_rew=("w_rew", "sum"),
-        )
-    )
     agg["med_s"] = (agg["w_med"] / agg["sample_n"]).round(2)
     agg["p80_s"] = (agg["w_p80"] / agg["sample_n"]).round(2)
     agg["avg_rewrites"] = (agg["w_rew"] / agg["sample_n"]).round(3)
@@ -557,10 +582,10 @@ def register_backfill_datasets(lake_dir: Path, cfg: OctoConfig | None = None) ->
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Backfill 1-year Subwaydata + multi-year Open NY datasets into DuckLake")
+    parser = argparse.ArgumentParser(description="Backfill 5-year Subwaydata + multi-year Open NY datasets into DuckLake")
     parser.add_argument("--lake-dir", type=Path, default=DEFAULT_LAKE_DIR)
-    parser.add_argument("--subway-days", type=int, default=365)
-    parser.add_argument("--workers", type=int, default=6)
+    parser.add_argument("--subway-days", type=int, default=1825)
+    parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--skip-subway", action="store_true")
     parser.add_argument("--skip-bus", action="store_true")
     parser.add_argument("--register-ducklake", action="store_true")

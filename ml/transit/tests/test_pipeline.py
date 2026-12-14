@@ -325,3 +325,25 @@ def test_parse_subwaydata_tar_bytes_extracts_wet_and_holiday_bins() -> None:
     assert int(row["sample_n"]) == 2
     assert abs(float(row["med_s"]) - 125.0) < 1.0
     assert abs(float(row["avg_rewrites"]) - 2.0) < 0.01
+
+
+def test_rollup_subway_batch_bounds_memory_across_batches() -> None:
+    from ml.transit.backfill_mta import _rollup_subway_batch
+
+    b1 = pd.DataFrame([{
+        "route": "A", "dir": 0, "from_stop": "A42N", "to_stop": "A41N",
+        "month": 12, "sched": 1, "band": 7, "condition": "normal",
+        "sample_n": 10, "med_s": 100.0, "p80_s": 120.0, "avg_rewrites": 0.5,
+    }])
+    b2 = pd.DataFrame([{
+        "route": "A", "dir": 0, "from_stop": "A42N", "to_stop": "A41N",
+        "month": 12, "sched": 1, "band": 7, "condition": "normal",
+        "sample_n": 30, "med_s": 140.0, "p80_s": 160.0, "avg_rewrites": 1.5,
+    }])
+    r1 = _rollup_subway_batch([b1])
+    r2 = _rollup_subway_batch([b2], r1)
+    assert r2 is not None and len(r2) == 1
+    n = float(r2.iloc[0]["sample_n"])
+    assert n == 40.0
+    assert abs(float(r2.iloc[0]["w_med"]) / n - 130.0) < 0.01
+    assert abs(float(r2.iloc[0]["w_p80"]) / n - 150.0) < 0.01
