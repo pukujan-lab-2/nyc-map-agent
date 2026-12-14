@@ -1,3 +1,4 @@
+import { laneOffset } from "./vehicleMotion";
 import type { NamedLine } from "@/lib/map/streetPos";
 import { stairDescent } from "@/lib/map/stairs";
 import { defaultDwell, motionAt, typicalRun } from "./dwell";
@@ -59,6 +60,10 @@ export type Vehicle = {
   held?: { since: number; stop: string; stopped: boolean };
   /** Soft advisory shown next to the icon when zoomed in (e.g. overdue origin hold or bunched bus). */
   cue?: string;
+  reportTime?: number;
+  platform?: string;
+  /** Signed route metres, increasing in the direction of travel. */
+  progress?: number;
 };
 
 /** Subway platform ids are the station id plus N/S. */
@@ -101,11 +106,11 @@ function bearingOf(a: [number, number], b: [number, number]) {
 /**
  * The longest the vehicle report alone holds a train at a station. The feed keeps saying "stopped at X" until the
  * next report, which can be a minute or more old, while a real subway stops 30 seconds to a minute. Past this the
- * timetable's motion is used, unless the line is in trouble (a held train, or an active delay).
+ * timetable resumes. Repeated stop evidence gets a longer, still finite window.
  */
-export const MAX_PIN_S = 60;
+export const MAX_PIN_S = 25;
 
-export function estimateTrain(sys: StaticSystem, trip: LiveTrip, now: number, tracker?: ProgressTracker, hist?: SegmentLookup, opts: { troubled?: boolean } = {}): Vehicle | null {
+export function estimateTrain(sys: StaticSystem, trip: LiveTrip, now: number, tracker?: ProgressTracker, hist?: SegmentLookup, opts: { troubled?: boolean; feedAt?: number } = {}): Vehicle | null {
   const shape = sys.shapes[trip.route];
   const sm = sys.stopM[trip.route];
   if (!shape || !sm) return null;
@@ -113,26 +118,36 @@ export function estimateTrain(sys: StaticSystem, trip: LiveTrip, now: number, tr
     .map(([id, arr, dep]) => ({ id, arr, dep, m: sm[stationOf(sys.system, id)] }))
     .filter((p): p is { id: string; arr: number; dep: number | undefined; m: number } => p.m !== undefined);
   // Blend historical segment times with live ETAs (motion only; shown ETAs stay live).
-  const pts = blendStops(livePts, now, trip.route, trip.dir, hist);
+  let pts = blendStops(livePts, now, trip.route, trip.dir, hist);
   if (!pts.length) return null;
   if (pts[0].arr - now > 30 * 60) return null; // not running yet
   const names = stationNames(sys);
+  // The vehicle can report arrival before the prediction catches up. Move
+  // the motion anchor only. Keep the original feed times for arrival cards.
+  const first = pts[0];
+  if (sys.system === "subway" && !trip.origin && trip.st === 1 && trip.at === first.id &&
+      trip.vt !== undefined && trip.vt <= now && (opts.feedAt ?? now) - trip.vt <= 90 && trip.vt < first.arr && pts.length > 1) {
+    const duration = first.dep !== undefined ? first.dep - first.arr : undefined;
+    pts = [{ ...first, arr: trip.vt, dep: duration === undefined ? undefined : trip.vt + duration }, ...pts.slice(1)];
+  }
   let mo = motionAt(pts, now, (p) => {
     const st = stationOf(sys.system, p.id);
-    return sys.system === "subway" ? defaultDwell(st, names.get(st)) : 45;
+    return sys.system === "subway" ? hist?.dwell?.(trip.route, trip.dir, p.id) ?? defaultDwell(st, names.get(st)) : 45;
   }, { origin: trip.origin, runOf: sys.system === "subway" ? (a, b) => typicalRun(Math.abs(b.m - a.m)) : undefined });
   if (!mo) return null; // finished
   // The feed has not cleared the stop the vehicle reports: never draw the train past it.
   const atI = trip.at ? pts.findIndex((p) => p.id === trip.at) : -1;
   // Still on the way to its first remaining stop (#419): keep it moving toward that stop, not parked at it.
-  const approaching = atI === 0 && trip.st !== 1 && mo.phase !== "origin";
+  const age = now - (trip.vt ?? opts.feedAt ?? now);
+  const fresh = age <= (opts.troubled ? 60 : MAX_PIN_S);
+  const approaching = age <= 60 && atI === 0 && trip.st !== 1 && mo.phase !== "origin";
   if (approaching) {
     if (!(mo.phase === "moving" && mo.i === 0 && mo.f === 0)) {
       // Late against the timetable: hold just short of the stop until the feed says it arrived.
       const fwd = pts.length > 1 ? Math.sign(pts[1].m - pts[0].m) || 1 : 1;
       mo = { phase: "moving", i: 0, m: pts[0].m - fwd * Math.min(APPROACH_HOLD_M, Math.abs((pts[1]?.m ?? pts[0].m) - pts[0].m) / 2 || APPROACH_HOLD_M), f: 0 };
     }
-  } else if (atI >= 0 && mo.phase !== "origin" && (mo.phase === "moving" ? mo.i >= atI : mo.i > atI) && (opts.troubled || now - (trip.vt ?? now) <= MAX_PIN_S)) {
+  } else if (atI >= 0 && mo.phase !== "origin" && (mo.phase === "moving" ? mo.i >= atI : mo.i > atI) && fresh) {
     mo = trip.st === 1 || atI === 0
       ? { phase: "dwell", i: atI, m: pts[atI].m, departs: Math.max(now, pts[atI].dep ?? pts[atI].arr) }
       : { phase: "moving", i: atI - 1, m: pts[atI].m, f: 1 };
@@ -145,7 +160,7 @@ export function estimateTrain(sys: StaticSystem, trip: LiveTrip, now: number, tr
   if (tracker && mo.phase !== "terminal") {
     // After the dwell, roll toward the next station. Do not pass that station early.
     const tripFwd = Math.sign(pts[pts.length - 1].m - pts[0].m) || forward;
-    m = tracker.update({ key: `${sys.system}:${trip.id}`, route: trip.route, forward: tripFwd, m, holdM: next.m, holdEta: next.arr }, now);
+    m = tracker.update({ key: `${sys.system}:${trip.id}`, route: trip.route, forward: tripFwd, m, holdM: next.m, rebaseAfter: sys.system === "subway" && trip.vt !== undefined ? (mo.phase === "dwell" ? 45 : 135) : undefined, holdEta: next.arr }, now);
   }
   const stopped: Vehicle["stopped"] =
     mo.phase === "origin" ? { kind: "departs", stop: pts[0].id, t: mo.departs }
@@ -158,15 +173,22 @@ export function estimateTrain(sys: StaticSystem, trip: LiveTrip, now: number, tr
   const grade = prof ? prof.grade[here.lo] : here.grade;
   const ahead = pointAt(shape, m + forward * 30);
   const route = sys.routes[trip.route];
+  const bearing = bearingOf([here.lon, here.lat], [ahead.lon, ahead.lat]);
+  const offset = sys.system === "subway" ? laneOffset(trip.route, m, sm) : 0;
+  const angle = bearing * Math.PI / 180;
   return {
     key: `${sys.system}:${trip.id}`,
     system: sys.system,
     route: trip.route,
     label: route?.short ?? trip.route,
     color: route?.color ?? "#808183",
-    lon: here.lon,
-    lat: here.lat,
-    bearing: bearingOf([here.lon, here.lat], [ahead.lon, ahead.lat]),
+    lon: here.lon + offset * Math.cos(angle) / (111320 * Math.cos(here.lat * Math.PI / 180)),
+    lat: here.lat - offset * Math.sin(angle) / 111320,
+    bearing,
+    progress: forward * m,
+    reportTime: trip.vt,
+    platform: trip.at,
+    ...(age > 90 ? { cue: "Old report", alpha: 0.5 } : {}),
     grade,
     z,
     dir: trip.dir,

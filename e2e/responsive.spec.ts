@@ -282,10 +282,29 @@ for (const size of SIZES) {
       await expect(page).toHaveURL(/\/city-data\?view=/);
     });
 
-    test("home with the live trains moving", async ({ page }) => {
-      await open(page);
+    test("home with local and express trains moving", async ({ page }) => {
+      await open(page, [], async (p) => {
+        await p.route("**/api/transit-live*", r => {
+          const at = Math.floor(Date.now() / 1000);
+          const trips = ["7", "7X"].map(route => ({
+            route, id: route + "-queens", dir: 0, vt: at, st: 2, at: route === "7" ? "710N" : "707N",
+            stops: route === "7" ? [["710N", at+20], ["709N", at+120]] : [["707N", at+130], ["702N", at+340]],
+          }));
+          return r.fulfill({ json: { at, systems: { subway: { at, trips } }, alerts: { at, alerts: [] } } });
+        });
+      });
       await expect(page.getByTestId("agent-bar")).toBeVisible();
-      await page.waitForTimeout(1500); // a few ticks of the live train layer (#643)
+      await page.evaluate(() => {
+        const map = (window as unknown as { __map: import("maplibre-gl").Map }).__map;
+        map.jumpTo({ center: [-73.89139, 40.74685], zoom: 14 });
+      });
+      await page.waitForFunction(async () => {
+        const map = (window as unknown as { __map: import("maplibre-gl").Map }).__map;
+        const source = map.getSource<import("maplibre-gl").GeoJSONSource>("transit-vehicles");
+        const data = await source?.getData();
+        return data?.type === "FeatureCollection" && ["7", "7X"].every(route =>
+          data.features.some(f => f.properties?.route === route));
+      }, undefined, { timeout: 12000 });
       await expectLayout(page);
     });
 

@@ -27,9 +27,9 @@ describe("how long the vehicle report holds a train at a station", () => {
     expect(v.lat).toBeGreaterThan(40.71);
   });
 
-  it("still holds it there when the line is in trouble, however old the report", () => {
+  it("expires old reports even during a line delay", () => {
     const v = estimateTrain(sys, trip(NOW - 300), NOW, undefined, undefined, { troubled: true })!;
-    expect(v.stopped?.kind).toBe("at");
+    expect(v.stopped).toBeUndefined();
   });
 
   it("does not change a train the timetable already has at the station", () => {
