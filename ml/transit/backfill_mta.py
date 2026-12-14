@@ -148,7 +148,7 @@ def _fetch_socrata(dataset_id: str, params: dict[str, Any], page_size: int = 50_
         q = {**params, "$limit": page_size, "$offset": offset}
         url = f"https://data.ny.gov/resource/{dataset_id}.json?" + urllib.parse.urlencode(q)
         req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0", "Accept": "application/json"})
-        with urllib.request.urlopen(req, timeout=60) as resp:
+        with urllib.request.urlopen(req, timeout=120) as resp:
             batch = json.loads(resp.read().decode("utf-8"))
         if not isinstance(batch, list) or not batch:
             break
@@ -855,7 +855,9 @@ def _ducklake_schema(df: pd.DataFrame) -> list[dict[str, str]]:
     out = []
     for c in df.columns:
         dt = df[c].dtype
-        if pd.api.types.is_bool_dtype(dt):
+        if pd.api.types.is_datetime64_any_dtype(dt):
+            t = "TIMESTAMP"
+        elif pd.api.types.is_bool_dtype(dt):
             t = "BOOLEAN"
         elif pd.api.types.is_integer_dtype(dt):
             t = "BIGINT"
@@ -879,7 +881,7 @@ def register_backfill_datasets(lake_dir: Path, cfg: OctoConfig | None = None) ->
         ("nyc-floodnet-events", lake_dir / "nyc-floodnet-events.parquet", "nyc-open-data-aq7i-eu5q"),
         ("nyc-311-flood-events", lake_dir / "nyc-311-flood-events.parquet", "nyc-open-data-erm2-nwe9"),
     ]
-    part = datetime.now(timezone.utc).strftime("full-%Y%m%dT%H%M%SZ")
+    part = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     for slug, path, source in specs:
         if not path.exists():
             continue

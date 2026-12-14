@@ -71,13 +71,22 @@ class OctoConfig:
     @classmethod
     def from_env(cls, env_path: Path | None = None) -> "OctoConfig":
         vals: dict[str, str] = {}
-        candidate = env_path or Path("/Users/pujanbajracharya/development/nyc-map-agent/.env")
-        if candidate.exists():
-            for line in candidate.read_text(encoding="utf-8").splitlines():
-                s = line.strip()
-                if s and not s.startswith("#") and "=" in s:
-                    k, v = s.split("=", 1)
-                    vals[k.strip()] = v.strip().strip('"').strip("'")
+        candidates = (
+            [env_path]
+            if env_path is not None
+            else [
+                Path("/Users/pujanbajracharya/development/nyc-map-agent/.env"),
+                Path("/home/ubuntu/apps/nyc-map-agent.env"),
+                Path(".env"),
+            ]
+        )
+        for candidate in candidates:
+            if candidate.exists():
+                for line in candidate.read_text(encoding="utf-8").splitlines():
+                    s = line.strip()
+                    if s and not s.startswith("#") and "=" in s:
+                        k, v = s.split("=", 1)
+                        vals.setdefault(k.strip(), v.strip().strip('"').strip("'"))
         base = (
             os.environ.get("OCTO_BASE_URL")
             or os.environ.get("OCTO_API_URL")

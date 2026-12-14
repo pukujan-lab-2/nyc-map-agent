@@ -202,7 +202,7 @@ def _sync_scores(cfg: OctoConfig, out_path: Path, keep_days: int) -> pd.DataFram
             with tempfile.NamedTemporaryFile(suffix=".parquet") as tf:
                 inc.to_parquet(tf.name, index=False, compression="zstd")
                 schema = [{"name": c, "type": _ducklake_sql_type(inc[c].dtype)} for c in inc.columns]
-                part = datetime.now(timezone.utc).strftime("inc-%Y%m%dT%H%M%SZ")
+                part = datetime.now(timezone.utc).strftime("%Y-%m-%d")
                 register_parquet_part(cfg, "transit-prediction-scores-inc", Path(tf.name), schema, "retrain-job", part, append=True)
         except Exception as exc:
             print(f"retrain_job: soft warning appending DuckLake scores snapshot: {exc}")
