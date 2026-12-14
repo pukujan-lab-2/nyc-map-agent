@@ -49,7 +49,7 @@ def publish_all(artifacts_dir: Path, cfg: OctoConfig | None = None) -> dict[str,
 
     # Refresh learned adjustments table cleanly
     sql_query(cfg, "DELETE FROM marts.transit_learned_adjustments WHERE version_id <> $1", [version_id])
-    chunk_size = 400
+    chunk_size = 350
     for i in range(0, len(adjustments), chunk_size):
         chunk = adjustments[i : i + chunk_size]
         params: list[Any] = []
@@ -66,18 +66,19 @@ def publish_all(artifacts_dir: Path, cfg: OctoConfig | None = None) -> dict[str,
                 int(r["sched"]),
                 int(r["band"]),
                 int(r["lead_bucket"]),
+                str(r.get("condition") or "normal"),
                 float(r["weight_live"]),
                 float(r["delta_s"]),
                 float(r["p80_spread_s"]),
             ])
-            placeholders = ",".join(f"${b + k + 1}" for k in range(12))
+            placeholders = ",".join(f"${b + k + 1}" for k in range(13))
             values.append(f"({placeholders})")
         sql_query(
             cfg,
             f"""INSERT INTO marts.transit_learned_adjustments
-                (version_id, system, route, dir, from_stop, to_stop, sched, band, lead_bucket, weight_live, delta_s, p80_spread_s)
+                (version_id, system, route, dir, from_stop, to_stop, sched, band, lead_bucket, condition, weight_live, delta_s, p80_spread_s)
                 VALUES {','.join(values)}
-                ON CONFLICT (version_id, system, route, dir, from_stop, to_stop, sched, band, lead_bucket)
+                ON CONFLICT (version_id, system, route, dir, from_stop, to_stop, sched, band, lead_bucket, condition)
                 DO UPDATE SET weight_live = excluded.weight_live, delta_s = excluded.delta_s, p80_spread_s = excluded.p80_spread_s""",
             params,
         )
@@ -132,6 +133,45 @@ def publish_all(artifacts_dir: Path, cfg: OctoConfig | None = None) -> dict[str,
         "corridors_rows": len(corridors_status.get("corridors", [])),
         "elevator_rows": len(eq_rows),
     }
+
+
+def record_retrain_run(
+    cfg: OctoConfig,
+    run_id: str,
+    train_end_utc: str,
+    eval_report: dict[str, Any],
+    promoted: bool,
+    version_id: str | None = None,
+    seasonal_sources: dict[str, Any] | None = None,
+    notes: str | None = None,
+) -> None:
+    """Persists an immutable run-by-run audit record into core.transit_retrain_runs."""
+    systems = eval_report.get("systems") or {}
+    sub = systems.get("subway") or {}
+    bus = systems.get("bus") or {}
+    sql_query(
+        cfg,
+        """INSERT INTO core.transit_retrain_runs
+           (run_id, train_end_utc, promoted, version_id, subway_eval, bus_eval, seasonal_sources, notes)
+           VALUES ($1, $2::timestamptz, $3, $4, $5::jsonb, $6::jsonb, $7::jsonb, $8)
+           ON CONFLICT (run_id) DO UPDATE SET
+             promoted = excluded.promoted,
+             version_id = excluded.version_id,
+             subway_eval = excluded.subway_eval,
+             bus_eval = excluded.bus_eval,
+             seasonal_sources = excluded.seasonal_sources,
+             notes = excluded.notes""",
+        [
+            run_id,
+            train_end_utc,
+            bool(promoted),
+            version_id,
+            json.dumps(sub),
+            json.dumps(bus),
+            json.dumps(seasonal_sources or {}),
+            notes,
+        ],
+    )
 
 
 def main() -> None:

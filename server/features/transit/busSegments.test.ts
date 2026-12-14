@@ -5,6 +5,13 @@ vi.mock("../../../api/_lib/octo", () => ({
   octoQuery: (sql: string, params: unknown[]) => octoQuery(sql, params),
   OctoError: class extends Error {},
 }));
+vi.mock("./liveConditions", async () => {
+  const actual = await vi.importActual<typeof import("./liveConditions")>("./liveConditions");
+  return {
+    ...actual,
+    loadLiveConditions: vi.fn(() => Promise.resolve({ wet: false, alertRoutes: new Set<string>() })),
+  };
+});
 
 const { GET } = await import("./busSegments");
 
@@ -42,5 +49,18 @@ describe("/api/transit-bus-segments", () => {
       { dir: 0, from: "400101", to: "400102", kind: "travel", n: 20, median: 56.25, rawMedian: 50, delta: 6.25 },
       { dir: 0, from: "400102", to: "400103", kind: "travel", n: 18, median: 8, rawMedian: 19, delta: -15 },
     ]);
+  });
+
+  it("passes live wet_alert condition key when explicit weather and alert params are provided", async () => {
+    octoQuery.mockResolvedValue({
+      rows: [{ dir: 0, from_stop: "400101", to_stop: "400102", kind: "travel", n: 20, median_s: 52, model_version: "lgbm-v3", delta_s: 8.5 }],
+    });
+    const res = await GET(new Request("http://x/api/transit-bus-segments?route=M15&dow=2&hour=8&weather=wet&alert=1"));
+    expect(res.status).toBe(200);
+    expect(octoQuery.mock.calls[0][1]).toEqual(["M15", [1, 2, 3, 4, 5], 7, 9, "wet_alert"]);
+    const body = (await res.json()) as { condition?: string; modelVersion?: string; segments: Array<{ median: number; delta?: number }> };
+    expect(body.condition).toBe("wet_alert");
+    expect(body.segments[0].median).toBe(60.5);
+    expect(body.segments[0].delta).toBe(8.5);
   });
 });

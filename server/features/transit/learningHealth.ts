@@ -41,6 +41,15 @@ const ElevatorRiskItem = z.object({
   updatedAt: z.string(),
 });
 
+const RetrainRun = z.object({
+  runId: z.string(),
+  ranAt: z.string(),
+  trainEndUtc: z.string().nullable(),
+  promoted: z.boolean(),
+  versionId: z.string().nullable(),
+  notes: z.string().nullable(),
+});
+
 export const LearningHealthResponse = z.object({
   ready: z.boolean(),
   activeModels: z.array(ActiveModel),
@@ -57,6 +66,7 @@ export const LearningHealthResponse = z.object({
     highRiskCount: z.number().int(),
     top: z.array(ElevatorRiskItem),
   }),
+  recentRuns: z.array(RetrainRun).optional(),
 });
 export type LearningHealth = z.infer<typeof LearningHealthResponse>;
 
@@ -76,7 +86,7 @@ function streamFreshness(iso: string | null | undefined, nowMs: number): z.infer
 export async function GET(): Promise<Response> {
   const nowMs = Date.now();
   try {
-    const [models, fresh, corridors, elevators] = await Promise.all([
+    const [models, fresh, corridors, elevators, runs] = await Promise.all([
       octoQuery<{
         version_id: string;
         system: "subway" | "bus";
@@ -116,6 +126,16 @@ export async function GET(): Promise<Response> {
          ORDER BY e.ada DESC, e.risk_24h DESC, e.equipment_id
          LIMIT 15`,
       ),
+      Promise.resolve(
+        octoQuery<{
+          run_id: string;
+          ran_at: string;
+          train_end_utc: string | null;
+          promoted: boolean;
+          version_id: string | null;
+          notes: string | null;
+        }>("SELECT run_id, ran_at, train_end_utc, promoted, version_id, notes FROM core.transit_retrain_runs ORDER BY ran_at DESC LIMIT 10"),
+      ).catch(() => ({ rows: [] as Array<{ run_id: string; ran_at: string; train_end_utc: string | null; promoted: boolean; version_id: string | null; notes: string | null }> })),
     ]);
 
     const f = fresh.rows[0] ?? { sub_max: null, bus_max: null, score_max: null };
@@ -164,6 +184,14 @@ export async function GET(): Promise<Response> {
           updatedAt: new Date(r.updated_at).toISOString(),
         })),
       },
+      recentRuns: (runs?.rows ?? []).map((r) => ({
+        runId: r.run_id,
+        ranAt: new Date(r.ran_at).toISOString(),
+        trainEndUtc: r.train_end_utc ? new Date(r.train_end_utc).toISOString() : null,
+        promoted: Boolean(r.promoted),
+        versionId: r.version_id,
+        notes: r.notes,
+      })),
     };
     return json(body, { maxAge: 120, browserMaxAge: 60 });
   } catch (err) {

@@ -4116,6 +4116,28 @@
             "required": false,
             "name": "hour",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "dry",
+                "wet"
+              ]
+            },
+            "required": false,
+            "name": "weather",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "pattern": "^$|^[A-Za-z0-9]{1,4}(,[A-Za-z0-9]{1,4}){0,49}$"
+            },
+            "required": false,
+            "name": "alertRoutes",
+            "in": "query"
           }
         ],
         "responses": {
@@ -4137,6 +4159,18 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "conditions": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "enum": [
+                          "normal",
+                          "wet",
+                          "alert",
+                          "wet_alert"
+                        ]
+                      }
                     },
                     "routes": {
                       "type": "object",
@@ -4259,6 +4293,28 @@
             "required": false,
             "name": "hour",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "dry",
+                "wet"
+              ]
+            },
+            "required": false,
+            "name": "weather",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "maxLength": 200,
+              "pattern": "^$|^[A-Za-z0-9]{1,4}(,[A-Za-z0-9]{1,4}){0,49}$"
+            },
+            "required": false,
+            "name": "alertRoutes",
+            "in": "query"
           }
         ],
         "responses": {
@@ -4280,6 +4336,18 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "conditions": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "string",
+                        "enum": [
+                          "normal",
+                          "wet",
+                          "alert",
+                          "wet_alert"
+                        ]
+                      }
                     },
                     "routes": {
                       "type": "object",
@@ -4400,6 +4468,30 @@
             "required": false,
             "name": "hour",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "dry",
+                "wet"
+              ]
+            },
+            "required": false,
+            "name": "weather",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "required": false,
+            "name": "alert",
+            "in": "query"
           }
         ],
         "responses": {
@@ -4423,6 +4515,15 @@
                       "type": [
                         "string",
                         "null"
+                      ]
+                    },
+                    "condition": {
+                      "type": "string",
+                      "enum": [
+                        "normal",
+                        "wet",
+                        "alert",
+                        "wet_alert"
                       ]
                     },
                     "segments": {
@@ -4543,6 +4644,30 @@
             "required": false,
             "name": "hour",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "dry",
+                "wet"
+              ]
+            },
+            "required": false,
+            "name": "weather",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "required": false,
+            "name": "alert",
+            "in": "query"
           }
         ],
         "responses": {
@@ -4566,6 +4691,15 @@
                       "type": [
                         "string",
                         "null"
+                      ]
+                    },
+                    "condition": {
+                      "type": "string",
+                      "enum": [
+                        "normal",
+                        "wet",
+                        "alert",
+                        "wet_alert"
                       ]
                     },
                     "segments": {
@@ -4814,6 +4948,30 @@
             "required": false,
             "name": "hour",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "dry",
+                "wet"
+              ]
+            },
+            "required": false,
+            "name": "weather",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "required": false,
+            "name": "alert",
+            "in": "query"
           }
         ],
         "responses": {
@@ -4837,6 +4995,15 @@
                       "type": [
                         "string",
                         "null"
+                      ]
+                    },
+                    "condition": {
+                      "type": "string",
+                      "enum": [
+                        "normal",
+                        "wet",
+                        "alert",
+                        "wet_alert"
                       ]
                     },
                     "segments": {
@@ -4953,6 +5120,30 @@
             "required": false,
             "name": "hour",
             "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "dry",
+                "wet"
+              ]
+            },
+            "required": false,
+            "name": "weather",
+            "in": "query"
+          },
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "0",
+                "1"
+              ]
+            },
+            "required": false,
+            "name": "alert",
+            "in": "query"
           }
         ],
         "responses": {
@@ -4976,6 +5167,15 @@
                       "type": [
                         "string",
                         "null"
+                      ]
+                    },
+                    "condition": {
+                      "type": "string",
+                      "enum": [
+                        "normal",
+                        "wet",
+                        "alert",
+                        "wet_alert"
                       ]
                     },
                     "segments": {
@@ -6546,6 +6746,49 @@
                         "highRiskCount",
                         "top"
                       ]
+                    },
+                    "recentRuns": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "runId": {
+                            "type": "string"
+                          },
+                          "ranAt": {
+                            "type": "string"
+                          },
+                          "trainEndUtc": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "promoted": {
+                            "type": "boolean"
+                          },
+                          "versionId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "notes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "runId",
+                          "ranAt",
+                          "trainEndUtc",
+                          "promoted",
+                          "versionId",
+                          "notes"
+                        ]
+                      }
                     }
                   },
                   "required": [
@@ -6812,6 +7055,49 @@
                         "highRiskCount",
                         "top"
                       ]
+                    },
+                    "recentRuns": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "runId": {
+                            "type": "string"
+                          },
+                          "ranAt": {
+                            "type": "string"
+                          },
+                          "trainEndUtc": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "promoted": {
+                            "type": "boolean"
+                          },
+                          "versionId": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "notes": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "runId",
+                          "ranAt",
+                          "trainEndUtc",
+                          "promoted",
+                          "versionId",
+                          "notes"
+                        ]
+                      }
                     }
                   },
                   "required": [

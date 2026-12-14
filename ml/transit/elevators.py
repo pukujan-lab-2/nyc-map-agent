@@ -13,8 +13,12 @@ import numpy as np
 import pandas as pd
 
 
-def fit_elevator_survival(df_outages: pd.DataFrame, now_utc: datetime | None = None) -> dict[str, Any]:
-    """Fits Kaplan-Meier & CoxPH models over real MTA elevator outage durations."""
+def fit_elevator_survival(
+    df_outages: pd.DataFrame,
+    now_utc: datetime | None = None,
+    df_inventory: pd.DataFrame | None = None,
+) -> dict[str, Any]:
+    """Fits Kaplan-Meier & CoxPH models over real MTA elevator outage durations and unit ages."""
     now = now_utc or datetime.now(timezone.utc)
     el = df_outages[df_outages["equipmenttype"] == "EL"].copy()
     if el.empty:
@@ -50,6 +54,21 @@ def fit_elevator_survival(df_outages: pd.DataFrame, now_utc: datetime | None = N
     el["ada_num"] = el["ada"].astype(int)
     el["redundant_num"] = el["redundant"].astype(int)
 
+    has_age = False
+    if df_inventory is not None and not df_inventory.empty and "age_years" in df_inventory.columns:
+        inv = df_inventory[["equipment_id", "age_years"]].copy()
+        inv["equipment_id"] = inv["equipment_id"].astype(str).str.strip().str.upper()
+        inv["age_years"] = pd.to_numeric(inv["age_years"], errors="coerce")
+        age_map = inv.dropna(subset=["age_years"]).drop_duplicates("equipment_id").set_index("equipment_id")["age_years"].to_dict()
+        if age_map:
+            med_age = float(np.median(list(age_map.values())))
+            el["age_years"] = el["equipment_id"].astype(str).str.strip().str.upper().map(age_map).fillna(med_age).astype(float)
+            has_age = el["age_years"].nunique() > 1
+        else:
+            el["age_years"] = 20.0
+    else:
+        el["age_years"] = 20.0
+
     # Fit stratified Kaplan-Meier curves
     strata: dict[str, dict[str, float]] = {}
     for label, mask in [
@@ -79,7 +98,7 @@ def fit_elevator_survival(df_outages: pd.DataFrame, now_utc: datetime | None = N
     # Fit penalized CoxPH model if there are enough observed events & variance
     cph_ok = False
     cph = CoxPHFitter(penalizer=0.5)
-    cov_cols = ["is_planned", "ada_num", "redundant_num"]
+    cov_cols = ["is_planned", "ada_num", "redundant_num"] + (["age_years"] if has_age else [])
     use_cols = [c for c in cov_cols if el[c].nunique() > 1]
     if el["event"].sum() >= 5 and len(use_cols) >= 1:
         try:
@@ -134,7 +153,8 @@ def main() -> None:
 
     con = open_lake_connection()
     df_outages = con.execute("SELECT * FROM elevator_outages").df()
-    result = fit_elevator_survival(df_outages)
+    df_inv = con.execute("SELECT * FROM mta_elevator_inventory").df()
+    result = fit_elevator_survival(df_outages, df_inventory=df_inv)
     out = Path(__file__).resolve().parent / "artifacts" / "elevator_risk.json"
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")

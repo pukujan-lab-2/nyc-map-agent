@@ -2,6 +2,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const octoQuery = vi.fn<(sql: string, params: unknown[]) => Promise<{ rows: unknown[] }>>();
 vi.mock("../../../api/_lib/octo", () => ({ octoQuery: (sql: string, params: unknown[]) => octoQuery(sql, params), OctoError: class extends Error {} }));
+vi.mock("./liveConditions", async () => {
+  const actual = await vi.importActual<typeof import("./liveConditions")>("./liveConditions");
+  return {
+    ...actual,
+    loadLiveConditions: vi.fn(() => Promise.resolve({ wet: false, alertRoutes: new Set<string>() })),
+  };
+});
 const { GET_ALL, BANDS, bandHours, scheduleDows } = await import("./segments");
 
 const row = (route: string) => ({ route, dir: 0, from_stop: "A02N", to_stop: "A03N", kind: "travel", n: 9, median_s: 90, p80_s: 120 });
@@ -60,5 +67,19 @@ describe("pooling by MTA schedule and time of day (#648)", () => {
     octoQuery.mockResolvedValue({ rows: [] });
     await GET_ALL(new Request("http://x/api/transit-segments/all?routes=A&dow=6&hour=22"));
     expect(octoQuery.mock.calls.at(-1)![1]).toEqual([["A"], [6], 20, 23]);
+  });
+
+  it("resolves explicit weather and alertRoutes into per-route condition keys", async () => {
+    octoQuery.mockResolvedValue({
+      rows: [{ route: "A", dir: 0, from_stop: "A02N", to_stop: "A03N", kind: "travel", n: 12, median_s: 95, p80_s: 125, model_version: "lgbm-v3", weight_live: 0.72, delta_s: 4.5 }],
+    });
+    const res = await GET_ALL(new Request("http://x/api/transit-segments/all?routes=A,G&dow=3&hour=8&weather=wet&alertRoutes=A"));
+    expect(res.status).toBe(200);
+    const params = octoQuery.mock.calls.at(-1)![1];
+    expect(params.slice(0, 4)).toEqual([["A", "G"], [1, 2, 3, 4, 5], 7, 9]);
+    expect(JSON.parse(String(params[4]))).toEqual({ A: "wet_alert", G: "wet" });
+    const body = (await res.json()) as { conditions?: Record<string, string>; modelVersion?: string };
+    expect(body.modelVersion).toBe("lgbm-v3");
+    expect(body.conditions).toEqual({ A: "wet_alert", G: "wet" });
   });
 });

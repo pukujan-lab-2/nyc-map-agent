@@ -2556,9 +2556,11 @@ export interface paths {
         get: {
             parameters: {
                 query: {
+                    alert?: "0" | "1";
                     dow?: number;
                     hour?: number | null;
                     route: string;
+                    weather?: "dry" | "wet";
                 };
                 header?: never;
                 path?: never;
@@ -2573,6 +2575,8 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            /** @enum {string} */
+                            condition?: "normal" | "wet" | "alert" | "wet_alert";
                             dow: number;
                             hour: number;
                             modelVersion?: string | null;
@@ -3050,6 +3054,14 @@ export interface paths {
                                 thresholdMinutes: number;
                             };
                             ready: boolean;
+                            recentRuns?: {
+                                notes: string | null;
+                                promoted: boolean;
+                                ranAt: string;
+                                runId: string;
+                                trainEndUtc: string | null;
+                                versionId: string | null;
+                            }[];
                         };
                     };
                 };
@@ -3342,9 +3354,11 @@ export interface paths {
         get: {
             parameters: {
                 query: {
+                    alert?: "0" | "1";
                     dow?: number;
                     hour?: number | null;
                     route: string;
+                    weather?: "dry" | "wet";
                 };
                 header?: never;
                 path?: never;
@@ -3359,6 +3373,8 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            /** @enum {string} */
+                            condition?: "normal" | "wet" | "alert" | "wet_alert";
                             dow: number;
                             hour: number;
                             modelVersion?: string | null;
@@ -3420,9 +3436,11 @@ export interface paths {
         get: {
             parameters: {
                 query: {
+                    alertRoutes?: string;
                     dow?: number;
                     hour?: number | null;
                     routes: string;
+                    weather?: "dry" | "wet";
                 };
                 header?: never;
                 path?: never;
@@ -3437,6 +3455,9 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            conditions?: {
+                                [key: string]: "normal" | "wet" | "alert" | "wet_alert";
+                            };
                             dow: number;
                             hour: number;
                             modelVersion?: string | null;
@@ -6172,9 +6193,11 @@ export interface paths {
         get: {
             parameters: {
                 query: {
+                    alert?: "0" | "1";
                     dow?: number;
                     hour?: number | null;
                     route: string;
+                    weather?: "dry" | "wet";
                 };
                 header?: never;
                 path?: never;
@@ -6189,6 +6212,8 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            /** @enum {string} */
+                            condition?: "normal" | "wet" | "alert" | "wet_alert";
                             dow: number;
                             hour: number;
                             modelVersion?: string | null;
@@ -6651,6 +6676,14 @@ export interface paths {
                                 thresholdMinutes: number;
                             };
                             ready: boolean;
+                            recentRuns?: {
+                                notes: string | null;
+                                promoted: boolean;
+                                ranAt: string;
+                                runId: string;
+                                trainEndUtc: string | null;
+                                versionId: string | null;
+                            }[];
                         };
                     };
                 };
@@ -6928,9 +6961,11 @@ export interface paths {
         get: {
             parameters: {
                 query: {
+                    alert?: "0" | "1";
                     dow?: number;
                     hour?: number | null;
                     route: string;
+                    weather?: "dry" | "wet";
                 };
                 header?: never;
                 path?: never;
@@ -6945,6 +6980,8 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            /** @enum {string} */
+                            condition?: "normal" | "wet" | "alert" | "wet_alert";
                             dow: number;
                             hour: number;
                             modelVersion?: string | null;
@@ -7003,9 +7040,11 @@ export interface paths {
         get: {
             parameters: {
                 query: {
+                    alertRoutes?: string;
                     dow?: number;
                     hour?: number | null;
                     routes: string;
+                    weather?: "dry" | "wet";
                 };
                 header?: never;
                 path?: never;
@@ -7020,6 +7059,9 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            conditions?: {
+                                [key: string]: "normal" | "wet" | "alert" | "wet_alert";
+                            };
                             dow: number;
                             hour: number;
                             modelVersion?: string | null;

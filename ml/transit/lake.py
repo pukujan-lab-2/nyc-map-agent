@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import base64
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 import json
 import os
 from pathlib import Path
@@ -14,6 +14,52 @@ import urllib.request
 import duckdb
 
 DEFAULT_LAKE_DIR = Path.home() / ".cache" / "acs" / "scratch" / "transit-lake"
+
+# Canonical band binning (matching server/features/transit/segments.ts)
+BAND_CASE_SQL = """
+CASE
+  WHEN EXTRACT(hour FROM ts_ny) <= 4 THEN 0
+  WHEN EXTRACT(hour FROM ts_ny) <= 6 THEN 5
+  WHEN EXTRACT(hour FROM ts_ny) <= 9 THEN 7
+  WHEN EXTRACT(hour FROM ts_ny) <= 15 THEN 10
+  WHEN EXTRACT(hour FROM ts_ny) <= 19 THEN 16
+  ELSE 20
+END::SMALLINT
+"""
+
+
+def _nth_weekday_of_month(year: int, month: int, weekday: int, n: int) -> date:
+    first = date(year, month, 1)
+    return first + timedelta(days=((weekday - first.weekday()) % 7) + 7 * (n - 1))
+
+
+def _last_weekday_of_month(year: int, month: int, weekday: int) -> date:
+    last = date(year, 12, 31) if month == 12 else (date(year, month + 1, 1) - timedelta(days=1))
+    return last - timedelta(days=(last.weekday() - weekday) % 7)
+
+
+def _observed_fixed(d: date) -> date:
+    if d.weekday() == 5:
+        return d - timedelta(days=1)
+    if d.weekday() == 6:
+        return d + timedelta(days=1)
+    return d
+
+
+def us_holiday_dates(years: list[int] | set[int] | range) -> set[date]:
+    """Returns US/MTA Sunday-schedule holiday dates (actual + observed) for given years."""
+    out: set[date] = set()
+    for y in years:
+        for fd in (date(y, 1, 1), date(y, 6, 19), date(y, 7, 4), date(y, 11, 11), date(y, 12, 25)):
+            out.add(fd)
+            out.add(_observed_fixed(fd))
+        out.add(_nth_weekday_of_month(y, 1, 0, 3))
+        out.add(_nth_weekday_of_month(y, 2, 0, 3))
+        out.add(_last_weekday_of_month(y, 5, 0))
+        out.add(_nth_weekday_of_month(y, 9, 0, 1))
+        out.add(_nth_weekday_of_month(y, 10, 0, 2))
+        out.add(_nth_weekday_of_month(y, 11, 3, 4))
+    return out
 
 
 @dataclass(frozen=True)
@@ -105,8 +151,42 @@ def lake_paths(lake_dir: Path = DEFAULT_LAKE_DIR) -> dict[str, Path]:
     }
 
 
+OPTIONAL_LAKE_SCHEMAS: dict[str, tuple[str, str]] = {
+    "subwaydata_seasonal": (
+        "subwaydata-seasonal.parquet",
+        "SELECT CAST(NULL AS VARCHAR) AS route, CAST(NULL AS SMALLINT) AS dir, CAST(NULL AS VARCHAR) AS from_stop, "
+        "CAST(NULL AS VARCHAR) AS to_stop, CAST(NULL AS SMALLINT) AS month, CAST(NULL AS SMALLINT) AS sched, "
+        "CAST(NULL AS SMALLINT) AS band, CAST(NULL AS VARCHAR) AS condition, CAST(NULL AS BIGINT) AS sample_n, "
+        "CAST(NULL AS DOUBLE) AS med_s, CAST(NULL AS DOUBLE) AS p80_s, CAST(NULL AS DOUBLE) AS avg_rewrites WHERE 1=0",
+    ),
+    "mta_bus_seasonal": (
+        "mta-bus-segment-speeds-seasonal.parquet",
+        "SELECT CAST(NULL AS VARCHAR) AS route, CAST(NULL AS SMALLINT) AS month, CAST(NULL AS SMALLINT) AS sched, "
+        "CAST(NULL AS SMALLINT) AS hour, CAST(NULL AS BIGINT) AS trip_count, "
+        "CAST(NULL AS DOUBLE) AS avg_leg_s, CAST(NULL AS DOUBLE) AS speed_mps WHERE 1=0",
+    ),
+    "mta_elevator_inventory": (
+        "mta-elevator-inventory.parquet",
+        "SELECT CAST(NULL AS VARCHAR) AS equipment_id, CAST(NULL AS VARCHAR) AS equipment_type, "
+        "CAST(NULL AS VARCHAR) AS station_name, CAST(NULL AS VARCHAR) AS borough, "
+        "CAST(NULL AS VARCHAR) AS subway_line, CAST(NULL AS VARCHAR) AS service_status_code, "
+        "CAST(NULL AS DOUBLE) AS install_year, CAST(NULL AS DOUBLE) AS modernized_year, "
+        "CAST(NULL AS DOUBLE) AS age_years WHERE 1=0",
+    ),
+    "mta_subway_delays": (
+        "mta-subway-delays.parquet",
+        "SELECT CAST(NULL AS VARCHAR) AS route, CAST(NULL AS SMALLINT) AS month, "
+        "CAST(NULL AS BOOLEAN) AS is_weekend, CAST(NULL AS DOUBLE) AS avg_incidents WHERE 1=0",
+    ),
+}
+
+
+def optional_lake_paths(lake_dir: Path = DEFAULT_LAKE_DIR) -> dict[str, Path]:
+    return {name: lake_dir / fname for name, (fname, _) in OPTIONAL_LAKE_SCHEMAS.items()}
+
+
 def open_lake_connection(lake_dir: Path = DEFAULT_LAKE_DIR) -> duckdb.DuckDBPyConnection:
-    """Opens an in-memory DuckDB connection with named views over the local Zstd Parquet snapshots."""
+    """Opens an in-memory DuckDB connection with named views over required + optional Zstd Parquet snapshots."""
     paths = lake_paths(lake_dir)
     missing = [k for k, p in paths.items() if not p.exists()]
     if missing:
@@ -115,4 +195,11 @@ def open_lake_connection(lake_dir: Path = DEFAULT_LAKE_DIR) -> duckdb.DuckDBPyCo
     for name, path in paths.items():
         quoted = str(path).replace("'", "''")
         con.execute(f"CREATE OR REPLACE VIEW {name} AS SELECT * FROM read_parquet('{quoted}')")
+    for name, (fname, empty_sql) in OPTIONAL_LAKE_SCHEMAS.items():
+        opt_path = lake_dir / fname
+        if opt_path.exists():
+            quoted = str(opt_path).replace("'", "''")
+            con.execute(f"CREATE OR REPLACE VIEW {name} AS SELECT * FROM read_parquet('{quoted}')")
+        else:
+            con.execute(f"CREATE OR REPLACE VIEW {name} AS {empty_sql}")
     return con
