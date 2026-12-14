@@ -48,6 +48,18 @@ export const PATTERNS = {
   "lead.allTrips": "This is for every trip on the {line}.",
 
   // The rider's own trip: getting off or getting on at their stop.
+  "summary.skip": "{trains} skip {n} stops between {from} and {to}.",
+  "summary.stops": "They skip {stations}.",
+  "summary.more": "They also skip {stations}.",
+  "summary.to": "Trying to get to one of these stops? Ride past your stop to {at}. Get off and cross over to the platform for {back}.",
+  "summary.return": "Take {back} back to your station. You can get off at any of the {n} skipped stops.",
+  "summary.board": "At one of these stations and going {direction}? Take {train} the other way first. Ride to {at}.",
+  "summary.from": "Get off at {at}. Cross over to the other platform and take {back} from there.",
+  "summary.access": "This station is accessible.",
+  "summary.accessStop": "{station} is accessible.",
+  "summary.ride": "At {from}, take {train} to {at}. You’ll pass {to} on the way.",
+  "summary.stay": "Going to {to}? If you’re on {train}, stay on until {at}.",
+  "summary.back": "At {at}, cross over to the platform for {train}. Get off at {to}.",
   "skip.off": "Getting off at {you}: your train won't stop there. Stay on to the next stop, {next}.",
   "skip.offTo": "Getting off at {you}: your train won't stop there. Stay on to {next}.",
   "skip.offEnd": "Getting off at {you}: your train won't stop there. Get off at {next}, the stop before.",

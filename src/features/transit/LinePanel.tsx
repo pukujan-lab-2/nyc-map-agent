@@ -224,7 +224,7 @@ export function LinePanel({ map, route, onFollow, trains = () => [] }: { map: Ma
   const walksOf = (n: LineNotice) => Boolean(n.alert) || Boolean(n.outages?.length);
   const walkEl = (n: LineNotice) => (
     <Suspense fallback={null}>
-      {n.alert ? <NoticeDiagram alert={n.alert} sys={sys} route={route} auto={tapped === n.id} /> : n.outages ? <OutageWalkCard outages={n.outages} sys={sys} auto={tapped === n.id} /> : null}
+      {n.alert ? <NoticeDiagram outages={alerts?.outages} alert={n.alert} sys={sys} route={route} auto={tapped === n.id} /> : n.outages ? <OutageWalkCard outages={n.outages} sys={sys} auto={tapped === n.id} /> : null}
     </Suspense>
   );
   // On a phone the open notice is a smaller view at the sheet's first height, so the map keeps its room
@@ -233,13 +233,16 @@ export function LinePanel({ map, route, onFollow, trains = () => [] }: { map: Ma
   useEffect(() => setNoticeLevel(1), [picked]);
   // Only a tap opens it: a notice picked for an answer ("how is the 2?") stays open in the list, under its line.
   const openWalk = pickedNotice && walksOf(pickedNotice) && tapped === pickedNotice.id ? pickedNotice : null;
+  const change = openWalk?.alert?.changes?.length === 1 ? openWalk.alert.changes[0] : undefined;
+  const shortTitle = change?.kind === "skip" && change.names?.length && change.names.length > 1 && change.toward
+    ? `${change.toward} ${change.route} skips ${change.names.length} stops` : undefined;
   const noticeSheet = openWalk ? (
     <PullSheet key={`notice:${openWalk.id}`} tag={`notice:${openWalk.id}`} testId="notice-sheet" label={openWalk.title} level={noticeLevel} onLevel={setNoticeLevel}
       onClose={() => { setPicked(null); setTapped(null); }}
       header={<div className="flex min-h-11 min-w-0 items-center gap-2.5">
         <NoticeIcon kind={noticeKind(`${openWalk.title} ${openWalk.body}`, { kind: openWalk.alert?.kind ?? (openWalk.tone === "delay" ? "delay" : undefined), reroute: openWalk.alert?.reroute })} color={TONE[openWalk.tone].dot} className="h-4 w-4 shrink-0" />
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-[15px] font-semibold">{openWalk.title}</span>
+          <span className="truncate text-[15px] font-semibold">{shortTitle ?? openWalk.title}</span>
           {openWalk.meta ? <span className="truncate text-[12.5px] text-[#cbd5e1]">{openWalk.meta}</span> : null}
         </span>
       </div>}>

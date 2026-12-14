@@ -1,3 +1,4 @@
+import { NoticePassage } from "./NoticePassage";
 import { useEffect, useMemo, useState } from "react";
 import { Layer, Source, useMap } from "react-map-gl/maplibre";
 import type { GeoJSONSource, Map as MaplibreMap } from "maplibre-gl";
@@ -118,12 +119,20 @@ export default function NoticeMapLayers({ sys, walk, alert, route, theme }: { sy
     setNoticeMapView(fx ? { bounds: fx.bounds, tracks: fx.tracks.features.length > 0, busStations: fx.busStops.features.map((f) => String(f.properties?.station)) } : null);
   }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => setNoticeMapView(null), []);
-  return fx ? <Layers fx={fx} plan={plan} theme={theme} /> : null;
-}
-
-function Layers({ fx, plan, theme }: { fx: NoticeMapFeatures; plan: NoticeAnimPlan | null; theme: Palette }) {
   const { current } = useMap();
   const map = current?.getMap();
+  if (!fx || !res) return null;
+  const passage = res.step.passage;
+  return <>
+    <Layers slow={res.step.skipSummary} passage={passage} fx={fx} plan={res.step.skipSummary && !res.step.ride ? null : plan} theme={theme} />
+    {map && sys && passage && <NoticePassage map={map} sys={sys} step={res.step} />}
+  </>;
+}
+
+function Layers({ fx, plan, theme, slow, passage }: { passage?: StepMap["passage"]; slow?: boolean; fx: NoticeMapFeatures; plan: NoticeAnimPlan | null; theme: Palette }) {
+  const { current } = useMap();
+  const map = current?.getMap();
+  const lane = passage?.action === "change" ? 29 : LANE;
   useEffect(() => {
     if (!map) return;
     const add = () => { addNoticeIcons(map); for (const l of fx.bullets) addBulletImage(map, bulletId(l, lineColor(l))); };
@@ -137,6 +146,10 @@ function Layers({ fx, plan, theme }: { fx: NoticeMapFeatures; plan: NoticeAnimPl
     if (!map) return;
     const set = (id: string, data: GeoJSON.FeatureCollection) => { void map.getSource<GeoJSONSource>(id)?.setData(data); };
     const reduced = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+    if (passage) {
+      set("notice-train", EMPTY); set("notice-mover", EMPTY); set("notice-flash", EMPTY);
+      return;
+    }
     if (!plan || reduced) {
       set("notice-train", fx.train); set("notice-mover", EMPTY); set("notice-flash", EMPTY);
       return;
@@ -144,7 +157,7 @@ function Layers({ fx, plan, theme }: { fx: NoticeMapFeatures; plan: NoticeAnimPl
     const t0 = performance.now();
     let raf = 0;
     const tick = (now: number) => {
-      const f = sampleNoticeAnim(plan, now - t0);
+      const f = sampleNoticeAnim(plan, (now - t0) * (slow ? 0.65 : 1));
       set("notice-train", f.train); set("notice-mover", f.mover); set("notice-flash", f.flash);
       raf = requestAnimationFrame(tick);
     };
@@ -153,7 +166,7 @@ function Layers({ fx, plan, theme }: { fx: NoticeMapFeatures; plan: NoticeAnimPl
       cancelAnimationFrame(raf);
       set("notice-train", fx.train); set("notice-mover", EMPTY); set("notice-flash", EMPTY);
     };
-  }, [map, fx, plan]);
+  }, [map, fx, plan, slow, passage]);
 
   const halo = { "text-halo-color": theme.dark ? "rgba(14,23,38,0.95)" : "rgba(255,255,255,0.95)", "text-halo-width": 2.2 } as const;
   const ink = theme.dark ? "#f1f5f9" : "#0f172a";
@@ -174,9 +187,9 @@ function Layers({ fx, plan, theme }: { fx: NoticeMapFeatures; plan: NoticeAnimPl
         <Layer id="notice-track-bed" type="line" filter={["==", ["get", "side"], 0]} layout={{ "line-cap": "round", "line-join": "round" }}
           paint={{ "line-color": theme.dark ? "#0e1726" : "#f8fafc", "line-width": LANE * 2 + 10, "line-opacity": 0.92 }} />
         <Layer id="notice-track" type="line" layout={{ "line-cap": "butt", "line-join": "round" }}
-          paint={{ "line-color": ["get", "color"], "line-width": 3.5, "line-offset": LANE, "line-opacity": ["case", ["get", "closed"], 0.35, 0.95] }} />
+          paint={{ "line-color": ["get", "color"], "line-width": 3.5, "line-offset": lane, "line-opacity": ["case", ["get", "closed"], 0.35, 0.95] }} />
         <Layer id="notice-track-arrow" type="symbol"
-          layout={{ "symbol-placement": "line", "symbol-spacing": 70, "icon-image": "notice-arrow", "icon-offset": [0, LANE], "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-rotation-alignment": "map" }} />
+          layout={{ "symbol-placement": "line", "symbol-spacing": 70, "icon-image": "notice-arrow", "icon-offset": [0, lane], "icon-allow-overlap": true, "icon-ignore-placement": true, "icon-rotation-alignment": "map" }} />
       </Source>
       <Source id="notice-closed" type="geojson" data={fx.closed}>
         <Layer id="notice-closed-line" type="line" layout={{ "line-cap": "butt" }}
@@ -185,7 +198,7 @@ function Layers({ fx, plan, theme }: { fx: NoticeMapFeatures; plan: NoticeAnimPl
       <Source id="notice-flash" type="geojson" data={EMPTY}>
         <Layer id="notice-flash-ring" type="circle"
           paint={{ "circle-radius": ["get", "radius"], "circle-color": "rgba(239,68,68,0.22)", "circle-stroke-color": "#ef4444", "circle-stroke-width": 2.5,
-            "circle-opacity": ["get", "opacity"], "circle-stroke-opacity": ["get", "opacity"], "circle-translate": ["get", "offset"] as never }} />
+            "circle-opacity": ["get", "opacity"], "circle-stroke-opacity": ["get", "opacity"] }} />
       </Source>
       <Source id="notice-track-stops" type="geojson" data={fx.trackStops}>
         <Layer id="notice-track-stop" type="symbol"
@@ -193,13 +206,13 @@ function Layers({ fx, plan, theme }: { fx: NoticeMapFeatures; plan: NoticeAnimPl
       </Source>
       <Source id="notice-signposts" type="geojson" data={fx.signposts}>
         <Layer id="notice-signpost" type="symbol"
-          layout={{ ...TEXT, "text-field": ["get", "text"], "text-size": 12.5, "text-offset": ["get", "offset"] as never, "text-allow-overlap": true }}
+          layout={{ ...TEXT, "text-field": ["get", "text"], "text-size": 12.5, "text-offset": ["get", "offset"] as never, "text-allow-overlap": !slow }}
           paint={{ "text-color": "#0f172a", "text-halo-color": "#f8fafc", "text-halo-width": 4 }} />
       </Source>
       <Source id="notice-changes" type="geojson" data={fx.changes}>
         <Layer id="notice-change" type="circle" paint={{ "circle-radius": 8, "circle-color": "rgba(14,23,38,0.6)", "circle-stroke-color": "#60a5fa", "circle-stroke-width": 3 }} />
         <Layer id="notice-change-label" type="symbol"
-          layout={{ ...TEXT, "text-size": 11, "text-field": ["get", "label"], "text-anchor": "top", "text-offset": [0, 1.3], "text-max-width": 12, "text-optional": true }}
+          layout={{ ...TEXT, "text-size": 12, "text-field": ["get", "label"], "text-anchor": "top", "text-offset": [0, 1.3], "text-max-width": 12, "text-allow-overlap": true }}
           paint={{ "text-color": theme.dark ? "#93c5fd" : "#1d4ed8", ...halo }} />
       </Source>
       <Source id="notice-stations" type="geojson" data={fx.stations}>
@@ -225,13 +238,13 @@ function Layers({ fx, plan, theme }: { fx: NoticeMapFeatures; plan: NoticeAnimPl
         <Layer id="notice-label" type="symbol"
           layout={{ ...TEXT, "text-field": ["get", "label"], "text-variable-anchor": ["right", "left", "top", "bottom"], "text-radial-offset": 1.1, "text-justify": "auto", "text-max-width": 14,
             "symbol-sort-key": ["case", ["get", "change"], 0, ["get", "skip"], 1, 2] }}
-          paint={{ "text-color": ["case", ["get", "skip"], theme.dark ? "#fca5a5" : "#b91c1c", ink], ...halo }} />
+          paint={{ "text-color": passage && passage.action !== "pass" ? ink : ["case", ["get", "skip"], theme.dark ? "#fca5a5" : "#b91c1c", ink], ...halo }} />
       </Source>
-      <Source id="notice-train" type="geojson" data={fx.train}>
+      <Source id="notice-train" type="geojson" data={passage ? EMPTY : fx.train}>
         <Layer id="notice-train-heading" type="symbol"
-          layout={{ "icon-image": "notice-heading", "icon-rotate": ["get", "bearing"], "icon-rotation-alignment": "map", "icon-offset": [LANE, -24], "icon-allow-overlap": true, "icon-ignore-placement": true }} />
+          layout={{ visibility: slow && !plan ? "none" : "visible", "icon-image": "notice-heading", "icon-rotate": ["get", "bearing"], "icon-rotation-alignment": "map", "icon-offset": [LANE, -24], "icon-allow-overlap": true, "icon-ignore-placement": true }} />
         <Layer id="notice-train-bullet" type="symbol"
-          layout={{ "icon-image": ["get", "bullet"], "icon-size": 0.8, "icon-offset": ["get", "bulletOffset"] as never, "icon-allow-overlap": true, "icon-ignore-placement": true,
+          layout={{ visibility: slow && !plan ? "none" : "visible", "icon-image": ["get", "bullet"], "icon-size": 0.8, "icon-offset": ["get", "bulletOffset"] as never, "icon-allow-overlap": true, "icon-ignore-placement": true,
             ...TEXT, "text-field": ["get", "tag"], "text-anchor": "top", "text-offset": ["get", "tagOffset"] as never, "text-allow-overlap": true }}
           paint={{ "text-color": "#ffffff", "text-halo-color": ["get", "color"], "text-halo-width": 3 }} />
       </Source>
@@ -249,9 +262,7 @@ function Layers({ fx, plan, theme }: { fx: NoticeMapFeatures; plan: NoticeAnimPl
           layout={{ "icon-image": "notice-walk", "icon-allow-overlap": true, "icon-ignore-placement": true }} />
         <Layer id="notice-mover-rider" type="symbol" filter={["==", ["get", "kind"], "rider"]}
           layout={{ "icon-image": "notice-rider", "icon-offset": ["get", "offset"] as never, "icon-allow-overlap": true, "icon-ignore-placement": true }} />
-        <Layer id="notice-mover-hop" type="symbol" filter={["==", ["get", "kind"], "hop"]}
-          layout={{ ...TEXT, "text-field": ["get", "label"], "text-size": 12, "text-anchor": "bottom", "text-offset": [0, -1.6], "text-allow-overlap": true, "text-ignore-placement": true }}
-          paint={{ "text-color": "#ffffff", "text-halo-color": "#2563eb", "text-halo-width": 4 }} />
+        {/* The transfer ring animates. Its instruction stays in notice-change-label, including with reduced motion. */}
       </Source>
     </>
   );

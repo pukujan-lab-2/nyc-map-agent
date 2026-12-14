@@ -1,3 +1,4 @@
+import { sendNoticeReply } from "@/lib/store/noticeReply";
 import { COLUMN_QUERY, openNextUnderTop, raiseTag, sendScreen, useOpenMenu, usePullSheetUp, useScreen } from "@/lib/sheet/sheet";
 import { requestRestroomPick } from "@/lib/store/restroomPick";
 import { onTripWalk } from "@/lib/store/tripWalk";
@@ -443,6 +444,12 @@ export default function AgentOverlay() {
   const stopPlayer = player.stop;
   // `say` is set for a line heard on a live call: the line to speak goes back to the call instead of this page's voice.
   const send = useCallback(async (text: string, say?: (line: string) => void) => {
+    if (sendNoticeReply(text)) {
+      voiceTurn.current = false;
+      heardLangRef.current = null;
+      setInput("");
+      return;
+    }
     closeAll();
     setSettingsOpen(false);
     sendScreen({ type: "SEND" });

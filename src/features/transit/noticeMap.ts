@@ -266,7 +266,7 @@ export function noticeMapFeatures(
         const p = at(id);
         if (!p || m < lo || m > hi) continue;
         onTrack.add(id);
-        const o = rightOf(headingAt(sys, t.line, m, up), LANE);
+        const o = rightOf(headingAt(sys, t.line, m, up), map.passage?.action === "change" ? 29 : LANE);
         const state = hit && t.skip?.includes(id) ? "skip" : hit && t.stops?.includes(id) ? "extra" : shut ? "closed" : "stop";
         if (state === "skip") skipIds.add(id);
         trackStops.push(pt(p, { id, side, state, icon: `notice-stop-${state}`, offset: o }));
@@ -362,7 +362,9 @@ export function noticeMapFeatures(
     });
     const line = twin ? lineFor(id) : "";
     stations.push(pt(p, { id, you: id === map.you, onTrack: onTrack.has(id), skip: skipIds.has(id) }));
-    labels.push(pt(p, { id, label: line ? `${nameOf(id)} (${line})` : nameOf(id), skip: skipIds.has(id), change: (map.change ?? []).some((c) => c.at === id) }));
+    const short = nameOf(id).match(/^(\d+) Street(?:-|$)/);
+    const label = map.skipSummary && short ? `${short[1]} St` : line ? `${nameOf(id)} (${line})` : nameOf(id);
+    labels.push(pt(p, { id, label, skip: skipIds.has(id), change: (map.change ?? []).some((c) => c.at === id) }));
   }
 
   // A step that looks close at a station frames that station alone; everything else it draws stays drawn.

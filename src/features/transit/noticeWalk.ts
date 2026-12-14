@@ -3,7 +3,8 @@ import { inManhattan, otherDirection, towardEnd } from "@/lib/transit/serviceCha
 import { hasFacts, noticeFacts, stationIndex, type Advice, type Change, type LineDir, type NoticeFacts, type StationIndex, type StationRef, type Toward } from "../../../server/features/transit/noticeFacts";
 import type { SlimAlert } from "../../../server/features/transit/alerts";
 import { routeEnds } from "./alertFocus";
-import type { TransitAlert } from "./hooks";
+import { accessibleStation } from "./noticeAccess";
+import type { Outage, TransitAlert } from "./hooks";
 import { stationOf, type StaticSystem } from "./model";
 import type { StepMap } from "./walkMap";
 import { fill, spoken, type PatternKey } from "./walkPatterns";
@@ -23,6 +24,7 @@ export type StepPart = { key: PatternKey; slots: Record<string, string> };
 /** What the step's words name, for the map audit: every one of these must be in `map`. */
 export type Named = { stations: string[]; lines: string[]; buses: string[]; entrances: Array<{ station: string; id: string | null }> };
 export interface WalkStep {
+  minMs?: number;
   parts: StepPart[];
   /** What the panel shows. */
   text: string;
@@ -502,6 +504,7 @@ function tripSteps(sys: StaticSystem, e: Effect, facts: NoticeFacts, trip: NonNu
     const b = step();
     b.say("skip.otherPlatform", { at: b.st(next), trains: b.trains(L, other) });
     b.map.change = [{ at: next, kind: "cross" }];
+    b.map.focus = [next];
     b.map.you = x;
     const back = seq.indexOf(next) - i;
     const r = step();
@@ -527,6 +530,7 @@ function tripSteps(sys: StaticSystem, e: Effect, facts: NoticeFacts, trip: NonNu
   const b = step();
   b.say("skip.otherPlatform", { at: b.st(z), trains: b.trains(L, c.toward) });
   b.map.change = [{ at: z, kind: "cross" }];
+  b.map.focus = [z];
   const r = step();
   r.say("skip.rideOn", { train: r.train(L, c.toward), you: r.st(x), end: endWord(c.toward!) });
   r.map.ride = { line: L, from: z, to: after, toward: c.toward };
@@ -1000,6 +1004,104 @@ export function noticeAsk(a: TransitAlert & { facts?: NoticeFacts }, sys: Static
   const one = p.stops.length === 1;
   if (!p.stops.length) return { stops: [], overview: [...p.lead, ...p.rider, ...p.others, ...(p.when ? [p.when] : [])], alternative, part, read: p.read };
   return { stops: p.stops, overview: [...p.lead, ...p.others, ...p.tips, ...(one ? [] : p.transfers), ...(p.when ? [p.when] : [])], alternative, part, read: p.read };
+}
+
+/** Summarize one continuous skip only when the agency gives both ways around it. */
+export function skipSummary(ask: NoticeAsk, sys: StaticSystem, facts: NoticeFacts, outages: readonly Outage[] = []) {
+  const changes = facts.changes.filter(c => !c.note);
+  const c = changes[0];
+  if (changes.length !== 1 || c.kind !== "skip" || c.some || !c.toward || facts.buses.length || facts.advice.length !== 2) return;
+  const to = facts.advice.find(a => a.case === "to" && !a.stations.length);
+  const from = facts.advice.find(a => a.case === "from" && !a.stations.length);
+  const map = ask.overview[0]?.map;
+  const track = map?.tracks?.[0];
+  const ids = track?.skip;
+  if (!ids || ids.length < 2 || ids.length !== ask.stops.length || !ask.stops.every(id => ids.includes(id))
+    || track.line !== c.line || !to?.take || !to.transfer || !from?.take || !from.transfer) return;
+  const start = from.take.to[0]?.id, end = to.take.to[0]?.id;
+  if (!start || !end || start === end || from.take.to.length !== 1 || to.take.to.length !== 1
+    || ![track.from, track.to].includes(start) || ![track.from, track.to].includes(end)
+    || to.transfer.at.some(s => s.id !== end) || from.transfer.at.some(s => s.id !== start)
+    || to.take.lines.length !== 1 || to.take.lines[0].line !== c.line
+    // A different line can have different tracks and intermediate stops.
+    // Only animate the drawn line if the agency recommends it on every leg.
+    || [to.transfer.lines, from.take.lines, from.transfer.lines].some(lines => !lines.some(l => l.line === c.line))
+    || [start, ...ids, end].some(id => sys.stopM[c.line]?.[id] == null)) return;
+  const overview: WalkStep[] = [];
+  const frame = () => {
+    const s = new Step(sys);
+    s.map = { ...map, skipSummary: true };
+    return s;
+  };
+  const intro = frame();
+  overview.push(intro.say("summary.skip", { trains: intro.trains(c.line, c.toward), n: String(ids.length), from: intro.st(start), to: intro.st(end) }).done());
+  const path = [start, ...ids, end];
+  const returning = [...path].reverse();
+  const accessible = (id: string) => sys.system === "subway" && accessibleStation(id, outages);
+  const play = (s: Step, action: NonNullable<StepMap["passage"]>["action"], route: string[], first: number, count: number) => {
+    const access = action !== "pass" && accessible(route[first]);
+    if (access) {
+      if (action === "change") s.say("summary.access");
+      else s.say("summary.accessStop", { station: s.st(route[first]) });
+    }
+    const duration = action === "change" ? 5100 : 550 + count * (action === "pass" ? 1600 : 1450);
+    s.map.passage = { action, path: route, first, count, duration, accessible: access };
+    overview.push({ ...s.done(), minMs: duration });
+  };
+  // Start a new spoken cue when the return train reaches an accessible stop.
+  const local = (s: Step, action: "exit" | "board") => {
+    let first = 1;
+    for (let i = 2; i <= ids.length + 1; i++) {
+      if (i <= ids.length && !accessible(returning[i])) continue;
+      play(first === 1 ? s : frame(), action, returning, first, i - first);
+      first = i;
+    }
+  };
+  const group = Math.ceil(ids.length / Math.ceil(ids.length / 4));
+  for (let i = 0; i < ids.length; i += group) {
+    const s = frame();
+    const stops = ids.slice(i, i + group);
+    s.map.focus = stops;
+    s.say(i ? "summary.more" : "summary.stops", { stations: s.ids(stops) });
+    play(s, "pass", path, i + 1, stops.length);
+  }
+  const backLines = to.transfer.lines;
+  const reverse = otherWay(sys, c.line, c.toward);
+  const toward = (l: LineDir) => ({ ...l, toward: l.toward ?? backLines.find(t => t.line === l.line)?.toward ?? (l.line === c.line ? reverse : null) });
+  const inbound = frame(), outbound = frame(), rideBack = frame(), boarding = frame();
+  inbound.map.focus = [end];
+  outbound.map.focus = [start];
+  inbound.say("summary.to", { at: inbound.st(end), back: inbound.lineDirs(backLines) });
+  play(inbound, "change", path, path.length - 1, 1);
+  rideBack.say("summary.return", { back: rideBack.lineDirs(backLines), n: String(ids.length) });
+  local(rideBack, "exit");
+  boarding.say("summary.board", { direction: bound(c.toward), train: boarding.lineDirs(from.take.lines.map(toward)), at: boarding.st(start) });
+  local(boarding, "board");
+  outbound.say("summary.from", { at: outbound.st(start), back: outbound.lineDirs(from.transfer.lines) });
+  play(outbound, "change", returning, returning.length - 1, 1);
+
+  // An optional follow-up in chat can name a destination.
+  const normalize = (text: string) => text.toLowerCase().trim().replace(/[.?!]+$/, "").replace(/(\d+)(?:st|nd|rd|th)\b/g, "$1").replace(/\s+(?:st|street)\b/g, "").replace(/[ -]+/g, " ");
+  const station = (text: string, id: string) => [nameOf(sys, id), chipName(nameOf(sys, id))].some(n => normalize(n) === text);
+  const answer = (text: string) => {
+    const parts = normalize(text).replace(/^from /, "").split(" to ");
+    if (parts.length > 2 || (parts.length === 2 && !station(parts[0], start))) return;
+    const matches = ids.filter(id => station(parts.at(-1)!, id));
+    if (matches.length !== 1) return;
+    const id = matches[0];
+    const steps = ask.alternative(id, "off");
+    const first = steps[0]?.map.ride, last = steps[2]?.map.ride;
+    if (first?.from !== start || first?.to !== end || last?.from !== end || last?.to !== id) return;
+    const ride = new Step(sys), back = new Step(sys);
+    ride.map = { ...steps[0].map, skipSummary: true };
+    back.map = { ...steps[2].map, skipSummary: true };
+    const slots = { train: ride.train(first.line, first.toward), at: ride.st(end), to: ride.st(id) };
+    if (parts.length === 2) ride.say("summary.ride", { ...slots, from: ride.st(start) });
+    else ride.say("summary.stay", slots);
+    back.say("summary.back", { at: back.st(end), train: back.lineDirs(backLines), to: back.st(id) });
+    return [ride.done(), back.done()];
+  };
+  return { overview, answer };
 }
 
 /** The walk in its parts: the notice's own change, the rider's steps (the advice when no stop is picked), notes, when. */

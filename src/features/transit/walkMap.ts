@@ -6,6 +6,10 @@
  * entrance is named by its place (`at`) or by its index in `entrances.features`.
  */
 export interface StepMap {
+  /** A single line's skip overview can use shorter station labels on a narrow map. */
+  skipSummary?: boolean;
+  /** Travel order, including the two turnarounds. Only the named range plays on this step. */
+  passage?: { accessible?: boolean; action: "pass" | "change" | "exit" | "board"; path: string[]; first: number; count: number; duration: number; playing?: boolean; overview?: boolean };
   /** Stations the step names, plus the ones it rides between. The map labels these and keeps them in view. */
   stations: string[];
   /** Lines the step names ("7", "E", "GS"), drawn in their colour. */

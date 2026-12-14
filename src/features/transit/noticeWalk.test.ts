@@ -1,9 +1,10 @@
+import { accessibleStation } from "./noticeAccess";
 import { readFileSync } from "node:fs";
 import { beforeAll, describe, expect, it } from "vitest";
 import { slimAlert, type MercuryAlert, type SlimAlert } from "../../../server/features/transit/alerts";
 import { hasFacts } from "../../../server/features/transit/noticeFacts";
 import type { StaticSystem } from "./model";
-import { chipName, factsOf, noticeAsk, noticeWalk, periodWords, type NoticeWalk, type Trip, type WalkStep } from "./noticeWalk";
+import { skipSummary, chipName, factsOf, noticeAsk, noticeWalk, periodWords, type NoticeWalk, type Trip, type WalkStep } from "./noticeWalk";
 import type { TransitAlert } from "./hooks";
 import { noticeTrip } from "./noticeTrip";
 import { PATTERNS, fill } from "./walkPatterns";
@@ -286,6 +287,40 @@ describe("notices as the phone keeps them", () => {
     expect(w.steps[0].text).toMatch(/^No 1 between/);
     expect(w.steps.length).toBeGreaterThan(1);
     for (const s of w.steps) expect(s.text).not.toMatch(/What's happening|Why:/i);
+  });
+
+  it("names the skipped stops and both transfers without asking for a destination", () => {
+    const ask = noticeAsk(live.aSkip, sys, "A");
+    const facts = factsOf(live.aSkip, sys);
+    const summary = skipSummary(ask, sys, facts)!;
+    expect(skipSummary(ask, sys, { ...facts, advice: facts.advice.slice(1) })).toBeUndefined();
+    expect(summary.overview[0].say).toContain("59th Street, Columbus Circle and 125th Street");
+    expect(summary.overview.slice(1, 3).flatMap(s => s.named.stations)).toHaveLength(7);
+    expect(summary.overview[3].say).toContain("downtown A or D");
+    expect(summary.overview[4].say).toContain("downtown A or D");
+    const scenes = summary.overview.flatMap(s => s.map.passage ?? []);
+    expect(scenes.map(s => s.action)).toEqual(["pass", "pass", "change", "exit", "board", "change"]);
+    expect(scenes[3].path).toEqual([...scenes[0].path].reverse());
+    expect(scenes[3].count).toBe(7);
+    expect(summary.overview.at(-1)?.parts[0].key).toBe("summary.from");
+    expect(summary.overview.map(s => s.say).join(" ")).not.toContain("Which station");
+    expect(scenes.filter(s => s.accessible).map(s => s.path[s.first])).toEqual(["A15", "A24"]);
+    expect(summary.overview.filter(s => s.say.includes("This station is accessible."))).toHaveLength(2);
+    expect(accessibleStation("A15", [{ equipment: "Elevator", stops: ["A15N"] }])).toBe(false);
+    expect(accessibleStation("A24", [{ equipment: "Escalator", stops: ["A24"] }])).toBe(true);
+    expect(scenes[3].duration).toBeLessThan(12000);
+    expect(summary.answer("59 St to 86 St")?.[0].say).toContain("59th Street");
+    expect(summary.answer("86th Street")?.[1].say).toContain("Get off at 86th Street");
+    expect(summary.answer("42 St to 86 St")).toBeUndefined();
+    expect(summary.answer("weather")).toBeUndefined();
+  });
+
+  it("keeps the D out of the same skip when the MTA only recommends the A (36846)", () => {
+    const alert = { ...live.aSkip, id: "lmm:planned_work:36846", description:
+      "For service to these stations, take the [A] to 125 St and transfer to a downtown [A].\n\nFor service from these stations, take the [A] to 59 St-Columbus Circle and transfer to an uptown [A]." };
+    const summary = skipSummary(noticeAsk(alert, sys, "A"), sys, factsOf(alert, sys))!;
+    expect(summary.overview[3].say).toContain("downtown A");
+    for (const s of [...summary.overview, ...summary.answer("86 St")!]) expect(s.say).not.toMatch(/\bD\b/);
   });
 
   it("walks an older notice the rules can read from its text alone", () => {

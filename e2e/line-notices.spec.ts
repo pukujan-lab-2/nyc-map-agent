@@ -300,6 +300,53 @@ function skipFeed(id = "lmm:planned_work:e2e", description = "For service to the
   return body;
 }
 
+for (const size of SIZES) {
+  test(`86 St keeps the map and chat in view at ${size.width}×${size.height}`, async ({ page }) => {
+    await page.setViewportSize({ width: size.width, height: size.height });
+    await silentVoice(page, "all");
+    const { aSkip } = JSON.parse(readFileSync(new URL("../src/features/transit/alertDiagram.fixtures.json", import.meta.url), "utf8")) as { aSkip: object };
+    const body = JSON.parse(liveNow()) as { at: number; alerts: { alerts: unknown[] } };
+    body.alerts.alerts = [{ ...aSkip, start: body.at - 3600, end: body.at + 21600 }];
+    const { sheet } = await openNotice(page, body, "A", /72 St|skips/i);
+    const walk = sheet.getByTestId("notice-walk");
+    test.setTimeout(190_000);
+    const line = walk.getByTestId("notice-say");
+    await expect(walk.getByRole("combobox")).toHaveCount(0);
+    await expect(walk.getByTestId("notice-ask")).toHaveCount(0);
+    await expect(line).toContainText("skip 7 stops between 59 Street-Columbus Circle and 125 Street");
+    await expectLayout(page);
+    await walk.getByRole("button", { name: "Pause" }).click();
+    await walk.getByRole("button", { name: "Resume" }).click();
+    for (const [phrase, action] of [["72 Street", "pass"], ["103 Street", "pass"], ["Ride past your stop", "change"],
+      ["back to your station", "exit"], ["the other way first", "board"], ["other platform", "change"]]) {
+      await expect.poll(async () => {
+        if ((await line.innerText()).includes(phrase)) return true;
+        await page.evaluate(() => (window as unknown as { __endLine: () => void }).__endLine());
+        return false;
+      }, { timeout: 30_000 }).toBe(true);
+      const cue = page.getByTestId("notice-passage");
+      await expect(cue).toHaveAttribute("data-action", action);
+      await expect(cue).toBeVisible();
+      if (action === "change") {
+        await expect(cue).toContainText("Accessible station");
+        await expect(line).toContainText("This station is accessible.");
+      } else await expect(cue).not.toContainText("Accessible station");
+      await expectLayout(page);
+    }
+    await endLinesUntil(page, () => walk.getByRole("button", { name: "Replay", exact: true }).isVisible());
+    await expect(line).toContainText("other platform");
+    expect((await saidLines(page)).join(" ")).not.toContain("Which station");
+    await expectLayout(page);
+    const input = page.getByLabel("Ask the assistant", { exact: true });
+    await input.fill("59 St to 86 St");
+    await input.press("Enter");
+    await expect(line).toContainText("At 59 Street-Columbus Circle");
+    await endLinesUntil(page, async () => (await line.innerText()).includes("Get off at 86 Street"));
+    await expect.poll(async () => (await saidLines(page)).join(" ")).toContain("125th Street");
+    await expectLayout(page);
+  });
+}
+
 // Owner, 2026-11-07: notices read as paragraphs, and "Other ways" was no use. Owner, 2026-11-29: the chips are
 // "To <stop>" alone, each the ride past and back on this notice's map. Untouched, the walk plays them in turn with
 // no question; a tap plays only that stop and stops.
@@ -829,3 +876,26 @@ for (const size of SIZES.filter((x) => x.width === 390 || x.width === 1280)) {
     }, { timeout: slow(5_000) }).toBeGreaterThan(1e-4);
   });
 }
+
+test("notice camera follows the train and can show all stops in a split window", async ({ page }) => {
+  test.setTimeout(65_000);
+  await page.setViewportSize({ width: 879, height: 688 });
+  await silentVoice(page, "all");
+  const { aSkip } = JSON.parse(readFileSync(new URL("../src/features/transit/alertDiagram.fixtures.json", import.meta.url), "utf8")) as { aSkip: object };
+  const body = JSON.parse(liveNow()) as { at: number; alerts: { alerts: unknown[] } };
+  body.alerts.alerts = [{ ...aSkip, start: body.at - 3600, end: body.at + 21600 }];
+  const { sheet } = await openNotice(page, body, "A", /72 St|skips/i);
+  const camera = () => page.evaluate(() => {
+    const map = (window as unknown as { __map: { getZoom(): number; getCenter(): { lat: number } } }).__map;
+    return { zoom: map.getZoom(), lat: map.getCenter().lat };
+  });
+  await endLinesUntil(page, () => page.getByTestId("notice-passage").isVisible());
+  await expect.poll(async () => (await camera()).zoom).toBeGreaterThan(14);
+  const first = await camera();
+  await expect.poll(async () => (await camera()).lat - first.lat, { timeout: 8500 }).toBeGreaterThan(.003);
+  await expectLayout(page);
+  await sheet.getByRole("button", { name: "All stops" }).click();
+  await expect.poll(async () => (await camera()).zoom).toBeLessThan(13);
+  await sheet.getByRole("button", { name: "Follow train" }).click();
+  await expect.poll(async () => (await camera()).zoom).toBeGreaterThan(14);
+});

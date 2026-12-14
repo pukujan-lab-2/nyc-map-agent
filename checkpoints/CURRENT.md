@@ -6,9 +6,17 @@ Older state: [`history/2026-11.md`](history/2026-11.md) and earlier months in `h
 
 ## Current projection
 
-*Updated 2026-11-30. Read this first; it says where the work stands so a new agent does not have to rebuild that from branches and pull requests.*
+*Updated 2026-12-13. Read this first; it says where the work stands so a new agent does not have to rebuild that from branches and pull requests.*
+
+## Completed recently
+
+Future changes to Notice Walk need a reference for the timing, map camera and spoken directions. The owner approved the A train walkthrough on December 13, 2026. The local Git tag `notice-walk-gold-2026-12-13` preserves that version. Compare future changes against the seven skipped stops, both accessible station announcements and the final transfer with Replay.
+
+Riders had to wait through long pauses and a destination question after hearing both detours. The summary now advances once the narration and map movement finish and ends on the last platform change. The camera stayed at city scale in a split window because the notice reserved space on both sides of the map. It now follows each station, holds on a platform change and lets the rider switch to the full stretch. Notice Walk now shows each skipped stop, the passenger crossing to the return platform and the places to get off or board on Map Agent’s own tracks. The chat bar accepts a destination after the overview.
 
 ## In flight
+
+Two MTA notices for the same seven stops give different advice. The local branch `codex/notice-walk-clarity` tests the archived A or D transfer (35348) and the A-only overnight notice for January 1–4, 2027 (36846). The browser test at 879 × 688 checks the zoom, movement and both camera choices. The A train preview announces station accessibility at 125 St and 59 St–Columbus Circle using the December 13 MTA station list. A reported elevator outage suppresses the announcement. The animation follows the line named in every leg. Other detours keep their existing player.
 
 **Live operational scoring caught multi-stop subway delta stacking and unlinked bus ML adjustments after #392 deployed (`feat/transit-closed-loop`).** Normalized `ml/transit/train_ml.py` serving deltas to Bayesian-shrunk per-leg adjustments (`[-15, 15]` s/leg), added a mandatory `by_legs` holdout check in `ml/transit/gate.py`, matched `blendStops` weight/delta scaling in `src/features/transit/history.ts`, wired active `bus` ML deltas into `/api/transit-bus-segments` (`server/features/transit/busSegments.ts`), added an automated live rollback check (`scripts/transit-guardrail.ts`, every 2 h), and built `ml/transit/retrain_job.py` for weekly automated DuckLake sync, retraining, and safe promotion. Next: merge, deploy to VPS, run initial closed-loop retrain, and verify live `1_leg`/`2_3_legs`/`4plus_legs` scores.
 
@@ -34,6 +42,8 @@ Older state: [`history/2026-11.md`](history/2026-11.md) and earlier months in `h
 
 **After tapping Walk me there on a restroom or walking trip, the camera stayed flat and north-up with a plain blue dot, transient GPS timeouts stopped tracking, and the cartoon street view's sidewalk clipped flat 2D walking lines into wide stripes (#380, #327, #341, #342; branch `fix/street-walk-ribbon-and-gps`).** Walking guidance now frames the whole route briefly before following the rider tilted and turned along their walking heading, hides the flat 2D walking layers while the cartoon street city is visible so a 3D ribbon and forward chevrons draw above the sidewalk plate instead, keeps location watching alive across temporary timeouts with two-fix teleport confirmation and a Weak GPS indicator above 40 metres, and adds a direct Open in Maps walking fallback link. Next: merge PR and test "Walk me there" outdoors on a phone in Midtown and under the elevated train in Elmhurst.
 ## Next
+
+A platform change does not establish a step-free route. Verify the full path and elevator status before showing an accessible transfer or exit. Check the pacing, device speech and dictation on a phone. Refresh the station list when MTA accessibility designations change.
 
 - **Closed-loop transit verification:** Monitor live `raw.transit_prediction_scores` (`1_leg`, `2_3_legs`, `4plus_legs`) and weekly automated retrain runs under `nyc-transit-retrain.timer` / `nyc-transit-guardrail.timer`.
 - **Hands-free voice takes one turn at a time, and nobody has measured how long a turn takes (owner, 2026-11-28; issue 299, task NMA-0096).** `docs/PLAN-livekit-hands-free.md` plans a live LiveKit call behind a `liveCall` flag, reusing design-bakery's worker and the speech gateway's existing `nyc-map` route, with no routing change and no cloud speech. First move: measure today's hands-free turn end to end. Two questions wait for the owner: where the worker lives, and whose LiveKit server it uses.

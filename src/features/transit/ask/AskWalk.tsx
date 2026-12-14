@@ -9,7 +9,7 @@ import { useNoticeLines } from "../noticeLang";
 import { ASK_QUESTIONS, askItem, askReducer, askStart, askTotal, type AskItem, type AskRun } from "./askSequence";
 
 /** A line the walk shows and says. Any other fields (the step's map) come back through `onStep`. */
-export interface AskLine { text: string; say: string }
+export interface AskLine { minMs?: number; text: string; say: string }
 /**
  * A chip under a question. One with `steps` plays only those (the overview is never said again); one with `side`
  * asks that side's question instead ("Leaving from one of these", "I need step-free").
@@ -48,12 +48,13 @@ export function askPlanKey<S extends AskLine>(plan: AskPlan<S>): string {
 const runOf = <S extends AskLine>(side: AskSide<S> | undefined): AskRun[] | undefined =>
   side && side.question === undefined ? side.chips.flatMap((c) => (c.steps?.length ? [{ key: c.key, steps: c.steps.length }] : [])) : undefined;
 
-const WORDS = [ASK_QUESTIONS.again, "Previous step", "Next step", "Replay step", "Tap to hear", "All steps", "Hide steps", "The MTA's words"] as const;
+const WORDS = [ASK_QUESTIONS.again, "Previous step", "Next step", "Replay step", "Tap to hear", "All steps", "Hide steps", "The MTA's words", "Pause", "Resume", "Replay", "All stops", "Follow train"] as const;
 /** More chips than this go on one row that swipes, so the sheet stays short. */
 const ROW = 5;
 
 export interface AskWalkProps<S extends AskLine> {
   plan: AskPlan<S>;
+  summary?: boolean;
   /** Start reading when the walk opens (a tap); false shows the first step and waits. */
   auto: boolean;
   /** Test ids: `${name}-walk`, `-say`, `-ask`, `-mta`. */
@@ -61,7 +62,7 @@ export interface AskWalkProps<S extends AskLine> {
   /** The MTA's own words, behind (i). */
   mta?: string;
   /** The step on screen, for the map; while a question is up, the overview's last step. Null when closed. */
-  onStep: (step: S | null, kind: AskItem["kind"]) => void;
+  onStep: (step: S | null, kind: AskItem["kind"], playing?: boolean, overview?: boolean) => void;
   /**
    * A chip with steps was tapped. True when it played somewhere else (an alternative that leaves the station plays
    * as a trip, in 3D and Street), so the walk stops here instead of reading the steps.
@@ -74,7 +75,7 @@ export interface AskWalkProps<S extends AskLine> {
  * button. The voice follows "Speak answers" in Settings; with it off the steps move on paced for reading.
  * Shared by service notices and elevator outages.
  */
-export function AskWalk<S extends AskLine>({ plan: given, auto, name, mta, onStep, onPick }: AskWalkProps<S>) {
+export function AskWalk<S extends AskLine>({ plan: given, auto, name, mta, onStep, onPick, summary }: AskWalkProps<S>) {
   // The overview plays once per opening (owner, 2026-11-29): the same walk handed over again keeps the one already
   // open, so nothing below sees a change and nothing starts over.
   const walk = useMemo(() => askPlanKey(given), [given]);
@@ -147,7 +148,9 @@ export function AskWalk<S extends AskLine>({ plan: given, auto, name, mta, onSte
   // The map follows the step on screen.
   const onStepRef = useRef(onStep);
   onStepRef.current = onStep;
-  useEffect(() => { onStepRef.current(step, item.kind); }, [step, item.kind]);
+  const [overview, setOverview] = useState(false);
+  const playing = summary ? s.playing : undefined;
+  useEffect(() => { onStepRef.current(step, item.kind, playing, overview); }, [step, item.kind, playing, overview]);
   useEffect(() => () => onStepRef.current(null, "overview"), []);
 
   const [audioBlocked, setAudioBlocked] = useState(false);
@@ -160,7 +163,11 @@ export function AskWalk<S extends AskLine>({ plan: given, auto, name, mta, onSte
     setAudioBlocked(false);
     let spoke = muted, dwelt = false, alive = true;
     const next = () => { if (alive && spoke && dwelt) send({ type: "ended" }); };
-    const timer = setTimeout(() => { dwelt = true; next(); }, muted ? 1500 + line.length * 45 : 900);
+    // The voice already gates advancement. Estimate reading time only in silent mode.
+    const dwell = summary
+      ? Math.max(step?.minMs ?? 2400, muted ? 950 + line.split(/\s+/).length * 350 : 0)
+      : muted ? 1500 + line.length * 45 : 900;
+    const timer = setTimeout(() => { dwelt = true; next(); }, dwell);
     const hush = muted
       ? () => undefined
       : say(
@@ -193,6 +200,37 @@ export function AskWalk<S extends AskLine>({ plan: given, auto, name, mta, onSte
       }))
       : [];
   const replay = () => { unlockAudio(); setAudioBlocked(false); send({ type: "go", to: s.at }); };
+  const [paused, setPaused] = useState(false);
+  if (summary) {
+    const finished = !s.playing && !paused && !audioBlocked && s.at === total - 1;
+    const toggle = () => {
+      unlockAudio();
+      setAudioBlocked(false);
+      setPaused(s.playing);
+      if (s.playing) send({ type: "stop" });
+      else send({ type: "go", to: finished ? 0 : s.at });
+    };
+    return (
+      <div data-testid={`${name}-walk`} data-step={s.at} data-playing={s.playing || undefined} className="flex flex-col gap-2 text-[#f1f5f9] [@media(max-height:700px)]:gap-1">
+        {info && <p data-testid={`${name}-mta`} className="whitespace-pre-line text-sm">{mta}</p>}
+        {said.failed && <p className="text-xs">Could not translate this notice, so it is in English.</p>}
+        <p data-testid={`${name}-say`} aria-live="polite" className="text-[16px] leading-snug [@media(max-height:700px)]:text-sm">{line}</p>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={toggle} className={`${chip} ${plain}`}>
+            {audioBlocked ? t("Tap to hear") : s.playing ? t("Pause") : finished ? t("Replay") : t("Resume")}
+          </button>
+          <div aria-hidden className="flex flex-1 gap-1">
+            {plan.overview.map((_, i) => <i key={i} className={`h-1 flex-1 rounded-full ${i <= s.at ? "bg-sky-300" : "bg-slate-600"}`} />)}
+          </div>
+          {step?.minMs && <button type="button" className={`${chip} ${plain}`} onClick={() => setOverview(v => !v)}>
+            {overview ? t("Follow train") : t("All stops")}
+          </button>}
+          {mta && <button type="button" aria-label={t("The MTA's words")} aria-expanded={info}
+            onClick={() => setInfo(v => !v)} className={arrow}><Info size={17} /></button>}
+        </div>
+      </div>
+    );
+  }
   return (
     <div data-testid={`${name}-walk`} data-step={s.at} data-side={s.side || undefined} data-ask={item.kind === "ask" || undefined} data-playing={s.playing || undefined}
       className="relative flex flex-col gap-2.5 text-[#f1f5f9]">
