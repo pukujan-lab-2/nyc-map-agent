@@ -696,3 +696,121 @@ def test_bus_street_lanes_signals_and_causal_corridor_gating(tmp_path: Path, mon
     assert int(post["seg_stop_sign_count"]) == 1
     assert int(post["shared_bus_routes_at_stop"]) == 2
     assert abs(float(post["lagged_bus_corridor_ratio_15m"]) - 2.0) < 0.05
+
+
+def test_per_system_promotion_publishes_only_passing_system(tmp_path: Path, monkeypatch) -> None:
+    from ml.transit.gate import run_gate
+    from ml.transit.publish import publish_all
+
+    err_base = np.array([40.0, -40.0, 60.0, -60.0, 80.0, -80.0] * 10)
+    err_old = np.array([35.0, -35.0, 55.0, -55.0, 75.0, -75.0] * 10)
+    lead = np.array([0, 0, 1, 1, 2, 2] * 10)
+    learned_n = np.full(60, 10)
+    legs = np.ones(60, dtype=int)
+
+    train_res = {
+        "subway": {
+            "train_rows": 100,
+            "eval_rows": 60,
+            "train_max_ts": "2026-12-01 00:00:00",
+            "eval_min_ts": "2026-12-02 00:00:00",
+            "eval_max_ts": "2026-12-03 00:00:00",
+            "lookup_rows": 1,
+            "feature_importance": {},
+            "eval_err_base": err_base,
+            "eval_err_old_model": err_old,
+            "eval_lead_bucket": lead,
+            "eval_lgbm_delta": np.zeros(60),
+            "eval_lookup_delta": np.zeros(60),
+            "eval_learned_n": learned_n,
+            "eval_legs": legs,
+        },
+        "bus": {
+            "train_rows": 100,
+            "eval_rows": 60,
+            "train_max_ts": "2026-12-01 00:00:00",
+            "eval_min_ts": "2026-12-02 00:00:00",
+            "eval_max_ts": "2026-12-03 00:00:00",
+            "lookup_rows": 1,
+            "feature_importance": {},
+            "eval_err_base": err_base,
+            "eval_err_old_model": err_old,
+            "eval_lead_bucket": lead,
+            "eval_lgbm_delta": -0.5 * err_base,
+            "eval_lookup_delta": -0.5 * err_base,
+            "eval_learned_n": learned_n,
+            "eval_legs": legs,
+        },
+    }
+
+    report = run_gate(train_res, tmp_path)
+    assert report["systems"]["bus"]["promoted"] is True
+    assert report["systems"]["subway"]["promoted"] is False
+    assert report["promoted_systems"] == ["bus"]
+    assert report["promoted"] is True
+
+    (tmp_path / "learned_adjustments.json").write_text(json.dumps([
+        {
+            "system": "subway",
+            "route": "A",
+            "dir": 1,
+            "from_stop": "A01",
+            "to_stop": "A02",
+            "sched": 1,
+            "band": 0,
+            "lead_bucket": 0,
+            "condition": "normal",
+            "weight_live": 0.5,
+            "delta_s": 1.0,
+            "p80_spread_s": 5.0,
+        },
+        {
+            "system": "bus",
+            "route": "Q58",
+            "dir": 0,
+            "from_stop": "500101",
+            "to_stop": "500102",
+            "sched": 1,
+            "band": 0,
+            "lead_bucket": 0,
+            "condition": "normal",
+            "weight_live": 0.5,
+            "delta_s": -4.0,
+            "p80_spread_s": 8.0,
+        },
+    ]), encoding="utf-8")
+    (tmp_path / "corridor_status.json").write_text(json.dumps({"corridors": []}), encoding="utf-8")
+    (tmp_path / "elevator_risk.json").write_text(json.dumps({"equipment": []}), encoding="utf-8")
+
+    queries: list[tuple[str, list[Any]]] = []
+    monkeypatch.setattr("ml.transit.publish.latest_snapshot", lambda cfg, name: {"id": f"snap-{name}"})
+    monkeypatch.setattr(
+        "ml.transit.publish.sql_query",
+        lambda cfg, sql, params=None, row_limit=50_000: queries.append((sql, list(params or []))) or {"rows": []},
+    )
+
+    cfg = OctoConfig(base_url="http://localhost", api_key="tok", workspace_id="ws")
+    pub_res = publish_all(tmp_path, cfg)
+    assert pub_res["promoted_systems"] == ["bus"]
+    assert pub_res["adjustments_rows"] == 1
+
+    ver_updates = [p for sql, p in queries if "UPDATE core.transit_model_versions" in sql]
+    assert ver_updates == [["bus"]]
+    del_queries = [(sql, p) for sql, p in queries if "DELETE FROM marts.transit_learned_adjustments" in sql]
+    assert len(del_queries) == 1
+    assert "WHERE system = $1 AND version_id <> $2" in del_queries[0][0]
+    assert del_queries[0][1] == ["bus", pub_res["version_id"]]
+    ins_queries = [p for sql, p in queries if "INSERT INTO marts.transit_learned_adjustments" in sql]
+    assert len(ins_queries) == 1
+    assert "bus" in ins_queries[0] and "subway" not in ins_queries[0]
+
+    report_none = dict(report)
+    report_none["promoted"] = False
+    report_none["promoted_systems"] = []
+    report_none["systems"] = {
+        "subway": {**report["systems"]["subway"], "promoted": False},
+        "bus": {**report["systems"]["bus"], "promoted": False},
+    }
+    (tmp_path / "eval_report.json").write_text(json.dumps(report_none), encoding="utf-8")
+    with pytest.raises(RuntimeError, match="no promoted systems"):
+        publish_all(tmp_path, cfg)

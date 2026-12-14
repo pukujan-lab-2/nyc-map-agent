@@ -131,7 +131,6 @@ def evaluate_system_gate(
 
 def run_gate(train_result: dict[str, Any], artifacts_dir: Path) -> dict[str, Any]:
     reports: dict[str, Any] = {}
-    overall_promoted = True
 
     for sys_name in ("subway", "bus"):
         r = train_result[sys_name]
@@ -159,8 +158,6 @@ def run_gate(train_result: dict[str, Any], artifacts_dir: Path) -> dict[str, Any
         )
         # Promote SQL lookup table iff BOTH LightGBM and compiled serving lookup pass
         promoted = bool(lgbm_eval["passed"] and lookup_eval["passed"])
-        if not promoted:
-            overall_promoted = False
         reports[sys_name] = {
             "train_rows": r["train_rows"],
             "eval_rows": r["eval_rows"],
@@ -174,10 +171,12 @@ def run_gate(train_result: dict[str, Any], artifacts_dir: Path) -> dict[str, Any
             "promoted": promoted,
         }
 
+    promoted_systems = [s for s in ("subway", "bus") if reports[s]["promoted"]]
     out = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "temporal_leakage_free": True,
-        "promoted": overall_promoted,
+        "promoted": bool(promoted_systems),
+        "promoted_systems": promoted_systems,
         "systems": reports,
     }
     out_path = artifacts_dir / "eval_report.json"
