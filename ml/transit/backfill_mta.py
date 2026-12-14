@@ -454,33 +454,54 @@ def fetch_subwaydata_year(
     return agg
 
 
-def fetch_bus_seasonal(lake_dir: Path) -> pd.DataFrame:
-    """Fetches multi-year Open NY MTA Bus Route Segment Speeds (2023-2024 + 2025+) into compacted route/month/sched/hour stats."""
-    query_params = {
-        "$select": (
-            "route_id,month,day_of_week,hour_of_day,"
-            "sum(bus_trip_count) as trips,"
-            "sum(average_travel_time*bus_trip_count)/sum(bus_trip_count) as avg_min,"
-            "sum(average_road_speed*bus_trip_count)/sum(bus_trip_count) as avg_mph"
-        ),
-        "$group": "route_id,month,day_of_week,hour_of_day",
-        "$where": "bus_trip_count > 0 AND average_travel_time > 0 AND average_road_speed > 0",
-        "$order": "route_id,month,day_of_week,hour_of_day",
-    }
+def _preserve_existing_or_write_empty(out_path: Path, columns: list[str]) -> pd.DataFrame:
+    """Preserves a non-empty Parquet cache when upstream returns zero rows, or writes a typed empty table."""
+    if out_path.exists():
+        try:
+            existing = pd.read_parquet(out_path)
+            if not existing.empty:
+                print(f"backfill_mta: soft warning keeping existing {len(existing)} rows in {out_path.name}")
+                return existing
+        except Exception as exc:
+            print(f"backfill_mta: soft warning reading {out_path.name}: {exc}")
+    empty = pd.DataFrame(columns=columns)
+    _write_zstd_parquet(empty, out_path)
+    return empty
+
+
+def fetch_bus_seasonal(lake_dir: Path, ref_year: int | None = None) -> pd.DataFrame:
+    """Fetches multi-year Open NY MTA Bus Route Segment Speeds (2023-2024 + 2025+) year-by-year into compacted stats."""
+    year_now = ref_year or datetime.now(timezone.utc).year
+    ds_years: list[tuple[str, str]] = [
+        (OPEN_NY_BUS_2023_2024, "2023"),
+        (OPEN_NY_BUS_2023_2024, "2024"),
+        *((OPEN_NY_BUS_2025_PLUS, str(y)) for y in range(2025, max(2025, year_now) + 1)),
+    ]
+    base_select = (
+        "route_id,month,day_of_week,hour_of_day,"
+        "sum(bus_trip_count) as trips,"
+        "sum(average_travel_time*bus_trip_count)/sum(bus_trip_count) as avg_min,"
+        "sum(average_road_speed*bus_trip_count)/sum(bus_trip_count) as avg_mph"
+    )
     raw_rows: list[dict[str, Any]] = []
-    for ds_id in (OPEN_NY_BUS_2023_2024, OPEN_NY_BUS_2025_PLUS):
+    for ds_id, yr in ds_years:
+        query_params = {
+            "$select": base_select,
+            "$group": "route_id,month,day_of_week,hour_of_day",
+            "$where": f"year = '{yr}' AND bus_trip_count > 0 AND average_travel_time > 0 AND average_road_speed > 0",
+            "$order": "route_id,month,day_of_week,hour_of_day",
+        }
         try:
             got = _fetch_socrata(ds_id, query_params, page_size=50_000, max_rows=250_000)
             raw_rows.extend(got)
-            print(f"backfill_mta: fetched {len(got)} aggregated bus rows from {ds_id}")
+            print(f"backfill_mta: fetched {len(got)} aggregated bus rows from {ds_id} ({yr})")
         except Exception as exc:
-            print(f"backfill_mta: soft warning fetching bus dataset {ds_id}: {exc}")
+            print(f"backfill_mta: soft warning fetching bus dataset {ds_id} ({yr}): {exc}")
 
     out_path = lake_dir / "mta-bus-segment-speeds-seasonal.parquet"
+    bus_cols = ["route", "month", "sched", "hour", "trip_count", "avg_leg_s", "speed_mps"]
     if not raw_rows:
-        empty = pd.DataFrame(columns=["route", "month", "sched", "hour", "trip_count", "avg_leg_s", "speed_mps"])
-        _write_zstd_parquet(empty, out_path)
-        return empty
+        return _preserve_existing_or_write_empty(out_path, bus_cols)
 
     recs: list[dict[str, Any]] = []
     for r in raw_rows:
@@ -510,9 +531,7 @@ def fetch_bus_seasonal(lake_dir: Path) -> pd.DataFrame:
         })
 
     if not recs:
-        empty = pd.DataFrame(columns=["route", "month", "sched", "hour", "trip_count", "avg_leg_s", "speed_mps"])
-        _write_zstd_parquet(empty, out_path)
-        return empty
+        return _preserve_existing_or_write_empty(out_path, bus_cols)
 
     df = pd.DataFrame(recs)
     agg = (
@@ -566,14 +585,14 @@ def fetch_elevator_inventory(lake_dir: Path, ref_year: int | None = None) -> pd.
             "modernized_year": mod_y,
             "age_years": age,
         })
-    df = pd.DataFrame(recs) if recs else pd.DataFrame(
-        columns=["equipment_id", "equipment_type", "station_name", "borough", "subway_line", "service_status_code", "install_year", "modernized_year", "age_years"]
-    )
-    if not df.empty:
-        med_age = float(df["age_years"].median()) if df["age_years"].notna().any() else 20.0
-        df["age_years"] = df["age_years"].fillna(med_age).round(1)
-        df = df.drop_duplicates(subset=["equipment_id"], keep="last").reset_index(drop=True)
     out_path = lake_dir / "mta-elevator-inventory.parquet"
+    el_cols = ["equipment_id", "equipment_type", "station_name", "borough", "subway_line", "service_status_code", "install_year", "modernized_year", "age_years"]
+    if not recs:
+        return _preserve_existing_or_write_empty(out_path, el_cols)
+    df = pd.DataFrame(recs)
+    med_age = float(df["age_years"].median()) if df["age_years"].notna().any() else 20.0
+    df["age_years"] = df["age_years"].fillna(med_age).round(1)
+    df = df.drop_duplicates(subset=["equipment_id"], keep="last").reset_index(drop=True)
     _write_zstd_parquet(df, out_path)
     print(f"backfill_mta: wrote {len(df)} elevator inventory rows -> {out_path}")
     return df
@@ -610,9 +629,7 @@ def fetch_subway_delays(lake_dir: Path) -> pd.DataFrame:
 
     out_path = lake_dir / "mta-subway-delays.parquet"
     if not recs:
-        empty = pd.DataFrame(columns=["route", "month", "is_weekend", "avg_incidents"])
-        _write_zstd_parquet(empty, out_path)
-        return empty
+        return _preserve_existing_or_write_empty(out_path, ["route", "month", "is_weekend", "avg_incidents"])
 
     df = pd.DataFrame(recs)
     agg = (
@@ -799,9 +816,7 @@ def fetch_floodnet_history(lake_dir: Path) -> pd.DataFrame:
 
     out_path = lake_dir / "nyc-floodnet-events.parquet"
     if not recs:
-        empty = pd.DataFrame(columns=["sensor_id", "borough", "start_at", "end_at", "max_depth_in", "duration_mins"])
-        _write_zstd_parquet(empty, out_path)
-        return empty
+        return _preserve_existing_or_write_empty(out_path, ["sensor_id", "borough", "start_at", "end_at", "max_depth_in", "duration_mins"])
 
     df = pd.DataFrame(recs)
     df["start_at"] = pd.to_datetime(df["start_at"], utc=True, errors="coerce")
@@ -812,19 +827,39 @@ def fetch_floodnet_history(lake_dir: Path) -> pd.DataFrame:
     return df
 
 
-def fetch_311_flood_history(lake_dir: Path, years: int = 5) -> pd.DataFrame:
-    """Fetches NYC 311 street-flooding reports over the last `years` aggregated by (borough, UTC hour)."""
-    since = (datetime.now(timezone.utc) - timedelta(days=365 * max(1, years))).strftime("%Y-%m-%dT00:00:00")
-    rows = _fetch_socrata(
-        OPEN_NYC_311,
-        {
-            "$select": "created_date,borough",
-            "$where": f"descriptor like '%Flood%' AND created_date >= '{since}'",
-            "$order": "created_date DESC",
-        },
-        page_size=50_000,
-        max_rows=150_000,
-    )
+def fetch_311_flood_history(lake_dir: Path, years: int = 5, ref_date: date | None = None) -> pd.DataFrame:
+    """Fetches NYC 311 street-flooding reports year-by-year with indexed complaint_type filters."""
+    end_d = ref_date or datetime.now(timezone.utc).date()
+    start_d = end_d - timedelta(days=365 * max(1, years))
+    upper_end = end_d + timedelta(days=1)
+
+    rows: list[dict[str, Any]] = []
+    cur = start_d
+    while cur < upper_end:
+        nxt = min(cur + timedelta(days=366), upper_end)
+        lo = cur.strftime("%Y-%m-%dT00:00:00")
+        hi = nxt.strftime("%Y-%m-%dT00:00:00")
+        try:
+            got = _fetch_socrata(
+                OPEN_NYC_311,
+                {
+                    "$select": "created_date,borough",
+                    "$where": (
+                        "complaint_type IN ('Sewer', 'Street Condition') "
+                        "AND descriptor like '%Flood%' "
+                        f"AND created_date >= '{lo}' AND created_date < '{hi}'"
+                    ),
+                    "$order": "created_date DESC",
+                },
+                page_size=50_000,
+                max_rows=100_000,
+            )
+            rows.extend(got)
+            print(f"backfill_mta: fetched {len(got)} 311 flood rows for {cur.isoformat()}..{nxt.isoformat()}")
+        except Exception as exc:
+            print(f"backfill_mta: soft warning fetching 311 floods {cur.isoformat()}..{nxt.isoformat()}: {exc}")
+        cur = nxt
+
     out_path = lake_dir / "nyc-311-flood-events.parquet"
     recs: list[dict[str, Any]] = []
     for r in rows:
@@ -835,9 +870,7 @@ def fetch_311_flood_history(lake_dir: Path, years: int = 5) -> pd.DataFrame:
         recs.append({"borough": b, "created_date": dt})
 
     if not recs:
-        empty = pd.DataFrame(columns=["borough", "event_hour", "report_count"])
-        _write_zstd_parquet(empty, out_path)
-        return empty
+        return _preserve_existing_or_write_empty(out_path, ["borough", "event_hour", "report_count"])
 
     df = pd.DataFrame(recs)
     ts = pd.to_datetime(df["created_date"], errors="coerce")

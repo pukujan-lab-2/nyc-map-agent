@@ -68,6 +68,24 @@ def load_corridor_tables(con: duckdb.DuckDBPyConnection, corridors_json: Path) -
     con.register("_corridor_segs_df", df_seg)
     con.execute("CREATE OR REPLACE TEMP TABLE corridor_segs AS SELECT * FROM _corridor_segs_df")
 
+    route_terms = raw.get("route_terminals", {})
+    route_near = raw.get("route_near_terminals", {})
+    term_rows = []
+    for rt in sorted(set(route_terms) | set(route_near)):
+        terms = set(route_terms.get(rt, []))
+        near = set(route_near.get(rt, [])) | terms
+        for sid in sorted(near):
+            term_rows.append((str(rt).upper(), str(sid), int(sid in terms), 1))
+    if term_rows:
+        df_term = pd.DataFrame(term_rows, columns=["route", "stop_id", "is_terminal", "is_near_terminal"])
+        con.register("_route_terms_df", df_term)
+        con.execute("CREATE OR REPLACE TEMP TABLE route_terminals AS SELECT * FROM _route_terms_df")
+    else:
+        con.execute(
+            "CREATE OR REPLACE TEMP TABLE route_terminals AS "
+            "SELECT ''::VARCHAR AS route, ''::VARCHAR AS stop_id, 0::INTEGER AS is_terminal, 0::INTEGER AS is_near_terminal WHERE 1=0"
+        )
+
 
 def _load_weather_temp(con: duckdb.DuckDBPyConnection) -> None:
     con.execute("""
@@ -201,6 +219,83 @@ def build_subway_features(
     JOIN base_avg a USING (route)
     """)
 
+    # Causal 15-min rolling terminal-origin departure hold ratio and inter-train departure gap ratio
+    con.execute(f"""
+    CREATE OR REPLACE TEMP TABLE terminal_15m_hold AS
+    WITH term_obs AS (
+      SELECT
+        upper(o.route) AS route,
+        o.observed_at,
+        time_bucket(INTERVAL '15 minutes', o.observed_at) AS bkt,
+        o.seconds
+      FROM obs o
+      JOIN route_terminals rt
+        ON rt.route = upper(o.route)
+       AND rt.stop_id = regexp_replace(o.from_stop, '[NS]$', '')
+       AND rt.is_terminal = 1
+      WHERE o.system = 'subway' AND o.kind = 'travel' AND o.seconds BETWEEN 15 AND 1800
+    ),
+    buckets AS (
+      SELECT route, bkt, avg(seconds)::FLOAT AS term_avg_s
+      FROM term_obs
+      GROUP BY 1, 2
+    ),
+    base_avg AS (
+      SELECT route, quantile_cont(seconds, 0.5)::FLOAT AS term_base_s
+      FROM term_obs
+      WHERE observed_at < TIMESTAMPTZ '{train_end_utc}'
+      GROUP BY 1
+    )
+    SELECT
+      b.route,
+      b.bkt,
+      LEAST(GREATEST(b.term_avg_s / GREATEST(a.term_base_s, 1.0), 0.25), 5.0)::FLOAT AS term_hold_ratio
+    FROM buckets b
+    JOIN base_avg a USING (route)
+    """)
+
+    con.execute(f"""
+    CREATE OR REPLACE TEMP TABLE terminal_15m_gap AS
+    WITH deps AS (
+      SELECT
+        upper(o.route) AS route,
+        o.observed_at,
+        time_bucket(INTERVAL '15 minutes', o.observed_at) AS bkt,
+        EXTRACT(epoch FROM (o.observed_at - LAG(o.observed_at) OVER (
+          PARTITION BY upper(o.route), regexp_replace(o.from_stop, '[NS]$', '')
+          ORDER BY o.observed_at
+        ))) AS gap_s
+      FROM obs o
+      JOIN route_terminals rt
+        ON rt.route = upper(o.route)
+       AND rt.stop_id = regexp_replace(o.from_stop, '[NS]$', '')
+       AND rt.is_terminal = 1
+      WHERE o.system = 'subway' AND o.kind = 'travel'
+    ),
+    valid AS (
+      SELECT route, observed_at, bkt, gap_s
+      FROM deps
+      WHERE gap_s BETWEEN 30 AND 3600
+    ),
+    buckets AS (
+      SELECT route, bkt, avg(gap_s)::FLOAT AS avg_gap_s
+      FROM valid
+      GROUP BY 1, 2
+    ),
+    base_avg AS (
+      SELECT route, quantile_cont(gap_s, 0.5)::FLOAT AS base_gap_s
+      FROM valid
+      WHERE observed_at < TIMESTAMPTZ '{train_end_utc}'
+      GROUP BY 1
+    )
+    SELECT
+      b.route,
+      b.bkt,
+      LEAST(GREATEST(b.avg_gap_s / GREATEST(a.base_gap_s, 30.0), 0.25), 5.0)::FLOAT AS term_gap_ratio
+    FROM buckets b
+    JOIN base_avg a USING (route)
+    """)
+
     eval_filter = f"AND s.scored_at < TIMESTAMPTZ '{eval_end_utc}'" if eval_end_utc else ""
     sql = f"""
     WITH scored AS (
@@ -260,9 +355,14 @@ def build_subway_features(
         coalesce(dl.avg_incidents, 0.0)::FLOAT AS seasonal_delay_incidents,
         coalesce(sfr.flood_risk_index, 0.0)::FLOAT AS stop_flood_risk,
         coalesce((SELECT count(*)::INTEGER FROM floodnet_events fn WHERE fn.borough = coalesce(sfr.borough, 'MN') AND fn.start_at <= s.scored_at AND fn.end_at >= s.scored_at), 0)::INTEGER AS active_floodnet_events,
-        coalesce((SELECT sum(f3.report_count)::INTEGER FROM flood_311_events f3 WHERE f3.borough = coalesce(sfr.borough, 'MN') AND f3.event_hour >= (s.scored_at - INTERVAL '3 hours') AND f3.event_hour <= s.scored_at), 0)::INTEGER AS recent_311_floods_3h
+        coalesce((SELECT sum(f3.report_count)::INTEGER FROM flood_311_events f3 WHERE f3.borough = coalesce(sfr.borough, 'MN') AND f3.event_hour >= (s.scored_at - INTERVAL '3 hours') AND f3.event_hour <= s.scored_at), 0)::INTEGER AS recent_311_floods_3h,
+        coalesce(rt.is_terminal, 0)::INTEGER AS is_terminal_origin,
+        coalesce(rt.is_near_terminal, 0)::INTEGER AS is_near_terminal,
+        coalesce(th.term_hold_ratio, 1.0)::FLOAT AS lagged_terminal_hold_ratio_15m,
+        coalesce(tg.term_gap_ratio, 1.0)::FLOAT AS lagged_terminal_gap_ratio_15m
       FROM scored s
       LEFT JOIN stop_flood_risk sfr ON sfr.station_id = regexp_replace(s.from_stop, '[NS]$', '')
+      LEFT JOIN route_terminals rt ON rt.route = upper(s.route) AND rt.stop_id = regexp_replace(s.from_stop, '[NS]$', '')
       LEFT JOIN weather_boroughs wb ON wb.borough = coalesce(sfr.borough, 'MN') AND wb.ny_hour = date_trunc('hour', s.ts_ny)
       LEFT JOIN weather_ny w ON w.ny_hour = date_trunc('hour', s.ts_ny)
       LEFT JOIN corridor_segs c ON c.from_stop = s.from_stop AND c.to_stop = s.to_stop
@@ -293,6 +393,8 @@ def build_subway_features(
         AND dl.month = EXTRACT(month FROM s.ts_ny)::SMALLINT
         AND dl.is_weekend = ({SCHED_HOLIDAY_SQL.replace('ts_ny', 's.ts_ny')} >= 6)
       LEFT JOIN route_15m_ratio r15 ON r15.route = s.route AND r15.bkt = s.prev_bkt
+      LEFT JOIN terminal_15m_hold th ON th.route = upper(s.route) AND th.bkt = s.prev_bkt
+      LEFT JOIN terminal_15m_gap tg ON tg.route = upper(s.route) AND tg.bkt = s.prev_bkt
     )
     SELECT * FROM enriched ORDER BY scored_at
     """
@@ -363,12 +465,107 @@ def build_bus_features(
     GROUP BY 1
     """)
 
+    # Deduplicated bus departure times per (route, dir, from_stop) for causal preceding-bus headway & bunching
+    con.execute(f"""
+    CREATE OR REPLACE TEMP TABLE bus_departures AS
+    WITH uniq AS (
+      SELECT DISTINCT
+        upper(route) AS route,
+        coalesce(dir, -1)::SMALLINT AS dir,
+        from_stop,
+        CAST(floor((EXTRACT(epoch FROM scored_at) - actual_s) / 5.0) AS BIGINT) * 5 AS dep_epoch
+      FROM scores
+      WHERE system = 'bus' AND actual_s BETWEEN 10 AND 3600
+    ),
+    ordered AS (
+      SELECT
+        route,
+        dir,
+        from_stop,
+        dep_epoch,
+        LAG(dep_epoch) OVER (PARTITION BY route, dir, from_stop ORDER BY dep_epoch) AS prev_dep_epoch,
+        (to_timestamp(dep_epoch) AT TIME ZONE 'America/New_York') AS ts_ny_dep
+      FROM uniq
+    )
+    SELECT
+      route,
+      dir,
+      from_stop,
+      dep_epoch,
+      (CASE
+        WHEN prev_dep_epoch IS NOT NULL AND (dep_epoch - prev_dep_epoch) BETWEEN 10 AND 3600
+        THEN (dep_epoch - prev_dep_epoch)::DOUBLE
+        ELSE NULL
+      END) AS prev_headway_s,
+      {SCHED_HOLIDAY_SQL.replace('ts_ny', 'ts_ny_dep')} AS sched,
+      ({BAND_CASE_SQL.replace('ts_ny', 'ts_ny_dep')}) AS band
+    FROM ordered
+    """)
+
+    con.execute(f"""
+    CREATE OR REPLACE TEMP TABLE bus_hw_prior AS
+    SELECT
+      route,
+      sched,
+      band,
+      quantile_cont(prev_headway_s, 0.5)::FLOAT AS med_hw_s
+    FROM bus_departures
+    WHERE to_timestamp(dep_epoch) < TIMESTAMPTZ '{train_end_utc}'
+      AND prev_headway_s IS NOT NULL
+    GROUP BY 1, 2, 3
+    HAVING count(*) >= 3
+    """)
+
+    con.execute(f"""
+    CREATE OR REPLACE TEMP TABLE bus_hw_route_prior AS
+    SELECT
+      route,
+      quantile_cont(prev_headway_s, 0.5)::FLOAT AS med_hw_s
+    FROM bus_departures
+    WHERE to_timestamp(dep_epoch) < TIMESTAMPTZ '{train_end_utc}'
+      AND prev_headway_s IS NOT NULL
+    GROUP BY 1
+    HAVING count(*) >= 3
+    """)
+
+    con.execute(f"""
+    CREATE OR REPLACE TEMP TABLE bus_route_15m_ratio AS
+    WITH buckets AS (
+      SELECT
+        upper(route) AS route,
+        time_bucket(INTERVAL '15 minutes', scored_at) AS bkt,
+        avg(actual_s / GREATEST(lead_s, 15.0))::FLOAT AS avg_r
+      FROM scores
+      WHERE system = 'bus' AND actual_s BETWEEN 15 AND 1800 AND lead_s > 0
+      GROUP BY 1, 2
+    ),
+    base_avg AS (
+      SELECT
+        upper(route) AS route,
+        avg(actual_s / GREATEST(lead_s, 15.0))::FLOAT AS base_r
+      FROM scores
+      WHERE system = 'bus'
+        AND scored_at < TIMESTAMPTZ '{train_end_utc}'
+        AND actual_s BETWEEN 15 AND 1800
+        AND lead_s > 0
+      GROUP BY 1
+    )
+    SELECT
+      b.route,
+      b.bkt,
+      LEAST(GREATEST(b.avg_r / GREATEST(a.base_r, 0.25), 0.25), 4.0)::FLOAT AS bus_route_ratio
+    FROM buckets b
+    JOIN base_avg a USING (route)
+    """)
+
     eval_filter = f"AND s.scored_at < TIMESTAMPTZ '{eval_end_utc}'" if eval_end_utc else ""
     sql = f"""
     WITH scored AS (
       SELECT
         s.*,
-        (s.scored_at AT TIME ZONE 'America/New_York') AS ts_ny
+        (s.scored_at AT TIME ZONE 'America/New_York') AS ts_ny,
+        CAST(floor((EXTRACT(epoch FROM s.scored_at) - GREATEST(LEAST(s.actual_s, 3600.0), 0.0)) / 5.0) AS BIGINT) * 5 AS dep_epoch,
+        time_bucket(INTERVAL '15 minutes', to_timestamp(CAST(floor((EXTRACT(epoch FROM s.scored_at) - GREATEST(LEAST(s.actual_s, 3600.0), 0.0)) / 5.0) AS BIGINT) * 5)) - INTERVAL '15 minutes' AS prev_bkt
       FROM scores s
       WHERE s.system = 'bus'
         AND abs(s.err_base_s) <= 3600
@@ -420,7 +617,15 @@ def build_bus_features(
         coalesce(bfa.borough_flood_risk, 0.0)::FLOAT AS stop_flood_risk,
         coalesce((SELECT count(*)::INTEGER FROM floodnet_events fn WHERE fn.borough = ({BUS_BOROUGH_SQL}) AND fn.start_at <= s.scored_at AND fn.end_at >= s.scored_at), 0)::INTEGER AS active_floodnet_events,
         coalesce((SELECT sum(f3.report_count)::INTEGER FROM flood_311_events f3 WHERE f3.borough = ({BUS_BOROUGH_SQL}) AND f3.event_hour >= (s.scored_at - INTERVAL '3 hours') AND f3.event_hour <= s.scored_at), 0)::INTEGER AS recent_311_floods_3h,
-        coalesce((SELECT count(*)::INTEGER FROM street_events se WHERE se.kind IN ('closure', 'fair', 'market') AND se.start_at <= s.scored_at AND (se.end_at IS NULL OR se.end_at >= s.scored_at)), 0)::INTEGER AS active_street_closures
+        coalesce((SELECT count(*)::INTEGER FROM street_events se WHERE se.kind IN ('closure', 'fair', 'market') AND se.start_at <= s.scored_at AND (se.end_at IS NULL OR se.end_at >= s.scored_at)), 0)::INTEGER AS active_street_closures,
+        coalesce(bd.prev_headway_s, hwp.med_hw_s, hwr.med_hw_s, 600.0)::FLOAT AS prev_bus_headway_s,
+        (CASE
+          WHEN bd.prev_headway_s IS NULL THEN 1.0
+          ELSE LEAST(GREATEST(bd.prev_headway_s / GREATEST(coalesce(hwp.med_hw_s, hwr.med_hw_s, 600.0), 60.0), 0.1), 4.0)
+        END)::FLOAT AS bus_headway_ratio,
+        (bd.prev_headway_s IS NOT NULL AND (bd.prev_headway_s / GREATEST(coalesce(hwp.med_hw_s, hwr.med_hw_s, 600.0), 60.0)) <= 0.45)::INTEGER AS is_bus_bunched,
+        (bd.prev_headway_s IS NOT NULL AND (bd.prev_headway_s / GREATEST(coalesce(hwp.med_hw_s, hwr.med_hw_s, 600.0), 60.0)) >= 1.75)::INTEGER AS is_bus_big_gap,
+        coalesce(br15.bus_route_ratio, 1.0)::FLOAT AS lagged_bus_route_ratio_15m
       FROM scored s
       LEFT JOIN weather_boroughs wb ON wb.borough = ({BUS_BOROUGH_SQL}) AND wb.ny_hour = date_trunc('hour', s.ts_ny)
       LEFT JOIN borough_flood_avg bfa ON bfa.borough = ({BUS_BOROUGH_SQL})
@@ -441,6 +646,17 @@ def build_bus_features(
         AND ms.month = EXTRACT(month FROM s.ts_ny)::SMALLINT
         AND ms.sched = {SCHED_HOLIDAY_SQL.replace('ts_ny', 's.ts_ny')}
         AND ms.hour = EXTRACT(hour FROM s.ts_ny)::SMALLINT
+      LEFT JOIN bus_departures bd
+        ON bd.route = upper(s.route)
+        AND bd.dir = coalesce(s.dir, -1)::SMALLINT
+        AND bd.from_stop = s.from_stop
+        AND bd.dep_epoch = s.dep_epoch
+      LEFT JOIN bus_hw_prior hwp
+        ON hwp.route = upper(s.route)
+        AND hwp.sched = {SCHED_HOLIDAY_SQL.replace('ts_ny', 's.ts_ny')}
+        AND hwp.band = ({BAND_CASE_SQL.replace('ts_ny', 's.ts_ny')})
+      LEFT JOIN bus_hw_route_prior hwr ON hwr.route = upper(s.route)
+      LEFT JOIN bus_route_15m_ratio br15 ON br15.route = upper(s.route) AND br15.bkt = s.prev_bkt
     )
     SELECT * FROM enriched ORDER BY scored_at
     """

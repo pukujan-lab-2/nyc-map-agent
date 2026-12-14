@@ -69,9 +69,19 @@ def build_corridors(subway_json_path: Path) -> dict[str, Any]:
     stop_m: dict[str, dict[str, float]] = data.get("stopM", {})
     pair_routes: dict[tuple[str, str], set[str]] = defaultdict(set)
     station_routes: dict[str, set[str]] = defaultdict(set)
+    terminal_stop_ids: set[str] = set()
+    route_terminals: dict[str, list[str]] = {}
+    route_near_terminals: dict[str, list[str]] = {}
 
     for route, mdict in stop_m.items():
         ordered = [sid for sid, _ in sorted(mdict.items(), key=lambda kv: kv[1])]
+        rt_key = route.upper()
+        if len(ordered) >= 2:
+            route_terminals[rt_key] = [ordered[0], ordered[-1]]
+            route_near_terminals[rt_key] = (
+                sorted(set(ordered[:2] + ordered[-2:])) if len(ordered) >= 4 else sorted({ordered[0], ordered[-1]})
+            )
+            terminal_stop_ids.update((ordered[0], ordered[-1]))
         for sid in ordered:
             station_routes[sid].add(route)
         for hop in (1, 2):
@@ -110,6 +120,9 @@ def build_corridors(subway_json_path: Path) -> dict[str, Any]:
         "source": "public/transit/subway.json (MTA GTFS)",
         "station_count": len(stations),
         "interlocking_stop_ids": sorted(interlocking_ids),
+        "terminal_stop_ids": sorted(terminal_stop_ids),
+        "route_terminals": dict(sorted(route_terminals.items())),
+        "route_near_terminals": dict(sorted(route_near_terminals.items())),
         "corridors": {k: sorted(v) for k, v in sorted(corridors_members.items())},
         "segments": segments,
     }
