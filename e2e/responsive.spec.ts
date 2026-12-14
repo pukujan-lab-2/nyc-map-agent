@@ -233,8 +233,10 @@ for (const size of SIZES) {
       await page.setViewportSize({ width: size.width, height: size.height });
     });
 
-    test("home", async ({ page }) => {
-      await open(page);
+    test("map home at /app", async ({ page }) => {
+      await mockNetwork(page);
+      await page.goto("/app");
+      await expect(page.locator("canvas.maplibregl-canvas").first()).toBeVisible();
       await expect(page.getByTestId("agent-bar")).toBeVisible();
       await expectLayout(page);
     });

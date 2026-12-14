@@ -8,7 +8,13 @@ Older state: [`history/2026-11.md`](history/2026-11.md) and earlier months in `h
 
 *Updated 2026-12-14. Read this first; it says where the work stands so a new agent does not have to rebuild that from branches and pull requests.*
 
+## Completed recently
+
+The map was blank at `/app`. The map now opens there and installed shortcuts use that address. The home layout passed at all four screen sizes.
+
 ## In flight
+
+The public homepage needs the map to work at `/app` before the site and Cloudflare switch over. The map still accepts `/` for native launches.
 
 **Run 5 (`lgbm-20261214T072821Z`) promoted live with full bus street-context coverage (`42,609` active bus segments, `1,884` live `/api/traffic` features including TomTom avenues), PR #402 added NYC DOT `R1-1` stop-sign braking on live animated buses and backfilled `86,806` street-context rows into DuckLake (`22,429 / 42,758` active bus stretches across `339 / 351` routes have `78,008` stop-sign corners), and Run 6 passed every holdout check on buses (`52.68 s` compiled lookup, `39.75 s` full tree model) while an unchanged subway lookup tied itself and blocked publishing both together (`fix/transit-per-system-promote`).** Updating `ml/transit/gate.py`, `ml/transit/publish.py`, and `ml/transit/retrain_job.py` so passing `subway` and `bus` upgrades publish independently without touching the other system's active version or adjustments table. Next: merge PR, retrain on `ssh vps`, and verify the live upgraded bus predictions.
 
@@ -34,6 +40,8 @@ Older state: [`history/2026-11.md`](history/2026-11.md) and earlier months in `h
 
 **After tapping Walk me there on a restroom or walking trip, the camera stayed flat and north-up with a plain blue dot, transient GPS timeouts stopped tracking, and the cartoon street view's sidewalk clipped flat 2D walking lines into wide stripes (#380, #327, #341, #342; branch `fix/street-walk-ribbon-and-gps`).** Walking guidance now frames the whole route briefly before following the rider tilted and turned along their walking heading, hides the flat 2D walking layers while the cartoon street city is visible so a 3D ribbon and forward chevrons draw above the sidewalk plate instead, keeps location watching alive across temporary timeouts with two-fix teleport confirmation and a Weak GPS indicator above 40 metres, and adds a direct Open in Maps walking fallback link. Next: merge PR and test "Walk me there" outdoors on a phone in Midtown and under the elevated train in Elmhurst.
 ## Next
+
+Verify that Open the map and old links with a map query reach `/app` after the homepage changes.
 
 - **Closed-loop transit verification:** Monitor live `raw.transit_prediction_scores` (`1_leg`, `2_3_legs`, `4plus_legs`) and weekly automated retrain runs under `nyc-transit-retrain.timer` / `nyc-transit-guardrail.timer`.
 - **Hands-free voice takes one turn at a time, and nobody has measured how long a turn takes (owner, 2026-11-28; issue 299, task NMA-0096).** `docs/PLAN-livekit-hands-free.md` plans a live LiveKit call behind a `liveCall` flag, reusing design-bakery's worker and the speech gateway's existing `nyc-map` route, with no routing change and no cloud speech. First move: measure today's hands-free turn end to end. Two questions wait for the owner: where the worker lives, and whose LiveKit server it uses.
