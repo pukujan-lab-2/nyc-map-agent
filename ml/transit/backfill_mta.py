@@ -25,6 +25,88 @@ OPEN_NY_BUS_2023_2024 = "58t6-89vi"
 OPEN_NY_BUS_2025_PLUS = "kufs-yh3x"
 OPEN_NY_ELEVATOR_INVENTORY = "94fv-bak7"
 OPEN_NY_SUBWAY_DELAYS = "g937-7k7c"
+OPEN_NYC_FLOOD_ZONES = "mrjc-v9pm"
+OPEN_NYC_FLOODNET_SENSORS = "kb2e-tjy3"
+OPEN_NYC_FLOODNET_EVENTS = "aq7i-eu5q"
+OPEN_NYC_311 = "erm2-nwe9"
+
+BOROUGH_CENTROIDS: tuple[tuple[str, float, float], ...] = (
+    ("MN", 40.7831, -73.9712),
+    ("BK", 40.6782, -73.9442),
+    ("QN", 40.7282, -73.7949),
+    ("BX", 40.8448, -73.8648),
+    ("SI", 40.5795, -74.1502),
+)
+
+_BOROUGH_ALIASES = {
+    "MN": "MN", "MANHATTAN": "MN", "NEW YORK": "MN", "M": "MN",
+    "BK": "BK", "BROOKLYN": "BK", "KINGS": "BK", "K": "BK",
+    "QN": "QN", "QUEENS": "QN", "Q": "QN",
+    "BX": "BX", "BRONX": "BX", "THE BRONX": "BX",
+    "SI": "SI", "STATEN ISLAND": "SI", "RICHMOND": "SI", "R": "SI",
+}
+
+
+def normalize_borough(val: Any) -> str | None:
+    s = str(val or "").strip().upper()
+    return _BOROUGH_ALIASES.get(s)
+
+
+def nearest_borough(lat: float, lon: float) -> str:
+    import math
+    kx = math.cos(math.radians(lat))
+    return min(
+        BOROUGH_CENTROIDS,
+        key=lambda c: math.hypot((c[2] - lon) * kx, c[1] - lat),
+    )[0]
+
+
+def _point_in_ring(lon: float, lat: float, ring: list[list[float]]) -> bool:
+    inside = False
+    n = len(ring)
+    if n < 3:
+        return False
+    j = n - 1
+    for i in range(n):
+        xi, yi = ring[i][0], ring[i][1]
+        xj, yj = ring[j][0], ring[j][1]
+        if ((yi > lat) != (yj > lat)) and (lon < (xj - xi) * (lat - yi) / ((yj - yi) or 1e-12) + xi):
+            inside = not inside
+        j = i
+    return inside
+
+
+def _point_in_geom(lon: float, lat: float, geom: dict[str, Any] | None) -> bool:
+    if not geom:
+        return False
+    gtype = geom.get("type")
+    coords = geom.get("coordinates") or []
+    polys = [coords] if gtype == "Polygon" else (coords if gtype == "MultiPolygon" else [])
+    for poly in polys:
+        if not poly:
+            continue
+        if _point_in_ring(lon, lat, poly[0]) and not any(_point_in_ring(lon, lat, hole) for hole in poly[1:]):
+            return True
+    return False
+
+
+def _geom_bbox(geom: dict[str, Any] | None) -> tuple[float, float, float, float] | None:
+    if not geom:
+        return None
+    gtype = geom.get("type")
+    coords = geom.get("coordinates") or []
+    polys = [coords] if gtype == "Polygon" else (coords if gtype == "MultiPolygon" else [])
+    xs: list[float] = []
+    ys: list[float] = []
+    for poly in polys:
+        if not poly:
+            continue
+        for pt in poly[0]:
+            xs.append(float(pt[0]))
+            ys.append(float(pt[1]))
+    if not xs:
+        return None
+    return min(xs), min(ys), max(xs), max(ys)
 
 DAY_OF_WEEK_TO_SCHED = {
     "Monday": 1,
@@ -543,6 +625,232 @@ def fetch_subway_delays(lake_dir: Path) -> pd.DataFrame:
     return agg
 
 
+def ensure_borough_weather(lake_dir: Path, start_date: date, end_date: date) -> pd.DataFrame:
+    """Fetches 5-borough batched Open-Meteo Archive + Forecast hourly weather across [start_date, end_date]."""
+    w_path = lake_dir / "nyc-weather-boroughs.parquet"
+    existing = pd.read_parquet(w_path) if w_path.exists() else pd.DataFrame()
+    arch_end = min(end_date, datetime.now(timezone.utc).date() - timedelta(days=2))
+    frames: list[pd.DataFrame] = [existing] if not existing.empty else []
+
+    lats = ",".join(str(b[1]) for b in BOROUGH_CENTROIDS)
+    lons = ",".join(str(b[2]) for b in BOROUGH_CENTROIDS)
+    urls: list[str] = []
+    cur = start_date
+    while cur <= arch_end:
+        chunk_end = min(cur + timedelta(days=364), arch_end)
+        urls.append(
+            "https://archive-api.open-meteo.com/v1/archive"
+            f"?latitude={lats}&longitude={lons}&start_date={cur.isoformat()}&end_date={chunk_end.isoformat()}"
+            "&hourly=temperature_2m,precipitation,rain,snowfall,wind_speed_10m,weather_code&timezone=America%2FNew_York"
+        )
+        cur = chunk_end + timedelta(days=1)
+    urls.append(
+        "https://api.open-meteo.com/v1/forecast"
+        f"?latitude={lats}&longitude={lons}&past_days=5&forecast_days=1"
+        "&hourly=temperature_2m,precipitation,rain,snowfall,wind_speed_10m,weather_code&timezone=America%2FNew_York"
+    )
+
+    for url in urls:
+        try:
+            payload = json.loads(_fetch_bytes(url, timeout=45).decode("utf-8"))
+            items = payload if isinstance(payload, list) else [payload]
+            for idx, item in enumerate(items):
+                b_code = BOROUGH_CENTROIDS[min(idx, len(BOROUGH_CENTROIDS) - 1)][0]
+                h = item.get("hourly") or {}
+                if h.get("time"):
+                    frames.append(
+                        pd.DataFrame({
+                            "borough": b_code,
+                            "ny_hour": h["time"],
+                            "temp_c": h["temperature_2m"],
+                            "precip_mm": h["precipitation"],
+                            "rain_mm": h["rain"],
+                            "snow_cm": h["snowfall"],
+                            "wind_kmh": h["wind_speed_10m"],
+                            "weather_code": h["weather_code"],
+                        })
+                    )
+        except Exception as exc:
+            print(f"backfill_mta: soft warning fetching borough weather: {exc}")
+
+    if not frames:
+        empty = pd.DataFrame(
+            columns=["borough", "ny_hour", "temp_c", "precip_mm", "rain_mm", "snow_cm", "wind_kmh", "weather_code"]
+        )
+        _write_zstd_parquet(empty, w_path)
+        return empty
+
+    merged = pd.concat(frames, ignore_index=True)
+    merged["ny_hour"] = pd.to_datetime(merged["ny_hour"])
+    merged = merged.drop_duplicates(subset=["borough", "ny_hour"], keep="last").sort_values(["borough", "ny_hour"]).reset_index(drop=True)
+    _write_zstd_parquet(merged, w_path)
+    print(f"backfill_mta: wrote {len(merged)} 5-borough weather rows -> {w_path}")
+    return merged
+
+
+def fetch_flood_zones(lake_dir: Path, subway_json: Path | None = None) -> pd.DataFrame:
+    """Maps every station in public/transit/subway.json against NYC Flood Vulnerability Index (mrjc-v9pm)."""
+    sub_path = subway_json or (Path(__file__).resolve().parents[2] / "public" / "transit" / "subway.json")
+    raw_tracts = _fetch_socrata(
+        OPEN_NYC_FLOOD_ZONES,
+        {"$select": "geoid,fshri,ss_80s,the_geom"},
+        page_size=5_000,
+        max_rows=10_000,
+    )
+    tracts: list[tuple[tuple[float, float, float, float], dict[str, Any], float, float]] = []
+    for t in raw_tracts:
+        geom = t.get("the_geom")
+        bbox = _geom_bbox(geom)
+        if not bbox or not isinstance(geom, dict):
+            continue
+        fshri = float(t.get("fshri") or 0.0) if str(t.get("fshri") or "").replace(".", "", 1).isdigit() else 0.0
+        ss80 = float(t.get("ss_80s") or 0.0) if str(t.get("ss_80s") or "").replace(".", "", 1).isdigit() else 0.0
+        tracts.append((bbox, geom, fshri, ss80))
+
+    features: list[dict[str, Any]] = []
+    if sub_path.exists():
+        data = json.loads(sub_path.read_text(encoding="utf-8"))
+        features = (data.get("stations") or {}).get("features") or []
+
+    rows: list[dict[str, Any]] = []
+    for f in features:
+        props = f.get("properties") or {}
+        coords = (f.get("geometry") or {}).get("coordinates") or []
+        sid = str(props.get("id") or "").strip()
+        if not sid or len(coords) < 2:
+            continue
+        lon, lat = float(coords[0]), float(coords[1])
+        b_code = nearest_borough(lat, lon)
+        f_idx = 0.0
+        s_idx = 0.0
+        matched = False
+        for (minx, miny, maxx, maxy), geom, fshri, ss80 in tracts:
+            if minx <= lon <= maxx and miny <= lat <= maxy and _point_in_geom(lon, lat, geom):
+                f_idx, s_idx = fshri, ss80
+                matched = True
+                break
+        if not matched and tracts:
+            # Near-water shoreline station: fallback to closest tract centroid within ~1.2 km
+            best_d = 0.015
+            for (minx, miny, maxx, maxy), _geom, fshri, ss80 in tracts:
+                cx, cy = (minx + maxx) * 0.5, (miny + maxy) * 0.5
+                d = ((cx - lon) ** 2 + (cy - lat) ** 2) ** 0.5
+                if d < best_d:
+                    best_d = d
+                    f_idx, s_idx = fshri, ss80
+        rows.append({
+            "station_id": sid,
+            "borough": b_code,
+            "flood_risk_index": round(f_idx, 2),
+            "storm_surge_index": round(s_idx, 2),
+        })
+
+    df = pd.DataFrame(rows) if rows else pd.DataFrame(
+        columns=["station_id", "borough", "flood_risk_index", "storm_surge_index"]
+    )
+    if not df.empty:
+        df = df.drop_duplicates(subset=["station_id"], keep="first").reset_index(drop=True)
+    out_path = lake_dir / "nyc-stop-flood-risk.parquet"
+    _write_zstd_parquet(df, out_path)
+    print(f"backfill_mta: wrote {len(df)} station flood vulnerability rows -> {out_path}")
+    return df
+
+
+def fetch_floodnet_history(lake_dir: Path) -> pd.DataFrame:
+    """Fetches NYC FloodNet sensor locations (kb2e-tjy3) and historical flood events (aq7i-eu5q)."""
+    sensors = _fetch_socrata(
+        OPEN_NYC_FLOODNET_SENSORS,
+        {"$select": "sensor_id,sensor_name,borough"},
+        page_size=5_000,
+        max_rows=10_000,
+    )
+    sensor_borough: dict[str, str] = {}
+    for s in sensors:
+        sid = str(s.get("sensor_id") or "").strip()
+        b = normalize_borough(s.get("borough"))
+        if sid and b:
+            sensor_borough[sid] = b
+
+    events = _fetch_socrata(
+        OPEN_NYC_FLOODNET_EVENTS,
+        {"$select": "sensor_id,sensor_name,flood_start_time,flood_end_time,max_depth_inches,duration_mins"},
+        page_size=10_000,
+        max_rows=50_000,
+    )
+    recs: list[dict[str, Any]] = []
+    for ev in events:
+        sid = str(ev.get("sensor_id") or "").strip()
+        name = str(ev.get("sensor_name") or "").strip()
+        b = sensor_borough.get(sid)
+        if not b and " - " in name:
+            b = normalize_borough(name.split(" - ", 1)[0])
+        if not b:
+            b = normalize_borough(sid.split("-", 1)[0])
+        if not sid or not b:
+            continue
+        recs.append({
+            "sensor_id": sid,
+            "borough": b,
+            "start_at": ev.get("flood_start_time"),
+            "end_at": ev.get("flood_end_time"),
+            "max_depth_in": float(ev.get("max_depth_inches") or 0.0),
+            "duration_mins": float(ev.get("duration_mins") or 0.0),
+        })
+
+    out_path = lake_dir / "nyc-floodnet-events.parquet"
+    if not recs:
+        empty = pd.DataFrame(columns=["sensor_id", "borough", "start_at", "end_at", "max_depth_in", "duration_mins"])
+        _write_zstd_parquet(empty, out_path)
+        return empty
+
+    df = pd.DataFrame(recs)
+    df["start_at"] = pd.to_datetime(df["start_at"], utc=True, errors="coerce")
+    df["end_at"] = pd.to_datetime(df["end_at"], utc=True, errors="coerce").fillna(df["start_at"])
+    df = df.dropna(subset=["start_at"]).drop_duplicates(subset=["sensor_id", "start_at"], keep="last").sort_values("start_at").reset_index(drop=True)
+    _write_zstd_parquet(df, out_path)
+    print(f"backfill_mta: wrote {len(df)} historical FloodNet street flood events -> {out_path}")
+    return df
+
+
+def fetch_311_flood_history(lake_dir: Path, years: int = 5) -> pd.DataFrame:
+    """Fetches NYC 311 street-flooding reports over the last `years` aggregated by (borough, UTC hour)."""
+    since = (datetime.now(timezone.utc) - timedelta(days=365 * max(1, years))).strftime("%Y-%m-%dT00:00:00")
+    rows = _fetch_socrata(
+        OPEN_NYC_311,
+        {
+            "$select": "created_date,borough",
+            "$where": f"descriptor like '%Flood%' AND created_date >= '{since}'",
+            "$order": "created_date DESC",
+        },
+        page_size=50_000,
+        max_rows=150_000,
+    )
+    out_path = lake_dir / "nyc-311-flood-events.parquet"
+    recs: list[dict[str, Any]] = []
+    for r in rows:
+        b = normalize_borough(r.get("borough"))
+        dt = r.get("created_date")
+        if not b or not dt:
+            continue
+        recs.append({"borough": b, "created_date": dt})
+
+    if not recs:
+        empty = pd.DataFrame(columns=["borough", "event_hour", "report_count"])
+        _write_zstd_parquet(empty, out_path)
+        return empty
+
+    df = pd.DataFrame(recs)
+    ts = pd.to_datetime(df["created_date"], errors="coerce")
+    ts = ts.dt.tz_localize("America/New_York", ambiguous="NaT", nonexistent="NaT").dt.tz_convert("UTC").dt.floor("h")
+    df["event_hour"] = ts
+    df = df.dropna(subset=["event_hour"])
+    agg = df.groupby(["borough", "event_hour"], as_index=False).size().rename(columns={"size": "report_count"})
+    agg["report_count"] = agg["report_count"].astype("int64")
+    _write_zstd_parquet(agg, out_path)
+    print(f"backfill_mta: wrote {len(agg)} hourly 311 flood report buckets -> {out_path}")
+    return agg
+
+
 def _ducklake_schema(df: pd.DataFrame) -> list[dict[str, str]]:
     out = []
     for c in df.columns:
@@ -562,10 +870,14 @@ def _ducklake_schema(df: pd.DataFrame) -> list[dict[str, str]]:
 def register_backfill_datasets(lake_dir: Path, cfg: OctoConfig | None = None) -> None:
     cfg = cfg or OctoConfig.from_env()
     specs = [
-        ("mta-subway-seasonal", lake_dir / "subwaydata-seasonal.parquet", "subwaydata-nyc-1y"),
+        ("mta-subway-seasonal", lake_dir / "subwaydata-seasonal.parquet", "subwaydata-nyc-5y"),
         ("mta-bus-seasonal", lake_dir / "mta-bus-segment-speeds-seasonal.parquet", "open-ny-bus-multiyear"),
         ("mta-elevator-inventory", lake_dir / "mta-elevator-inventory.parquet", "open-ny-94fv-bak7"),
         ("mta-subway-delays", lake_dir / "mta-subway-delays.parquet", "open-ny-g937-7k7c"),
+        ("nyc-weather-boroughs", lake_dir / "nyc-weather-boroughs.parquet", "open-meteo-5boroughs"),
+        ("nyc-stop-flood-risk", lake_dir / "nyc-stop-flood-risk.parquet", "nyc-open-data-mrjc-v9pm"),
+        ("nyc-floodnet-events", lake_dir / "nyc-floodnet-events.parquet", "nyc-open-data-aq7i-eu5q"),
+        ("nyc-311-flood-events", lake_dir / "nyc-311-flood-events.parquet", "nyc-open-data-erm2-nwe9"),
     ]
     part = datetime.now(timezone.utc).strftime("full-%Y%m%dT%H%M%SZ")
     for slug, path, source in specs:
@@ -582,12 +894,13 @@ def register_backfill_datasets(lake_dir: Path, cfg: OctoConfig | None = None) ->
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Backfill 5-year Subwaydata + multi-year Open NY datasets into DuckLake")
+    parser = argparse.ArgumentParser(description="Backfill 5-year Subwaydata + Open NY seasonal/flood/borough datasets into DuckLake")
     parser.add_argument("--lake-dir", type=Path, default=DEFAULT_LAKE_DIR)
     parser.add_argument("--subway-days", type=int, default=1825)
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--skip-subway", action="store_true")
     parser.add_argument("--skip-bus", action="store_true")
+    parser.add_argument("--skip-flood", action="store_true")
     parser.add_argument("--register-ducklake", action="store_true")
     args = parser.parse_args()
 
@@ -598,6 +911,14 @@ def main() -> None:
         fetch_bus_seasonal(args.lake_dir)
     fetch_elevator_inventory(args.lake_dir)
     fetch_subway_delays(args.lake_dir)
+
+    if not args.skip_flood:
+        end_d = datetime.now(timezone.utc).date() - timedelta(days=1)
+        start_d = end_d - timedelta(days=max(1, args.subway_days) - 1)
+        ensure_borough_weather(args.lake_dir, start_d, end_d)
+        fetch_flood_zones(args.lake_dir)
+        fetch_floodnet_history(args.lake_dir)
+        fetch_311_flood_history(args.lake_dir, years=5)
 
     if args.register_ducklake:
         register_backfill_datasets(args.lake_dir)

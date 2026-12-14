@@ -131,7 +131,7 @@ manual
 
 ### Recovery Evidence
 
-All 985,136 prediction scores, 5,300,220 bus samples, and 6,674,460 subway observations are archived in Octo DuckLake; applying the 21-day migration reduced `marts.transit_segment_hourly` refresh time to `20.7 s`. After catching multi-stop subway delta stacking in Run 1 (`lgbm-20261213T174901Z`, rolled back) and adding mandatory `by_legs` holdout gating plus the 2h live guardrail (`scripts/transit-guardrail.ts`), Run 2 (`lgbm-20261213T235719Z`) passed holdout (`43.78 s` subway / `53.12 s` bus) and beat live baselines across all 8 lead and leg buckets on `2026-12-14` (`36.31 s` vs `40.66 s` subway; `48.65 s` vs `50.60 s` bus). Live weather/alert states (`normal`, `wet`, `alert`, `wet_alert`), US/MTA holiday schedules, 5-year (1,825-day) Subwaydata + multi-year Open NY backfill, and `core.transit_retrain_runs` audit logging are now integrated (see `docs/eval/transit-learning/AUDIT_LEDGER.md`).
+All 985,136 prediction scores, 5,300,220 bus samples, and 6,674,460 subway observations are archived in Octo DuckLake; applying the 21-day migration reduced `marts.transit_segment_hourly` refresh time to `20.7 s`. After catching multi-stop subway delta stacking in Run 1 (`lgbm-20261213T174901Z`, rolled back) and adding mandatory `by_legs` holdout gating plus the 2h live guardrail (`scripts/transit-guardrail.ts`), Run 2 (`lgbm-20261213T235719Z`) passed holdout (`43.78 s` subway / `53.12 s` bus) and beat live baselines across all 8 lead and leg buckets on `2026-12-14` (`36.31 s` vs `40.66 s` subway; `48.65 s` vs `50.60 s` bus). Live weather/alert states (`normal`, `wet`, `alert`, `wet_alert`), US/MTA holiday schedules, 5-year (1,825-day) Subwaydata + multi-year Open NY backfill, 5-borough local Open-Meteo weather, NYC Flood Vulnerability zones (`mrjc-v9pm`), live and historical FloodNet (`aq7i-eu5q`, `kb2e-tjy3`) + 311 flooding (`erm2-nwe9`), and `core.transit_retrain_runs` audit logging are now integrated (see `docs/eval/transit-learning/AUDIT_LEDGER.md`).
 
 ### Risk if the Observation Remains Unresolved
 
@@ -180,7 +180,7 @@ related: docs/research/2026-12-13-mta-multiyear-archives-and-service-states.md
 
 - Elliker, C. et al. "RIDE: An Open Dataset and Benchmark for Train Delay Prediction." arXiv:2606.05070.
 - `river` (https://github.com/online-ml/river), `ruptures` (https://github.com/deepmind/ruptures), `lifelines` (https://github.com/CamDavidsonPilon/lifelines), `Quint` (https://github.com/informalsystems/quint).
-- Open-Meteo (https://open-meteo.com/), MTA GTFS/GTFS-realtime (https://api.mta.info/), Subwaydata.nyc (https://subwaydata.nyc/), Open NY (`58t6-89vi`, `kufs-yh3x`, `94fv-bak7`, `g937-7k7c`), NYC DOT Traffic Speeds, 511NY Developer API, OpenRailwayMap (excluded proprietary `subs.nyc`).
+- Open-Meteo (https://open-meteo.com/), MTA GTFS/GTFS-realtime (https://api.mta.info/), Subwaydata.nyc (https://subwaydata.nyc/), Open NY (`58t6-89vi`, `kufs-yh3x`, `94fv-bak7`, `g937-7k7c`), NYC Open Data (`mrjc-v9pm`, `aq7i-eu5q`, `kb2e-tjy3`, `erm2-nwe9`), NYC DOT Traffic Speeds, 511NY Developer API, OpenRailwayMap (excluded proprietary `subs.nyc`).
 
 ### Non-Binding Proposed Next Actions
 

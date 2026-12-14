@@ -12,7 +12,12 @@
 import { z } from "zod";
 import { octoQuery } from "../../../api/_lib/octo";
 import { fail, json, parseQuery } from "../../../api/_lib/http";
-import { conditionKey, loadLiveConditions, type ConditionKey } from "./liveConditions";
+import {
+  boroughForSubwayRoute,
+  conditionKey,
+  loadLiveConditions,
+  type ConditionKey,
+} from "./liveConditions";
 
 const ConditionEnum = z.enum(["normal", "wet", "alert", "wet_alert"]);
 
@@ -41,6 +46,7 @@ export const Response_ = z.object({
   hour: z.number().int(),
   modelVersion: z.string().nullable().optional(),
   condition: ConditionEnum.optional(),
+  floodActive: z.boolean().optional(),
   segments: z.array(Segment),
 });
 export type SegmentsResponse = z.infer<typeof Response_>;
@@ -99,13 +105,22 @@ function toSegment(r: RowShape): z.infer<typeof Segment> {
   return seg;
 }
 
-async function resolveRouteCondition(route: string, q: z.infer<typeof Query>, isLiveHour: boolean): Promise<ConditionKey> {
+async function resolveRouteCondition(
+  route: string,
+  q: z.infer<typeof Query>,
+  isLiveHour: boolean,
+): Promise<{ cond: ConditionKey; floodActive: boolean }> {
+  const b = boroughForSubwayRoute(route);
   const hasExplicit = q.weather !== undefined || q.alert !== undefined;
-  if (!hasExplicit && !isLiveHour) return "normal";
+  if (!hasExplicit && !isLiveHour) return { cond: "normal", floodActive: false };
   const live = !hasExplicit || q.weather === undefined || q.alert === undefined ? await loadLiveConditions() : null;
-  const wet = q.weather !== undefined ? q.weather === "wet" : Boolean(live?.wet);
+  const localWet = b && live?.wetBoroughs && live.wetBoroughs.size > 0
+    ? live.wetBoroughs.has(b)
+    : Boolean(live?.wet);
+  const wet = q.weather !== undefined ? q.weather === "wet" : localWet;
   const alert = q.alert !== undefined ? q.alert === "1" : Boolean(live?.alertRoutes.has(route));
-  return conditionKey(wet, alert);
+  const floodActive = Boolean(isLiveHour && live?.floodBoroughs && (b ? live.floodBoroughs.has(b) : live.floodBoroughs.size > 0));
+  return { cond: conditionKey(wet, alert), floodActive };
 }
 
 export async function GET(request: Request): Promise<Response> {
@@ -115,7 +130,7 @@ export async function GET(request: Request): Promise<Response> {
   const dow = q.dow ?? now.dow, hour = q.hour ?? now.hour;
   const isLiveHour = (q.dow == null && q.hour == null) || (dow === now.dow && hour === now.hour);
   try {
-    const cond = await resolveRouteCondition(q.route, q, isLiveHour);
+    const { cond, floodActive } = await resolveRouteCondition(q.route, q, isLiveHour);
     const joinSql =
       cond === "normal"
         ? `COALESCE(a_seg.weight_live, a_rt.weight_live) AS weight_live,
@@ -192,6 +207,7 @@ export async function GET(request: Request): Promise<Response> {
       hour,
       ...(modelVersion !== undefined ? { modelVersion } : {}),
       ...(cond !== "normal" ? { condition: cond } : {}),
+      ...(floodActive ? { floodActive: true } : {}),
       segments: rows.map(toSegment),
     };
     return json(body, cond !== "normal" ? { maxAge: 300, browserMaxAge: 180 } : { maxAge: 900, browserMaxAge: 600 });
@@ -212,6 +228,7 @@ export const AllResponse = z.object({
   hour: z.number().int(),
   modelVersion: z.string().nullable().optional(),
   conditions: z.record(z.string(), ConditionEnum).optional(),
+  floodActive: z.boolean().optional(),
   routes: z.record(z.string(), z.array(Segment)),
 });
 export type AllSegmentsResponse = z.infer<typeof AllResponse>;
@@ -227,14 +244,22 @@ export async function GET_ALL(request: Request): Promise<Response> {
   try {
     const hasExplicit = q.weather !== undefined || q.alertRoutes !== undefined;
     let condMap: Record<string, ConditionKey> = {};
+    let floodActive = false;
     if (hasExplicit || isLiveHour) {
       const needLive = !hasExplicit || q.weather === undefined || q.alertRoutes === undefined;
       const live = needLive ? await loadLiveConditions() : null;
-      const wet = q.weather !== undefined ? q.weather === "wet" : Boolean(live?.wet);
       const alertSet = q.alertRoutes !== undefined
         ? new Set(q.alertRoutes.split(",").filter(Boolean))
         : (live?.alertRoutes ?? new Set<string>());
-      condMap = Object.fromEntries(routes.map((r) => [r, conditionKey(wet, alertSet.has(r))]));
+      condMap = Object.fromEntries(routes.map((r) => {
+        const b = boroughForSubwayRoute(r);
+        const localWet = b && live?.wetBoroughs && live.wetBoroughs.size > 0
+          ? live.wetBoroughs.has(b)
+          : Boolean(live?.wet);
+        const wet = q.weather !== undefined ? q.weather === "wet" : localWet;
+        return [r, conditionKey(wet, alertSet.has(r))];
+      }));
+      floodActive = Boolean(isLiveHour && live?.floodBoroughs && live.floodBoroughs.size > 0);
     }
     const hasNonNormal = Object.values(condMap).some((c) => c !== "normal");
     const joinSql = hasNonNormal
@@ -311,6 +336,7 @@ export async function GET_ALL(request: Request): Promise<Response> {
       hour,
       ...(modelVersion !== undefined ? { modelVersion } : {}),
       ...(hasNonNormal ? { conditions: condMap } : {}),
+      ...(floodActive ? { floodActive: true } : {}),
       routes: Object.fromEntries(routes.map((r) => [r, []])),
     };
     for (const r of rows) {

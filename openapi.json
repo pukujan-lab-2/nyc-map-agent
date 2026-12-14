@@ -4172,6 +4172,9 @@
                         ]
                       }
                     },
+                    "floodActive": {
+                      "type": "boolean"
+                    },
                     "routes": {
                       "type": "object",
                       "additionalProperties": {
@@ -4348,6 +4351,9 @@
                           "wet_alert"
                         ]
                       }
+                    },
+                    "floodActive": {
+                      "type": "boolean"
                     },
                     "routes": {
                       "type": "object",
@@ -4526,6 +4532,9 @@
                         "wet_alert"
                       ]
                     },
+                    "floodActive": {
+                      "type": "boolean"
+                    },
                     "segments": {
                       "type": "array",
                       "items": {
@@ -4701,6 +4710,9 @@
                         "alert",
                         "wet_alert"
                       ]
+                    },
+                    "floodActive": {
+                      "type": "boolean"
                     },
                     "segments": {
                       "type": "array",
@@ -5006,6 +5018,19 @@
                         "wet_alert"
                       ]
                     },
+                    "borough": {
+                      "type": "string",
+                      "enum": [
+                        "MN",
+                        "BK",
+                        "QN",
+                        "BX",
+                        "SI"
+                      ]
+                    },
+                    "floodActive": {
+                      "type": "boolean"
+                    },
                     "segments": {
                       "type": "array",
                       "items": {
@@ -5177,6 +5202,19 @@
                         "alert",
                         "wet_alert"
                       ]
+                    },
+                    "borough": {
+                      "type": "string",
+                      "enum": [
+                        "MN",
+                        "BK",
+                        "QN",
+                        "BX",
+                        "SI"
+                      ]
+                    },
+                    "floodActive": {
+                      "type": "boolean"
                     },
                     "segments": {
                       "type": "array",
@@ -6789,6 +6827,31 @@
                           "notes"
                         ]
                       }
+                    },
+                    "liveHazards": {
+                      "type": "object",
+                      "properties": {
+                        "wetBoroughs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "floodBoroughs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "activeFloodSensors": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "wetBoroughs",
+                        "floodBoroughs",
+                        "activeFloodSensors"
+                      ]
                     }
                   },
                   "required": [
@@ -7098,6 +7161,31 @@
                           "notes"
                         ]
                       }
+                    },
+                    "liveHazards": {
+                      "type": "object",
+                      "properties": {
+                        "wetBoroughs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "floodBoroughs": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "activeFloodSensors": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "wetBoroughs",
+                        "floodBoroughs",
+                        "activeFloodSensors"
+                      ]
                     }
                   },
                   "required": [

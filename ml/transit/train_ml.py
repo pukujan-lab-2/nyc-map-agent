@@ -38,6 +38,9 @@ SUBWAY_NUMS = [
     "seasonal_p80_s",
     "seasonal_rewrite_rate",
     "seasonal_delay_incidents",
+    "stop_flood_risk",
+    "active_floodnet_events",
+    "recent_311_floods_3h",
 ]
 
 BUS_CATS = ["route", "from_stop", "to_stop", "condition"]
@@ -67,6 +70,9 @@ BUS_NUMS = [
     "mta_speed_mps",
     "seasonal_bus_speed_mps",
     "seasonal_bus_leg_s",
+    "stop_flood_risk",
+    "active_floodnet_events",
+    "recent_311_floods_3h",
     "active_street_closures",
 ]
 

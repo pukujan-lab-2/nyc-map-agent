@@ -347,3 +347,68 @@ def test_rollup_subway_batch_bounds_memory_across_batches() -> None:
     assert n == 40.0
     assert abs(float(r2.iloc[0]["w_med"]) / n - 130.0) < 0.01
     assert abs(float(r2.iloc[0]["w_p80"]) / n - 150.0) < 0.01
+
+
+def test_borough_flood_geometry_and_causal_feature_joins(tmp_path: Path) -> None:
+    import duckdb
+    from ml.transit.backfill_mta import _point_in_geom, nearest_borough, normalize_borough
+    from ml.transit.features import build_bus_features, build_subway_features
+
+    assert normalize_borough("BROOKLYN") == "BK"
+    assert normalize_borough("Queens") == "QN"
+    assert nearest_borough(40.6782, -73.9442) == "BK"
+
+    poly = {"type": "Polygon", "coordinates": [[[-74.0, 40.66], [-73.9, 40.66], [-73.9, 40.7], [-74.0, 40.7], [-74.0, 40.66]]]}
+    assert _point_in_geom(-73.95, 40.68, poly) is True
+    assert _point_in_geom(-73.80, 40.75, poly) is False
+
+    corridors = tmp_path / "corridors.json"
+    corridors.write_text(json.dumps({"segments": {}, "corridors": {}, "interlocking_stop_ids": []}), encoding="utf-8")
+
+    con = duckdb.connect(":memory:")
+    con.execute("""
+    CREATE TABLE scores AS
+    SELECT * FROM (VALUES
+      (TIMESTAMPTZ '2026-11-26 14:00:00Z', 'subway', 'A', 0::SMALLINT, 'A42N', 'A41N', 1::SMALLINT, 120.0::DOUBLE, 130.0::DOUBLE, 10.0::DOUBLE, 10.0::DOUBLE, 5::INTEGER, false, NULL::VARCHAR, NULL::SMALLINT),
+      (TIMESTAMPTZ '2026-11-27 14:00:00Z', 'subway', 'A', 0::SMALLINT, 'A42N', 'A41N', 1::SMALLINT, 120.0::DOUBLE, 130.0::DOUBLE, 10.0::DOUBLE, 10.0::DOUBLE, 5::INTEGER, false, NULL::VARCHAR, NULL::SMALLINT),
+      (TIMESTAMPTZ '2026-11-26 14:00:00Z', 'bus', 'Q58', 0::SMALLINT, '500101', '500102', 1::SMALLINT, 120.0::DOUBLE, 90.0::DOUBLE, 5.0::DOUBLE, 5.0::DOUBLE, 5::INTEGER, false, NULL::VARCHAR, NULL::SMALLINT),
+      (TIMESTAMPTZ '2026-11-27 14:00:00Z', 'bus', 'Q58', 0::SMALLINT, '500101', '500102', 1::SMALLINT, 120.0::DOUBLE, 90.0::DOUBLE, 5.0::DOUBLE, 5.0::DOUBLE, 5::INTEGER, false, NULL::VARCHAR, NULL::SMALLINT)
+    ) AS t(scored_at, system, route, dir, from_stop, to_stop, legs, lead_s, actual_s, err_model_s, err_base_s, learned_n, notice, weather, traffic)
+    """)
+    con.execute("CREATE TABLE obs AS SELECT TIMESTAMPTZ '2026-11-25 12:00:00Z' AS observed_at, 'subway' AS system, 'A' AS route, 0::SMALLINT AS dir, 'A42N' AS from_stop, 'A41N' AS to_stop, 'travel' AS kind, 120.0::DOUBLE AS seconds WHERE 1=0")
+    con.execute("CREATE TABLE bus_samples AS SELECT 'Q58' AS route, 0::SMALLINT AS dir, '500101' AS from_stop, '500102' AS to_stop, 'travel' AS kind, 4::SMALLINT AS dow, 9::SMALLINT AS hour, '[80.0]' AS samples_json")
+    con.execute("""
+    CREATE TABLE weather AS
+    SELECT * FROM (VALUES
+      (TIMESTAMP '2026-11-26 09:00:00', 12.0::DOUBLE, 0.0::DOUBLE, 0.0::DOUBLE, 0.0::DOUBLE, 5.0::DOUBLE, 1::BIGINT),
+      (TIMESTAMP '2026-11-27 09:00:00', 12.0::DOUBLE, 0.0::DOUBLE, 0.0::DOUBLE, 0.0::DOUBLE, 5.0::DOUBLE, 1::BIGINT)
+    ) AS w(ny_hour, temp_c, precip_mm, rain_mm, snow_cm, wind_kmh, weather_code)
+    """)
+    con.execute("""
+    CREATE TABLE weather_boroughs AS
+    SELECT * FROM (VALUES
+      ('BK', TIMESTAMP '2026-11-27 09:00:00', 11.0::DOUBLE, 4.0::DOUBLE, 4.0::DOUBLE, 0.0::DOUBLE, 18.0::DOUBLE, 63::BIGINT),
+      ('QN', TIMESTAMP '2026-11-27 09:00:00', 11.0::DOUBLE, 5.0::DOUBLE, 5.0::DOUBLE, 0.0::DOUBLE, 20.0::DOUBLE, 65::BIGINT)
+    ) AS wb(borough, ny_hour, temp_c, precip_mm, rain_mm, snow_cm, wind_kmh, weather_code)
+    """)
+    con.execute("CREATE TABLE stop_flood_risk AS SELECT 'A42' AS station_id, 'BK' AS borough, 4.0::DOUBLE AS flood_risk_index, 3.0::DOUBLE AS storm_surge_index")
+    con.execute("CREATE TABLE floodnet_events AS SELECT 's1' AS sensor_id, 'QN' AS borough, TIMESTAMPTZ '2026-11-27 13:30:00Z' AS start_at, TIMESTAMPTZ '2026-11-27 14:30:00Z' AS end_at, 3.5::DOUBLE AS max_depth_in, 60.0::DOUBLE AS duration_mins")
+    con.execute("""
+    CREATE TABLE flood_311_events AS
+    SELECT * FROM (VALUES
+      ('QN', TIMESTAMPTZ '2026-11-27 13:00:00Z', 4::BIGINT),
+      ('QN', TIMESTAMPTZ '2026-11-27 16:00:00Z', 99::BIGINT)
+    ) AS f(borough, event_hour, report_count)
+    """)
+    con.execute("CREATE TABLE street_events AS SELECT 'closure' AS kind, TIMESTAMPTZ '2026-11-25 00:00:00Z' AS start_at, TIMESTAMPTZ '2026-11-25 01:00:00Z' AS end_at WHERE 1=0")
+    con.execute("CREATE TABLE mta_bus_speeds AS SELECT 'Q58' AS route, 1::SMALLINT AS sched, 9::SMALLINT AS hour, 80.0::DOUBLE AS avg_s, 400.0::DOUBLE AS distance_m WHERE 1=0")
+
+    _sub_tr, sub_ev = build_subway_features(con, corridors, train_end_utc="2026-11-27T00:00:00Z")
+    assert sub_ev.iloc[0]["condition"] == "wet"
+    assert abs(float(sub_ev.iloc[0]["stop_flood_risk"]) - 4.0) < 0.01
+
+    _bus_tr, bus_ev = build_bus_features(con, train_end_utc="2026-11-27T00:00:00Z")
+    assert bus_ev.iloc[0]["condition"] == "wet"
+    assert int(bus_ev.iloc[0]["active_floodnet_events"]) == 1
+    # Only the 13:00 UTC report count (4) applies at 14:00 UTC; future 16:00 UTC report (99) is strictly excluded
+    assert int(bus_ev.iloc[0]["recent_311_floods_3h"]) == 4

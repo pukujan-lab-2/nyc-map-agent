@@ -2576,8 +2576,11 @@ export interface paths {
                     content: {
                         "application/json": {
                             /** @enum {string} */
+                            borough?: "MN" | "BK" | "QN" | "BX" | "SI";
+                            /** @enum {string} */
                             condition?: "normal" | "wet" | "alert" | "wet_alert";
                             dow: number;
+                            floodActive?: boolean;
                             hour: number;
                             modelVersion?: string | null;
                             route: string;
@@ -3053,6 +3056,11 @@ export interface paths {
                                 };
                                 thresholdMinutes: number;
                             };
+                            liveHazards?: {
+                                activeFloodSensors: number;
+                                floodBoroughs: string[];
+                                wetBoroughs: string[];
+                            };
                             ready: boolean;
                             recentRuns?: {
                                 notes: string | null;
@@ -3376,6 +3384,7 @@ export interface paths {
                             /** @enum {string} */
                             condition?: "normal" | "wet" | "alert" | "wet_alert";
                             dow: number;
+                            floodActive?: boolean;
                             hour: number;
                             modelVersion?: string | null;
                             route: string;
@@ -3459,6 +3468,7 @@ export interface paths {
                                 [key: string]: "normal" | "wet" | "alert" | "wet_alert";
                             };
                             dow: number;
+                            floodActive?: boolean;
                             hour: number;
                             modelVersion?: string | null;
                             routes: {
@@ -6213,8 +6223,11 @@ export interface paths {
                     content: {
                         "application/json": {
                             /** @enum {string} */
+                            borough?: "MN" | "BK" | "QN" | "BX" | "SI";
+                            /** @enum {string} */
                             condition?: "normal" | "wet" | "alert" | "wet_alert";
                             dow: number;
+                            floodActive?: boolean;
                             hour: number;
                             modelVersion?: string | null;
                             route: string;
@@ -6675,6 +6688,11 @@ export interface paths {
                                 };
                                 thresholdMinutes: number;
                             };
+                            liveHazards?: {
+                                activeFloodSensors: number;
+                                floodBoroughs: string[];
+                                wetBoroughs: string[];
+                            };
                             ready: boolean;
                             recentRuns?: {
                                 notes: string | null;
@@ -6983,6 +7001,7 @@ export interface paths {
                             /** @enum {string} */
                             condition?: "normal" | "wet" | "alert" | "wet_alert";
                             dow: number;
+                            floodActive?: boolean;
                             hour: number;
                             modelVersion?: string | null;
                             route: string;
@@ -7063,6 +7082,7 @@ export interface paths {
                                 [key: string]: "normal" | "wet" | "alert" | "wet_alert";
                             };
                             dow: number;
+                            floodActive?: boolean;
                             hour: number;
                             modelVersion?: string | null;
                             routes: {

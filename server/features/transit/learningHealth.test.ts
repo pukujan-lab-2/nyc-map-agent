@@ -6,6 +6,17 @@ vi.mock("../../../api/_lib/octo", () => ({
   octoQuery: (sql: string, params?: unknown[]) => octoQuery(sql, params),
   OctoError: class extends Error {},
 }));
+vi.mock("./liveConditions", () => ({
+  loadLiveConditions: vi.fn(() =>
+    Promise.resolve({
+      wet: false,
+      wetBoroughs: new Set(),
+      floodBoroughs: new Set(),
+      floodSensorCount: 0,
+      alertRoutes: new Set(),
+    }),
+  ),
+}));
 
 const { GET } = await import("./learningHealth");
 

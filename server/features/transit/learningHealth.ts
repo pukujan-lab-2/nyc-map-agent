@@ -7,6 +7,7 @@
 import { z } from "zod";
 import { octoQuery } from "../../../api/_lib/octo";
 import { fail, json } from "../../../api/_lib/http";
+import { loadLiveConditions, type BoroughCode, type LiveConditions } from "./liveConditions";
 
 const ActiveModel = z.object({
   versionId: z.string(),
@@ -67,6 +68,13 @@ export const LearningHealthResponse = z.object({
     top: z.array(ElevatorRiskItem),
   }),
   recentRuns: z.array(RetrainRun).optional(),
+  liveHazards: z
+    .object({
+      wetBoroughs: z.array(z.string()),
+      floodBoroughs: z.array(z.string()),
+      activeFloodSensors: z.number().int(),
+    })
+    .optional(),
 });
 export type LearningHealth = z.infer<typeof LearningHealthResponse>;
 
@@ -86,7 +94,7 @@ function streamFreshness(iso: string | null | undefined, nowMs: number): z.infer
 export async function GET(): Promise<Response> {
   const nowMs = Date.now();
   try {
-    const [models, fresh, corridors, elevators, runs] = await Promise.all([
+    const [models, fresh, corridors, elevators, runs, liveCond] = await Promise.all([
       octoQuery<{
         version_id: string;
         system: "subway" | "bus";
@@ -136,6 +144,15 @@ export async function GET(): Promise<Response> {
           notes: string | null;
         }>("SELECT run_id, ran_at, train_end_utc, promoted, version_id, notes FROM core.transit_retrain_runs ORDER BY ran_at DESC LIMIT 10"),
       ).catch(() => ({ rows: [] as Array<{ run_id: string; ran_at: string; train_end_utc: string | null; promoted: boolean; version_id: string | null; notes: string | null }> })),
+      Promise.resolve(loadLiveConditions()).catch(
+        (): LiveConditions => ({
+          wet: false,
+          wetBoroughs: new Set<BoroughCode>(),
+          floodBoroughs: new Set<BoroughCode>(),
+          floodSensorCount: 0,
+          alertRoutes: new Set<string>(),
+        }),
+      ),
     ]);
 
     const f = fresh.rows[0] ?? { sub_max: null, bus_max: null, score_max: null };
@@ -192,6 +209,11 @@ export async function GET(): Promise<Response> {
         versionId: r.version_id,
         notes: r.notes,
       })),
+      liveHazards: {
+        wetBoroughs: [...(liveCond?.wetBoroughs ?? [])].sort(),
+        floodBoroughs: [...(liveCond?.floodBoroughs ?? [])].sort(),
+        activeFloodSensors: liveCond?.floodSensorCount ?? 0,
+      },
     };
     return json(body, { maxAge: 120, browserMaxAge: 60 });
   } catch (err) {

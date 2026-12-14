@@ -63,4 +63,23 @@ describe("/api/transit-bus-segments", () => {
     expect(body.segments[0].median).toBe(60.5);
     expect(body.segments[0].delta).toBe(8.5);
   });
+
+  it("uses local borough weather and flags active FloodNet/NWS flood state for routes in wet/flooded boroughs", async () => {
+    const liveMod = await import("./liveConditions");
+    vi.mocked(liveMod.loadLiveConditions).mockResolvedValueOnce({
+      wet: true,
+      wetBoroughs: new Set(["QN"]),
+      floodBoroughs: new Set(["QN"]),
+      floodSensorCount: 2,
+      alertRoutes: new Set(),
+    });
+    octoQuery.mockResolvedValue({
+      rows: [{ dir: 0, from_stop: "500101", to_stop: "500102", kind: "travel", n: 15, median_s: 60, model_version: "lgbm-v3", delta_s: 5 }],
+    });
+    const qRes = await GET(new Request("http://x/api/transit-bus-segments?route=Q58"));
+    const qBody = (await qRes.json()) as { condition?: string; borough?: string; floodActive?: boolean };
+    expect(qBody.condition).toBe("wet");
+    expect(qBody.borough).toBe("QN");
+    expect(qBody.floodActive).toBe(true);
+  });
 });
