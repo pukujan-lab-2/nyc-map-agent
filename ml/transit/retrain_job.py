@@ -430,15 +430,21 @@ def run_retrain_job(lake_dir: Path, publish: bool = False, days: int = 35, eval_
                 seasonal_sources[k] = 0
 
     pub_res: dict[str, Any] | None = None
-    promoted = bool(report.get("promoted"))
+    promoted_systems = [
+        s for s in ("subway", "bus")
+        if (report.get("systems") or {}).get(s, {}).get("promoted")
+    ]
+    promoted = bool(promoted_systems)
     if publish and promoted:
         pub_res = publish_all(artifacts, cfg)
     elif publish:
         print("retrain_job: holdout gate rejected candidate; keeping active model unchanged")
 
     try:
-        notes = "promoted via closed-loop holdout gate" if pub_res else (
-            "holdout gate rejected candidate" if publish else "dry-run evaluation only"
+        notes = (
+            f"promoted via closed-loop holdout gate ({', '.join(promoted_systems)})"
+            if pub_res
+            else ("holdout gate rejected candidate" if publish else "dry-run evaluation only")
         )
         record_retrain_run(
             cfg,
@@ -465,7 +471,17 @@ def main() -> None:
     args = parser.parse_args()
 
     out = run_retrain_job(args.lake_dir, publish=args.publish, days=args.days, eval_days=args.eval_days)
-    print(json.dumps({"train_end_utc": out["train_end_utc"], "promoted": out["eval_report"]["promoted"], "published": out["published"]}, indent=2))
+    rep = out["eval_report"]
+    promoted_systems = [
+        s for s in ("subway", "bus")
+        if (rep.get("systems") or {}).get(s, {}).get("promoted")
+    ]
+    print(json.dumps({
+        "train_end_utc": out["train_end_utc"],
+        "promoted": bool(promoted_systems),
+        "promoted_systems": promoted_systems,
+        "published": out["published"],
+    }, indent=2))
 
 
 if __name__ == "__main__":

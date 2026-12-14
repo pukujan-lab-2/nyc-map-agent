@@ -22,10 +22,17 @@ def sql_query(cfg: OctoConfig, sql: str, params: list[Any] | None = None, row_li
 def publish_all(artifacts_dir: Path, cfg: OctoConfig | None = None) -> dict[str, Any]:
     cfg = cfg or OctoConfig.from_env()
     report = json.loads((artifacts_dir / "eval_report.json").read_text(encoding="utf-8"))
-    if not report.get("promoted"):
-        raise RuntimeError("Refusing to publish unverified model: eval_report.json has promoted != true")
+    promoted_systems = [
+        s for s in ("subway", "bus")
+        if (report.get("systems") or {}).get(s, {}).get("promoted")
+    ]
+    if not promoted_systems:
+        raise RuntimeError("Refusing to publish unverified model: eval_report.json has no promoted systems")
 
-    adjustments = json.loads((artifacts_dir / "learned_adjustments.json").read_text(encoding="utf-8"))
+    adjustments = [
+        r for r in json.loads((artifacts_dir / "learned_adjustments.json").read_text(encoding="utf-8"))
+        if r.get("system") in promoted_systems
+    ]
     corridors_status = json.loads((artifacts_dir / "corridor_status.json").read_text(encoding="utf-8"))
     elevator_risk = json.loads((artifacts_dir / "elevator_risk.json").read_text(encoding="utf-8"))
 
@@ -33,11 +40,9 @@ def publish_all(artifacts_dir: Path, cfg: OctoConfig | None = None) -> dict[str,
     obs_snap = latest_snapshot(cfg, "transit-segment-obs")["id"]
     version_id = f"lgbm-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
 
-    # Demote prior active versions and insert promoted versions inside verified guard
-    for system in ("subway", "bus"):
+    # Demote prior active versions, register replacements, and clear stale adjustments only for promoted systems
+    for system in promoted_systems:
         sys_metrics = report["systems"][system]
-        if not sys_metrics.get("promoted"):
-            raise RuntimeError(f"System {system} did not pass promotion gate")
         sql_query(cfg, "UPDATE core.transit_model_versions SET status = 'rolled_back' WHERE system = $1 AND status = 'active'", [system])
         sql_query(
             cfg,
@@ -46,9 +51,12 @@ def publish_all(artifacts_dir: Path, cfg: OctoConfig | None = None) -> dict[str,
                ON CONFLICT (version_id, system) DO UPDATE SET status = 'active', metrics = excluded.metrics, promoted_at = now()""",
             [version_id, system, obs_snap, scores_snap, json.dumps(sys_metrics)],
         )
+        sql_query(
+            cfg,
+            "DELETE FROM marts.transit_learned_adjustments WHERE system = $1 AND version_id <> $2",
+            [system, version_id],
+        )
 
-    # Refresh learned adjustments table cleanly
-    sql_query(cfg, "DELETE FROM marts.transit_learned_adjustments WHERE version_id <> $1", [version_id])
     chunk_size = 350
     for i in range(0, len(adjustments), chunk_size):
         chunk = adjustments[i : i + chunk_size]
@@ -129,6 +137,7 @@ def publish_all(artifacts_dir: Path, cfg: OctoConfig | None = None) -> dict[str,
 
     return {
         "version_id": version_id,
+        "promoted_systems": promoted_systems,
         "adjustments_rows": len(adjustments),
         "corridors_rows": len(corridors_status.get("corridors", [])),
         "elevator_rows": len(eq_rows),
