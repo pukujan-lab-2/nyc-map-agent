@@ -45,8 +45,11 @@ module transit_learning_loop {
   var candidate: Candidate
   var verifiedVersions: Set[int]
   var servingVersion: int
+  var auditLogCount: int
+  var servingCondition: str
 
   val STALE_WINDOW = 3
+  val VALID_CONDITIONS = Set("normal", "wet", "alert", "wet_alert")
 
   action init = all {
     clock' = 1,
@@ -75,6 +78,8 @@ module transit_learning_loop {
     },
     verifiedVersions' = Set(0),
     servingVersion' = 0,
+    auditLogCount' = 0,
+    servingCondition' = "normal",
   }
 
   // Observer ingests live subway segment observations; updates watchdog if clock advanced without scoring.
@@ -98,6 +103,8 @@ module transit_learning_loop {
     candidate' = candidate,
     verifiedVersions' = verifiedVersions,
     servingVersion' = servingVersion,
+    auditLogCount' = auditLogCount,
+    servingCondition' = servingCondition,
   }
 
   // Bus sampling and prediction scoring execute independently of matview refresh health.
@@ -121,6 +128,8 @@ module transit_learning_loop {
     candidate' = candidate,
     verifiedVersions' = verifiedVersions,
     servingVersion' = servingVersion,
+    auditLogCount' = auditLogCount,
+    servingCondition' = servingCondition,
   }
 
   // Hourly Postgres materialized view refresh may succeed or time out without affecting prior writes.
@@ -144,6 +153,8 @@ module transit_learning_loop {
     candidate' = candidate,
     verifiedVersions' = verifiedVersions,
     servingVersion' = servingVersion,
+    auditLogCount' = auditLogCount,
+    servingCondition' = servingCondition,
   }
 
   // Ruptures corridor detector updates structural slowdown status.
@@ -167,6 +178,8 @@ module transit_learning_loop {
     candidate' = candidate,
     verifiedVersions' = verifiedVersions,
     servingVersion' = servingVersion,
+    auditLogCount' = auditLogCount,
+    servingCondition' = servingCondition,
   }
 
   // Archive newly observed Postgres rows into an immutable DuckLake snapshot.
@@ -190,6 +203,8 @@ module transit_learning_loop {
     candidate' = candidate,
     verifiedVersions' = verifiedVersions,
     servingVersion' = servingVersion,
+    auditLogCount' = auditLogCount,
+    servingCondition' = servingCondition,
   }
 
   // Batched Postgres retention pruning is strictly guarded by DuckLake archival progress.
@@ -213,6 +228,8 @@ module transit_learning_loop {
     candidate' = candidate,
     verifiedVersions' = verifiedVersions,
     servingVersion' = servingVersion,
+    auditLogCount' = auditLogCount,
+    servingCondition' = servingCondition,
   }
 
   // Offline trainer builds a model on trainSnap and evaluates on a strictly later evalSnap.
@@ -248,6 +265,8 @@ module transit_learning_loop {
       latestSnapshotId' = latestSnapshotId,
       snapshotMaxObs' = snapshotMaxObs,
       servingVersion' = servingVersion,
+      auditLogCount' = auditLogCount + 1,
+      servingCondition' = servingCondition,
     }
   }
 
@@ -273,6 +292,8 @@ module transit_learning_loop {
     nextVersion' = nextVersion,
     candidate' = candidate,
     verifiedVersions' = verifiedVersions,
+    auditLogCount' = auditLogCount,
+    servingCondition' = servingCondition,
   }
 
   // Safe instant rollback to the verified baseline (version 0).
@@ -296,6 +317,8 @@ module transit_learning_loop {
     nextVersion' = nextVersion,
     candidate' = candidate,
     verifiedVersions' = verifiedVersions,
+    auditLogCount' = auditLogCount,
+    servingCondition' = servingCondition,
   }
 
   // Automated live accuracy guardrail rolls back to baseline (version 0) on live MAE or multi-stop regression.
@@ -320,6 +343,33 @@ module transit_learning_loop {
     nextVersion' = nextVersion,
     candidate' = candidate,
     verifiedVersions' = verifiedVersions,
+    auditLogCount' = auditLogCount,
+    servingCondition' = servingCondition,
+  }
+
+  // Live condition routing normalizes any unknown condition string safely to "normal".
+  action serveWithCondition(rawCond: str): bool = all {
+    clock < 45,
+    servingCondition' = if (rawCond.in(VALID_CONDITIONS)) rawCond else "normal",
+    clock' = clock + 1,
+    freshnessStale' = (clock + 1 - lastScoreClock) > STALE_WINDOW,
+    rawObsWatermark' = rawObsWatermark,
+    ducklakeWatermark' = ducklakeWatermark,
+    retentionCutoff' = retentionCutoff,
+    busWriteTick' = busWriteTick,
+    scoreWriteTick' = scoreWriteTick,
+    lastScoreClock' = lastScoreClock,
+    corridorSlowdown' = corridorSlowdown,
+    lastCompletedBusTick' = busWriteTick,
+    lastCompletedScoreTick' = scoreWriteTick,
+    matviewTimedOut' = matviewTimedOut,
+    latestSnapshotId' = latestSnapshotId,
+    snapshotMaxObs' = snapshotMaxObs,
+    nextVersion' = nextVersion,
+    candidate' = candidate,
+    verifiedVersions' = verifiedVersions,
+    servingVersion' = servingVersion,
+    auditLogCount' = auditLogCount,
   }
 
   action step = any {
@@ -339,6 +389,8 @@ module transit_learning_loop {
     nondet reg = Set(true, false).oneOf()
     liveGuardrailRollback(reg),
     rollbackToBaseline,
+    nondet rawC = Set("normal", "wet", "alert", "wet_alert", "unknown").oneOf()
+    serveWithCondition(rawC),
   }
 
   val noUnarchivedDeletion = retentionCutoff <= ducklakeWatermark
@@ -350,6 +402,8 @@ module transit_learning_loop {
   val watchdogDetectsStall =
     ((clock - lastScoreClock) > STALE_WINDOW) implies freshnessStale
   val validServingPointer = servingVersion >= 0
+  val auditRecordsEveryRun = auditLogCount == nextVersion - 1
+  val servedConditionValid = servingCondition.in(VALID_CONDITIONS)
 
   val allInvariants = all {
     noUnarchivedDeletion,
@@ -358,5 +412,7 @@ module transit_learning_loop {
     matviewTimeoutIsolation,
     watchdogDetectsStall,
     validServingPointer,
+    auditRecordsEveryRun,
+    servedConditionValid,
   }
 }

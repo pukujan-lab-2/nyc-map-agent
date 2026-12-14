@@ -58,6 +58,18 @@ describe("/api/transit-health/learning", () => {
             high_cnt: 1,
           },
         ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          {
+            run_id: "run-1",
+            ran_at: nowIso,
+            train_end_utc: nowIso,
+            promoted: true,
+            version_id: "lgbm-1",
+            notes: "ok",
+          },
+        ],
       });
 
     const res = await GET();
@@ -68,6 +80,7 @@ describe("/api/transit-health/learning", () => {
     expect(body.activeModels).toHaveLength(1);
     expect(body.corridors[0].corridorId).toBe("eighth_ave");
     expect(body.elevatorRisk.highRiskCount).toBe(1);
+    expect(body.recentRuns?.[0]?.runId).toBe("run-1");
   });
 
   it("flags stale: true when telemetry timestamps lag past 45 minutes", async () => {

@@ -12,11 +12,16 @@
 import { z } from "zod";
 import { octoQuery } from "../../../api/_lib/octo";
 import { fail, json, parseQuery } from "../../../api/_lib/http";
+import { conditionKey, loadLiveConditions, type ConditionKey } from "./liveConditions";
+
+const ConditionEnum = z.enum(["normal", "wet", "alert", "wet_alert"]);
 
 export const Query = z.object({
   route: z.string().regex(/^[A-Za-z0-9]{1,4}$/),
   dow: z.coerce.number().int().min(1).max(7).optional(),
   hour: z.coerce.number().int().min(0).max(23).optional(),
+  weather: z.enum(["dry", "wet"]).optional(),
+  alert: z.enum(["0", "1"]).optional(),
 });
 
 export const Segment = z.object({
@@ -35,6 +40,7 @@ export const Response_ = z.object({
   dow: z.number().int(),
   hour: z.number().int(),
   modelVersion: z.string().nullable().optional(),
+  condition: ConditionEnum.optional(),
   segments: z.array(Segment),
 });
 export type SegmentsResponse = z.infer<typeof Response_>;
@@ -93,12 +99,74 @@ function toSegment(r: RowShape): z.infer<typeof Segment> {
   return seg;
 }
 
+async function resolveRouteCondition(route: string, q: z.infer<typeof Query>, isLiveHour: boolean): Promise<ConditionKey> {
+  const hasExplicit = q.weather !== undefined || q.alert !== undefined;
+  if (!hasExplicit && !isLiveHour) return "normal";
+  const live = !hasExplicit || q.weather === undefined || q.alert === undefined ? await loadLiveConditions() : null;
+  const wet = q.weather !== undefined ? q.weather === "wet" : Boolean(live?.wet);
+  const alert = q.alert !== undefined ? q.alert === "1" : Boolean(live?.alertRoutes.has(route));
+  return conditionKey(wet, alert);
+}
+
 export async function GET(request: Request): Promise<Response> {
   const q = parseQuery(Query, request.url);
   if (q instanceof Response) return q;
   const now = nyHourOfWeek(new Date());
   const dow = q.dow ?? now.dow, hour = q.hour ?? now.hour;
+  const isLiveHour = (q.dow == null && q.hour == null) || (dow === now.dow && hour === now.hour);
   try {
+    const cond = await resolveRouteCondition(q.route, q, isLiveHour);
+    const joinSql =
+      cond === "normal"
+        ? `COALESCE(a_seg.weight_live, a_rt.weight_live) AS weight_live,
+           COALESCE(a_seg.delta_s, a_rt.delta_s) AS delta_s
+         FROM base b
+         LEFT JOIN marts.transit_learned_adjustments a_seg
+           ON a_seg.version_id = (SELECT version_id FROM active)
+          AND a_seg.system = 'subway' AND a_seg.route = $1 AND a_seg.dir = b.dir
+          AND a_seg.from_stop = b.from_stop AND a_seg.to_stop = b.to_stop
+          AND a_seg.sched = ($2::int[])[1] AND a_seg.band = $3 AND a_seg.lead_bucket = 1
+          AND a_seg.condition = 'normal'
+         LEFT JOIN marts.transit_learned_adjustments a_rt
+           ON a_seg.version_id IS NULL
+          AND a_rt.version_id = (SELECT version_id FROM active)
+          AND a_rt.system = 'subway' AND a_rt.route = $1 AND a_rt.dir = -1
+          AND a_rt.from_stop = '*' AND a_rt.to_stop = '*'
+          AND a_rt.sched = ($2::int[])[1] AND a_rt.band = $3 AND a_rt.lead_bucket = 1
+          AND a_rt.condition = 'normal'`
+        : `COALESCE(a_seg_c.weight_live, a_seg_n.weight_live, a_rt_c.weight_live, a_rt_n.weight_live) AS weight_live,
+           COALESCE(a_seg_c.delta_s, a_seg_n.delta_s, a_rt_c.delta_s, a_rt_n.delta_s) AS delta_s
+         FROM base b
+         LEFT JOIN marts.transit_learned_adjustments a_seg_c
+           ON a_seg_c.version_id = (SELECT version_id FROM active)
+          AND a_seg_c.system = 'subway' AND a_seg_c.route = $1 AND a_seg_c.dir = b.dir
+          AND a_seg_c.from_stop = b.from_stop AND a_seg_c.to_stop = b.to_stop
+          AND a_seg_c.sched = ($2::int[])[1] AND a_seg_c.band = $3 AND a_seg_c.lead_bucket = 1
+          AND a_seg_c.condition = $5
+         LEFT JOIN marts.transit_learned_adjustments a_seg_n
+           ON a_seg_c.version_id IS NULL
+          AND a_seg_n.version_id = (SELECT version_id FROM active)
+          AND a_seg_n.system = 'subway' AND a_seg_n.route = $1 AND a_seg_n.dir = b.dir
+          AND a_seg_n.from_stop = b.from_stop AND a_seg_n.to_stop = b.to_stop
+          AND a_seg_n.sched = ($2::int[])[1] AND a_seg_n.band = $3 AND a_seg_n.lead_bucket = 1
+          AND a_seg_n.condition = 'normal'
+         LEFT JOIN marts.transit_learned_adjustments a_rt_c
+           ON COALESCE(a_seg_c.version_id, a_seg_n.version_id) IS NULL
+          AND a_rt_c.version_id = (SELECT version_id FROM active)
+          AND a_rt_c.system = 'subway' AND a_rt_c.route = $1 AND a_rt_c.dir = -1
+          AND a_rt_c.from_stop = '*' AND a_rt_c.to_stop = '*'
+          AND a_rt_c.sched = ($2::int[])[1] AND a_rt_c.band = $3 AND a_rt_c.lead_bucket = 1
+          AND a_rt_c.condition = $5
+         LEFT JOIN marts.transit_learned_adjustments a_rt_n
+           ON COALESCE(a_seg_c.version_id, a_seg_n.version_id, a_rt_c.version_id) IS NULL
+          AND a_rt_n.version_id = (SELECT version_id FROM active)
+          AND a_rt_n.system = 'subway' AND a_rt_n.route = $1 AND a_rt_n.dir = -1
+          AND a_rt_n.from_stop = '*' AND a_rt_n.to_stop = '*'
+          AND a_rt_n.sched = ($2::int[])[1] AND a_rt_n.band = $3 AND a_rt_n.lead_bucket = 1
+          AND a_rt_n.condition = 'normal'`;
+    const params = cond === "normal"
+      ? [q.route, scheduleDows(dow), ...bandHours(hour)]
+      : [q.route, scheduleDows(dow), ...bandHours(hour), cond];
     const { rows } = await octoQuery<RowShape>(
       `WITH active AS (
          SELECT version_id FROM core.transit_model_versions
@@ -113,21 +181,8 @@ export async function GET(request: Request): Promise<Response> {
        )
        SELECT b.dir, b.from_stop, b.to_stop, b.kind, b.n, b.median_s, b.p80_s,
          (SELECT version_id FROM active) AS model_version,
-         COALESCE(a_seg.weight_live, a_rt.weight_live) AS weight_live,
-         COALESCE(a_seg.delta_s, a_rt.delta_s) AS delta_s
-       FROM base b
-       LEFT JOIN marts.transit_learned_adjustments a_seg
-         ON a_seg.version_id = (SELECT version_id FROM active)
-        AND a_seg.system = 'subway' AND a_seg.route = $1 AND a_seg.dir = b.dir
-        AND a_seg.from_stop = b.from_stop AND a_seg.to_stop = b.to_stop
-        AND a_seg.sched = ($2::int[])[1] AND a_seg.band = $3 AND a_seg.lead_bucket = 1
-       LEFT JOIN marts.transit_learned_adjustments a_rt
-         ON a_seg.version_id IS NULL
-        AND a_rt.version_id = (SELECT version_id FROM active)
-        AND a_rt.system = 'subway' AND a_rt.route = $1 AND a_rt.dir = -1
-        AND a_rt.from_stop = '*' AND a_rt.to_stop = '*'
-        AND a_rt.sched = ($2::int[])[1] AND a_rt.band = $3 AND a_rt.lead_bucket = 1`,
-      [q.route, scheduleDows(dow), ...bandHours(hour)],
+         ${joinSql}`,
+      params,
       { rowLimit: 5000 },
     );
     const modelVersion = rows.find((r) => typeof r.model_version === "string")?.model_version;
@@ -136,9 +191,10 @@ export async function GET(request: Request): Promise<Response> {
       dow,
       hour,
       ...(modelVersion !== undefined ? { modelVersion } : {}),
+      ...(cond !== "normal" ? { condition: cond } : {}),
       segments: rows.map(toSegment),
     };
-    return json(body, { maxAge: 900, browserMaxAge: 600 });
+    return json(body, cond !== "normal" ? { maxAge: 300, browserMaxAge: 180 } : { maxAge: 900, browserMaxAge: 600 });
   } catch (err) {
     return fail(err);
   }
@@ -148,11 +204,14 @@ export const AllQuery = z.object({
   routes: z.string().max(200).regex(/^[A-Za-z0-9]{1,4}(,[A-Za-z0-9]{1,4}){0,49}$/, "comma-separated route ids (at most 50)"),
   dow: z.coerce.number().int().min(1).max(7).optional(),
   hour: z.coerce.number().int().min(0).max(23).optional(),
+  weather: z.enum(["dry", "wet"]).optional(),
+  alertRoutes: z.string().max(200).regex(/^$|^[A-Za-z0-9]{1,4}(,[A-Za-z0-9]{1,4}){0,49}$/).optional(),
 });
 export const AllResponse = z.object({
   dow: z.number().int(),
   hour: z.number().int(),
   modelVersion: z.string().nullable().optional(),
+  conditions: z.record(z.string(), ConditionEnum).optional(),
   routes: z.record(z.string(), z.array(Segment)),
 });
 export type AllSegmentsResponse = z.infer<typeof AllResponse>;
@@ -164,7 +223,70 @@ export async function GET_ALL(request: Request): Promise<Response> {
   const now = nyHourOfWeek(new Date());
   const pinned = q.dow != null && q.hour != null;
   const dow = q.dow ?? now.dow, hour = q.hour ?? now.hour;
+  const isLiveHour = !pinned || (dow === now.dow && hour === now.hour);
   try {
+    const hasExplicit = q.weather !== undefined || q.alertRoutes !== undefined;
+    let condMap: Record<string, ConditionKey> = {};
+    if (hasExplicit || isLiveHour) {
+      const needLive = !hasExplicit || q.weather === undefined || q.alertRoutes === undefined;
+      const live = needLive ? await loadLiveConditions() : null;
+      const wet = q.weather !== undefined ? q.weather === "wet" : Boolean(live?.wet);
+      const alertSet = q.alertRoutes !== undefined
+        ? new Set(q.alertRoutes.split(",").filter(Boolean))
+        : (live?.alertRoutes ?? new Set<string>());
+      condMap = Object.fromEntries(routes.map((r) => [r, conditionKey(wet, alertSet.has(r))]));
+    }
+    const hasNonNormal = Object.values(condMap).some((c) => c !== "normal");
+    const joinSql = hasNonNormal
+      ? `COALESCE(a_seg_c.weight_live, a_seg_n.weight_live, a_rt_c.weight_live, a_rt_n.weight_live) AS weight_live,
+         COALESCE(a_seg_c.delta_s, a_seg_n.delta_s, a_rt_c.delta_s, a_rt_n.delta_s) AS delta_s
+       FROM base b
+       LEFT JOIN marts.transit_learned_adjustments a_seg_c
+         ON a_seg_c.version_id = (SELECT version_id FROM active)
+        AND a_seg_c.system = 'subway' AND a_seg_c.route = b.route AND a_seg_c.dir = b.dir
+        AND a_seg_c.from_stop = b.from_stop AND a_seg_c.to_stop = b.to_stop
+        AND a_seg_c.sched = ($2::int[])[1] AND a_seg_c.band = $3 AND a_seg_c.lead_bucket = 1
+        AND a_seg_c.condition = COALESCE($5::jsonb ->> b.route, 'normal')
+       LEFT JOIN marts.transit_learned_adjustments a_seg_n
+         ON a_seg_c.version_id IS NULL
+        AND a_seg_n.version_id = (SELECT version_id FROM active)
+        AND a_seg_n.system = 'subway' AND a_seg_n.route = b.route AND a_seg_n.dir = b.dir
+        AND a_seg_n.from_stop = b.from_stop AND a_seg_n.to_stop = b.to_stop
+        AND a_seg_n.sched = ($2::int[])[1] AND a_seg_n.band = $3 AND a_seg_n.lead_bucket = 1
+        AND a_seg_n.condition = 'normal'
+       LEFT JOIN marts.transit_learned_adjustments a_rt_c
+         ON COALESCE(a_seg_c.version_id, a_seg_n.version_id) IS NULL
+        AND a_rt_c.version_id = (SELECT version_id FROM active)
+        AND a_rt_c.system = 'subway' AND a_rt_c.route = b.route AND a_rt_c.dir = -1
+        AND a_rt_c.from_stop = '*' AND a_rt_c.to_stop = '*'
+        AND a_rt_c.sched = ($2::int[])[1] AND a_rt_c.band = $3 AND a_rt_c.lead_bucket = 1
+        AND a_rt_c.condition = COALESCE($5::jsonb ->> b.route, 'normal')
+       LEFT JOIN marts.transit_learned_adjustments a_rt_n
+         ON COALESCE(a_seg_c.version_id, a_seg_n.version_id, a_rt_c.version_id) IS NULL
+        AND a_rt_n.version_id = (SELECT version_id FROM active)
+        AND a_rt_n.system = 'subway' AND a_rt_n.route = b.route AND a_rt_n.dir = -1
+        AND a_rt_n.from_stop = '*' AND a_rt_n.to_stop = '*'
+        AND a_rt_n.sched = ($2::int[])[1] AND a_rt_n.band = $3 AND a_rt_n.lead_bucket = 1
+        AND a_rt_n.condition = 'normal'`
+      : `COALESCE(a_seg.weight_live, a_rt.weight_live) AS weight_live,
+         COALESCE(a_seg.delta_s, a_rt.delta_s) AS delta_s
+       FROM base b
+       LEFT JOIN marts.transit_learned_adjustments a_seg
+         ON a_seg.version_id = (SELECT version_id FROM active)
+        AND a_seg.system = 'subway' AND a_seg.route = b.route AND a_seg.dir = b.dir
+        AND a_seg.from_stop = b.from_stop AND a_seg.to_stop = b.to_stop
+        AND a_seg.sched = ($2::int[])[1] AND a_seg.band = $3 AND a_seg.lead_bucket = 1
+        AND a_seg.condition = 'normal'
+       LEFT JOIN marts.transit_learned_adjustments a_rt
+         ON a_seg.version_id IS NULL
+        AND a_rt.version_id = (SELECT version_id FROM active)
+        AND a_rt.system = 'subway' AND a_rt.route = b.route AND a_rt.dir = -1
+        AND a_rt.from_stop = '*' AND a_rt.to_stop = '*'
+        AND a_rt.sched = ($2::int[])[1] AND a_rt.band = $3 AND a_rt.lead_bucket = 1
+        AND a_rt.condition = 'normal'`;
+    const params = hasNonNormal
+      ? [routes, scheduleDows(dow), ...bandHours(hour), JSON.stringify(condMap)]
+      : [routes, scheduleDows(dow), ...bandHours(hour)];
     const { rows } = await octoQuery<RowShape>(
       `WITH active AS (
          SELECT version_id FROM core.transit_model_versions
@@ -179,21 +301,8 @@ export async function GET_ALL(request: Request): Promise<Response> {
        )
        SELECT b.route, b.dir, b.from_stop, b.to_stop, b.kind, b.n, b.median_s, b.p80_s,
          (SELECT version_id FROM active) AS model_version,
-         COALESCE(a_seg.weight_live, a_rt.weight_live) AS weight_live,
-         COALESCE(a_seg.delta_s, a_rt.delta_s) AS delta_s
-       FROM base b
-       LEFT JOIN marts.transit_learned_adjustments a_seg
-         ON a_seg.version_id = (SELECT version_id FROM active)
-        AND a_seg.system = 'subway' AND a_seg.route = b.route AND a_seg.dir = b.dir
-        AND a_seg.from_stop = b.from_stop AND a_seg.to_stop = b.to_stop
-        AND a_seg.sched = ($2::int[])[1] AND a_seg.band = $3 AND a_seg.lead_bucket = 1
-       LEFT JOIN marts.transit_learned_adjustments a_rt
-         ON a_seg.version_id IS NULL
-        AND a_rt.version_id = (SELECT version_id FROM active)
-        AND a_rt.system = 'subway' AND a_rt.route = b.route AND a_rt.dir = -1
-        AND a_rt.from_stop = '*' AND a_rt.to_stop = '*'
-        AND a_rt.sched = ($2::int[])[1] AND a_rt.band = $3 AND a_rt.lead_bucket = 1`,
-      [routes, scheduleDows(dow), ...bandHours(hour)],
+         ${joinSql}`,
+      params,
       { rowLimit: 50_000 },
     );
     const modelVersion = rows.find((r) => typeof r.model_version === "string")?.model_version;
@@ -201,12 +310,18 @@ export async function GET_ALL(request: Request): Promise<Response> {
       dow,
       hour,
       ...(modelVersion !== undefined ? { modelVersion } : {}),
+      ...(hasNonNormal ? { conditions: condMap } : {}),
       routes: Object.fromEntries(routes.map((r) => [r, []])),
     };
     for (const r of rows) {
       if (r.route) (body.routes[r.route] ??= []).push(toSegment(r));
     }
-    return json(body, pinned ? { maxAge: 6 * 3600, browserMaxAge: 3600 } : { maxAge: 900, browserMaxAge: 600 });
+    const cache = hasNonNormal
+      ? { maxAge: 300, browserMaxAge: 180 }
+      : pinned
+        ? { maxAge: 6 * 3600, browserMaxAge: 3600 }
+        : { maxAge: 900, browserMaxAge: 600 };
+    return json(body, cache);
   } catch (err) {
     return fail(err);
   }

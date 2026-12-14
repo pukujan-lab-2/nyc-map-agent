@@ -208,3 +208,120 @@ def test_sql_query_sends_row_limit_and_time_slice_bisects(monkeypatch: pytest.Mo
     out = _query_time_slices(cfg, "SELECT 1", t0, t1, timedelta(hours=2), query_fn=fake_slice)
     assert len(calls) == 3  # 1 truncated root + 2 bisected halves
     assert len(out) == 2
+
+
+def test_condition_compilation_and_four_level_fallback() -> None:
+    tr = pd.DataFrame({
+        "route": ["A"] * 64,
+        "dir": [0] * 64,
+        "from_stop": ["A42N"] * 44 + ["A36N"] * 20,
+        "to_stop": ["A41N"] * 44 + ["A34N"] * 20,
+        "sched": [1] * 64,
+        "band": [7] * 64,
+        "lead_bucket": [0] * 64,
+        "legs": [1] * 64,
+        "condition": ["normal"] * 20 + ["wet"] * 24 + ["wet"] * 20,
+    })
+    deltas = np.concatenate([
+        np.full(20, 2.0),   # A42N->A41N normal
+        np.full(24, 12.0),  # A42N->A41N wet (cnt=24 >= 12)
+        np.full(20, 9.0),   # A36N->A34N wet (both segment & route wet)
+    ])
+    spreads = np.full(64, 20.0)
+    tbl = compile_serving_adjustments("subway", tr, deltas, spreads)
+
+    ev = pd.DataFrame([
+        # Level 1: exact seg + wet
+        {"route": "A", "dir": 0, "from_stop": "A42N", "to_stop": "A41N", "sched": 1, "band": 7, "lead_bucket": 0, "legs": 1, "condition": "wet"},
+        # Level 2: seg missing alert -> falls back to seg normal
+        {"route": "A", "dir": 0, "from_stop": "A42N", "to_stop": "A41N", "sched": 1, "band": 7, "lead_bucket": 0, "legs": 1, "condition": "alert"},
+        # Level 3: unknown seg on A under wet -> falls back to route A + wet
+        {"route": "A", "dir": 0, "from_stop": "A99N", "to_stop": "A98N", "sched": 1, "band": 7, "lead_bucket": 0, "legs": 1, "condition": "wet"},
+        # Level 4: unknown seg on A under alert -> falls back to route A + normal
+        {"route": "A", "dir": 0, "from_stop": "A99N", "to_stop": "A98N", "sched": 1, "band": 7, "lead_bucket": 0, "legs": 1, "condition": "alert"},
+    ])
+    preds = apply_lookup_predictions(ev, tbl, system="subway")
+    assert preds[0] > preds[1] > 0.0
+    assert preds[2] > preds[3] > 0.0
+
+
+def test_holiday_dates_and_elevator_inventory_age() -> None:
+    from datetime import date
+    from ml.transit.lake import us_holiday_dates
+
+    hols = us_holiday_dates([2026])
+    assert date(2026, 1, 1) in hols    # New Year's Day
+    assert date(2026, 7, 3) in hols    # July 4th observed Friday
+    assert date(2026, 11, 26) in hols  # Thanksgiving
+    assert date(2026, 12, 25) in hols  # Christmas
+    assert date(2026, 12, 10) not in hols
+
+    df_out = pd.DataFrame([
+        {
+            "equipment_id": f"EL{i}",
+            "station": "Test St",
+            "borough": "MN",
+            "trainno": "A",
+            "equipmenttype": "EL",
+            "serving": "mezzanine to platform",
+            "ada": True,
+            "redundant": i % 2 == 0,
+            "is_upcoming": True,
+            "is_active": False,
+            "outagedate": "12/01/2026 08:00:00 AM",
+            "estimatedreturntoservice": f"12/01/2026 {10 + (i % 4):02d}:00:00 PM" if i % 4 else "12/02/2026 02:00:00 AM",
+            "reason": "Repair" if i % 2 else "Maintenance",
+        }
+        for i in range(1, 15)
+    ])
+    df_inv = pd.DataFrame({
+        "equipment_id": [f"el{i}" for i in range(1, 15)],
+        "age_years": [float(5 + i * 2) for i in range(1, 15)],
+    })
+    res = fit_elevator_survival(df_out, now_utc=datetime(2026, 12, 13, 12, 0, tzinfo=timezone.utc), df_inventory=df_inv)
+    assert res["fitted"] is True
+    assert res["total_elevators_modeled"] == 14
+
+
+def test_parse_subwaydata_tar_bytes_extracts_wet_and_holiday_bins() -> None:
+    import io
+    import tarfile
+    from ml.transit.backfill_mta import parse_subwaydata_tar_bytes
+    from ml.transit.lake import us_holiday_dates
+
+    # 2026-12-25 13:00:00 UTC = 2026-12-25 08:00:00 EST (Christmas Day -> holiday sched 7, band 7)
+    t0 = int(datetime(2026, 12, 25, 13, 0, 0, tzinfo=timezone.utc).timestamp())
+    trips_csv = (
+        "trip_uid,trip_id,route_id,direction_id,start_time,vehicle_id,last_observed,marked_past,num_updates,num_schedule_changes,num_schedule_rewrites\n"
+        f"u1,t1,A,0,{t0},v1,{t0+200},{t0+200},10,0,1\n"
+        f"u2,t2,A,0,{t0+60},v2,{t0+260},{t0+260},10,0,3\n"
+    ).encode("utf-8")
+    stops_csv = (
+        "trip_uid,stop_id,track,arrival_time,departure_time,last_observed,marked_past\n"
+        f"u1,A42N,1,{t0},{t0},{t0},{t0}\n"
+        f"u1,A41N,1,{t0+120},{t0+120},{t0+120},{t0+120}\n"
+        f"u2,A42N,1,{t0+60},{t0+60},{t0+60},{t0+60}\n"
+        f"u2,A41N,1,{t0+190},{t0+190},{t0+190},{t0+190}\n"
+    ).encode("utf-8")
+
+    buf = io.BytesIO()
+    with tarfile.open(fileobj=buf, mode="w:xz") as tf:
+        for name, data in (("day_trips.csv", trips_csv), ("day_stop_times.csv", stops_csv)):
+            ti = tarfile.TarInfo(name=name)
+            ti.size = len(data)
+            tf.addfile(ti, io.BytesIO(data))
+
+    wet_hours = {pd.Timestamp("2026-12-25 08:00:00")}
+    df = parse_subwaydata_tar_bytes(buf.getvalue(), wet_hours=wet_hours, holiday_dates=us_holiday_dates([2026]))
+    assert len(df) == 1
+    row = df.iloc[0]
+    assert row["route"] == "A"
+    assert row["from_stop"] == "A42N"
+    assert row["to_stop"] == "A41N"
+    assert int(row["month"]) == 12
+    assert int(row["sched"]) == 7  # Christmas holiday uses Sunday schedule 7
+    assert int(row["band"]) == 7   # 08:00 EST -> band 7
+    assert row["condition"] == "wet"
+    assert int(row["sample_n"]) == 2
+    assert abs(float(row["med_s"]) - 125.0) < 1.0
+    assert abs(float(row["avg_rewrites"]) - 2.0) < 0.01

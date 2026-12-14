@@ -10,18 +10,7 @@ import duckdb
 import pandas as pd
 
 from .corridors import classify_corridor
-
-# Band bins matching server/features/transit/segments.ts
-BAND_CASE_SQL = """
-CASE
-  WHEN EXTRACT(hour FROM ts_ny) <= 4 THEN 0
-  WHEN EXTRACT(hour FROM ts_ny) <= 6 THEN 5
-  WHEN EXTRACT(hour FROM ts_ny) <= 9 THEN 7
-  WHEN EXTRACT(hour FROM ts_ny) <= 15 THEN 10
-  WHEN EXTRACT(hour FROM ts_ny) <= 19 THEN 16
-  ELSE 20
-END::SMALLINT
-"""
+from .lake import BAND_CASE_SQL, OPTIONAL_LAKE_SCHEMAS, us_holiday_dates
 
 LEAD_BUCKET_SQL = """
 CASE
@@ -29,6 +18,24 @@ CASE
   WHEN lead_s < 360 THEN 1
   ELSE 2
 END::SMALLINT
+"""
+
+WEATHER_WET_SQL = """
+(
+  lower(coalesce(s.weather, '')) IN ('rain', 'snow', 'drizzle', 'sleet', 'storm', 'wet')
+  OR coalesce(w.rain_mm, 0.0) >= 0.3
+  OR coalesce(w.snow_cm, 0.0) >= 0.05
+  OR coalesce(w.precip_mm, 0.0) >= 0.4
+  OR coalesce(w.weather_code, 0) >= 51
+)
+"""
+
+SCHED_HOLIDAY_SQL = """
+(CASE
+  WHEN EXISTS (SELECT 1 FROM _hol_df h WHERE h.cal_date = CAST(ts_ny AS DATE)) THEN 7
+  WHEN EXTRACT(isodow FROM ts_ny) <= 5 THEN 1
+  ELSE EXTRACT(isodow FROM ts_ny)
+END)::SMALLINT
 """
 
 
@@ -62,6 +69,24 @@ def _load_weather_temp(con: duckdb.DuckDBPyConnection) -> None:
     """)
 
 
+def _ensure_optional_views(con: duckdb.DuckDBPyConnection) -> None:
+    existing = {
+        r[0]
+        for r in con.execute(
+            "SELECT table_name FROM information_schema.tables WHERE table_schema = 'main'"
+        ).fetchall()
+    }
+    for name, (_, empty_sql) in OPTIONAL_LAKE_SCHEMAS.items():
+        if name not in existing:
+            con.execute(f"CREATE OR REPLACE TEMP VIEW {name} AS {empty_sql}")
+
+
+def _load_holiday_temp(con: duckdb.DuckDBPyConnection) -> None:
+    hols = sorted(us_holiday_dates(range(2020, 2030)))
+    con.register("_hol_py_df", pd.DataFrame({"cal_date": pd.to_datetime(hols).date}))
+    con.execute("CREATE OR REPLACE TEMP TABLE _hol_df AS SELECT * FROM _hol_py_df")
+
+
 def build_subway_features(
     con: duckdb.DuckDBPyConnection,
     corridors_json: Path,
@@ -71,6 +96,8 @@ def build_subway_features(
     """Builds leakage-free subway feature frames split strictly at train_end_utc."""
     load_corridor_tables(con, corridors_json)
     _load_weather_temp(con)
+    _ensure_optional_views(con)
+    _load_holiday_temp(con)
 
     # Strictly prior historical segment stats from obs BEFORE train_end_utc
     con.execute(f"""
@@ -93,7 +120,7 @@ def build_subway_features(
       dir,
       from_stop,
       to_stop,
-      (CASE WHEN EXTRACT(isodow FROM ts_ny) <= 5 THEN 1 ELSE EXTRACT(isodow FROM ts_ny) END)::SMALLINT AS sched,
+      {SCHED_HOLIDAY_SQL} AS sched,
       ({BAND_CASE_SQL}) AS band,
       count(*)::INTEGER AS prior_n,
       quantile_cont(seconds, 0.5)::FLOAT AS prior_med_s,
@@ -101,6 +128,41 @@ def build_subway_features(
     FROM base
     GROUP BY 1, 2, 3, 4, 5, 6
     HAVING count(*) >= 3
+    """)
+
+    # 1-year Subwaydata.nyc seasonal prior rolled up by (route, from_stop, to_stop, month, sched, band, condition)
+    con.execute("""
+    CREATE OR REPLACE TEMP TABLE sub_seasonal_all AS
+    SELECT
+      upper(route) AS route,
+      from_stop,
+      to_stop,
+      month::SMALLINT AS month,
+      sched::SMALLINT AS sched,
+      band::SMALLINT AS band,
+      (sum(med_s * sample_n) / GREATEST(sum(sample_n), 1))::FLOAT AS seasonal_med_s,
+      (sum(p80_s * sample_n) / GREATEST(sum(sample_n), 1))::FLOAT AS seasonal_p80_s,
+      (sum(avg_rewrites * sample_n) / GREATEST(sum(sample_n), 1))::FLOAT AS seasonal_rewrite_rate
+    FROM subwaydata_seasonal
+    WHERE sample_n > 0
+    GROUP BY 1, 2, 3, 4, 5, 6
+    """)
+    con.execute("""
+    CREATE OR REPLACE TEMP TABLE sub_seasonal_cond AS
+    SELECT
+      upper(route) AS route,
+      from_stop,
+      to_stop,
+      month::SMALLINT AS month,
+      sched::SMALLINT AS sched,
+      band::SMALLINT AS band,
+      condition,
+      (sum(med_s * sample_n) / GREATEST(sum(sample_n), 1))::FLOAT AS seasonal_med_s,
+      (sum(p80_s * sample_n) / GREATEST(sum(sample_n), 1))::FLOAT AS seasonal_p80_s,
+      (sum(avg_rewrites * sample_n) / GREATEST(sum(sample_n), 1))::FLOAT AS seasonal_rewrite_rate
+    FROM subwaydata_seasonal
+    WHERE sample_n > 0
+    GROUP BY 1, 2, 3, 4, 5, 6, 7
     """)
 
     # Route-level baseline segment speed for causal 15-min rolling congestion ratio
@@ -157,11 +219,21 @@ def build_subway_features(
         (-s.err_base_s)::FLOAT AS target_delta_s,
         coalesce(s.learned_n, 0)::INTEGER AS learned_n,
         coalesce(s.notice, false) AS notice,
+        (CASE
+          WHEN {WEATHER_WET_SQL} AND coalesce(s.notice, false) THEN 'wet_alert'
+          WHEN coalesce(s.notice, false) THEN 'alert'
+          WHEN {WEATHER_WET_SQL} THEN 'wet'
+          ELSE 'normal'
+        END) AS condition,
+        EXTRACT(month FROM s.ts_ny)::SMALLINT AS month,
+        EXISTS (SELECT 1 FROM _hol_df h WHERE h.cal_date = CAST(s.ts_ny AS DATE))::INTEGER AS is_holiday,
         EXTRACT(hour FROM s.ts_ny)::SMALLINT AS hour,
         EXTRACT(isodow FROM s.ts_ny)::SMALLINT AS dow,
-        (CASE WHEN EXTRACT(isodow FROM s.ts_ny) <= 5 THEN 1 ELSE EXTRACT(isodow FROM s.ts_ny) END)::SMALLINT AS sched,
+        {SCHED_HOLIDAY_SQL.replace('ts_ny', 's.ts_ny')} AS sched,
         ({BAND_CASE_SQL.replace('ts_ny', 's.ts_ny')}) AS band,
-        (EXTRACT(isodow FROM s.ts_ny) <= 5 AND (EXTRACT(hour FROM s.ts_ny) BETWEEN 7 AND 9 OR EXTRACT(hour FROM s.ts_ny) BETWEEN 16 AND 19))::INTEGER AS is_rush,
+        (EXTRACT(isodow FROM s.ts_ny) <= 5
+          AND NOT EXISTS (SELECT 1 FROM _hol_df h WHERE h.cal_date = CAST(s.ts_ny AS DATE))
+          AND (EXTRACT(hour FROM s.ts_ny) BETWEEN 7 AND 9 OR EXTRACT(hour FROM s.ts_ny) BETWEEN 16 AND 19))::INTEGER AS is_rush,
         coalesce(w.temp_c, 10.0)::FLOAT AS temp_c,
         coalesce(w.rain_mm, 0.0)::FLOAT AS rain_mm,
         coalesce(w.snow_cm, 0.0)::FLOAT AS snow_cm,
@@ -169,9 +241,13 @@ def build_subway_features(
         coalesce(c.shared_count, 1)::INTEGER AS shared_routes_count,
         coalesce(c.is_interlocking, false)::INTEGER AS is_interlocking,
         coalesce(p.prior_n, 0)::INTEGER AS prior_n,
-        coalesce(p.prior_med_s, 110.0)::FLOAT AS prior_med_s,
-        coalesce(p.prior_p80_s - p.prior_med_s, 25.0)::FLOAT AS prior_spread_s,
-        coalesce(r15.obs_ratio, 1.0)::FLOAT AS lagged_route_ratio_15m
+        coalesce(p.prior_med_s, sa.seasonal_med_s, 110.0)::FLOAT AS prior_med_s,
+        coalesce(p.prior_p80_s - p.prior_med_s, sa.seasonal_p80_s - sa.seasonal_med_s, 25.0)::FLOAT AS prior_spread_s,
+        coalesce(r15.obs_ratio, 1.0)::FLOAT AS lagged_route_ratio_15m,
+        coalesce(sc.seasonal_med_s, sa.seasonal_med_s, p.prior_med_s, 110.0)::FLOAT AS seasonal_med_s,
+        coalesce(sc.seasonal_p80_s, sa.seasonal_p80_s, p.prior_p80_s, 135.0)::FLOAT AS seasonal_p80_s,
+        coalesce(sc.seasonal_rewrite_rate, sa.seasonal_rewrite_rate, 0.0)::FLOAT AS seasonal_rewrite_rate,
+        coalesce(dl.avg_incidents, 0.0)::FLOAT AS seasonal_delay_incidents
       FROM scored s
       LEFT JOIN weather_ny w ON w.ny_hour = date_trunc('hour', s.ts_ny)
       LEFT JOIN corridor_segs c ON c.from_stop = s.from_stop AND c.to_stop = s.to_stop
@@ -180,8 +256,27 @@ def build_subway_features(
         AND p.dir = coalesce(s.dir, -1)::SMALLINT
         AND p.from_stop = s.from_stop
         AND p.to_stop = s.to_stop
-        AND p.sched = (CASE WHEN EXTRACT(isodow FROM s.ts_ny) <= 5 THEN 1 ELSE EXTRACT(isodow FROM s.ts_ny) END)::SMALLINT
+        AND p.sched = {SCHED_HOLIDAY_SQL.replace('ts_ny', 's.ts_ny')}
         AND p.band = ({BAND_CASE_SQL.replace('ts_ny', 's.ts_ny')})
+      LEFT JOIN sub_seasonal_cond sc
+        ON sc.route = upper(s.route)
+        AND sc.from_stop = s.from_stop
+        AND sc.to_stop = s.to_stop
+        AND sc.month = EXTRACT(month FROM s.ts_ny)::SMALLINT
+        AND sc.sched = {SCHED_HOLIDAY_SQL.replace('ts_ny', 's.ts_ny')}
+        AND sc.band = ({BAND_CASE_SQL.replace('ts_ny', 's.ts_ny')})
+        AND sc.condition = (CASE WHEN {WEATHER_WET_SQL} THEN 'wet' ELSE 'normal' END)
+      LEFT JOIN sub_seasonal_all sa
+        ON sa.route = upper(s.route)
+        AND sa.from_stop = s.from_stop
+        AND sa.to_stop = s.to_stop
+        AND sa.month = EXTRACT(month FROM s.ts_ny)::SMALLINT
+        AND sa.sched = {SCHED_HOLIDAY_SQL.replace('ts_ny', 's.ts_ny')}
+        AND sa.band = ({BAND_CASE_SQL.replace('ts_ny', 's.ts_ny')})
+      LEFT JOIN mta_subway_delays dl
+        ON dl.route = upper(s.route)
+        AND dl.month = EXTRACT(month FROM s.ts_ny)::SMALLINT
+        AND dl.is_weekend = ({SCHED_HOLIDAY_SQL.replace('ts_ny', 's.ts_ny')} >= 6)
       LEFT JOIN route_15m_ratio r15 ON r15.route = s.route AND r15.bkt = s.prev_bkt
     )
     SELECT * FROM enriched ORDER BY scored_at
@@ -200,8 +295,10 @@ def build_bus_features(
     train_end_utc: str = "2026-11-27T00:00:00Z",
     eval_end_utc: str | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Builds leakage-free bus feature frames using ONLY unbiased kind='travel' samples and MTA route speeds."""
+    """Builds leakage-free bus feature frames using ONLY unbiased kind='travel' samples and MTA seasonal route speeds."""
     _load_weather_temp(con)
+    _ensure_optional_views(con)
+    _load_holiday_temp(con)
 
     # Extract unbiased kind='travel' bus medians directly from archived DuckLake samples
     con.execute("""
@@ -269,13 +366,23 @@ def build_bus_features(
         (-s.err_base_s)::FLOAT AS target_delta_s,
         coalesce(s.learned_n, 0)::INTEGER AS learned_n,
         coalesce(s.notice, false)::INTEGER AS notice,
+        (CASE
+          WHEN {WEATHER_WET_SQL} AND coalesce(s.notice, false) THEN 'wet_alert'
+          WHEN coalesce(s.notice, false) THEN 'alert'
+          WHEN {WEATHER_WET_SQL} THEN 'wet'
+          ELSE 'normal'
+        END) AS condition,
+        EXTRACT(month FROM s.ts_ny)::SMALLINT AS month,
+        EXISTS (SELECT 1 FROM _hol_df h WHERE h.cal_date = CAST(s.ts_ny AS DATE))::INTEGER AS is_holiday,
         (s.traffic IS NOT NULL)::INTEGER AS traffic_known,
         coalesce(s.traffic, -1)::SMALLINT AS traffic_level,
         EXTRACT(hour FROM s.ts_ny)::SMALLINT AS hour,
         EXTRACT(isodow FROM s.ts_ny)::SMALLINT AS dow,
-        (CASE WHEN EXTRACT(isodow FROM s.ts_ny) <= 5 THEN 1 ELSE EXTRACT(isodow FROM s.ts_ny) END)::SMALLINT AS sched,
+        {SCHED_HOLIDAY_SQL.replace('ts_ny', 's.ts_ny')} AS sched,
         ({BAND_CASE_SQL.replace('ts_ny', 's.ts_ny')}) AS band,
-        (EXTRACT(isodow FROM s.ts_ny) <= 5 AND (EXTRACT(hour FROM s.ts_ny) BETWEEN 7 AND 9 OR EXTRACT(hour FROM s.ts_ny) BETWEEN 16 AND 19))::INTEGER AS is_rush,
+        (EXTRACT(isodow FROM s.ts_ny) <= 5
+          AND NOT EXISTS (SELECT 1 FROM _hol_df h WHERE h.cal_date = CAST(s.ts_ny AS DATE))
+          AND (EXTRACT(hour FROM s.ts_ny) BETWEEN 7 AND 9 OR EXTRACT(hour FROM s.ts_ny) BETWEEN 16 AND 19))::INTEGER AS is_rush,
         coalesce(w.temp_c, 10.0)::FLOAT AS temp_c,
         coalesce(w.rain_mm, 0.0)::FLOAT AS rain_mm,
         coalesce(w.snow_cm, 0.0)::FLOAT AS snow_cm,
@@ -284,6 +391,8 @@ def build_bus_features(
         coalesce(bp.bus_travel_med_s, 70.0)::FLOAT AS bus_travel_med_s,
         coalesce(mp.mta_avg_leg_s, 70.0)::FLOAT AS mta_avg_leg_s,
         coalesce(mp.mta_speed_mps, 5.2)::FLOAT AS mta_speed_mps,
+        coalesce(ms.speed_mps, mp.mta_speed_mps, 5.2)::FLOAT AS seasonal_bus_speed_mps,
+        coalesce(ms.avg_leg_s, mp.mta_avg_leg_s, 70.0)::FLOAT AS seasonal_bus_leg_s,
         coalesce((SELECT count(*)::INTEGER FROM street_events se WHERE se.kind IN ('closure', 'fair', 'market') AND se.start_at <= s.scored_at AND (se.end_at IS NULL OR se.end_at >= s.scored_at)), 0)::INTEGER AS active_street_closures
       FROM scored s
       LEFT JOIN weather_ny w ON w.ny_hour = date_trunc('hour', s.ts_ny)
@@ -292,12 +401,17 @@ def build_bus_features(
         AND bp.dir = coalesce(s.dir, -1)::SMALLINT
         AND bp.from_stop = s.from_stop
         AND bp.to_stop = s.to_stop
-        AND bp.sched = (CASE WHEN EXTRACT(isodow FROM s.ts_ny) <= 5 THEN 1 ELSE EXTRACT(isodow FROM s.ts_ny) END)::SMALLINT
+        AND bp.sched = {SCHED_HOLIDAY_SQL.replace('ts_ny', 's.ts_ny')}
         AND bp.band = ({BAND_CASE_SQL.replace('ts_ny', 's.ts_ny')})
       LEFT JOIN mta_bus_route_priors mp
         ON mp.route = upper(s.route)
-        AND mp.sched = (CASE WHEN EXTRACT(isodow FROM s.ts_ny) <= 5 THEN 1 ELSE EXTRACT(isodow FROM s.ts_ny) END)::SMALLINT
+        AND mp.sched = {SCHED_HOLIDAY_SQL.replace('ts_ny', 's.ts_ny')}
         AND mp.hour = EXTRACT(hour FROM s.ts_ny)::SMALLINT
+      LEFT JOIN mta_bus_seasonal ms
+        ON ms.route = upper(s.route)
+        AND ms.month = EXTRACT(month FROM s.ts_ny)::SMALLINT
+        AND ms.sched = {SCHED_HOLIDAY_SQL.replace('ts_ny', 's.ts_ny')}
+        AND ms.hour = EXTRACT(hour FROM s.ts_ny)::SMALLINT
     )
     SELECT * FROM enriched ORDER BY scored_at
     """

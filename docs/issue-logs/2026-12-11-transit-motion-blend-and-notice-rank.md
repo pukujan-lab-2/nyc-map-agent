@@ -131,7 +131,7 @@ manual
 
 ### Recovery Evidence
 
-All 985,136 prediction scores, 5,300,220 bus samples, and 6,674,460 subway observations are archived in Octo DuckLake; applying the 21-day migration reduced `marts.transit_segment_hourly` refresh time to `20.7 s`, and deploying `scripts/transit-observe.ts` + bus dwell fixes restores isolated bus learning and scoring.
+All 985,136 prediction scores, 5,300,220 bus samples, and 6,674,460 subway observations are archived in Octo DuckLake; applying the 21-day migration reduced `marts.transit_segment_hourly` refresh time to `20.7 s`. After catching multi-stop subway delta stacking in Run 1 (`lgbm-20261213T174901Z`, rolled back) and adding mandatory `by_legs` holdout gating plus the 2h live guardrail (`scripts/transit-guardrail.ts`), Run 2 (`lgbm-20261213T235719Z`) passed holdout (`43.78 s` subway / `53.12 s` bus) and beat live baselines across all 8 lead and leg buckets on `2026-12-14` (`36.31 s` vs `40.66 s` subway; `48.65 s` vs `50.60 s` bus). Live weather/alert states (`normal`, `wet`, `alert`, `wet_alert`), US/MTA holiday schedules, 1-year Subwaydata + multi-year Open NY backfill, and `core.transit_retrain_runs` audit logging are now integrated (see `docs/eval/transit-learning/AUDIT_LEDGER.md`).
 
 ### Risk if the Observation Remains Unresolved
 
@@ -171,17 +171,18 @@ On 11 December 2026 the owner set a standing constraint to use mature, purpose-b
 ### Issue Relations
 
 related: docs/PLAN-transit-learning-loop.md
+related: docs/eval/transit-learning/AUDIT_LEDGER.md
 related: docs/research/2026-12-11-mature-oss-and-open-data.md
 related: docs/research/2026-12-11-ride-benchmark-and-transfers.md
+related: docs/research/2026-12-13-mta-multiyear-archives-and-service-states.md
 
 ### Citations and References
 
 - Elliker, C. et al. "RIDE: An Open Dataset and Benchmark for Train Delay Prediction." arXiv:2606.05070.
 - `river` (https://github.com/online-ml/river), `ruptures` (https://github.com/deepmind/ruptures), `lifelines` (https://github.com/CamDavidsonPilon/lifelines), `Quint` (https://github.com/informalsystems/quint).
-- Open-Meteo (https://open-meteo.com/), MTA GTFS/GTFS-realtime (https://api.mta.info/), NYC DOT Traffic Speeds, 511NY Developer API, OpenRailwayMap (excluded proprietary `subs.nyc`).
+- Open-Meteo (https://open-meteo.com/), MTA GTFS/GTFS-realtime (https://api.mta.info/), Subwaydata.nyc (https://subwaydata.nyc/), Open NY (`58t6-89vi`, `kufs-yh3x`, `94fv-bak7`, `g937-7k7c`), NYC DOT Traffic Speeds, 511NY Developer API, OpenRailwayMap (excluded proprietary `subs.nyc`).
 
 ### Non-Binding Proposed Next Actions
 
-1. Deploy `fix/transit-phase0-foundation` to `ssh vps` and confirm `nyc-transit-observe.service` logs resumed `raw.transit_bus_segment_samples` and `raw.transit_prediction_scores` rows with reduced bus MAE.
-2. Build Phase 1 shared-track corridor tables from MTA GTFS `stop_times` alongside Open-Meteo historical weather and 511NY closure joins in DuckLake.
-3. Implement Phase 3 `river` online quantile regressors and `ruptures` disruption detection evaluated strictly via the Phase 5 shadow gate.
+1. Complete the 1-year Subwaydata + multi-year Open NY backfill (`ml.transit.backfill_mta --subway-days 365`) on `ssh vps` and verify promoted `core.transit_retrain_runs` entries in `/api/transit-health/learning`.
+2. Monitor live wet/alert prediction slice accuracy alongside `1_leg`/`2_3_legs`/`4plus_legs` metrics in `raw.transit_prediction_scores`.

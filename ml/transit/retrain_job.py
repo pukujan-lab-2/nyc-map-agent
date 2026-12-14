@@ -14,11 +14,12 @@ import urllib.request
 import duckdb
 import pandas as pd
 
+from .backfill_mta import fetch_elevator_inventory, fetch_subway_delays
 from .changepoints import analyze_corridors
 from .elevators import fit_elevator_survival
 from .gate import run_gate
-from .lake import DEFAULT_LAKE_DIR, OctoConfig, open_lake_connection, register_parquet_part
-from .publish import publish_all, sql_query
+from .lake import DEFAULT_LAKE_DIR, OctoConfig, open_lake_connection, optional_lake_paths, register_parquet_part
+from .publish import publish_all, record_retrain_run, sql_query
 from .train_ml import run_training_pipeline
 
 MTA_ELEVATORS_URL = "https://api-endpoint.mta.info/Dataservice/mtagtfsfeeds/nyct%2Fnyct_ene.json"
@@ -195,7 +196,7 @@ def _sync_scores(cfg: OctoConfig, out_path: Path, keep_days: int) -> pd.DataFram
                 inc.to_parquet(tf.name, index=False, compression="zstd")
                 schema = [{"name": c, "type": _ducklake_sql_type(inc[c].dtype)} for c in inc.columns]
                 part = datetime.now(timezone.utc).strftime("inc-%Y%m%dT%H%M%SZ")
-                register_parquet_part(cfg, "transit-prediction-scores", Path(tf.name), schema, "retrain-job", part, append=True)
+                register_parquet_part(cfg, "transit-prediction-scores-inc", Path(tf.name), schema, "retrain-job", part, append=True)
         except Exception as exc:
             print(f"retrain_job: soft warning appending DuckLake scores snapshot: {exc}")
     return merged
@@ -347,10 +348,24 @@ def _sync_context_tables(cfg: OctoConfig, lake_dir: Path, min_score_ts: pd.Times
         merged_el = merged_el.drop_duplicates(subset=["equipment_id", "outagedate", "is_upcoming"], keep="last")
         _write_zstd_parquet(merged_el, el_path)
 
+    # 5. Lightweight Open NY seasonal delays & elevator inventory (weekly refresh when stale)
+    now_s = datetime.now(timezone.utc).timestamp()
+    for fname, fn in (
+        ("mta-elevator-inventory.parquet", lambda: fetch_elevator_inventory(lake_dir)),
+        ("mta-subway-delays.parquet", lambda: fetch_subway_delays(lake_dir)),
+    ):
+        p = lake_dir / fname
+        if (not p.exists()) or ((now_s - p.stat().st_mtime) > 7 * 86_400):
+            try:
+                fn()
+            except Exception as exc:
+                print(f"retrain_job: soft warning refreshing {fname}: {exc}")
+
 
 def run_retrain_job(lake_dir: Path, publish: bool = False, days: int = 35, eval_days: int = 5) -> dict[str, Any]:
     cfg = OctoConfig.from_env()
     lake_dir.mkdir(parents=True, exist_ok=True)
+    run_id = f"run-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
 
     scores_df = _sync_scores(cfg, lake_dir / "scores_full.parquet", keep_days=days)
     min_ts = pd.to_datetime(scores_df["scored_at"], utc=True).min()
@@ -371,16 +386,43 @@ def run_retrain_job(lake_dir: Path, publish: bool = False, days: int = 35, eval_
     (artifacts / "corridor_status.json").write_text(json.dumps(corridor_obj, indent=2) + "\n", encoding="utf-8")
 
     df_el = con.execute("SELECT * FROM elevator_outages").df()
-    el_obj = fit_elevator_survival(df_el)
+    df_inv = con.execute("SELECT * FROM mta_elevator_inventory").df()
+    el_obj = fit_elevator_survival(df_el, df_inventory=df_inv)
     (artifacts / "elevator_risk.json").write_text(json.dumps(el_obj, indent=2) + "\n", encoding="utf-8")
 
+    seasonal_sources: dict[str, Any] = {}
+    for k, p in optional_lake_paths(lake_dir).items():
+        if p.exists():
+            try:
+                seasonal_sources[k] = int(con.execute(f"SELECT count(*) FROM {k}").fetchone()[0])
+            except Exception:
+                seasonal_sources[k] = 0
+
     pub_res: dict[str, Any] | None = None
-    if publish and report.get("promoted"):
+    promoted = bool(report.get("promoted"))
+    if publish and promoted:
         pub_res = publish_all(artifacts, cfg)
     elif publish:
         print("retrain_job: holdout gate rejected candidate; keeping active model unchanged")
 
-    return {"train_end_utc": cutoff_utc, "eval_report": report, "published": pub_res}
+    try:
+        notes = "promoted via closed-loop holdout gate" if pub_res else (
+            "holdout gate rejected candidate" if publish else "dry-run evaluation only"
+        )
+        record_retrain_run(
+            cfg,
+            run_id=run_id,
+            train_end_utc=cutoff_utc,
+            eval_report=report,
+            promoted=promoted,
+            version_id=pub_res["version_id"] if pub_res else None,
+            seasonal_sources=seasonal_sources,
+            notes=notes,
+        )
+    except Exception as exc:
+        print(f"retrain_job: soft warning recording retrain run audit: {exc}")
+
+    return {"run_id": run_id, "train_end_utc": cutoff_utc, "eval_report": report, "published": pub_res}
 
 
 def main() -> None:

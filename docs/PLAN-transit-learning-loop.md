@@ -1,8 +1,12 @@
 # Transit learning loop plan
 
-On December 1, 2026 at 20:42 UTC, bus tracking samples and prediction scoring stopped updating in Octo for twelve days. Meanwhile, the live bus estimator was predicting arrivals 109.6 seconds late on average because 30-second GPS polls recorded only the slowest stops (`53.0 s` median dwell vs `16 s` typical) and added them on top of a fallback speed. All eight phases (Phases 0 through 7) are now built, tested against real historical Octo data, formally model-checked, and published into Octo DuckLake and serving tables.
+On December 1, 2026 at 20:42 UTC, bus tracking samples and prediction scoring stopped updating in Octo for twelve days. Meanwhile, the live bus estimator was predicting arrivals 109.6 seconds late on average because 30-second GPS polls recorded only the slowest stops (`53.0 s` median dwell vs `16 s` typical) and added them on top of a fallback speed. All eight phases (Phases 0 through 7) plus seasonal multi-year backfill and condition-aware live serving are now built, tested against real historical Octo data, formally model-checked, and audited end-to-end.
 
-Evidence and observations live in [`docs/issue-logs/2026-12-11-transit-motion-blend-and-notice-rank.md`](issue-logs/2026-12-11-transit-motion-blend-and-notice-rank.md). Related research: [`docs/research/2026-12-11-ride-benchmark-and-transfers.md`](research/2026-12-11-ride-benchmark-and-transfers.md) and [`docs/research/2026-12-11-mature-oss-and-open-data.md`](research/2026-12-11-mature-oss-and-open-data.md).
+Evidence, operational history, and research live in:
+- Audit ledger: [`docs/eval/transit-learning/AUDIT_LEDGER.md`](eval/transit-learning/AUDIT_LEDGER.md) (and Octo `core.transit_retrain_runs` / `/api/transit-health/learning`)
+- Issue log: [`docs/issue-logs/2026-12-11-transit-motion-blend-and-notice-rank.md`](issue-logs/2026-12-11-transit-motion-blend-and-notice-rank.md)
+- Multi-year archives & service-state matrix: [`docs/research/2026-12-13-mta-multiyear-archives-and-service-states.md`](research/2026-12-13-mta-multiyear-archives-and-service-states.md)
+- Earlier benchmarks & OSS stack: [`docs/research/2026-12-11-ride-benchmark-and-transfers.md`](research/2026-12-11-ride-benchmark-and-transfers.md) and [`docs/research/2026-12-11-mature-oss-and-open-data.md`](research/2026-12-11-mature-oss-and-open-data.md)
 
 ## Phase 0 baseline (measured before changes)
 

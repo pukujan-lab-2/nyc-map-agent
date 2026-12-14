@@ -9,7 +9,7 @@ import numpy as np
 import pandas as pd
 from sklearn.ensemble import HistGradientBoostingRegressor
 
-SUBWAY_CATS = ["route", "from_stop", "to_stop"]
+SUBWAY_CATS = ["route", "from_stop", "to_stop", "condition"]
 SUBWAY_NUMS = [
     "dir",
     "legs",
@@ -21,6 +21,8 @@ SUBWAY_NUMS = [
     "dow",
     "sched",
     "band",
+    "month",
+    "is_holiday",
     "is_rush",
     "temp_c",
     "rain_mm",
@@ -32,9 +34,13 @@ SUBWAY_NUMS = [
     "prior_med_s",
     "prior_spread_s",
     "lagged_route_ratio_15m",
+    "seasonal_med_s",
+    "seasonal_p80_s",
+    "seasonal_rewrite_rate",
+    "seasonal_delay_incidents",
 ]
 
-BUS_CATS = ["route", "from_stop", "to_stop"]
+BUS_CATS = ["route", "from_stop", "to_stop", "condition"]
 BUS_NUMS = [
     "dir",
     "legs",
@@ -48,6 +54,8 @@ BUS_NUMS = [
     "dow",
     "sched",
     "band",
+    "month",
+    "is_holiday",
     "is_rush",
     "temp_c",
     "rain_mm",
@@ -57,6 +65,8 @@ BUS_NUMS = [
     "bus_travel_med_s",
     "mta_avg_leg_s",
     "mta_speed_mps",
+    "seasonal_bus_speed_mps",
+    "seasonal_bus_leg_s",
     "active_street_closures",
 ]
 
@@ -144,13 +154,20 @@ def compile_serving_adjustments(
     train_spread: np.ndarray,
     max_rows: int = 12_000,
 ) -> pd.DataFrame:
-    """Distills gradient-boosted outputs into SQL adjustments matching live runtime application."""
+    """Distills gradient-boosted outputs into condition-aware SQL adjustments matching live runtime lookup."""
     if system == "subway":
         # Live subway applies delta once per trip (i === 1 in blendStops) without stacking.
         delta_vals = train_delta.astype(np.float64)
     else:
         legs = np.maximum(train_df["legs"].to_numpy(dtype=np.float64), 1.0)
         delta_vals = train_delta.astype(np.float64) / legs
+
+    valid_conditions = {"normal", "wet", "alert", "wet_alert"}
+    cond_series = (
+        train_df["condition"].astype(str).where(lambda s: s.isin(valid_conditions), "normal")
+        if "condition" in train_df.columns
+        else pd.Series("normal", index=train_df.index)
+    )
 
     work = pd.DataFrame({
         "system": system,
@@ -161,56 +178,124 @@ def compile_serving_adjustments(
         "sched": train_df["sched"].astype(int),
         "band": train_df["band"].astype(int),
         "lead_bucket": train_df["lead_bucket"].astype(int),
+        "condition": cond_series,
         "delta_s": delta_vals,
         "p80_spread_s": train_spread,
     })
 
-    seg_grp = (
-        work.groupby(["system", "route", "dir", "from_stop", "to_stop", "sched", "band", "lead_bucket"], as_index=False)
+    seg_keys = ["system", "route", "dir", "from_stop", "to_stop", "sched", "band", "lead_bucket"]
+    rt_keys = ["system", "route", "sched", "band", "lead_bucket"]
+
+    # 1. Baseline 'normal' segment adjustments (prefer dry/normal samples, fill remaining segments from pooled)
+    work_norm = work[work["condition"] == "normal"]
+    seg_norm = (
+        work_norm.groupby(seg_keys, as_index=False)
         .agg(delta_s=("delta_s", "median"), p80_spread_s=("p80_spread_s", "median"), cnt=("delta_s", "size"))
     )
-    seg_grp = seg_grp[seg_grp["cnt"] >= 8].sort_values("cnt", ascending=False).head(max_rows)
-    seg_shrink = seg_grp["cnt"] / (seg_grp["cnt"] + 40.0)
-    seg_grp["delta_s"] = np.clip(seg_grp["delta_s"] * seg_shrink, -15.0, 15.0)
-    seg_grp["weight_live"] = np.clip(0.85 - 0.10 * seg_grp["lead_bucket"], 0.50, 0.88)
-
-    route_grp = (
-        work.groupby(["system", "route", "sched", "band", "lead_bucket"], as_index=False)
+    seg_norm = seg_norm[seg_norm["cnt"] >= 8]
+    seg_pool = (
+        work.groupby(seg_keys, as_index=False)
         .agg(delta_s=("delta_s", "median"), p80_spread_s=("p80_spread_s", "median"), cnt=("delta_s", "size"))
     )
-    route_shrink = route_grp["cnt"] / (route_grp["cnt"] + 40.0)
-    route_grp["dir"] = -1
-    route_grp["from_stop"] = "*"
-    route_grp["to_stop"] = "*"
-    route_grp["delta_s"] = np.clip(route_grp["delta_s"] * route_shrink, -15.0, 15.0)
-    route_grp["weight_live"] = np.clip(0.85 - 0.10 * route_grp["lead_bucket"], 0.50, 0.88)
+    seg_pool = seg_pool[seg_pool["cnt"] >= 8]
+    seg_base = pd.concat([seg_norm, seg_pool], ignore_index=True).drop_duplicates(subset=seg_keys, keep="first")
+    seg_base = seg_base.sort_values("cnt", ascending=False).head(max_rows)
+    seg_base["condition"] = "normal"
+    seg_shrink = seg_base["cnt"] / (seg_base["cnt"] + 40.0)
+    seg_base["delta_s"] = np.clip(seg_base["delta_s"] * seg_shrink, -15.0, 15.0)
+    seg_base["weight_live"] = np.clip(0.85 - 0.10 * seg_base["lead_bucket"], 0.50, 0.88)
 
-    cols = ["system", "route", "dir", "from_stop", "to_stop", "sched", "band", "lead_bucket", "weight_live", "delta_s", "p80_spread_s"]
-    out = pd.concat([seg_grp[cols], route_grp[cols]], ignore_index=True)
+    # 2. Condition-specific ('wet', 'alert', 'wet_alert') segment overrides when well-observed
+    work_cond = work[work["condition"] != "normal"]
+    if not work_cond.empty:
+        seg_cond = (
+            work_cond.groupby([*seg_keys, "condition"], as_index=False)
+            .agg(delta_s=("delta_s", "median"), p80_spread_s=("p80_spread_s", "median"), cnt=("delta_s", "size"))
+        )
+        seg_cond = seg_cond[seg_cond["cnt"] >= 12].sort_values("cnt", ascending=False).head(max_rows // 2)
+        sc_shrink = seg_cond["cnt"] / (seg_cond["cnt"] + 45.0)
+        seg_cond["delta_s"] = np.clip(seg_cond["delta_s"] * sc_shrink, -15.0, 15.0)
+        seg_cond["weight_live"] = np.clip(0.85 - 0.10 * seg_cond["lead_bucket"], 0.50, 0.88)
+    else:
+        seg_cond = seg_base.iloc[0:0].copy()
+
+    # 3. Route-level 'normal' fallback (prefer normal, fill missing from pooled)
+    rt_norm = (
+        work_norm.groupby(rt_keys, as_index=False)
+        .agg(delta_s=("delta_s", "median"), p80_spread_s=("p80_spread_s", "median"), cnt=("delta_s", "size"))
+    )
+    rt_pool = (
+        work.groupby(rt_keys, as_index=False)
+        .agg(delta_s=("delta_s", "median"), p80_spread_s=("p80_spread_s", "median"), cnt=("delta_s", "size"))
+    )
+    rt_base = pd.concat([rt_norm, rt_pool], ignore_index=True).drop_duplicates(subset=rt_keys, keep="first")
+    rt_base["condition"] = "normal"
+    rt_base["dir"] = -1
+    rt_base["from_stop"] = "*"
+    rt_base["to_stop"] = "*"
+    rt_shrink = rt_base["cnt"] / (rt_base["cnt"] + 40.0)
+    rt_base["delta_s"] = np.clip(rt_base["delta_s"] * rt_shrink, -15.0, 15.0)
+    rt_base["weight_live"] = np.clip(0.85 - 0.10 * rt_base["lead_bucket"], 0.50, 0.88)
+
+    # 4. Route-level condition-specific fallbacks
+    if not work_cond.empty:
+        rt_cond = (
+            work_cond.groupby([*rt_keys, "condition"], as_index=False)
+            .agg(delta_s=("delta_s", "median"), p80_spread_s=("p80_spread_s", "median"), cnt=("delta_s", "size"))
+        )
+        rt_cond = rt_cond[rt_cond["cnt"] >= 15].copy()
+        rt_cond["dir"] = -1
+        rt_cond["from_stop"] = "*"
+        rt_cond["to_stop"] = "*"
+        rc_shrink = rt_cond["cnt"] / (rt_cond["cnt"] + 45.0)
+        rt_cond["delta_s"] = np.clip(rt_cond["delta_s"] * rc_shrink, -15.0, 15.0)
+        rt_cond["weight_live"] = np.clip(0.85 - 0.10 * rt_cond["lead_bucket"], 0.50, 0.88)
+    else:
+        rt_cond = rt_base.iloc[0:0].copy()
+
+    cols = [
+        "system", "route", "dir", "from_stop", "to_stop",
+        "sched", "band", "lead_bucket", "condition",
+        "weight_live", "delta_s", "p80_spread_s",
+    ]
+    out = pd.concat([seg_base[cols], seg_cond[cols], rt_base[cols], rt_cond[cols]], ignore_index=True)
     out["delta_s"] = out["delta_s"].round(2)
     out["p80_spread_s"] = out["p80_spread_s"].round(2)
     out["weight_live"] = out["weight_live"].round(3)
-    return out.drop_duplicates(subset=["system", "route", "dir", "from_stop", "to_stop", "sched", "band", "lead_bucket"], keep="first")
+    return out.drop_duplicates(subset=[*seg_keys, "condition"], keep="first")
 
 
 def apply_lookup_predictions(eval_df: pd.DataFrame, table_df: pd.DataFrame, system: str = "bus") -> np.ndarray:
-    """Applies exact SQL lookup hierarchy mirroring live subway (1x trip) vs bus (per-leg) scaling."""
-    exact = table_df[table_df["from_stop"] != "*"].set_index(
-        ["route", "dir", "from_stop", "to_stop", "sched", "band", "lead_bucket"]
+    """Applies exact 4-level SQL condition fallback hierarchy mirroring live subway (1x trip) vs bus (per-leg)."""
+    tbl = table_df.copy()
+    if "condition" not in tbl.columns:
+        tbl["condition"] = "normal"
+
+    exact = tbl[tbl["from_stop"] != "*"].set_index(
+        ["route", "dir", "from_stop", "to_stop", "sched", "band", "lead_bucket", "condition"]
     )["delta_s"].to_dict()
-    fallback = table_df[table_df["from_stop"] == "*"].set_index(
-        ["route", "sched", "band", "lead_bucket"]
+    fallback = tbl[tbl["from_stop"] == "*"].set_index(
+        ["route", "sched", "band", "lead_bucket", "condition"]
     )["delta_s"].to_dict()
 
+    has_cond = "condition" in eval_df.columns
     preds = np.zeros(len(eval_df), dtype=np.float32)
     for i, r in enumerate(eval_df.itertuples(index=False)):
         rt = str(r.route)
-        k1 = (rt, int(r.dir), str(r.from_stop), str(r.to_stop), int(r.sched), int(r.band), int(r.lead_bucket))
-        if k1 in exact:
-            val = exact[k1]
-        else:
-            k2 = (rt, int(r.sched), int(r.band), int(r.lead_bucket))
-            val = fallback.get(k2, 0.0)
+        cond = str(getattr(r, "condition", "normal")) if has_cond else "normal"
+        seg_base = (rt, int(r.dir), str(r.from_stop), str(r.to_stop), int(r.sched), int(r.band), int(r.lead_bucket))
+        rt_base = (rt, int(r.sched), int(r.band), int(r.lead_bucket))
+
+        val = exact.get((*seg_base, cond))
+        if val is None and cond != "normal":
+            val = exact.get((*seg_base, "normal"))
+        if val is None:
+            val = fallback.get((*rt_base, cond))
+        if val is None and cond != "normal":
+            val = fallback.get((*rt_base, "normal"))
+        if val is None:
+            val = 0.0
+
         if system == "subway":
             preds[i] = float(np.clip(val, -15.0, 15.0))
         else:

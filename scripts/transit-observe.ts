@@ -84,22 +84,31 @@ async function site<T>(path: string): Promise<T> {
   return (await res.json()) as T;
 }
 
-async function subwayScorer(routes: string[], runEnd: number): Promise<SubwayScorer> {
+async function subwayScorer(routes: string[], runEnd: number, ctx?: Context): Promise<SubwayScorer> {
   const { dow, hour } = nyHourOfWeek(new Date());
   const list = [...new Set(routes)].filter((r) => /^[A-Za-z0-9]{1,4}$/.test(r)).sort().slice(0, 50);
-  const body = await site<{ routes: Record<string, SegmentRow[]> }>(`/api/transit-segments/all?${new URLSearchParams({ routes: list.join(","), dow: String(dow), hour: String(hour) })}`);
+  const q = new URLSearchParams({ routes: list.join(","), dow: String(dow), hour: String(hour) });
+  if (ctx?.weather) q.set("weather", ctx.weather === "rain" || ctx.weather === "snow" ? "wet" : "dry");
+  if (ctx?.notices) {
+    const active = list.filter((r) => ctx.notices?.has(r));
+    if (active.length) q.set("alertRoutes", active.join(","));
+  }
+  const body = await site<{ routes: Record<string, SegmentRow[]> }>(`/api/transit-segments/all?${q}`);
   return new SubwayScorer(body.routes, runEnd);
 }
 
-async function busScorer(routes: string[], runEnd: number, slot: number): Promise<BusScorer> {
+async function busScorer(routes: string[], runEnd: number, slot: number, ctx?: Context): Promise<BusScorer> {
   const scorer = new BusScorer(runEnd);
   const all = [...new Set(routes)].filter((r) => /^[A-Za-z]{1,3}\d{1,3}[A-Za-z+]{0,2}$/.test(r)).sort();
   const start = all.length ? (slot * BUS_ROUTES_PER_RUN) % all.length : 0;
   const picked = [...all.slice(start), ...all.slice(0, start)].slice(0, BUS_ROUTES_PER_RUN);
   for (const route of picked) {
     try {
-      const q = new URLSearchParams({ route });
-      const [geom, segs] = await Promise.all([site<RouteGeom>(`/api/transit/bus-route?${q}`), site<{ segments: BusSegRow[] }>(`/api/transit-bus-segments?${q}`)]);
+      const rq = new URLSearchParams({ route });
+      const sq = new URLSearchParams({ route });
+      if (ctx?.weather) sq.set("weather", ctx.weather === "rain" || ctx.weather === "snow" ? "wet" : "dry");
+      if (ctx?.notices) sq.set("alert", ctx.notices.has(route) ? "1" : "0");
+      const [geom, segs] = await Promise.all([site<RouteGeom>(`/api/transit/bus-route?${rq}`), site<{ segments: BusSegRow[] }>(`/api/transit-bus-segments?${sq}`)]);
       if (geom.lines?.length) scorer.setRoute({ ...geom, route }, segs.segments);
     } catch (err) {
       console.error(`score: bus route ${route} skipped: ${err instanceof Error ? err.message : String(err)}`);
@@ -236,7 +245,7 @@ async function main() {
       total += rows.length;
       if (!subTried) {
         subTried = true;
-        subScore = await subwayScorer(trips.map((t) => t.route), end / 1000).catch(logged("score: subway off this run"));
+        subScore = await subwayScorer(trips.map((t) => t.route), end / 1000, ctx).catch(logged("score: subway off this run"));
       }
       if (subScore) scores.push(...subScore.ingest(trips, at));
     } catch (err) {
@@ -249,7 +258,7 @@ async function main() {
         if (!busTried) {
           busTried = true;
           feedRoutes = buses.map((b) => b.route);
-          busScore = await busScorer(buses.map((b) => b.route), end / 1000, Math.floor(started.getTime() / 900_000)).catch(logged("score: buses off this run"));
+          busScore = await busScorer(buses.map((b) => b.route), end / 1000, Math.floor(started.getTime() / 900_000), ctx).catch(logged("score: buses off this run"));
         }
         if (busScore) scores.push(...busScore.ingest(buses));
       } catch (err) {
