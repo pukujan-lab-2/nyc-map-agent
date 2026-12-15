@@ -85,3 +85,23 @@ graph TD
 | **Phase 5: Shadow promotion gate** | `ml/transit/gate.py`, `ml/transit/publish.py` (`by_legs` holdout parity, lead & p90 tail checks) | Enforced before promotion |
 | **Phase 6: Live serving & frontend sync** | `server/features/transit/segments.ts`, `busSegments.ts`, `src/features/transit/history.ts`, `score.ts`, `learningHealth.ts` | Built, tested & live |
 | **Phase 7: Closed-loop automation & verification** | `ml/transit/retrain_job.py` (weekly DuckLake sync + retrain), `scripts/transit-guardrail.ts` (2 h live auto-rollback), `docs/specs/transit_learning_loop.qnt` (Quint 5,000 traces), `scripts/feeds.ts`, `ml/transit/tests/` | Automated & verified |
+
+## Platform countdowns at 40 St
+
+A delayed Flushing-bound 7 [stayed at 1 min on the station sign for two to three minutes](issue-logs/2026-12-14-7-trains-at-74-st.md#provenance-and-context). Starting a 60-second animation on the first reading could put the marker at the platform over a minute early. The rider saw 0 during braking, so counting every second at 0 as stopped time could inflate dwell.
+
+### What the archive can verify
+
+Octo began saving public reports in `raw.transit_replay` at 21:00:27 New York time on December 14, 2026, after the reported arrival. The following examples from that evening describe feed reports only. The archive does not capture station signs.
+
+| New York time | Recorded example | Implication for scoring |
+| --- | --- | --- |
+| 21:26:10 | At 40 St toward Flushing (platform 715N), local trip `126750_7..N` was incoming with 16 seconds left. | The [app's minute calculation](../src/features/transit/model.ts) already rounds down to 0 here. An app zero alone cannot establish platform entry. |
+| 21:26:41 and 21:27:12 | Both polls showed that trip stopped with the same vehicle timestamp of 21:26:10. | Keep both poll times to measure how long the report persisted. Count one distinct stopped report. The second poll cannot establish another 31 seconds of dwell. |
+| 21:24:05 | At Flushing–Main St, outbound trip `129500_7..S` was reported stopped at its origin (701S) with 10 min 55 sec until scheduled departure. | Score boarding at the origin separately from intermediate stops and inbound terminal arrivals. |
+
+### Proposed field check
+
+Pair timestamped sign readings with phone and feed observations for the same trip, platform, direction and local or express service. Measure how long 1 persists and compare the first 0 with visible platform entry. Record full stop, door opening and departure independently when visible. Leave missing events unknown. The [segment observer](../server/features/transit/observe.ts) detects a stop disappearing from predictions, which can happen after the train has moved on.
+
+Replay the delayed approach and measure how early the marker reaches the platform and how long it lingers after departure. Keep the rider's rough 30-second stop and directional spacing as context until repeated visits establish a distribution. This check is a proposal. It introduces no countdown or dwell rules.
