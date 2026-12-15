@@ -10,6 +10,8 @@ Older state: [`history/2026-11.md`](history/2026-11.md) and earlier months in `h
 
 ## Completed recently
 
+Phone riders could lose the selected route and miss station times. The local countdown branch opens station details higher, distinguishes approaching and stopped trains, and separates confirming a ride from following a marker. The [photo comparison](../docs/issue-logs/2026-12-14-7-trains-at-74-st.md#provenance-and-context) records the express and local sequence.
+
 A delayed 7 stayed at 1 min on the station sign for two to three minutes. The [40 St field note](../docs/issue-logs/2026-12-14-7-trains-at-74-st.md#provenance-and-context) records the rider’s account separately from later feed observations.
 
 Overlapping 7 markers made it hard to see which train was delayed. [The motion update](https://github.com/pukujan-lab-2/nyc-map-agent/pull/405) shipped to the map and observer. Consecutive subway and bus polls were verified. Track offsets are schematic.
@@ -19,6 +21,8 @@ A rider saw a 7 linger at 74 St–Broadway and then race away. On December 14 th
 The map was blank at `/app`. The map now opens there and installed shortcuts use that address. The home layout passed at all four screen sizes.
 
 ## In flight
+
+The M follow banner disappeared twice in the recording. [Trip selection and boarding](https://github.com/pukujan-lab-2/nyc-map-agent/issues/407) and [station arrival visibility](https://github.com/pukujan-lab-2/nyc-map-agent/issues/406) remain open for phone verification. Changes on `fix/platform-countdown` have not shipped.
 
 The station sign and app can show different countdowns. The [40 St comparison](../docs/PLAN-transit-learning-loop.md#platform-countdowns-at-40-st) still needs synchronized observations.
 
@@ -48,6 +52,8 @@ The map server forwards the homepage, stories and events to the site over the pr
 
 **After tapping Walk me there on a restroom or walking trip, the camera stayed flat and north-up with a plain blue dot, transient GPS timeouts stopped tracking, and the cartoon street view's sidewalk clipped flat 2D walking lines into wide stripes (#380, #327, #341, #342; branch `fix/street-walk-ribbon-and-gps`).** Walking guidance now frames the whole route briefly before following the rider tilted and turned along their walking heading, hides the flat 2D walking layers while the cartoon street city is visible so a 3D ribbon and forward chevrons draw above the sidewalk plate instead, keeps location watching alive across temporary timeouts with two-fix teleport confirmation and a Weak GPS indicator above 40 metres, and adds a direct Open in Maps walking fallback link. Next: merge PR and test "Walk me there" outdoors on a phone in Midtown and under the elevated train in Elmhurst.
 ## Next
+
+The original recording starts after route selection. Replay a change from R–G to M–E–G in the app and verify the first transfer remains Jackson Heights after boarding. Compare a deliberate camera drag with an idle feed refresh. Check major transfer dwell against timed platform observations.
 
 The older data cannot identify the pair on screen at 4:39. Compare a new sighting with the [replay](../scripts/transit-replay.ts) and phone display. Time platform entry separately from the full stop and departure. The observer keeps three days of its public reports. Its polling gaps and each phone’s display timing limit reconstruction.
 

@@ -188,11 +188,12 @@ describe("boardingArrivals", () => {
     const live = { at: 0, trips: [
       trip("toward-C", [["BN", 300], ["CN", 400]]),
       trip("toward-A", [["BS", 200], ["AS", 300]]),
-      trip("later", [["AN", 500], ["BN", 600]]),
+      trip("short", [["AN", 50], ["BN", 100]]),
+      trip("later", [["AN", 500], ["BN", 600], ["CN", 700]]),
       trip("gone", [["BN", -100], ["CN", 0]]),
     ] };
     const b = boardingArrivals(line, live, "R", [-73.95, 40.7101], [-73.95, 40.7199], 0)!;
-    expect(b).toEqual({ station: "B", name: "Rego Park", toward: "Astoria", times: [300, 600] });
+    expect(b).toEqual({ nextKey: "subway:toward-C", station: "B", name: "Rego Park", toward: "Astoria", times: [300, 600] });
   });
 
   it("has no boarding stop when both ends are the same station", () => {
@@ -202,6 +203,18 @@ describe("boardingArrivals", () => {
 
 describe("live feed status on the real subway build", () => {
   const real = JSON.parse(readFileSync(new URL("../../../public/transit/subway.json", import.meta.url), "utf8")) as StaticSystem;
+  it("matches the M from Elmhurst Av to Jackson Heights even with an earlier opposite train", () => {
+    const point = (id: string) => real.stations.features.find(f => f.properties.id === id)!.geometry.coordinates as [number, number];
+    const trips: LiveTrip[] = [
+      { route: "M", dir: 0, id: "reverse", stops: [["G13N", 5], ["G12N", 100]] },
+      { route: "M", dir: 1, id: "later", stops: [["G13S", 440], ["G14S", 530]] },
+      { route: "M", dir: 1, id: "next", stops: [["G13S", 20], ["G14S", 110]] },
+    ];
+    const match = (live: LiveTrip[]) => boardingArrivals(real, { at: 0, trips: live }, "M", point("G13"), point("G14"), 0);
+    expect(match(trips)).toMatchObject({ times: [20, 440], nextKey: "subway:next" });
+    expect(match(trips.slice(0, 1))?.nextKey).toBeNull();
+  });
+
   // MTA BDFM feed captured 2026-10-21 (server/features/transit/__fixtures__): F 094550 STOPPED_AT Bay Pkwy (F32S).
   const NOW = 1792616621;
   const bay = real.stations.features.find((f) => f.properties.id === "F32")!.geometry.coordinates;
@@ -237,5 +250,34 @@ describe("live feed status on the real subway build", () => {
     expect(v.nextStop).toBe("F33S");
     const stop = real.stations.features.find((f) => f.properties.id === "F33")!.geometry.coordinates;
     expect(Math.hypot(v.lon - stop[0], v.lat - stop[1])).toBeGreaterThan(0.0005);
+  });
+});
+
+import { peakHour, stationRows, type LiveTrip } from "./model";
+import { defaultDwell } from "./dwell";
+
+describe("platform observations", () => {
+  const label = (time: number, changes: Partial<LiveTrip> = {}) => stationRows("subway", { at: time, trips: [{
+    route: "7", id: "train", dir: 0, at: "715N", st: 0, vt: time, stops: [["715N", 100]], ...changes,
+  }] }, "715", time)[0]?.calls[0].label;
+  it("keeps fresh incoming reports at one minute through a delayed approach", () => {
+    for (const now of [84, 130, 180, 240]) expect(label(now)).toBe("1 min");
+    expect(label(240, { vt: 100 })).toBeUndefined();
+    expect(label(100, { st: 1 })).toBe("At station");
+    expect(label(129, { st: 1, vt: 100 })).toBe("Due");
+    expect(label(100, { at: "714N", st: 1 })).toBe("Due");
+  });
+  it("shows departure at a boarding origin", () => {
+    expect(label(100, { st: 1, origin: true, stops: [["715N", 0, 755]] })).toBe("Departs in 10 min");
+  });
+  it("uses local weekday windows and distinguishes transfer platforms", () => {
+    const peak = (iso: string) => peakHour(Date.parse(iso) / 1000);
+    expect(peak("2026-12-14T21:00Z")).toBe(true);
+    expect(peak("2026-12-15T00:00Z")).toBe(false);
+    expect(peak("2026-07-13T11:00Z")).toBe(true);
+    expect(peak("2026-12-13T21:00Z")).toBe(false);
+    expect(defaultDwell("715", undefined, true)).toBe(20);
+    expect(defaultDwell("710", undefined, true)).toBe(30);
+    expect(defaultDwell("G14", undefined, true)).toBeGreaterThan(defaultDwell("G14"));
   });
 });

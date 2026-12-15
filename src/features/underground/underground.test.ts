@@ -181,6 +181,11 @@ describe("exit packs", () => {
   const units: StreetUnit[] = [{ id: "EL1", type: "EL", stops: ["631"], serving: "42 St & Lexington Ave (SE corner) to mezzanine", streets: ["42 St", "Lexington Ave"], corner: "SE" }];
   const placeAt = (at: Pt) => ({ streets: ["East 42nd Street", "Lexington Avenue"] as [string, string], corner: cornerOf([-73.9765, 40.7515], at), landmarks: [] });
 
+  it("keeps the exit when a ride has no intermediate stop data", () => {
+    const sparse = { ...trip, legs: trip.legs.map(l => ({ ...l, stops: [] })) };
+    expect(tripStops(sys, sparse).map(s => s.id)).toEqual(["629", "631"]);
+  });
+
   it("lists every station the trip gets off at and the stops it rides", () => {
     expect(tripStations(sys, trip).map((s) => s.station.id)).toEqual(["631"]);
     expect(tripStops(sys, trip).map((s) => s.id)).toEqual(["629", "631"]);

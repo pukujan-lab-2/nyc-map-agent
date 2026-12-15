@@ -306,6 +306,11 @@ for (const size of SIZES) {
           data.features.some(f => f.properties?.route === route));
       }, undefined, { timeout: 12000 });
       await expectLayout(page);
+      await page.evaluate(() => (window as unknown as { __openStation: (system: string, id: string, name: string) => void }).__openStation("subway", "710", "74 St-Broadway"));
+      const arrivals = page.getByRole("list", { name: "Next arrivals" });
+      await expect(arrivals.getByText("Flushing")).toBeInViewport();
+      await expect(arrivals.getByText("1 min", { exact: true })).toBeInViewport({ ratio: 1 });
+      await expectLayout(page);
     });
 
     test("a text answer", async ({ page }) => {
@@ -807,6 +812,11 @@ for (const size of SIZES) {
       await expectLayout(page);
       await next.getByRole("button", { name: "I'm at the station" }).click();
       await expect(page.getByRole("region", { name: "Walking guidance", exact: true })).toBeHidden();
+      const board = page.getByRole("button", { name: "I’m on the 4" });
+      await expect(board).toBeVisible();
+      await expectLayout(page);
+      await board.click();
+      await expect(page.getByTestId("underground-card").getByRole("button", { name: /Grand Central/ })).toBeVisible();
       await page.waitForTimeout(800);
       await expect(page.getByTestId("locate-button").first()).toBeVisible();
       await expectLayout(page);

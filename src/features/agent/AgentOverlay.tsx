@@ -1099,7 +1099,7 @@ export default function AgentOverlay() {
               setTripStep({
                 then: stop ? `Then ${what} at ${stop}` : `Then ${what}`,
                 action: ride.mode === "bus" ? "I'm at the stop" : "I'm at the station",
-                go: () => { setTripStep(null); clearRoute(); board(); },
+                go: () => { setTripStep(null); clearRoute(); if (ride.mode === "subway") setTrip(trip); board(); },
               });
               return;
             }

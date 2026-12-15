@@ -13,11 +13,11 @@
 import holds from "./holds.json";
 
 /** Seconds a train sits at an ordinary stop. */
-export const DWELL_DEFAULT = 30;
+export const DWELL_DEFAULT = 25;
 /** Major transfer complexes (crowded platforms). */
-export const DWELL_COMPLEX = 50;
+export const DWELL_COMPLEX = 35;
 /** Express/local transfer points where trains wait for cross-platform transfers. */
-export const DWELL_EXPRESS_LOCAL = 60;
+export const DWELL_EXPRESS_LOCAL = 35;
 /** How long a train stays visible at its terminal before it leaves the map. */
 export const DWELL_TERMINAL = 60;
 /** Never let a default dwell take more than this share of the gap to the next arrival. */
@@ -63,9 +63,13 @@ export const MAJOR_COMPLEXES = [
 export const EXPRESS_LOCAL_STATIONS: ReadonlySet<string> = new Set([...holds.derived, ...holds.add].filter((s) => !holds.remove.includes(s)));
 
 /** Default dwell in seconds for a parent station id / name. */
-export function defaultDwell(stationId: string, name?: string): number {
+export function defaultDwell(stationId: string, name?: string, peak = false): number {
+  // Weekday medians from the December 14 review. Never override an hourly
+  // platform estimate or an explicit departure. 710 is the 7, G14 is E/F/M/R.
+  if (stationId === "715") return 20;
+  if (stationId === "710") return peak ? 30 : 20;
+  if (stationId === "G14" || (name && MAJOR_COMPLEXES.includes(name))) return DWELL_COMPLEX + (peak ? 10 : 0);
   if (EXPRESS_LOCAL_STATIONS.has(stationId)) return DWELL_EXPRESS_LOCAL;
-  if (name && MAJOR_COMPLEXES.includes(name)) return DWELL_COMPLEX;
   return DWELL_DEFAULT;
 }
 

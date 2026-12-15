@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { startSharing, useSharedLocation } from "@/lib/geo/sharedLocation";
 import { getMapInstance, onMapInstance } from "@/lib/map/mapInstance";
 import { useMapState } from "@/lib/store/MapStateContext";
-import { useActiveTrip } from "@/lib/transit/activeTrip";
+import { registerBoarding, useActiveTrip } from "@/lib/transit/activeTrip";
 import type { StreetUnit } from "@/lib/transit/equipment";
 import { useFollowed } from "@/lib/transit/follow";
 import { setStationHelp, setStationHelpVisible } from "@/lib/underground/stationHelp";
@@ -184,10 +184,10 @@ export default function Underground() {
   const { seedChat, setChatOpen } = useMapState();
   const [store, setStore] = useState<PackStore | null>(() => loadStore());
   const [mode, setModeRaw] = useState<Mode>(() => read<Mode>(MODE_KEY, "idle"));
-  const setMode = (m: Mode) => {
+  const setMode = useCallback((m: Mode) => {
     setModeRaw(m);
     write(MODE_KEY, m === "calibrate" || m === "stairs" || m === "landmark" || m === "corner" || m === "walk" ? "station" : m);
-  };
+  }, []);
   const [stationId, setStationId] = useState<string | null>(() => read<string | null>(`${MODE_KEY}:station`, null));
   const [chosen, setChosen] = useState(0);
   const [now, setNow] = useState(() => Date.now());
@@ -275,6 +275,17 @@ export default function Underground() {
   const subwayTrip = !!trip?.legs.some((l) => l.kind === "ride" && (l.mode ?? "subway") === "subway");
   const nearby = useMemo(() => (sys && center && center.zoom >= 15 ? nearestStation(sys, center.at) : null), [sys, center]);
   const stops = useMemo(() => (sys && trip && subwayTrip ? tripStops(sys, trip) : []), [sys, trip, subwayTrip]);
+  useEffect(() => registerBoarding((id, route) => {
+    if (!trip || id !== trip.id || stops.length < 2) return false;
+    const first = trip.legs.find(l => l.kind === "ride");
+    if (!first || (first.mode ?? "subway") !== "subway" || first.route?.replace(/X$/, "") !== route) return false;
+    setAsk(null);
+    setGetOff(riding());
+    setMotionAsk(null);
+    setProgress(startProgress(stops, Date.now()));
+    setMode("ride");
+    return true;
+  }), [trip, stops, setMode]);
 
   // On a subway trip: the wrong direction, or coming up at another exit (then the walk is planned again from there).
   const { setRoutePoint, setFollowingRoute } = useDataView();

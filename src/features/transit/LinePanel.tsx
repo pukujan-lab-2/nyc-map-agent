@@ -3,6 +3,7 @@ import { useFlag } from "@/lib/flags";
 import { Marker, type Map as MaplibreMap } from "maplibre-gl";
 import { X } from "lucide-react";
 import { lineColor } from "@/lib/transit/bullets";
+import { confirmBoarding } from "@/lib/transit/activeTrip";
 import { setSelectedLine, useSelectedLine } from "@/lib/transit/selectedLine";
 import { useMapState } from "@/lib/store/MapStateContext";
 import { framePadding } from "@/lib/map/mapCover";
@@ -13,7 +14,7 @@ import { setAlertFocus, useShuttleFocus } from "./alertFocus";
 import { useAlerts, useAlertsBetween, useNow, useTransitData } from "./hooks";
 import { setLineDay, useLineDay } from "@/lib/transit/lineDay";
 import { PERIODS, inEffect, occurrence, periodAt, periodFor, type PeriodKey } from "@/lib/transit/periods";
-import { boardingArrivals, minutesUntil } from "./model";
+import { boardingArrivals, subwayCountdown } from "./model";
 import { TONE, allLineNotices, type LineNotice } from "./lineNotices";
 import { NoticeIcon, noticeKind } from "./noticeKind";
 import { PullSheet } from "@/components/PullSheet";
@@ -112,7 +113,7 @@ function useMinuteClock(): number {
  * and a close button, listing the line's notices; folded, just the pill.
  * Tapping a notice opens its full text and rings its stations on the map.
  */
-export function LinePanel({ map, route, onFollow, trains = () => [] }: { map: MaplibreMap | undefined; route: string; onFollow: () => void; trains?: () => Vehicle[] }) {
+export function LinePanel({ map, route, onFollow, trains = () => [] }: { map: MaplibreMap | undefined; route: string; onFollow: (key?: string) => void; trains?: () => Vehicle[] }) {
   const data = useTransitData(["subway"]);
   const nowAlerts = useAlerts(true).data;
   // Four time buttons (docs/PLAN-notice-walks.md, step 5): the one for the New York time now is picked on open,
@@ -213,8 +214,7 @@ export function LinePanel({ map, route, onFollow, trains = () => [] }: { map: Ma
             {board.times.length ? (
               <div data-testid="line-times" className="flex shrink-0 flex-col items-end gap-1" aria-live="polite">
                 {board.times.map((t) => {
-                  const m = minutesUntil(t, now);
-                  return <span key={t} className="rounded-full bg-[rgba(37,99,235,0.28)] px-2.5 py-0.5 text-[13px] font-semibold">{m < 1 ? "Now" : `${m} min`}</span>;
+                  return <span key={t} className="rounded-full bg-[rgba(37,99,235,0.28)] px-2.5 py-0.5 text-[13px] font-semibold">{subwayCountdown(t, now)}</span>;
                 })}
               </div>
             ) : null}
@@ -303,11 +303,19 @@ export function LinePanel({ map, route, onFollow, trains = () => [] }: { map: Ma
   const noneEl = !isNow && !ahead.isLoading && !count
     ? <p className="text-[13px] text-[#cbd5e1]" data-testid="line-day-none">No changes on the {route} then. Trains run as scheduled.</p> : null;
   // No "Other ways" here: trips are asked in the chat (owner, 2026-11-07).
+  const [boardError, setBoardError] = useState(false);
   const actionsEl = (
-    <button type="button" onClick={onFollow}
-      className="h-9 w-full shrink-0 rounded-[18px] border border-[rgba(148,163,184,0.3)] bg-transparent text-[13px] font-semibold text-[#f1f5f9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60a5fa]">
-      Follow a train
+    <div className="flex w-full flex-wrap gap-1">
+    {ride && <button type="button" className="task-action flex-1 whitespace-nowrap" onClick={() => {
+      if (confirmBoarding(route)) setSelectedLine(null);
+      else setBoardError(true);
+    }}>I’m on the {route}</button>}
+    <button type="button" disabled={!!ride && !board?.nextKey} onClick={() => onFollow(board?.nextKey ?? undefined)}
+      className="h-9 flex-1 whitespace-nowrap rounded-[18px] disabled:opacity-50 border border-[rgba(148,163,184,0.3)] bg-transparent text-[13px] font-semibold text-[#f1f5f9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60a5fa]">
+      {ride ? "Follow next train" : "Follow a train"}
     </button>
+    {ride && boardError && <span role="status" className="w-full text-xs">Trip stops unavailable. Try again.</span>}
+    </div>
   );
 
   if (sheet) {

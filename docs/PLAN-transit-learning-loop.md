@@ -105,3 +105,9 @@ Octo began saving public reports in `raw.transit_replay` at 21:00:27 New York ti
 Pair timestamped sign readings with phone and feed observations for the same trip, platform, direction and local or express service. Measure how long 1 persists and compare the first 0 with visible platform entry. Record full stop, door opening and departure independently when visible. Leave missing events unknown. The [segment observer](../server/features/transit/observe.ts) detects a stop disappearing from predictions, which can happen after the train has moved on.
 
 Replay the delayed approach and measure how early the marker reaches the platform and how long it lingers after departure. Keep the rider's rough 30-second stop and directional spacing as context until repeated visits establish a distribution. This check is a proposal. It introduces no countdown or dwell rules.
+
+### December 14 fallback review
+
+The [station motion model](../src/features/transit/dwell.ts) uses a fallback only when live departure and usable hourly history are missing. In the seven days reviewed on December 14, weekday medians in Octo’s subway dwell records (`raw.transit_segment_obs`) were 20 seconds at 40 St in both windows. At 74 St–Broadway they were 20 seconds outside peak and 30 during peak. The review grouped both directions by station and used New York observation times from 7 to 10 a.m. and 4 to 7 p.m., excluding the ending hour. These records reflect feed timings. They cannot establish how long doors stayed open.
+
+The local change uses those station medians and a 25-second general fallback. Transfers use 35 seconds and named major complexes use 45 seconds at weekday peaks. The Queens Boulevard platforms at Jackson Heights (G14) had no dwell records in this sample. Their peak allowance is a working estimate based on the rider’s report. Crowding is unmeasured. Compare against observed departures before treating that allowance as calibrated.

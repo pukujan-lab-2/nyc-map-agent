@@ -9,7 +9,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "re
 import { Accessibility, ChevronDown, Crosshair, Footprints, ScanEye, Star } from "lucide-react";
 import { hasWalkInside, openStationWalk } from "./stationWalk/store";
 import { Button } from "@/components/ui/button";
-import { arrivalsAt, directionLabel, estimateTrain, minutesUntil, stationOf, SYSTEM_LABELS, type LiveSystem, type StaticSystem, type SystemId, type Vehicle } from "./model";
+import { stationRows, subwayCountdown, directionLabel, estimateTrain, minutesUntil, stationOf, SYSTEM_LABELS, type LiveSystem, type StaticSystem, type SystemId, type Vehicle } from "./model";
 import { useAlerts, useBusRoute, useBusTrip, useNow, useStarred, useTransitData, type Outage, type TransitAlert } from "./hooks";
 import { setFollowed, stopFollowing, useBoardedOnFoot, useFollowed } from "./follow";
 import { useSharedLocation } from "@/lib/geo/sharedLocation";
@@ -106,7 +106,8 @@ export function StationDetails({ system, id }: { system: SystemId; id: string })
   const picked = useSelectedLine();
   const only = system === "subway" && picked && routes.includes(lineOf(picked.route)) ? lineOf(picked.route) : null;
   const forLine = (rs: readonly string[]) => !only || rs.some((r) => lineOf(r) === only);
-  const rows = arrivalsAt(system, data[system]?.live, id, now).filter((a) => forLine([a.route]));
+  const allRows = stationRows(system, data[system]?.live, id, now);
+  const rows = allRows.filter((a) => forLine([a.route]));
   const doors = system === "subway" ? (st?.entrances?.features ?? []).filter((f) => f.properties.id === id) : [];
   const lineAlerts = (alerts?.alerts ?? []).filter((a) => a.kind === "delay" && a.routes.some((r) => routes.includes(r)) && forLine(a.routes));
   const change = system === "subway" && st ? stationChanges(alerts?.alerts ?? [], st).get(id) : undefined;
@@ -141,6 +142,11 @@ export function StationDetails({ system, id }: { system: SystemId; id: string })
           </div>
         )
       ) : null}
+      {only && !rows.length && allRows.length > 0 ? (
+        <button type="button" className="min-h-9 text-left font-medium underline" onClick={() => setSelectedLine(null)}>
+          No live {only} times · Show other lines
+        </button>
+      ) : null}
       {stationNotices.map((a) => <StationNotice key={a.id} alert={a} />)}
       {skips.map((k) => {
         const key = `${k.alertId}|${k.route}`;
@@ -162,19 +168,19 @@ export function StationDetails({ system, id }: { system: SystemId; id: string })
           <span>Platform change: {p.notice}</span>
         </div>
       ))}
-      <ul className="space-y-2">
+      <ul aria-label="Next arrivals" className="space-y-2">
         {rows.map((a) => (
           <li key={`${a.route}|${a.direction}`} className="flex items-center gap-2">
             <RouteBullet system={system} route={a.route} data={data} />
             <span className="flex-1 text-muted-foreground">{a.direction}</span>
-            <span className="tabular-nums">{a.times.map((t) => `${minutesUntil(t, now)}`).join(", ")} min</span>
+            <span className="text-right font-semibold tabular-nums">{a.calls.map(c => c.label).join(" · ")}</span>
             <Button size="icon" variant="ghost" className="h-6 w-6" aria-label={`Star line ${a.route}`}
               aria-pressed={isStarred(`${system}:line:${a.route}`)} onClick={() => toggle(`${system}:line:${a.route}`)}>
               <Star className="h-3.5 w-3.5" fill={isStarred(`${system}:line:${a.route}`) ? "currentColor" : "none"} />
             </Button>
           </li>
         ))}
-        {rows.length === 0 ? <li className="text-muted-foreground">No live arrivals right now.</li> : null}
+        {allRows.length === 0 ? <li className="text-muted-foreground">{data[system]?.live ? "No live arrivals right now." : "Live times unavailable."}</li> : null}
       </ul>
       {lineAlerts.map((a) => (
         <div key={a.id} className="rounded-md border px-2 py-1.5 text-xs"><span className="mr-1 font-semibold">Delay</span>{a.text}</div>
@@ -400,6 +406,11 @@ export function FollowCard({ vehicle }: { vehicle: Vehicle }) {
   const headName = head?.name ?? nextName;
   // The same stop's time as the list below it: the trip's own, when it lists the next stop first.
   const listed = stops[0] && headId && vehicle.system !== "bus" && stationOf(vehicle.system, stops[0].id) === stationOf(vehicle.system, headId) ? stops[0] : undefined;
+  const followTime = (id: string, time: number) => {
+    if (vehicle.system !== "subway") return `${minutesUntil(time, now)} min`;
+    if (vehicle.stopped?.kind === "at" && vehicle.stopped.stop === id) return "At station";
+    return subwayCountdown(time, now);
+  };
   const headEta = head ? head.eta : (listed?.eta ?? vehicle.eta ?? null);
   // The where-am-I helper's guess knows which train you followed, if you lose signal later (#131).
   useEffect(() => {
@@ -430,7 +441,7 @@ export function FollowCard({ vehicle }: { vehicle: Vehicle }) {
     } else {
       const sid = stationOf(vehicle.system, id);
       showPanel({
-        id: `transit:station:${vehicle.system}:${sid}`,
+        snap: "half", id: `transit:station:${vehicle.system}:${sid}`,
         title: name,
         subtitle: `${SYSTEM_LABELS[vehicle.system]} station`,
         details: <StationDetails system={vehicle.system} id={sid} />,
@@ -466,14 +477,14 @@ export function FollowCard({ vehicle }: { vehicle: Vehicle }) {
       <span className="flex min-w-0 flex-1 flex-col"><span className="truncate font-semibold">{plainAlert(a.text)}</span><span className="truncate text-[12px] text-slate-300">{alertTimeLabel(a) ?? "No time given"}</span></span>
     </button>);
     // The stops list starts with the next stop too, so it can be opened from the sheet; the trip's own times win.
-    const stopRows = [...(headId && !stops.some((s) => s.id === headId) ? [{ id: headId, name: headName, eta: headEta }] : []), ...stops].slice(0, 6).map((s) => <button key={s.id} type="button" data-testid="follow-stop" onClick={() => openStop(s.id, s.name, s.eta)} className="flex min-h-9 items-center justify-between gap-2 text-left text-[13px] text-slate-300"><span className="truncate">{s.name}</span><span className="shrink-0">{s.eta ? `${minutesUntil(s.eta, now)} min` : "—"}</span></button>);
+    const stopRows = [...(headId && !stops.some((s) => s.id === headId) ? [{ id: headId, name: headName, eta: headEta }] : []), ...stops].slice(0, 6).map((s) => <button key={s.id} type="button" data-testid="follow-stop" onClick={() => openStop(s.id, s.name, s.eta)} className="flex min-h-9 items-center justify-between gap-2 text-left text-[13px] text-slate-300"><span className="truncate">{s.name}</span><span className="shrink-0">{s.eta ? followTime(s.id, s.eta) : "—"}</span></button>);
     // The classic chat drawer covers it; with the agent home the one sheet decides which view shows.
     return chatOpen && !home ? null : <FollowSheet
       route={vehicle.route}
       color={vehicle.color}
       bus={vehicle.system === "bus"}
       status={`${vehicle.system === "bus" ? "Bus" : vehicle.grade === "underground" ? "Underground" : "Train"} · ${grouped.delays.length ? "Delays reported" : "No delay reported"}`}
-      next={headId ? { name: headName, eta: headEta ? `${minutesUntil(headEta, now)} min` : "—" } : null}
+      next={headId ? { name: headName, eta: headEta ? followTime(headId, headEta) : "—" } : null}
       stops={stopRows}
       dest={dest ? <p data-testid="follow-dest" className="px-1 text-[13px] text-slate-300">To {dest.name}</p> : destLoading ? <p className="px-1 text-[13px]">Loading destination…</p> : null}
       notices={notices}
