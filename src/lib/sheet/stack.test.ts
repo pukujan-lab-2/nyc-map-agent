@@ -68,6 +68,13 @@ describe("the one sheet's views", () => {
     expect(order(open(1), { type: "OPEN_UNDER", tag: "line:7", now: 0 }, open(2, "line:7", 29_999))).toEqual([2, 1]);
   });
 
+  it("honours a line tap before its panel has finished loading", () => {
+    const queued = { type: "OPEN_UNDER" as const, tag: "line:7", now: 0 };
+    const mount = open(2, "line:7", 100);
+    expect(order(open(1), queued, { type: "RAISE_TAG", tag: "line:7" }, mount)).toEqual([1, 2]);
+    expect(order(open(1), queued, { type: "RAISE_TAG", tag: "line:M" }, mount)).toEqual([2, 1]);
+  });
+
   it("raises a view by its tag, and ignores a tag that is not up", () => {
     expect(order(open(1, "line:7"), open(2), { type: "RAISE_TAG", tag: "line:7" })).toEqual([2, 1]);
     expect(order(open(1, "line:7"), open(2), { type: "RAISE_TAG", tag: "line:Q" })).toEqual([1, 2]);

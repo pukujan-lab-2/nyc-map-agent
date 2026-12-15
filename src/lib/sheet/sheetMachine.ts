@@ -215,7 +215,14 @@ export const sheetMachine = setup({
     },
     RELEASE: { actions: assign({ views: ({ context, event }) => context.views.filter((v) => v.id !== event.id) }) },
     RAISE: { actions: assign({ views: ({ context, event }) => raise(context.views, event.id) }) },
-    RAISE_TAG: { actions: assign({ views: ({ context, event }) => raise(context.views, context.views.find((v) => v.tag === event.tag)?.id) }) },
+    RAISE_TAG: {
+      actions: assign({
+        // A tap can beat the lazy line panel to the stack. Cancel the request
+        // to put that line behind the answer even when it hasn't mounted yet.
+        under: ({ context, event }) => context.under?.tag === event.tag ? null : context.under,
+        views: ({ context, event }) => raise(context.views, context.views.find((v) => v.tag === event.tag)?.id),
+      }),
+    },
     OPEN_UNDER: { actions: assign({ under: ({ event }) => ({ tag: event.tag, until: event.now + 30_000 }) }) },
     LEVEL: {
       guard: ({ context, event }) => context.views.some((v) => v.id === event.id && v.level !== event.level),

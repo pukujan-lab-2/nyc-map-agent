@@ -10,6 +10,8 @@ Older state: [`history/2026-11.md`](history/2026-11.md) and earlier months in `h
 
 ## Completed recently
 
+A line tapped before its panel loaded could stay behind the answer on desktop. [Release 408](https://github.com/pukujan-lab-2/nyc-map-agent/pull/408) cancels the pending instruction to open behind the answer when the rider selects that line. The regression test reproduced the incorrect order before the fix.
+
 A rider already on the M still had to tell the app they boarded. The local [departure detector](../src/features/underground/boarding.ts) now starts the first subway ride from movement along the selected route. Automatic boarding from the walk and line panel and recovery without location passed at four screen sizes. Simulated M travel toward Jackson Heights triggered the detector and the reverse direction did not.
 
 Phone riders could lose the selected route and miss station times. The local countdown branch opens station details higher, distinguishes approaching and stopped trains, and separates confirming a ride from following a marker. The [photo comparison](../docs/issue-logs/2026-12-14-7-trains-at-74-st.md#provenance-and-context) records the express and local sequence.
@@ -24,9 +26,9 @@ The map was blank at `/app`. The map now opens there and installed shortcuts use
 
 ## In flight
 
-The first subway departure can be hard to observe below ground. [Boarding detection](../docs/PLAN-transit-learning-loop.md#detecting-a-subway-departure-on-the-phone) still needs a real phone trial. The feature is local on `fix/platform-countdown`.
+The first subway departure can be hard to observe below ground. [Boarding detection](../docs/PLAN-transit-learning-loop.md#detecting-a-subway-departure-on-the-phone) still needs a real phone trial. The release includes this change.
 
-The M follow banner disappeared twice in the recording. [Trip selection and boarding](https://github.com/pukujan-lab-2/nyc-map-agent/issues/407) and [station arrival visibility](https://github.com/pukujan-lab-2/nyc-map-agent/issues/406) remain open for phone verification. Changes on `fix/platform-countdown` have not shipped.
+The M follow banner disappeared twice in the recording. [Trip selection and boarding](https://github.com/pukujan-lab-2/nyc-map-agent/issues/407) and [station arrival visibility](https://github.com/pukujan-lab-2/nyc-map-agent/issues/406) remain open for phone verification. Release checks run on `fix/platform-countdown`.
 
 The station sign and app can show different countdowns. The [40 St comparison](../docs/PLAN-transit-learning-loop.md#platform-countdowns-at-40-st) still needs synchronized observations.
 
