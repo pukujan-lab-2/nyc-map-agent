@@ -69,11 +69,19 @@ export function tripStops(sys: SubwayStatic, trip: ActiveTrip): Station[] {
   const add = (st: Station | null) => {
     if (st && out[out.length - 1]?.id !== st.id) out.push({ id: st.id, name: st.name, at: st.at });
   };
-  for (const l of trip.legs) {
+  for (const [index, l] of trip.legs.entries()) {
     if (l.kind === "enter" && l.station) add({ id: l.station.id, name: l.station.name, at: [l.station.lon, l.station.lat] });
     if (l.kind !== "ride" || (l.mode ?? "subway") !== "subway") continue;
     if (!out.length && l.coords?.length) add(nearestStation(sys, l.coords[0], 150));
     for (const s of l.stops ?? []) add(nearestStation(sys, s.at, 150));
+    // Some plans include the ride geometry but omit its stop list. Keep the
+    // transfer even in that case, using the explicit exit at shared complexes.
+    if (!l.stops?.length) {
+      const next = trip.legs[index + 1];
+      const exit = next?.kind === "exit" ? next.station : undefined;
+      if (exit) add({ id: exit.id, name: exit.name, at: [exit.lon, exit.lat] });
+      else if (l.coords?.length) add(nearestStation(sys, l.coords[l.coords.length - 1], 150));
+    }
   }
   return out;
 }

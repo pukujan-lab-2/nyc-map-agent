@@ -2,7 +2,7 @@ import { Accessibility, Bell, Star, Wrench } from "lucide-react";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { arrivalsAt, minutesUntil, SYSTEM_LABELS, RAIL_SYSTEMS, type SystemId } from "./model";
+import { stationRows, SYSTEM_LABELS, RAIL_SYSTEMS, type SystemId } from "./model";
 import { useAlerts, useNow, useStarred, useTransitData } from "./hooks";
 import { OutageRow, RouteBullet } from "./TransitCard";
 import { AlertRow } from "./AlertCard";
@@ -38,7 +38,7 @@ export function TransitStatusDetails() {
             {stations.map(([sys, , id]) => {
               const system = sys as SystemId;
               const name = data[system]?.stat?.stations.features.find((f) => f.properties.id === id)?.properties.name ?? id;
-              const rows = arrivalsAt(system, data[system]?.live, id, now);
+              const rows = stationRows(system, data[system]?.live, id, now);
               const shown = rows.some((r) => lines.has(`${system}:line:${r.route}`)) ? rows.filter((r) => lines.has(`${system}:line:${r.route}`)) : rows;
               return (
                 <div key={`${sys}:${id}`}>
@@ -50,7 +50,7 @@ export function TransitStatusDetails() {
                         <RouteBullet system={system} route={a.route} data={data} />
                         <span className="flex-1 text-muted-foreground">{a.direction}</span>
                         <span className="tabular-nums">
-                          {a.times.map((t) => { const s = Math.max(0, Math.round(t - now)); return s < 60 ? `${s}s` : `${minutesUntil(t, now)} min`; }).join(", ")}
+                          {a.calls.map(c => c.label).join(", ")}
                         </span>
                       </li>
                     ))}

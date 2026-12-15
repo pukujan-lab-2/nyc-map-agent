@@ -47,3 +47,13 @@ export function useActiveTrip(): ActiveTrip | null {
     () => null,
   );
 }
+
+// A rider can confirm the planned leg without claiming a particular live vehicle.
+let board: ((tripId: string, route: string) => boolean) | undefined;
+export function registerBoarding(handler: NonNullable<typeof board>) {
+  board = handler;
+  return () => { if (board === handler) board = undefined; };
+}
+export function confirmBoarding(route: string) {
+  return current && board ? board(current.id, route) : false;
+}

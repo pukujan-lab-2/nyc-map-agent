@@ -125,6 +125,12 @@ export default defineConfig(({ mode }) => {
     // Tests that check the limits build their own limiter.
     // CI's runners are shared by many pull requests at once, and the heavy station-walk tests run close to 5 s
     // there. Locally the limit stays at 5 s, so a test that really got slower still shows up here.
-    test: { env: { AGENT_RATE_BURST_MAX: "0" }, testTimeout: process.env.CI ? 20_000 : 5_000 },
+    test: {
+      env: { AGENT_RATE_BURST_MAX: "0" },
+      testTimeout: process.env.CI ? 20_000 : 5_000,
+      // The shared runner exposes the host CPU count but grants two cores.
+      // Extra workers starve station simulations and notice setup of CPU time.
+      ...(process.env.CI ? { maxWorkers: 2 } : {}),
+    },
   };
 });

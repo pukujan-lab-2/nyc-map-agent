@@ -3,7 +3,7 @@ import { onMapInstance } from "@/lib/map/mapInstance";
 import { usePanel } from "@/lib/store/PanelContext";
 import { StationDetails } from "./TransitCard";
 import { useNow, useTransitData, useTransitToggles } from "./hooks";
-import { arrivalsAt, minutesUntil, SYSTEM_LABELS, type SystemId } from "./model";
+import { stationRows, SYSTEM_LABELS, type SystemId } from "./model";
 
 /** Stations within this many metres of the map centre count as nearby. */
 const RADIUS_M = 1000;
@@ -66,7 +66,7 @@ export default function Nearby() {
       ) : (
         <ul className="divide-y divide-border/60 rounded-xl border border-border/60">
           {stations.map((s) => {
-            const rows = arrivalsAt(s.system, data[s.system]?.live, s.id, now).slice(0, 3);
+            const rows = stationRows(s.system, data[s.system]?.live, s.id, now).slice(0, 3);
             return (
               <li key={`${s.system}:${s.id}`}>
                 <button
@@ -74,7 +74,7 @@ export default function Nearby() {
                   className="w-full px-3 py-2 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   onClick={() =>
                     showPanel({
-                      id: `transit:station:${s.system}:${s.id}`,
+                      snap: "half", id: `transit:station:${s.system}:${s.id}`,
                       title: s.name,
                       subtitle: `${SYSTEM_LABELS[s.system]} station`,
                       details: <StationDetails system={s.system} id={s.id} />,
@@ -87,7 +87,7 @@ export default function Nearby() {
                   </div>
                   <div className="mt-0.5 truncate text-xs text-muted-foreground">
                     {rows.length
-                      ? rows.map((a) => `${a.route} ${a.direction} ${minutesUntil(a.times[0], now)} min`).join(" · ")
+                      ? rows.map((a) => `${a.route} ${a.direction} ${a.calls[0].label}`).join(" · ")
                       : "No live arrivals right now"}
                   </div>
                 </button>

@@ -85,3 +85,37 @@ graph TD
 | **Phase 5: Shadow promotion gate** | `ml/transit/gate.py`, `ml/transit/publish.py` (`by_legs` holdout parity, lead & p90 tail checks) | Enforced before promotion |
 | **Phase 6: Live serving & frontend sync** | `server/features/transit/segments.ts`, `busSegments.ts`, `src/features/transit/history.ts`, `score.ts`, `learningHealth.ts` | Built, tested & live |
 | **Phase 7: Closed-loop automation & verification** | `ml/transit/retrain_job.py` (weekly DuckLake sync + retrain), `scripts/transit-guardrail.ts` (2 h live auto-rollback), `docs/specs/transit_learning_loop.qnt` (Quint 5,000 traces), `scripts/feeds.ts`, `ml/transit/tests/` | Automated & verified |
+
+## Platform countdowns at 40 St
+
+A delayed Flushing-bound 7 [stayed at 1 min on the station sign for two to three minutes](issue-logs/2026-12-14-7-trains-at-74-st.md#provenance-and-context). Starting a 60-second animation on the first reading could put the marker at the platform over a minute early. The rider saw 0 during braking, so counting every second at 0 as stopped time could inflate dwell.
+
+### What the archive can verify
+
+Octo began saving public reports in `raw.transit_replay` at 21:00:27 New York time on December 14, 2026, after the reported arrival. The following examples from that evening describe feed reports only. The archive does not capture station signs.
+
+| New York time | Recorded example | Implication for scoring |
+| --- | --- | --- |
+| 21:26:10 | At 40 St toward Flushing (platform 715N), local trip `126750_7..N` was incoming with 16 seconds left. | The [app's minute calculation](../src/features/transit/model.ts) already rounds down to 0 here. An app zero alone cannot establish platform entry. |
+| 21:26:41 and 21:27:12 | Both polls showed that trip stopped with the same vehicle timestamp of 21:26:10. | Keep both poll times to measure how long the report persisted. Count one distinct stopped report. The second poll cannot establish another 31 seconds of dwell. |
+| 21:24:05 | At Flushing–Main St, outbound trip `129500_7..S` was reported stopped at its origin (701S) with 10 min 55 sec until scheduled departure. | Score boarding at the origin separately from intermediate stops and inbound terminal arrivals. |
+
+### Proposed field check
+
+Pair timestamped sign readings with phone and feed observations for the same trip, platform, direction and local or express service. Measure how long 1 persists and compare the first 0 with visible platform entry. Record full stop, door opening and departure independently when visible. Leave missing events unknown. The [segment observer](../server/features/transit/observe.ts) detects a stop disappearing from predictions, which can happen after the train has moved on.
+
+Replay the delayed approach and measure how early the marker reaches the platform and how long it lingers after departure. Keep the rider's rough 30-second stop and directional spacing as context until repeated visits establish a distribution. This check is a proposal. It introduces no countdown or dwell rules.
+
+### December 14 fallback review
+
+The [station motion model](../src/features/transit/dwell.ts) uses a fallback only when live departure and usable hourly history are missing. In the seven days reviewed on December 14, weekday medians in Octo’s subway dwell records (`raw.transit_segment_obs`) were 20 seconds at 40 St in both windows. At 74 St–Broadway they were 20 seconds outside peak and 30 during peak. The review grouped both directions by station and used New York observation times from 7 to 10 a.m. and 4 to 7 p.m., excluding the ending hour. These records reflect feed timings. They cannot establish how long doors stayed open.
+
+The local change uses those station medians and a 25-second general fallback. Transfers use 35 seconds and named major complexes use 45 seconds at weekday peaks. The Queens Boulevard platforms at Jackson Heights (G14) had no dwell records in this sample. Their peak allowance is a working estimate based on the rider’s report. Crowding is unmeasured. Compare against observed departures before treating that allowance as calibrated.
+
+### Detecting a subway departure on the phone
+
+The rider wanted trip progress to start automatically after boarding the M. [Google Maps describes tracking transit progress and notifying riders about transfers](https://blog.google/products-and-platforms/products/maps/never-miss-your-stop-again-step-step-directions-transit-navigation/). Its [original Android transit description](https://maps.googleblog.com/2011/07/google-maps-57-for-android-introduces.html) describes GPS along the route. These sources do not specify a boarding threshold.
+
+Our [departure detector](../src/features/underground/boarding.ts) uses location already shared with the app after the rider chooses Go. It keeps two readings in memory. The first subway leg starts after a slow or stationary reading within 120 metres of the boarding point and at least three forward updates spanning 110 metres and eight seconds, averaging at least six metres per second. The phone can estimate speed from successive locations when the browser omits speed. These initial settings need field testing.
+
+Test Elmhurst Av to Jackson Heights in both directions, including a rider waiting on the platform, one on a parallel road and one losing signal before departure. Compare the observed departure with the start of ride progress. Location can support the planned leg without identifying a particular train on shared tracks. During a blackout, keep the manual fallback available.

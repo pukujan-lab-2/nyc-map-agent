@@ -408,7 +408,7 @@ export default function TransitLayer() {
   }, [content?.id, watchPanel]);
   const openStation = useCallback(
     (system: SystemId, id: string, name: string) =>
-      showPanel({ id: `transit:station:${system}:${id}`, title: name, subtitle: `${SYSTEM_LABELS[system]} station`, details: <StationDetails system={system} id={id} /> }),
+      showPanel({ snap: "half", id: `transit:station:${system}:${id}`, title: name, subtitle: `${SYSTEM_LABELS[system]} station`, details: <StationDetails system={system} id={id} /> }),
     [showPanel],
   );
   // Handle for the browser tests (open a station the way a map tap does) in dev and the e2e build only.
@@ -1309,14 +1309,15 @@ export default function TransitLayer() {
     return () => registerRouteFollower(null);
   }, [setDrawerOpen]);
 
-  // "Follow a train" on the line panel: the tapped train, else the one nearest the map centre.
-  const followLine = useCallback(() => {
+  // Only free line browsing can choose by map proximity.
+  const followLine = useCallback((boardingKey?: string) => {
     if (!map || !selected) return;
     const route = lineOf(selected.route);
     const shown = [...display.current.values()].filter((v) => v.system === "subway" && lineOf(v.route) === route);
     const c = map.getCenter();
-    const pick = shown.find((v) => v.key === selected.train) ?? shown.sort((a, z) => Math.hypot(a.lon - c.lng, a.lat - c.lat) - Math.hypot(z.lon - c.lng, z.lat - c.lat))[0];
-    if (!pick) { toast(`No ${route} train on the map right now`); return; }
+    const key = selected.ride ? boardingKey : selected.train;
+    const pick = selected.ride || selected.train ? shown.find(v => v.key === key) : shown.sort((a, z) => Math.hypot(a.lon - c.lng, a.lat - c.lat) - Math.hypot(z.lon - c.lng, z.lat - c.lat))[0];
+    if (!pick) { toast(`No matching ${route} train on the map right now`); return; }
     setDrawerOpen(false);
     setFollowMode("map");
     setFollowed(pick.key);

@@ -3,7 +3,7 @@ import type { NamedLine } from "@/lib/map/streetPos";
 import { stairDescent } from "@/lib/map/stairs";
 import { defaultDwell, motionAt, typicalRun } from "./dwell";
 import type { ProgressTracker } from "./monotonic";
-import { blendStops, type SegmentLookup } from "./history";
+import { blendStops, nyHourOfWeek, type SegmentLookup } from "./history";
 
 /** Pure transit math: estimated train positions along GTFS shapes, arrivals, vehicle bodies. */
 export type SystemId = "subway" | "lirr" | "mnr";
@@ -94,6 +94,22 @@ function bearingOf(a: [number, number], b: [number, number]) {
   return ((Math.atan2(dx, dy) * 180) / Math.PI + 360) % 360;
 }
 
+// Cache the local hour conversion across vehicles and animation frames.
+const peakHours = new Map<number, boolean>();
+export function peakHour(seconds: number): boolean {
+  const key = Math.floor(seconds / 3600);
+  const cached = peakHours.get(key);
+  if (cached !== undefined) return cached;
+  const { dow, hour } = nyHourOfWeek(new Date(seconds * 1000));
+  const peak = dow <= 5 && ((hour >= 7 && hour < 10) || (hour >= 16 && hour < 19));
+  if (peakHours.size >= 48) peakHours.clear();
+  peakHours.set(key, peak);
+  return peak;
+}
+
+// A repeated stop report expires even if the feed keeps returning it.
+export const MAX_PIN_S = 25;
+
 /**
  * Where a train is now, measured along the route shape. It dwells at each
  * stop (realtime departure when given, else a default by station), eases out
@@ -103,13 +119,6 @@ function bearingOf(a: [number, number], b: [number, number]) {
  * stop we extrapolate back from the first leg (capped). Null when unplaceable.
  * One function drives 2D bullets, 3D models and the follow camera.
  */
-/**
- * The longest the vehicle report alone holds a train at a station. The feed keeps saying "stopped at X" until the
- * next report, which can be a minute or more old, while a real subway stops 30 seconds to a minute. Past this the
- * timetable resumes. Repeated stop evidence gets a longer, still finite window.
- */
-export const MAX_PIN_S = 25;
-
 export function estimateTrain(sys: StaticSystem, trip: LiveTrip, now: number, tracker?: ProgressTracker, hist?: SegmentLookup, opts: { troubled?: boolean; feedAt?: number } = {}): Vehicle | null {
   const shape = sys.shapes[trip.route];
   const sm = sys.stopM[trip.route];
@@ -132,7 +141,7 @@ export function estimateTrain(sys: StaticSystem, trip: LiveTrip, now: number, tr
   }
   let mo = motionAt(pts, now, (p) => {
     const st = stationOf(sys.system, p.id);
-    return sys.system === "subway" ? hist?.dwell?.(trip.route, trip.dir, p.id) ?? defaultDwell(st, names.get(st)) : 45;
+    return sys.system === "subway" ? hist?.dwell?.(trip.route, trip.dir, p.id) ?? defaultDwell(st, names.get(st), peakHour(p.arr)) : 45;
   }, { origin: trip.origin, runOf: sys.system === "subway" ? (a, b) => typicalRun(Math.abs(b.m - a.m)) : undefined });
   if (!mo) return null; // finished
   // The feed has not cleared the stop the vehicle reports: never draw the train past it.
@@ -209,22 +218,49 @@ export type Arrival = { route: string; direction: string; times: number[] };
 
 /** Next arrivals at one station, grouped by line and direction. */
 export function arrivalsAt(system: SystemId, live: LiveSystem | undefined, stationId: string, now: number): Arrival[] {
-  const groups = new Map<string, Arrival>();
+  return stationRows(system, live, stationId, now).map(({ route, direction, calls }) =>
+    ({ route, direction, times: calls.map(c => c.time) }));
+}
+
+/** A forecast that has elapsed gives no proof of a platform stop. */
+export const subwayCountdown = (time: number, now: number) =>
+  time <= now ? "Due" : Math.max(1, minutesUntil(time, now)) + " min";
+
+type StationCall = { time: number; label: string };
+export function stationRows(system: SystemId, live: LiveSystem | undefined, stationId: string, now: number) {
+  const groups = new Map<string, { route: string; direction: string; calls: StationCall[] }>();
   for (const trip of live?.trips ?? []) {
-    for (const [stop, t] of trip.stops) {
-      if (t < now - 30 || stationOf(system, stop) !== stationId) continue;
-      const direction = directionLabel(system, stop, trip.dir);
-      const key = `${trip.route}|${direction}`;
-      const g = groups.get(key) ?? groups.set(key, { route: trip.route, direction, times: [] }).get(key)!;
-      g.times.push(t);
+    for (const [stop, arrival, departure] of trip.stops) {
+      if (stationOf(system, stop) !== stationId) continue;
+      const subway = system === "subway";
+      const origin = subway && trip.origin && stop === trip.stops[0][0];
+      const time = origin ? departure ?? arrival : arrival;
+      const age = now - (trip.vt ?? live?.at ?? 0);
+      const current = subway && trip.at === stop && age >= 0 && age <= 60;
+      const stopped = current && trip.st === 1 && age <= MAX_PIN_S;
+      const approaching = current && (trip.st === 0 || trip.st === 2);
+      if (time < now - 30 && !(stopped || approaching)) continue;
+      const minutes = minutesUntil(time, now);
+      let label = minutes + " min";
+      if (subway) {
+        if (origin && time > now) label = "Departs in " + Math.max(1, minutes) + " min";
+        else if (stopped) label = "At station";
+        else label = approaching ? Math.max(1, minutes) + " min" : subwayCountdown(time, now);
+      }
+      const direction = subway && (trip.route === "7" || trip.route === "7X")
+        ? stop.endsWith("N") ? "Flushing" : "Manhattan"
+        : directionLabel(system, stop, trip.dir);
+      const key = trip.route + "|" + direction;
+      const g = groups.get(key) ?? groups.set(key, { route: trip.route, direction, calls: [] }).get(key)!;
+      g.calls.push({ time, label });
     }
   }
   return [...groups.values()]
-    .map((g) => ({ ...g, times: g.times.sort((a, b) => a - b).slice(0, 3) }))
+    .map(g => ({ ...g, calls: g.calls.sort((a, b) => a.time - b.time).slice(0, 3) }))
     .sort((a, b) => a.route.localeCompare(b.route) || a.direction.localeCompare(b.direction));
 }
 
-export type Boarding = { station: string; name: string; toward: string | null; times: number[] };
+export type Boarding = { nextKey: string | null; station: string; name: string; toward: string | null; times: number[] };
 
 /**
  * Next trains of one subway line at the stop where a trip boards, only those heading
@@ -245,6 +281,8 @@ export function boardingArrivals(sys: StaticSystem, live: LiveSystem | undefined
   const id = a.properties.id;
   const way = Math.sign(sm[b.properties.id] - sm[id]);
   const times: number[] = [];
+  let nextKey: string | null = null;
+  let earliest = Infinity;
   const lasts = new Map<string, number>();
   for (const trip of live?.trips ?? []) {
     if (trip.route.replace(/X$/, "") !== route) continue;
@@ -254,6 +292,12 @@ export function boardingArrivals(sys: StaticSystem, live: LiveSystem | undefined
     const m = (s: string) => sm[stationOf(sys.system, s)];
     const step = next && m(next[0]) !== undefined ? m(next[0]) - sm[id] : prev && m(prev[0]) !== undefined ? sm[id] - m(prev[0]) : 0;
     if (Math.sign(step) !== way) continue;
+    // A short turn or an express that skips the transfer cannot carry this leg.
+    if (!trip.stops.slice(i + 1).some(([stop]) => stationOf(sys.system, stop) === b.properties.id)) continue;
+    if (trip.stops[i][1] < earliest) {
+      earliest = trip.stops[i][1];
+      nextKey = `${sys.system}:${trip.id}`;
+    }
     times.push(trip.stops[i][1]);
     const last = stationOf(sys.system, trip.stops[trip.stops.length - 1][0]);
     lasts.set(last, (lasts.get(last) ?? 0) + 1);
@@ -262,7 +306,7 @@ export function boardingArrivals(sys: StaticSystem, live: LiveSystem | undefined
   const ends = Object.entries(sm).sort((x, y) => x[1] - y[1]);
   const end = [...lasts].sort((x, y) => y[1] - x[1])[0]?.[0] ?? (way > 0 ? ends[ends.length - 1]?.[0] : ends[0]?.[0]);
   const toward = sys.stations.features.find((f) => f.properties.id === end)?.properties.name ?? null;
-  return { station: id, name: a.properties.name, toward, times: times.sort((x, y) => x - y).slice(0, 3) };
+  return { nextKey, station: id, name: a.properties.name, toward, times: times.sort((x, y) => x - y).slice(0, 3) };
 }
 
 export const minutesUntil = (t: number, now: number) => Math.max(0, Math.floor((t - now) / 60));

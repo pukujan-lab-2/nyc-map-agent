@@ -10,13 +10,27 @@ Older state: [`history/2026-11.md`](history/2026-11.md) and earlier months in `h
 
 ## Completed recently
 
+A line tapped before its panel loaded could stay behind the answer on desktop. [Release 408](https://github.com/pukujan-lab-2/nyc-map-agent/pull/408) cancels the pending instruction to open behind the answer when the rider selects that line. The regression test reproduced the incorrect order before the fix.
+
+A rider already on the M still had to tell the app they boarded. The local [departure detector](../src/features/underground/boarding.ts) now starts the first subway ride from movement along the selected route. Automatic boarding from the walk and line panel and recovery without location passed at four screen sizes. Simulated M travel toward Jackson Heights triggered the detector and the reverse direction did not.
+
+Phone riders could lose the selected route and miss station times. The local countdown branch opens station details higher, distinguishes approaching and stopped trains, and separates confirming a ride from following a marker. The [photo comparison](../docs/issue-logs/2026-12-14-7-trains-at-74-st.md#provenance-and-context) records the express and local sequence.
+
+A delayed 7 stayed at 1 min on the station sign for two to three minutes. The [40 St field note](../docs/issue-logs/2026-12-14-7-trains-at-74-st.md#provenance-and-context) records the rider’s account separately from later feed observations.
+
+Overlapping 7 markers made it hard to see which train was delayed. [The motion update](https://github.com/pukujan-lab-2/nyc-map-agent/pull/405) shipped to the map and observer. Consecutive subway and bus polls were verified. Track offsets are schematic.
+
 A rider saw a 7 linger at 74 St–Broadway and then race away. On December 14 the [local replay](../src/features/transit/vehicleMotion.test.ts) passed at three frame rates with bounded visible motion. The [issue log](../docs/issue-logs/2026-12-14-7-trains-at-74-st.md) separates the rider’s report from the later test. The production Octo replay table accepted one subway sample. A read returned 46 local and express 7 trips.
 
 The map was blank at `/app`. The map now opens there and installed shortcuts use that address. The home layout passed at all four screen sizes.
 
 ## In flight
 
-Overlapping 7 markers made it hard to see which train was delayed. The local branch `fix/track-aware-motion` in the motion worktree separates directions and offsets local markers around the Queens express path. This is a schematic estimate. The map and regular observer still need deployment.
+The first subway departure can be hard to observe below ground. [Boarding detection](../docs/PLAN-transit-learning-loop.md#detecting-a-subway-departure-on-the-phone) still needs a real phone trial. The release includes this change.
+
+The M follow banner disappeared twice in the recording. [Trip selection and boarding](https://github.com/pukujan-lab-2/nyc-map-agent/issues/407) and [station arrival visibility](https://github.com/pukujan-lab-2/nyc-map-agent/issues/406) remain open for phone verification. Release checks run on `fix/platform-countdown`.
+
+The station sign and app can show different countdowns. The [40 St comparison](../docs/PLAN-transit-learning-loop.md#platform-countdowns-at-40-st) still needs synchronized observations.
 
 The map server forwards the homepage, stories and events to the site over the private network. Native launches still use the bundled map at `/`.
 
@@ -45,7 +59,11 @@ The map server forwards the homepage, stories and events to the site over the pr
 **After tapping Walk me there on a restroom or walking trip, the camera stayed flat and north-up with a plain blue dot, transient GPS timeouts stopped tracking, and the cartoon street view's sidewalk clipped flat 2D walking lines into wide stripes (#380, #327, #341, #342; branch `fix/street-walk-ribbon-and-gps`).** Walking guidance now frames the whole route briefly before following the rider tilted and turned along their walking heading, hides the flat 2D walking layers while the cartoon street city is visible so a 3D ribbon and forward chevrons draw above the sidewalk plate instead, keeps location watching alive across temporary timeouts with two-fix teleport confirmation and a Weak GPS indicator above 40 metres, and adds a direct Open in Maps walking fallback link. Next: merge PR and test "Walk me there" outdoors on a phone in Midtown and under the elevated train in Elmhurst.
 ## Next
 
-The older data cannot identify the pair on screen at 4:39. After deployment, check consecutive subway and bus polls with the [replay command](../scripts/transit-replay.ts) and compare the markers with platform events on a phone. The observer keeps three days of its public reports. Its polling gaps and each phone’s display timing limit reconstruction.
+The M and other lines share track near Elmhurst. Check the first movement on a real ride against the phone’s change to ride progress. Test a nearby bus and an early signal loss for false boarding.
+
+The original recording starts after route selection. Replay a change from R–G to M–E–G in the app and verify the first transfer remains Jackson Heights after boarding. Compare a deliberate camera drag with an idle feed refresh. Check major transfer dwell against timed platform observations.
+
+The older data cannot identify the pair on screen at 4:39. Compare a new sighting with the [replay](../scripts/transit-replay.ts) and phone display. Time platform entry separately from the full stop and departure. The observer keeps three days of its public reports. Its polling gaps and each phone’s display timing limit reconstruction.
 
 Verify that Open the map and old links with a map query reach `/app` after the homepage changes.
 
