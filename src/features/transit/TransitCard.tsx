@@ -5,7 +5,6 @@ import { useMapState } from "@/lib/store/MapStateContext";
 import { noteTrain, openLostHelper } from "@/lib/underground/lostHelper";
 import { useT } from "@/lib/i18n/appLang";
 import { formatStreetText } from "@/lib/streetName";
-import { liveProgress } from "./monotonic";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Accessibility, ChevronDown, Crosshair, Footprints, ScanEye, Star } from "lucide-react";
 import { hasWalkInside, openStationWalk } from "./stationWalk/store";
@@ -309,7 +308,7 @@ export function VehicleDetails({ vehicleKey }: { vehicleKey: string }) {
     if (route) v = { key: vehicleKey, system: "bus", route, label: route, color: "#0039A6", lon: 0, lat: 0, bearing: 0, grade: "grade", dir: null };
   } else {
     const st = data[system as SystemId]?.stat, trip = data[system as SystemId]?.live?.trips.find((t) => t.id === tripId);
-    v = st && trip ? estimateTrain(st, trip, now, liveProgress) : undefined;
+    v = st && trip ? estimateTrain(st, trip, now, undefined, undefined, { feedAt: data[system as SystemId]?.live?.at }) : undefined;
     if (trip) upcoming = trip.stops.filter(([, t]) => t >= now - 30).slice(1, 6).map(([id, t]) => ({ id, name: stopName(data, system as SystemId, id) ?? id, eta: t }));
   }
   const following = followed === vehicleKey;

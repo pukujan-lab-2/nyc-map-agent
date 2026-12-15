@@ -23,6 +23,7 @@ export interface HoldTrip {
   at?: string;
   /** Vehicle current_status: 0 INCOMING_AT, 1 STOPPED_AT, 2 IN_TRANSIT_TO. */
   st?: number;
+  vt?: number;
   /** The first stop is the trip's origin. */
   origin?: boolean;
 }
@@ -45,7 +46,7 @@ export function updateHold(prev: HoldState | undefined, trip: HoldTrip, feedAt: 
   const next = trip.stops.find(([, t]) => t > feedAt) ?? trip.stops[trip.stops.length - 1];
   const [nid, eta] = next;
   // The vehicle still reports the same stop and status: it has not moved on.
-  const still = prev !== undefined && prev.at === trip.at && prev.st === trip.st;
+  const still = prev !== undefined && feedAt > prev.feedAt && prev.at === trip.at && prev.st === trip.st;
   const same = still && prev.next === nid;
   const slipped = same && eta - prev.eta >= SLIP_S;
   const state: HoldState = {
@@ -99,6 +100,10 @@ export function heldTrains(live: { at: number; trips: HoldTrip[] } | undefined):
   if (hit) return hit;
   const out = new Map<string, HeldTrain>();
   for (const trip of live.trips) {
+    if (trip.vt !== undefined && live.at - trip.vt > 90) {
+      memory.delete(trip.id);
+      continue;
+    }
     const h = updateHold(memory.get(trip.id), trip, live.at);
     memory.set(trip.id, h.state);
     if (!h.held || h.heldSince === undefined || live.at - h.heldSince < SHOW_AFTER_S || !trip.at) continue;
@@ -115,8 +120,8 @@ const MAX_ORIGIN_OVERDUE_S = 3600;
 export const BUNCH_CUE = "May be delayed";
 
 /** Label beside a vehicle when zoomed in: confirmed mid-line hold duration or soft advisory. */
-export function heldLabel(held: { since: number } | undefined, cue: string | undefined, nowMs = Date.now()): string {
-  return held ? `Held ${Math.max(1, Math.floor((nowMs / 1000 - held.since) / 60))} min` : (cue ?? "");
+export function heldLabel(held: { since: number; stopped?: boolean } | undefined, cue: string | undefined, nowMs = Date.now()): string {
+  return held ? `${held.stopped ? "Stopped" : "Delayed"} ${Math.max(1, Math.floor((nowMs / 1000 - held.since) / 60))} min` : (cue ?? "");
 }
 
 /** Advisory label for an overdue origin train, or undefined during normal layovers. */

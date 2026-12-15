@@ -1,4 +1,5 @@
 import { formatStreetText } from "@/lib/streetName";
+import { VehicleMotion, markNearbyTrains, metresApart } from "./vehicleMotion";
 import { liveProgress } from "./monotonic";
 import { BusEstimator } from "./busEstimate";
 import { labelledStationIds } from "./stationLabels";
@@ -146,10 +147,6 @@ function stationNear(map: MaplibreMap, at: { x: number; y: number }, ground: { l
   return best;
 }
 
-function metresApart(a: { lon: number; lat: number }, b: { lon: number; lat: number }) {
-  const k = 111_320;
-  return Math.hypot((a.lon - b.lon) * k * Math.cos((a.lat * Math.PI) / 180), (a.lat - b.lat) * k);
-}
 /** Stable "no buses" result so the draw loop does not restart every render. */
 const BUS_OFF = { why: "off" as const, routes: [] as string[] };
 const ICONS: Record<string, { node: JSX.Element; sdf: boolean }> = {
@@ -251,7 +248,7 @@ function vehicleCollection(list: Vehicle[], alerted: Set<string>, theme: Palette
     type: "FeatureCollection",
     features: list.map((v) => {
       const alert = alerted.has(v.route);
-      const caution = alert || Boolean(v.held || v.cue);
+      const caution = alert || Boolean(v.held || (v.cue && v.cue !== "Train nearby"));
       let bullet = "", badge = "", badgeFull = "";
       if (v.system === "subway") bullet = bulletId(v.route, v.color, caution);
       if (v.system === "bus") {
@@ -418,7 +415,7 @@ export default function TransitLayer() {
   useEffect(() => { if (import.meta.env.DEV || import.meta.env.VITE_E2E) Object.assign(window, { __openStation: openStation }); }, [openStation]);
   useEffect(() => {
     if (!panelOpen) return;
-    showPanel({ id: "transit:status", title: "Service status", subtitle: "Live MTA feeds, refreshed every 15 s", details: <TransitStatusDetails /> });
+    showPanel({ id: "transit:status", title: "Service status", subtitle: "Live MTA feeds", details: <TransitStatusDetails /> });
     setPanelOpen(false);
   }, [panelOpen, showPanel, setPanelOpen]);
   const anyOn = on.size > 0;
@@ -791,11 +788,15 @@ export default function TransitLayer() {
         if (!st || !lv) continue;
         const held = s === "subway" ? heldTrains(lv) : undefined;
         for (const trip of lv.trips) {
-          const est = estimateTrain(st, trip, now, liveProgress, s === "subway" ? history : undefined, { troubled: troubleRoutes.has(trip.route) || !!held?.has(trip.id) });
           const h = held?.get(trip.id);
-          const cue = s === "subway" && !h ? originCue(trip, now) : undefined;
-          const v = est && s !== "subway" ? { ...est, grade: "grade" as const } : est && h ? { ...est, held: { since: h.since, stop: h.stop, stopped: h.stopped } } : est && cue ? { ...est, cue } : est;
-          if (v && (inView(v) || v.key === selectedKey || v.key === followedKey)) out.push(v);
+          const v = estimateTrain(st, trip, now, liveProgress, s === "subway" ? history : undefined, { troubled: h?.stopped, feedAt: lv.at });
+          if (!v || !(inView(v) || v.key === selectedKey || v.key === followedKey)) continue;
+          if (s !== "subway") v.grade = "grade";
+          else if (!v.cue) {
+            v.held = h;
+            if (!h) v.cue = originCue(trip, now);
+          }
+          out.push(v);
         }
       }
       const liveBuses = busRoutesRef.current.length ? focusedBuses(buses.data?.buses ?? [], [selectedKey, followedKey ?? undefined]) : [];
@@ -806,6 +807,7 @@ export default function TransitLayer() {
       }
       const c = eye ?? { lon: map.getCenter().lng, lat: map.getCenter().lat };
       out.sort((a, z) => Math.hypot(a.lon - c.lon, a.lat - c.lat) - Math.hypot(z.lon - c.lon, z.lat - c.lat));
+      markNearbyTrains(out, now);
       targets.current = out.slice(0, MAX_VEHICLES);
     };
     tick();
@@ -842,7 +844,7 @@ export default function TransitLayer() {
       v3d.current?.update(
         list
           // The followed (boarded) train always draws, whatever its grade.
-          .filter((v) => v.key === f.followedKey || v.grade !== "underground" || (f.xrayOn && (!walker || inStreetXray(walker, bearing, v.lon, v.lat))))
+          .filter((v) => (v.alpha ?? 1) > 0.25 && (v.key === f.followedKey || v.grade !== "underground" || (f.xrayOn && (!walker || inStreetXray(walker, bearing, v.lon, v.lat)))))
           .map((v) => {
             const ghost = v.grade === "underground";
             return { lon: v.lon, lat: v.lat, bearing: v.bearing, z: ghost ? XRAY_DEPTH_M : v.z ?? 0, color: v.color, kind: v.system === "bus" ? "bus" : v.system === "subway" ? "subway" : "rail", livery: v.system === "bus" ? busLivery(v.route) : undefined, ghost };
@@ -887,6 +889,7 @@ export default function TransitLayer() {
 
   // Tween displayed positions and headings toward the targets (~15 fps).
   useEffect(() => {
+    const motion = new VehicleMotion();
     let raf = 0, last = 0;
     const loop = (t: number) => {
       raf = requestAnimationFrame(loop);
@@ -900,12 +903,9 @@ export default function TransitLayer() {
           const f = busEst.current.frame(v.key.slice(4), nowS);
           if (f) { next.set(v.key, { ...v, lon: f.lon, lat: f.lat, bearing: f.bearing, alpha: f.alpha }); continue; }
         }
-        const d = display.current.get(v.key);
-        if (!d || Math.hypot(d.lon - v.lon, d.lat - v.lat) > 0.01) { next.set(v.key, v); continue; }
-        let db = ((v.bearing - d.bearing + 540) % 360) - 180;
-        if (Math.abs(db) > 150) db = 0; // shape end flip
-        next.set(v.key, { ...v, lon: d.lon + (v.lon - d.lon) * 0.15, lat: d.lat + (v.lat - d.lat) * 0.15, bearing: (d.bearing + db * 0.2 + 360) % 360 });
+        next.set(v.key, motion.step(display.current.get(v.key), v, t / 1000));
       }
+      motion.retain(next);
       display.current = next;
       drawFrame([...next.values()]);
     };
@@ -1359,13 +1359,13 @@ export default function TransitLayer() {
   const nearEye: unknown[] = walking && eyeAt ? [["<", ["distance", { type: "Point", coordinates: eyeAt }], STREET_LABEL_M]] : [];
   const brightRoutes = alertFocus ? alertFocus.routes : isoRoutes.length ? [...isoRoutes] : tripRoutes;
   const bright: unknown = ["in", ["get", "route"], ["literal", brightRoutes]];
-  const trainAlpha: unknown = brightRoutes.length ? ["case", bright, 1, 0.15] : 1;
+  const trainAlpha: unknown = ["*", ["get", "alpha"], brightRoutes.length ? ["case", bright, 1, 0.15] : 1];
   // Zoomed out, a bullet per train buried the city in circles, and a dot per train still did
   // (owner canvas note, 2026-10-24): no trains until z11.5, then bullets. A picked line, an
   // alert's lines or the trip's lines keep their trains throughout, as dots and then bullets.
   const fadeIn = (alpha: unknown) => ["interpolate", ["linear"], ["zoom"], 11.5, brightRoutes.length ? ["case", bright, alpha, 0] : 0, 12.5, alpha] as unknown as number;
   const bulletAlpha = fadeIn(trainAlpha);
-  const dotAlpha = (brightRoutes.length ? ["interpolate", ["linear"], ["zoom"], 11.5, ["case", bright, 1, 0], 12.5, 0] : 0) as unknown as number;
+  const dotAlpha = (brightRoutes.length ? ["interpolate", ["linear"], ["zoom"], 11.5, ["case", bright, ["get", "alpha"], 0], 12.5, 0] : 0) as unknown as number;
   const dimLines = (alertFocus || stationRoutes.length ? 0.12 : lineAlpha);
   // Isolated lines: their stations stay, the rest fade.
   const stationAlpha = (isoRoutes.length ? ["case", ["any", ...isoRoutes.map((r) => ["in", ` ${r} `, ["concat", " ", ["get", "routes"], " "]])], 1, 0.15] : 1) as number;
@@ -1616,7 +1616,7 @@ export default function TransitLayer() {
             // Elevated trains float above the viaduct; in 3D the tag sits above the box. A train at a station lifts clear of the name.
             "icon-offset": (three ? tagOffset(0) : trainIconOffset(false, 0)) as [number, number], "icon-size": ["interpolate", ["linear"], ["zoom"], 10, ["*", bulletScale, 0.55], 14, ["*", bulletScale, 0.75], 17, ["*", bulletScale, 0.95]] as unknown as number }}
           paint={{ "icon-opacity": fadeIn(["*", trainAlpha, ["case", ["==", ["get", "grade"], "underground"], xrayOn ? 1 : 0.7, 1]]) }} />
-        {/* A held train or bunched bus: zoomed out keeps only the "!" badge; zoomed in shows "Held 4 min", "May be held", or "May be delayed". */}
+        {/* A held train or bunched bus: zoomed out keeps only the "!" badge; zoomed in shows "Stopped 4 min", "May be held", or "May be delayed". */}
         <Layer id="transit-held" type="symbol" minzoom={14.5} filter={["!=", ["get", "held"], ""]}
           layout={{ "text-field": ["get", "held"], "text-font": ["Noto Sans Bold"], "text-size": 11, "text-anchor": "left", "text-allow-overlap": true, "text-ignore-placement": true,
             "text-offset": ["case", ["==", ["get", "atStop"], 1], ["literal", [1.3, three ? -STOP_LIFT_PX / 11 : 0]], ["literal", [1.3, 0]]] as unknown as [number, number] }}

@@ -20,6 +20,7 @@ export type SegmentRow = {
 type SegmentMeta = { weight?: number; delta?: number; n?: number; p80?: number };
 /** Median travel seconds from one stop to the next, if known (with optional promoted ML meta hook). */
 export type SegmentLookup = ((route: string, dir: number | null, from: string, to: string) => number | undefined) & {
+  dwell?: (route: string, dir: number | null, stop: string) => number | undefined;
   meta?: (route: string, dir: number | null, from: string, to: string) => SegmentMeta | undefined;
 };
 
@@ -63,10 +64,14 @@ export function blendStops<S extends { id: string; arr: number; dep?: number }>(
 
 /** Lookup over rows from /api/transit-segments, keyed by route. */
 export function lookupFrom(byRoute: Map<string, SegmentRow[]>): SegmentLookup {
+  const dwell = new Map<string, number>();
   const idx = new Map<string, { median: number; meta?: SegmentMeta }>();
   for (const [route, rows] of byRoute) {
     for (const r of rows) {
-      if (r.kind !== "travel") continue;
+      if (r.kind === "dwell") {
+        if (r.n >= 5 && r.median > 0) dwell.set([route, r.dir, r.from].join("|"), clamp(r.median, 10, 60));
+        continue;
+      }
       const hasMl = typeof r.weight === "number" || typeof r.delta === "number";
       idx.set(`${route}|${r.dir}|${r.from}|${r.to}`, {
         median: r.median,
@@ -77,6 +82,7 @@ export function lookupFrom(byRoute: Map<string, SegmentRow[]>): SegmentLookup {
   const get = (route: string, dir: number | null, from: string, to: string) =>
     idx.get(`${route}|${dir ?? -1}|${from}|${to}`) ?? idx.get(`${route}|-1|${from}|${to}`);
   const fn: SegmentLookup = (route, dir, from, to) => get(route, dir, from, to)?.median;
+  fn.dwell = (route, dir, stop) => dwell.get([route, dir ?? -1, stop].join("|"));
   fn.meta = (route, dir, from, to) => get(route, dir, from, to)?.meta;
   return fn;
 }

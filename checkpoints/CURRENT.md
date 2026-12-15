@@ -10,9 +10,13 @@ Older state: [`history/2026-11.md`](history/2026-11.md) and earlier months in `h
 
 ## Completed recently
 
+A rider saw a 7 linger at 74 St–Broadway and then race away. On December 14 the [local replay](../src/features/transit/vehicleMotion.test.ts) passed at three frame rates with bounded visible motion. The [issue log](../docs/issue-logs/2026-12-14-7-trains-at-74-st.md) separates the rider’s report from the later test. The production Octo replay table accepted one subway sample. A read returned 46 local and express 7 trips.
+
 The map was blank at `/app`. The map now opens there and installed shortcuts use that address. The home layout passed at all four screen sizes.
 
 ## In flight
+
+Overlapping 7 markers made it hard to see which train was delayed. The local branch `fix/track-aware-motion` in the motion worktree separates directions and offsets local markers around the Queens express path. This is a schematic estimate. The map and regular observer still need deployment.
 
 The map server forwards the homepage, stories and events to the site over the private network. Native launches still use the bundled map at `/`.
 
@@ -40,6 +44,8 @@ The map server forwards the homepage, stories and events to the site over the pr
 
 **After tapping Walk me there on a restroom or walking trip, the camera stayed flat and north-up with a plain blue dot, transient GPS timeouts stopped tracking, and the cartoon street view's sidewalk clipped flat 2D walking lines into wide stripes (#380, #327, #341, #342; branch `fix/street-walk-ribbon-and-gps`).** Walking guidance now frames the whole route briefly before following the rider tilted and turned along their walking heading, hides the flat 2D walking layers while the cartoon street city is visible so a 3D ribbon and forward chevrons draw above the sidewalk plate instead, keeps location watching alive across temporary timeouts with two-fix teleport confirmation and a Weak GPS indicator above 40 metres, and adds a direct Open in Maps walking fallback link. Next: merge PR and test "Walk me there" outdoors on a phone in Midtown and under the elevated train in Elmhurst.
 ## Next
+
+The older data cannot identify the pair on screen at 4:39. After deployment, check consecutive subway and bus polls with the [replay command](../scripts/transit-replay.ts) and compare the markers with platform events on a phone. The observer keeps three days of its public reports. Its polling gaps and each phone’s display timing limit reconstruction.
 
 Verify that Open the map and old links with a map query reach `/app` after the homepage changes.
 

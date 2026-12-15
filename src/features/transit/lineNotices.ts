@@ -207,15 +207,16 @@ export function heldNotices(route: string, held: Iterable<HeldTrain>, sys: Stati
     const name = String(st.properties.name);
     const toward = byId.get(stationOf("subway", h.toward))?.properties.name;
     const min = Math.max(1, Math.floor((nowS - h.since) / 60));
+    const service = h.route.endsWith("X") ? route + " Express" : ["6","7"].includes(route) ? route + " Local" : route;
     out.push({ since: h.since, notice: {
       id: `held:${h.tripId}`,
       tone: "delay",
-      title: `${route} train held ${h.stopped ? "at" : "before"} ${name}`,
+      title: `${service} train ${h.stopped ? "stopped at" : "delayed before"} ${name}`,
       meta: [toward ? `To ${toward}` : "", `${min} min`].filter(Boolean).join(" · "),
       body: h.stopped
-        ? `The live feed shows this train stopped at ${name} for ${min} min, past its expected time.`
-        : `The live feed shows this train has not reached ${name} for ${min} min; its arrival time keeps moving later.`,
-      stations: [{ id: String(st.properties.id), name, coord: st.geometry.coordinates as [number, number], label: "Held" }],
+        ? `The last report showed this train stopped at ${name}.`
+        : `The train is overdue at ${name}. The cause is unknown.`,
+      stations: [{ id: String(st.properties.id), name, coord: st.geometry.coordinates as [number, number], label: h.stopped ? "Stopped" : "Delayed" }],
       rank: RANK.delay,
       trouble: "delay",
     } });

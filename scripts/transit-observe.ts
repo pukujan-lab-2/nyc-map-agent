@@ -28,6 +28,7 @@ import { noticeRoutes, trafficNear, wetness, type SpeedLink } from "../server/fe
 import type { SegmentRow } from "../src/features/transit/history";
 import type { RouteGeom } from "../src/features/transit/busEstimate";
 import { foldSpeeds, speedsUrl, type SocrataRow } from "../server/features/transit/busSpeeds";
+import { recordSnapshot } from "./transit-replay";
 import { loadEnv } from "./env";
 
 const RETENTION_DAYS = 60;
@@ -240,6 +241,7 @@ async function main() {
   while (Date.now() < end) {
     try {
       const { at, trips } = await loadTrips("subway");
+      await recordSnapshot(at, { trips }).catch(logged("subway replay unavailable"));
       const rows = obs.ingest(trips, at);
       if (rows.length) await write(rows);
       total += rows.length;
@@ -253,7 +255,8 @@ async function main() {
     }
     if (busKey) {
       try {
-        const { buses } = await loadBuses(busKey);
+        const { at, buses } = await loadBuses(busKey);
+        await recordSnapshot(at, { buses }).catch(logged("bus replay unavailable"));
         busRows.push(...busObs.ingest(buses));
         if (!busTried) {
           busTried = true;
@@ -268,6 +271,8 @@ async function main() {
     await new Promise((r) => setTimeout(r, every * 1000));
   }
   console.log(`logged ${total} observations`);
+  await octoQuery("DELETE FROM raw.transit_replay WHERE observed_at < now() - interval '3 days'")
+    .catch(logged("replay retention failed"));
   if (busKey) {
     try {
       console.log(`bus: ${busRows.length} observations -> ${await writeBus(busRows)} segment samples`);

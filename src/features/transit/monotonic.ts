@@ -13,8 +13,8 @@
 
 /** Progress jump (m) behind the drawn train that counts as a reroute, not a late ETA. */
 export const REROUTE_M = 2000;
-/** Fastest a drawn train moves while catching up (m/s), about twice a subway's top speed. */
-export const CATCH_UP_MPS = 35;
+/** Fastest a drawn train moves while catching up (m/s), bounded again at render time. */
+export const CATCH_UP_MPS = 22;
 /** A forward gap this large is a data jump (new snapshot, reroute), drawn at once. */
 export const SNAP_AHEAD_M = 1500;
 /** Forget trips not seen for this long (s). */
@@ -33,6 +33,7 @@ export type ProgressInput = {
   holdM?: number;
   /** Predicted arrival at that stop (unix s). */
   holdEta?: number;
+  rebaseAfter?: number;
 };
 
 export class ProgressTracker {
@@ -47,12 +48,15 @@ export class ProgressTracker {
     const prev = this.s.get(inp.key);
     let p = target;
     if (prev && prev.route === inp.route && prev.p - target < REROUTE_M && prev.p - cap < REROUTE_M) {
-      if (target < prev.p) {
+      if (inp.rebaseAfter !== undefined && target - prev.p > inp.rebaseAfter) {
+        // The frame loop fades across large corrections instead of racing.
+        p = target;
+      } else if (target < prev.p) {
         // Behind the drawn train: creep toward the next stop so we arrive at the new ETA.
         const dt = Math.max(0, now - prev.t);
         const left = Math.max(1, (inp.holdEta ?? now) - prev.t);
         const room = Math.max(0, cap - prev.p);
-        p = prev.p + (Number.isFinite(room) ? room * Math.min(1, dt / left) : 0);
+        p = prev.p + (Number.isFinite(room) ? Math.min(CATCH_UP_MPS * dt, room * Math.min(1, dt / left)) : 0);
         p = Math.min(p, Math.max(cap, prev.p));
       } else if (target - prev.p < SNAP_AHEAD_M) {
         // Ahead of the drawn train, e.g. released after a hold: glide there, never jump.

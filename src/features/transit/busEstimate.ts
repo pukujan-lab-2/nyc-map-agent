@@ -234,7 +234,7 @@ function dwellAt(hist: BusHistory | undefined, route: string, stop: string, def:
 
 type State = {
   route: string; shape: number; s: number; t: number; v: number; moving: boolean; dwellLeft: number;
-  disp: number; at: number; alpha: number; fade: "none" | "out" | "in"; hdg?: number;
+  speed?: number; disp: number; at: number; alpha: number; fade: "none" | "out" | "in"; hdg?: number;
   /** The last fix, and the fix (with its distance along the shape) at which the shape was last chosen. */
   lon: number; lat: number; alon: number; alat: number; as: number;
   /** Reports in a row that showed the bus standing still. */
@@ -329,7 +329,7 @@ export class BusEstimator {
     const anchor = kept && !moved ? { alon: kept.alon, alat: kept.alat, as: kept.as } : { alon: b.lon, alat: b.lat, as: bestP.s };
     const fresh: State = { route: b.route, shape: best, s: bestP.s, t: b.t, v, moving, dwellLeft, disp: bestP.s, at: nowS, alpha: 1, fade: "none", lon: b.lon, lat: b.lat, ...anchor, still, lead };
     if (kept) {
-      fresh.disp = kept.disp; fresh.at = kept.at; fresh.alpha = kept.alpha; fresh.fade = kept.fade; fresh.hdg = kept.hdg;
+      fresh.speed = kept.speed; fresh.disp = kept.disp; fresh.at = kept.at; fresh.alpha = kept.alpha; fresh.fade = kept.fade; fresh.hdg = kept.hdg;
     } else if (prev) {
       fresh.at = prev.at; fresh.alpha = prev.alpha;
       // A route arrives in pieces. When the bus moves to a piece that meets the one it was on, it carries on
@@ -370,7 +370,7 @@ export class BusEstimator {
     const ideal = (t: number) => Math.min(deadReckon(sh, st.route, st.s, st.v, st.moving, t - st.t, st.dwellLeft, this.hist), st.s + st.lead);
     if (st.fade === "out") {
       st.alpha = Math.max(0, st.alpha - dt / FADE_S);
-      if (st.alpha === 0) { st.disp = ideal(nowS); st.fade = "in"; delete st.oldShape; }
+      if (st.alpha === 0) { st.speed = 0; st.disp = ideal(nowS); st.fade = "in"; delete st.oldShape; }
       const osh = st.oldShape ? this.shapes.get(st.oldShape[0])?.[st.oldShape[1]] : sh;
       return { ...pointAt(osh ?? sh, st.disp), alpha: st.alpha };
     }
@@ -387,7 +387,9 @@ export class BusEstimator {
       return { ...pointAt(sh, st.disp), alpha: st.alpha };
     }
     const vIdeal = ideal(nowS + 1) - target;
-    const speed = clamp(vIdeal + err / BLEND_S, 0, 2 * MAX_SPEED);
+    const desired = clamp(vIdeal + err / BLEND_S, 0, MAX_SPEED);
+    const last = st.speed ?? Math.max(0, vIdeal);
+    const speed = st.speed = clamp(desired, Math.max(0, last - 1.5 * dt), Math.min(MAX_SPEED, last + ACCEL * dt));
     st.disp = Math.min(sh.len, st.disp + speed * dt);
     return { ...pointAt(sh, st.disp), alpha: st.alpha };
   }
