@@ -14,7 +14,9 @@ import { getMapInstance, onMapInstance } from "@/lib/map/mapInstance";
 import { useMapState } from "@/lib/store/MapStateContext";
 import { registerBoarding, useActiveTrip } from "@/lib/transit/activeTrip";
 import type { StreetUnit } from "@/lib/transit/equipment";
-import { useFollowed } from "@/lib/transit/follow";
+import { useTripStep } from "@/lib/store/tripStep";
+import { departure, type Departure } from "./boarding";
+import { setFollowed, useFollowed } from "@/lib/transit/follow";
 import { setStationHelp, setStationHelpVisible } from "@/lib/underground/stationHelp";
 import { LANDMARKS } from "@/lib/map/landmarks";
 import { SurfaceCalibration } from "./SurfaceCalibration";
@@ -170,8 +172,8 @@ function UgCard({ label, children }: { label: string; children: ReactNode }) {
 
 /**
  * Underground help: station exits and the ride there, from data saved on the
- * phone before the signal goes. It never uses GPS underground; trip progress
- * is the last confirmed station plus an honest, widening estimate.
+ * phone before the signal goes. Fresh location fixes can establish departure.
+ * With no signal, progress remains an estimate from the last known stop.
  */
 export default function Underground() {
   const t = useT();
@@ -275,17 +277,42 @@ export default function Underground() {
   const subwayTrip = !!trip?.legs.some((l) => l.kind === "ride" && (l.mode ?? "subway") === "subway");
   const nearby = useMemo(() => (sys && center && center.zoom >= 15 ? nearestStation(sys, center.at) : null), [sys, center]);
   const stops = useMemo(() => (sys && trip && subwayTrip ? tripStops(sys, trip) : []), [sys, trip, subwayTrip]);
+  const beginRide = useCallback((routeStops: typeof stops) => {
+    setAsk(null);
+    setGetOff(riding());
+    setMotionAsk(null);
+    setProgress(startProgress(routeStops, Date.now()));
+    setMode("ride");
+  }, [setMode]);
+
+  // Only Go arms the first subway leg. Previewing a route or browsing a
+  // line must never start a ride. Walk and platform views share the evidence.
+  const walk = useTripStep()?.subway;
+  const pending = walk?.trip ?? line?.ride?.trip;
+  const leg = pending?.legs.find(l => l.kind === "ride");
+  const detectorState = useRef<Departure | null>(null);
+  useEffect(() => { detectorState.current = null; }, [pending, leg]);
+  useEffect(() => {
+    if (!pending || !leg?.coords || (leg.mode ?? "subway") !== "subway" || mode !== "idle") return;
+    const state = departure(detectorState.current, leg.coords, shared, Date.now());
+    detectorState.current = state;
+    if (!state?.boarded || !sys) return;
+    const routeStops = tripStops(sys, pending);
+    if (routeStops.length < 2) return;
+    detectorState.current = null;
+    walk?.finishWalk();
+    setSelectedLine(null);
+    setFollowed(null);
+    beginRide(routeStops);
+  }, [shared, pending, leg, walk, mode, sys, beginRide]);
+
   useEffect(() => registerBoarding((id, route) => {
     if (!trip || id !== trip.id || stops.length < 2) return false;
     const first = trip.legs.find(l => l.kind === "ride");
     if (!first || (first.mode ?? "subway") !== "subway" || first.route?.replace(/X$/, "") !== route) return false;
-    setAsk(null);
-    setGetOff(riding());
-    setMotionAsk(null);
-    setProgress(startProgress(stops, Date.now()));
-    setMode("ride");
+    beginRide(stops);
     return true;
-  }), [trip, stops, setMode]);
+  }), [trip, stops, beginRide]);
 
   // On a subway trip: the wrong direction, or coming up at another exit (then the walk is planned again from there).
   const { setRoutePoint, setFollowingRoute } = useDataView();
@@ -438,13 +465,13 @@ export default function Underground() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shared, ask]);
   useEffect(() => {
-    if (mode !== "idle" || ask) return;
+    if (mode !== "idle" || ask || pending) return;
     const st = stationToAsk({ nearStation, online, baselineAccuracy: baseline.current, accuracy, here, boarding: boardingStation(trip), asked: new Set(asked.current.keys()), declined });
     if (!st) return;
     asked.current.set(st.id, st.at);
     setAsk(st);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nearStation, online, shared, trip, declined, mode, ask]);
+  }, [nearStation, online, shared, trip, declined, mode, ask, pending]);
 
   const pack = packFor(store, stationId);
   const exit = pack?.exits[chosen] ?? null;
@@ -812,7 +839,7 @@ export default function Underground() {
       );
     }
     // Agent-first home: Find exit and Exit help open the station view; no extra chips over the task panels.
-    if (home && !ask) return null;
+    if (pending || (home && !ask)) return null;
     if (surface === "banner" && !ask) {
       return (
         <div className="pointer-events-auto absolute bottom-[8.5rem] left-3 z-40 flex items-center gap-1 rounded-full border bg-card/95 py-1 pl-3 pr-1 text-sm shadow-md" role="status">

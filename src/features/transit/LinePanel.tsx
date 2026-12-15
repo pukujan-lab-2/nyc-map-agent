@@ -3,6 +3,7 @@ import { useFlag } from "@/lib/flags";
 import { Marker, type Map as MaplibreMap } from "maplibre-gl";
 import { X } from "lucide-react";
 import { lineColor } from "@/lib/transit/bullets";
+import { useSharedLocation } from "@/lib/geo/sharedLocation";
 import { confirmBoarding } from "@/lib/transit/activeTrip";
 import { setSelectedLine, useSelectedLine } from "@/lib/transit/selectedLine";
 import { useMapState } from "@/lib/store/MapStateContext";
@@ -175,6 +176,9 @@ export function LinePanel({ map, route, onFollow, trains = () => [] }: { map: Ma
   }, [pickedAlert]);
   const ride = useSelectedLine()?.ride;
   const now = useNow(Boolean(ride));
+  const location = useSharedLocation();
+  const locationReady = location.status === "on" && !location.error && (location.accuracy ?? Infinity) <= 45 &&
+    location.fixAt != null && now * 1000 - location.fixAt <= 15000;
   const board = ride && sys ? boardingArrivals(sys, data.subway?.live, route, ride.from, ride.to, now) : null;
   const { walking } = useMapState();
   // Arrows step along the line, train or station, and across to another line; Escape leaves it.
@@ -306,7 +310,7 @@ export function LinePanel({ map, route, onFollow, trains = () => [] }: { map: Ma
   const [boardError, setBoardError] = useState(false);
   const actionsEl = (
     <div className="flex w-full flex-wrap gap-1">
-    {ride && <button type="button" className="task-action flex-1 whitespace-nowrap" onClick={() => {
+    {ride && !locationReady && <button type="button" className="task-action flex-1 whitespace-nowrap" onClick={() => {
       if (confirmBoarding(route)) setSelectedLine(null);
       else setBoardError(true);
     }}>I’m on the {route}</button>}

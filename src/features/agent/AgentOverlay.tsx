@@ -1082,7 +1082,7 @@ export default function AgentOverlay() {
             const ride = trip.legs.find((l) => l.kind === "ride");
             // A subway ride shows when its trains reach your stop, not a train somewhere else on the line.
             const board = (): boolean => {
-              if (ride?.mode === "subway") { setSelectedLine(lineOf(ride.route), null, { from: ride.coords[0], to: ride.coords[ride.coords.length - 1] }); return true; }
+              if (ride?.mode === "subway") { setSelectedLine(lineOf(ride.route), null, { trip, from: ride.coords[0], to: ride.coords[ride.coords.length - 1] }); return true; }
               return ride?.mode === "bus" && followTripRoute({ system: "bus", route: ride.route, at: ride.coords[0] });
             };
             // Walk to the station or stop first; the train or bus comes once you are there.
@@ -1096,10 +1096,17 @@ export default function AgentOverlay() {
               setTrip(null);
               flyTo({ lon: trip.origin.at[0], lat: trip.origin.at[1], zoom: 16 });
               const what = ride.mode === "bus" ? `the ${ride.route} bus` : `the ${ride.route} train`;
+              const finishWalk = () => {
+                setTripStep(null);
+                stopWalk();
+                clearRoute();
+                if (ride.mode === "subway") setTrip(trip);
+              };
               setTripStep({
+                subway: ride.mode === "subway" ? { trip, finishWalk } : undefined,
                 then: stop ? `Then ${what} at ${stop}` : `Then ${what}`,
                 action: ride.mode === "bus" ? "I'm at the stop" : "I'm at the station",
-                go: () => { setTripStep(null); clearRoute(); if (ride.mode === "subway") setTrip(trip); board(); },
+                go: () => { finishWalk(); board(); },
               });
               return;
             }

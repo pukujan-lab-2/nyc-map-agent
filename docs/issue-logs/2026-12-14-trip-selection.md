@@ -8,7 +8,7 @@ NYC Map Agent phone review on December 14, 2026. First report for this recording
 
 ### Acceptance Criteria
 
-Select a route with a different transfer from the default. Verify that the highlighted option, map, follow banner and underground stop choices agree after the station prompt and after returning to the trip. A rider can confirm boarding without a signal or a vehicle identifier. Follow must respect the chosen stops. Moving the camera must preserve the confirmed ride.
+Select a route with a different transfer from the default. Verify that the highlighted option, map, follow banner and underground stop choices agree after the station prompt and after returning to the trip. After Go, the first subway ride should start automatically when location and speed show sustained travel away from the boarding station along the chosen route. Waiting on a platform or losing signal must not start the ride. Keep manual recovery for missing location data. Follow must respect the chosen stops. Moving the camera must preserve the confirmed ride.
 
 ### Boundaries and Next Action
 
@@ -119,7 +119,7 @@ unknown
 
 ### Recovery Evidence
 
-No recovery is visible in the recording.
+No recovery is visible in the recording. On the local branch, simulated movement starts the first subway ride from both walking guidance and the line panel. The manual fallback works without location. All three cases passed at four screen sizes. A real underground ride remains unverified.
 
 ### Risk if the Observation Remains Unresolved
 
@@ -167,4 +167,4 @@ The [trip overlay](https://github.com/pukujan-lab-2/nyc-map-agent/blob/d86d5fcc/
 
 ### Non-Binding Proposed Next Actions
 
-**Proposal** *(proposal)* — Preserve the selected ride through the walk to the station and separate boarding from camera tracking. A local branch adds boarding confirmation and checks the transfer before following a train. Automatic boarding detection and a verified fix for the camera release remain open.
+**Proposal** *(proposal)* — Preserve the selected ride through the walk to the station and separate boarding from camera tracking. A local branch adds boarding confirmation and checks the transfer before following a train. The local branch now estimates boarding from speed and route progress. The camera release and performance on a real underground ride still need verification.

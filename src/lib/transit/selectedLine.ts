@@ -1,3 +1,4 @@
+import type { ActiveTrip } from "./activeTrip";
 import { useSyncExternalStore } from "react";
 
 /**
@@ -11,7 +12,7 @@ export interface SelectedLine {
   route: string;
   train: string | null;
   /** A chosen trip's ride on this line: the panel shows the next trains at its boarding stop. */
-  ride?: { from: [number, number]; to: [number, number] };
+  ride?: { trip?: ActiveTrip; from: [number, number]; to: [number, number] };
   /**
    * Opened from an answer about the line's trouble: the panel opens its first service change, so the
    * skipped stations are ringed and framed without a hunt through the notices (owner, 2026-10-27).

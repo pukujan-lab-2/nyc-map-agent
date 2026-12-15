@@ -1,10 +1,16 @@
+import type { ActiveTrip } from "@/lib/transit/activeTrip";
 import { useSyncExternalStore } from "react";
 
 /**
  * The next step of a trip under way, shown in the walking card while you walk to
  * the station or stop: "Then the M at Elmhurst Av" and a button to go on to it.
  */
-export interface TripStep { then: string; action: string; go: () => void }
+export interface TripStep {
+  then: string;
+  action: string;
+  go: () => void;
+  subway?: { trip: ActiveTrip; finishWalk: () => void };
+}
 
 let step: TripStep | null = null;
 const subs = new Set<() => void>();

@@ -796,7 +796,7 @@ for (const size of SIZES) {
     });
 
     // "Use this route" on a train trip walks you to the station first, then shows your train (owner, 2026-10-27).
-    test("a train trip walks to the station, then shows the train", async ({ page }) => {
+    async function walkToTrain(page: Page) {
       await open(page, [
         { type: "command", command: { type: "showRoute", trip } },
         { type: "command", command: { type: "openPanel", trip } },
@@ -810,6 +810,48 @@ for (const size of SIZES) {
       const next = page.getByTestId("walk-next");
       await expect(next).toContainText("Then the 4 train");
       await expectLayout(page);
+      return next;
+    }
+
+    for (const platform of [false, true]) test(`automatic subway boarding from location updates ${platform ? "in the line panel" : "during the walk"}`, async ({ page }) => {
+      await page.addInitScript(() => {
+        Object.defineProperty(navigator.geolocation, "watchPosition", {
+          value: (report: PositionCallback) => {
+            const base = Date.now() - 12500;
+            const send = (step: number) => report({
+              timestamp: base + step * 4000,
+              coords: {
+                longitude: -73.989951 + step * .00026, latitude: 40.734673 + step * .00034,
+                speed: step ? 11 : 0, accuracy: 8, heading: null,
+              },
+            } as GeolocationPosition);
+            Object.assign(window, { sendBoardingFix: send });
+            setTimeout(() => send(0), 0);
+            return 1;
+          },
+        });
+      });
+      const next = await walkToTrain(page);
+      await page.getByTestId("locate-button").first().click();
+      await page.waitForFunction(() => "sendBoardingFix" in window);
+      for (const step of [1, 2, 3]) {
+        await page.waitForTimeout(160);
+        if (platform && step === 2) {
+          await next.getByRole("button", { name: "I'm at the station" }).click();
+          await expect(page.getByTestId("line-panel")).toBeVisible();
+          await expect(page.getByRole("button", { name: "I’m on the 4" })).toHaveCount(0);
+          await expectLayout(page);
+        }
+        await expect(page.getByTestId("underground-card")).toHaveCount(0);
+        await page.evaluate(n => (window as unknown as { sendBoardingFix: (n: number) => void }).sendBoardingFix(n), step);
+      }
+      await expect(page.getByTestId("underground-card").getByRole("button", { name: /Grand Central/ })).toBeVisible();
+      await expect(page.getByTestId("walk-next")).toHaveCount(0);
+      await expectLayout(page);
+    });
+
+    test("a train trip walks to the station, then shows the train", async ({ page }) => {
+      const next = await walkToTrain(page);
       await next.getByRole("button", { name: "I'm at the station" }).click();
       await expect(page.getByRole("region", { name: "Walking guidance", exact: true })).toBeHidden();
       const board = page.getByRole("button", { name: "I’m on the 4" });
