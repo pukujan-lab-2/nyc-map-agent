@@ -1,22 +1,32 @@
 {
   "schema_version": "content-generation.visual-style.v1",
-  "reference_asset": ".content-system/assets/map-concern-view.png",
+  "reference_asset": "public/og-image.png",
   "generation_workflow": "built-in image_gen",
   "narrative_roles": [
-    "hero"
+    "hero",
+    "feature",
+    "story",
+    "social"
   ],
   "palette": {
-    "background": "map basemap",
-    "primary": "concern ramp green to red"
+    "background": "#0B0B0B",
+    "primary": "#F7B500",
+    "green": "#006B3F",
+    "red": "#C8102E",
+    "text": "#FFFFFF",
+    "map_action": "#2563EB",
+    "map_panel": "#0B1220"
   },
   "subjects": [
-    "the live map UI"
+    "real NYC Map Agent screens with the map and route visible",
+    "transit signs and authentic station imagery for editorial pages"
   ],
   "composition": [
-    "one dominant idea",
-    "map stays visible"
+    "One dominant idea per image",
+    "Editorial pages use black, transit yellow, bold type and station signage",
+    "Product screens keep the map visible and use the app colors"
   ],
-  "text_policy": "screenshots only; no generated text art",
+  "text_policy": "Render headings and labels as page text. Use real screenshots and accurate transit line colors. Do not generate text art.",
   "roles": {
     "hero": {
       "orientation": "wide",
@@ -24,8 +34,8 @@
     }
   },
   "reject_when": [
-    "implies a block is safe or unsafe beyond the data",
-    "shows fabricated data",
-    "hides the map under overlays"
+    "shows fabricated routes, data or people as real",
+    "hides the map in product screens",
+    "implies a block is safe or unsafe beyond the data"
   ]
 }
