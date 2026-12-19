@@ -1,5 +1,5 @@
 # nyc-map-agent on the VPS: the app with OpenTripPlanner for trips, Valhalla for walking routes and
-# LFM3 for chat. MOTIS stays one more week as a fallback (TRIP_PLANNER=motis). See deploy/README.md.
+# LFM3 for chat. See deploy/README.md.
 # The app binds loopback on 127.0.0.1:18088 and joins study-os_edge, where Cloudflare tunnel A
 # reaches it as nyc-map-web:8080. Komodo deploys it (deploy/vps/autodeploy.sh).
 # LFM3 runs on the MacBook Pro (the tax demo's llama-server). The Pro holds an SSH reverse tunnel to
@@ -26,7 +26,6 @@ services:
       NYC_PUBLIC_SITE: http://nyc-map-site-web:8080
       OTP_URL: http://nyc-map-otp:8080
       VALHALLA_URL: http://nyc-map-valhalla:8002
-      MOTIS_URL: http://nyc-map-motis:8080
       INFERHUB_BASE_URL: ${INFERHUB_BASE_URL:-http://host.docker.internal:18099/v1}
       INFERHUB_MODEL: ${INFERHUB_MODEL:-lfm3}
       # llama-server takes no key, but the route refuses to start without one.
@@ -111,20 +110,6 @@ services:
     mem_limit: 1g
     volumes:
       - ${VALHALLA_ROOT:-/home/ubuntu/apps/nyc-map-valhalla}:/custom_files
-    logging:
-      driver: json-file
-      options: { max-size: "10m", max-file: "3" }
-
-  # Data from deploy/motis/build.sh. The fallback planner until 2026-11-08; then remove it.
-  motis:
-    container_name: nyc-map-motis
-    image: debian:13-slim
-    command: ["/motis/bin/motis", "server"]
-    working_dir: /motis
-    restart: unless-stopped
-    mem_limit: 2g
-    volumes:
-      - ${MOTIS_ROOT:-/home/ubuntu/apps/nyc-map-motis}:/motis
     logging:
       driver: json-file
       options: { max-size: "10m", max-file: "3" }
