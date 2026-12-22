@@ -13,11 +13,14 @@ const SWITCH = "data-[state=checked]:bg-[#2563eb] data-[state=unchecked]:bg-[#33
 const LAYER_ICON = "h-[22px] w-[22px] shrink-0";
 const LAYER_ROW = "min-h-[52px] text-[15px]";
 
-export function SwitchRow({ icon, label, on, onChange, disabled, testId, className }: { icon: ReactNode; label: string; on: boolean; onChange: (on: boolean) => void; disabled?: boolean; testId?: string; className?: string }) {
+export function SwitchRow({ icon, label, hint, on, onChange, disabled, testId, className }: { icon: ReactNode; label: string; hint?: string; on: boolean; onChange: (on: boolean) => void; disabled?: boolean; testId?: string; className?: string }) {
   return (
     <label className={`flex min-h-12 cursor-pointer items-center gap-3 px-2 text-[14px] font-medium ${disabled ? "opacity-50" : ""} ${className ?? ""}`} data-testid={testId}>
       {icon}
-      <span className="flex-1">{label}</span>
+      <span className="flex-1">
+        {label}
+        {hint ? <span className="block text-[12px] font-normal text-[#a5b4cb]">{hint}</span> : null}
+      </span>
       <Switch checked={on} onCheckedChange={onChange} disabled={disabled} aria-label={label} className={SWITCH} />
     </label>
   );

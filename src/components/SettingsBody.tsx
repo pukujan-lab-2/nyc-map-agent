@@ -63,6 +63,7 @@ export function SettingsBody() {
   const stepFree = useStepFreePref();
   return (
     <>
+      <p className="px-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">App settings</p>
       <label className="flex min-h-11 items-center justify-between gap-3 px-1 text-sm font-semibold">
         {t("language")}
         <LanguageSelect className="min-h-11 rounded-full border border-slate-400/30 bg-slate-900 px-3 text-sm font-medium text-slate-100" />
@@ -76,7 +77,10 @@ export function SettingsBody() {
         </select>
       </label>
       <div className="flex min-h-11 items-center justify-between gap-3 px-1 text-sm font-semibold">
-        <span id="elevators-only-label">{t("elevatorsOnly")}</span>
+        <span id="elevators-only-label">
+          {t("elevatorsOnly")}
+          <span className="block text-[12px] font-normal text-slate-400">Plan routes without stairs or escalators</span>
+        </span>
         <button type="button" role="switch" aria-checked={stepFree} aria-labelledby="elevators-only-label" data-testid="elevators-only" onClick={() => setStepFreePref(!stepFree)}
           className={`relative h-7 w-12 shrink-0 rounded-full border border-slate-400/30 transition-colors ${stepFree ? "bg-sky-500" : "bg-slate-700"}`}>
           <span aria-hidden className={`absolute top-0.5 h-5.5 w-5.5 rounded-full bg-white shadow transition-[left] ${stepFree ? "left-[1.4rem]" : "left-0.5"}`} style={{ height: 22, width: 22 }} />
@@ -142,7 +146,7 @@ export function AppSettings() {
       {flags.city3d ? <SwitchRow icon={<Box className={ICON} aria-hidden />} label={t("city3d")} on={city3d} onChange={setCity3d} /> : null}
       <Divider />
       <SwitchRow icon={<Leaf className={ICON} aria-hidden />} label={t("eco")} on={eco} onChange={setEco} />
-      <SwitchRow icon={<Accessibility className={ICON} aria-hidden />} label={t("elevatorsOnly")} on={stepFree} onChange={setStepFreePref} testId="elevators-only-menu" />
+      <SwitchRow icon={<Accessibility className={ICON} aria-hidden />} label={t("elevatorsOnly")} hint="Plan routes without stairs or escalators" on={stepFree} onChange={setStepFreePref} testId="elevators-only-menu" />
       <SwitchRow icon={<Gauge className={ICON} aria-hidden />} label={t("advanced")} on={advanced} onChange={setAdvanced} />
       <ModelChoice />
     </div>

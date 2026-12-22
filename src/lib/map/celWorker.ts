@@ -37,7 +37,8 @@ let archive: PMTiles | null = null;
 let archiveUrl = "";
 let fetchGen = 0;
 let fetchingGen = -1;
-/** Tiles of the current anchor that could not be had (fetch failed or empty): planning does not wait for them. */
+let retryTimer: ReturnType<typeof setTimeout> | null = null;
+/** Tiles of the current anchor confirmed empty (not transient errors): planning does not wait for them. */
 const missing = new Set<string>();
 
 const sameAnchor = (a: CelAnchor | null, b: CelAnchor) => !!a && Math.abs(a.lng - b.lng) < 1e-9 && Math.abs(a.lat - b.lat) < 1e-9;
@@ -54,6 +55,10 @@ function moveTo(next: CelAnchor, nextBudget: CelBudget) {
   at = next;
   budget = nextBudget;
   fetchGen++;
+  if (retryTimer !== null) {
+    clearTimeout(retryTimer);
+    retryTimer = null;
+  }
   wantCity = tilesAround(next.lng, next.lat, budget.planReachM, CITY_Z);
   wantNear = new Set(tilesAround(next.lng, next.lat, budget.quickM, CITY_Z).map(tileKey));
   quick = false;
@@ -197,33 +202,58 @@ function reply(id: number) {
 }
 
 /** Tiles MapLibre has not loaded (behind the camera, say) are fetched here, then the city is planned again. */
-async function fetchMissing(cityUrl: string | undefined, roadUrl: string | undefined, id: number, gen: number) {
+async function fetchMissing(cityUrl: string | undefined, roadUrl: string | undefined, id: number, gen: number, retries = 0) {
   if (fetchingGen === gen) return;
   fetchingGen = gen;
+  let hadError = false;
   try {
     ensureArchive(cityUrl);
-    const cityJob = (t: TileId) => archive!.getZxy(t.z, t.x, t.y).then((r) => {
-      if (gen !== fetchGen) return;
-      if (r?.data) take([{ ...t, bytes: r.data }], city, decodeCityTile);
-      else missing.add(`c${tileKey(t)}`);
-    }).catch(() => {
-      if (gen === fetchGen) missing.add(`c${tileKey(t)}`);
-    });
-    const roadJob = (t: TileId) => {
+    const cityJob = async (t: TileId) => {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const r = await archive!.getZxy(t.z, t.x, t.y);
+          if (gen !== fetchGen) return;
+          if (r?.data) take([{ ...t, bytes: r.data }], city, decodeCityTile);
+          else missing.add(`c${tileKey(t)}`);
+          return;
+        } catch {
+          if (gen !== fetchGen) return;
+          if (attempt === 0) await new Promise((res) => setTimeout(res, 600));
+        }
+      }
+      if (gen === fetchGen) hadError = true;
+    };
+    const roadJob = async (t: TileId) => {
       const url = roadUrl!.replace("{z}", String(t.z)).replace("{x}", String(t.x)).replace("{y}", String(t.y));
-      return fetch(url).then((r) => (r.ok ? r.arrayBuffer() : null)).then((bytes) => {
-        if (gen !== fetchGen) return;
-        if (bytes) take([{ ...t, bytes }], roads, decodeRoadTile);
-        else missing.add(`r${tileKey(t)}`);
-      }).catch(() => {
-        if (gen === fetchGen) missing.add(`r${tileKey(t)}`);
-      });
+      for (let attempt = 0; attempt < 2; attempt++) {
+        try {
+          const r = await fetch(url);
+          if (gen !== fetchGen) return;
+          if (r.ok) {
+            const bytes = await r.arrayBuffer();
+            if (gen === fetchGen) take([{ ...t, bytes }], roads, decodeRoadTile);
+            return;
+          }
+          if (r.status === 404 || r.status === 204) {
+            missing.add(`r${tileKey(t)}`);
+            return;
+          }
+          if (r.status < 500 && r.status !== 429) {
+            hadError = true;
+            return;
+          }
+        } catch {
+          if (gen !== fetchGen) return;
+        }
+        if (attempt === 0) await new Promise((res) => setTimeout(res, 600));
+      }
+      if (gen === fetchGen) hadError = true;
     };
     // In two rounds: the street tiles and the buildings near the anchor first, so the quick plan goes out
     // as soon as they are in (tile requests queue behind one another); then the rest (and parks on desktop).
     const near = [
-      ...(roadUrl ? wantRoads.filter((t) => !roads.has(tileKey(t))).map(roadJob) : []),
-      ...(cityUrl ? wantCity.filter((t) => wantNear.has(tileKey(t)) && !city.has(tileKey(t))).map(cityJob) : []),
+      ...(roadUrl ? wantRoads.filter((t) => !roads.has(tileKey(t)) && !missing.has(`r${tileKey(t)}`)).map(roadJob) : []),
+      ...(cityUrl ? wantCity.filter((t) => wantNear.has(tileKey(t)) && !city.has(tileKey(t)) && !missing.has(`c${tileKey(t)}`)).map(cityJob) : []),
     ];
     if (near.length) {
       await Promise.all(near);
@@ -240,6 +270,12 @@ async function fetchMissing(cityUrl: string | undefined, roadUrl: string | undef
     if (!base || quick) reply(id);
   } finally {
     if (fetchingGen === gen) fetchingGen = -1;
+    if (hadError && gen === fetchGen && (!base || quick) && retries < 3) {
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        if (gen === fetchGen && (!base || quick)) void fetchMissing(cityUrl, roadUrl, id, gen, retries + 1);
+      }, 2500);
+    }
   }
 }
 

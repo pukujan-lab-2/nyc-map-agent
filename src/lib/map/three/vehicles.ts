@@ -367,14 +367,15 @@ export function createVehicleLayer() {
   const built = new Map<string, THREE.Mesh>();
   const chunkKey = (lon: number, lat: number) => `${Math.floor(lon / CHUNK)},${Math.floor(lat / CHUNK)}`;
   function buildChunk(bays: BayInstance[]): THREE.Mesh {
+    const valid = bays.filter((b) => Number.isFinite(b.lon) && Number.isFinite(b.lat) && Number.isFinite(b.bearing) && Number.isFinite(b.top));
     const src = UNIT.attributes.position as THREE.BufferAttribute, nrm = UNIT.attributes.normal as THREE.BufferAttribute;
     const per = src.count;
     let total = 0;
-    const plans = bays.map((b) => { const parts = bayParts(b.top, b.len, b.station); total += parts.length * per; return parts; });
+    const plans = valid.map((b) => { const parts = bayParts(b.top, b.len, b.station); total += parts.length * per; return parts; });
     const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), col = new Float32Array(total * 3);
     const v = new THREE.Vector3(), n = new THREE.Vector3(), bay = new THREE.Matrix4(), part = new THREE.Matrix4(), full = new THREE.Matrix4(), nm = new THREE.Matrix3();
     let o = 0;
-    bays.forEach((b, bi) => {
+    valid.forEach((b, bi) => {
       const mc = MercatorCoordinate.fromLngLat([b.lon, b.lat], 0);
       bay.compose(new THREE.Vector3((mc.x - origin.x) / s, -(mc.y - origin.y) / s, b.top), q.setFromAxisAngle(zAxis, (-b.bearing * Math.PI) / 180), one);
       for (const pt of plans[bi]) {
@@ -424,6 +425,7 @@ export function createVehicleLayer() {
     // On the cartoon sidewalk (#341): off its road, whole stairway behind the kerb, standing on its plate.
     const cel = celGroundReady();
     for (const e of list) {
+      if (!Number.isFinite(e.lon) || !Number.isFinite(e.lat) || !Number.isFinite(e.bearing)) continue;
       const mesh = e.kind === "elevator" ? lifts : stairs, i = e.kind === "elevator" ? b++ : a++;
       if (i >= ENTRANCE_CAP) continue;
       const [lon, lat] = cel ? toKerb(e.lon, e.lat, 1.6) : [e.lon, e.lat];
@@ -566,6 +568,7 @@ export function createVehicleLayer() {
     const painted = { sbs: 0, express: 0 };
     let g = 0;
     for (const v of vehicles) {
+      if (!Number.isFinite(v.lon) || !Number.isFinite(v.lat) || !Number.isFinite(v.bearing) || !Number.isFinite(v.z)) continue;
       const mc = MercatorCoordinate.fromLngLat([v.lon, v.lat], 0);
       // Ghosts stay at the caller's depth. Solid bodies lift just clear of the surface they sit on.
       p.set((mc.x - origin.x) / s, -(mc.y - origin.y) / s, v.ghost ? v.z : v.z + BODY_CLEAR_M);
