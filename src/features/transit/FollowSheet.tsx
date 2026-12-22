@@ -5,10 +5,18 @@ import { X } from "lucide-react";
 import { PullSheet } from "@/components/PullSheet";
 import { SettingsBody } from "@/components/SettingsBody";
 import { nextTab, type SheetLevel } from "@/components/sheetSwipe";
-import { stopFollowing } from "./follow";
+import { setFollowMode, stopFollowing, useFollowMode, type FollowMode } from "./follow";
 
 const TABS = ["train", "notices", "settings"] as const;
 type Tab = (typeof TABS)[number];
+
+const CAMERA_VIEWS: Array<{ id: FollowMode; label: string }> = [
+  { id: "map", label: "Map" },
+  { id: "chase", label: "Chase" },
+  { id: "side", label: "Side" },
+  { id: "overhead", label: "Overhead" },
+  { id: "cab", label: "Street" },
+];
 
 export interface FollowSheetProps {
   route: string;
@@ -36,6 +44,7 @@ export interface FollowSheetProps {
 export function FollowSheet(p: FollowSheetProps) {
   const [level, setLevel] = useState<SheetLevel>(0);
   const [tab, setTab] = useState<Tab>("train");
+  const mode = useFollowMode();
   const tabLabel: Record<Tab, string> = { train: p.bus ? "Bus" : "Train", notices: p.noticeCount ? `Notices (${p.noticeCount})` : "Notices", settings: "Settings" };
   const wide = useColumnWide();
   const open = wide ? 2 : level;
@@ -61,9 +70,16 @@ export function FollowSheet(p: FollowSheetProps) {
       </div>
       <div role="tabpanel" aria-label={tabLabel[tab]} className="pull-sheet-body mt-2 flex flex-col gap-2">
         {tab === "train" ? <>
-          {p.actions}
+          <div role="radiogroup" aria-label="Camera" data-testid="follow-camera-bar" className="flex flex-wrap gap-1.5">
+            {CAMERA_VIEWS.map((v) => {
+              const on = mode === v.id;
+              return <button key={v.id} type="button" role="radio" aria-checked={on} onClick={() => setFollowMode(v.id)}
+                className={`min-h-8 rounded-full px-3 text-[12px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60a5fa] ${on ? "bg-slate-100 text-slate-900" : "border border-slate-400/25 bg-slate-900/45 text-slate-200"}`}>{v.label}</button>;
+            })}
+          </div>
           <div className="flex flex-col gap-0.5 px-1">{open === 2 ? p.stops : p.stops.slice(0, 2)}</div>
           {p.dest}
+          {p.actions}
         </> : tab === "notices" ? (p.notices.length ? p.notices : <p className="px-1 text-[13px] text-slate-300">No notices reported</p>) : <SettingsBody />}
       </div>
   </>;

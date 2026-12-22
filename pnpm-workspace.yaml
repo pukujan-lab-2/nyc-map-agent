@@ -381,6 +381,7 @@ packages:
 minimumReleaseAge: 1440
 overrides:
   cross-spawn: ">=7.1.1 <8.0.0"
+  es-toolkit: ">=1.53.1 <2.0.0"
 # Baselined advisories (CI: pnpm audit --audit-level high). Each needs a major
 # upgrade tracked in its own issue; remove the id once fixed. Do not add new ids
 # without an issue.

@@ -1253,7 +1253,18 @@ for (const size of ONE_PLACE_SIZES) {
       // Apple Maps' navigation screen: the next stop is a banner at the top, everything else is in the sheet.
       const banner = (await page.getByTestId("follow-heading").boundingBox())!;
       expect(banner.y).toBeLessThan(size.height / 3);
+      // On phones the follow sheet starts peeked; tap the header to reveal the tabs and camera switcher.
+      const camBar = page.getByTestId("follow-camera-bar");
+      if (!(await camBar.isVisible())) await page.getByTestId("follow-line").click();
+      await expect(camBar).toBeVisible();
+      await expect(camBar.getByRole("radio")).toHaveCount(5);
+      await camBar.getByRole("radio", { name: "Chase" }).click();
+      await expect(camBar.getByRole("radio", { name: "Chase" })).toHaveAttribute("aria-checked", "true");
       await page.waitForTimeout(800);
+      await expectLayout(page);
+      // App settings tab explains Elevators only in plain language.
+      await page.getByTestId("follow-tab-settings").click();
+      await expect(page.getByText("Plan routes without stairs or escalators")).toBeVisible();
       await expectLayout(page);
     });
 

@@ -491,8 +491,8 @@ export function FollowCard({ vehicle }: { vehicle: Vehicle }) {
       noticeCount={notices.length}
       // No "Other ways": trips are asked in the chat (owner, 2026-11-07).
       actions={<div className="grid grid-cols-1 gap-2">
-        {vehicle.system === "bus" ? <button type="button" className="task-action bg-sky-500" onClick={() => ask(`Where should I get off the ${vehicle.route} bus for my trip?`)}>Where to get off</button> : <button type="button" className="task-action" onClick={() => { setFollowed(null); openLostHelper({ from: "train", line: vehicle.route, nextStop: headName !== "—" ? headName : null, ...(headId ? { stationId: stationOf(vehicle.system === "bus" ? "subway" : vehicle.system, headId) } : {}) }); }}>{appT("findExit")}</button>}
         {onFoot ? <button type="button" data-testid="get-off" className="task-action bg-[#c6f702] text-[#121212]" onClick={getOff}>Get off and walk</button> : null}
+        {vehicle.system === "bus" ? <button type="button" className="min-h-10 rounded-full border border-slate-400/25 bg-slate-900/45 px-4 text-[13px] font-semibold text-slate-200 hover:bg-slate-800/70" onClick={() => ask(`Where should I get off the ${vehicle.route} bus for my trip?`)}>Where to get off</button> : <button type="button" className="min-h-10 rounded-full border border-slate-400/25 bg-slate-900/45 px-4 text-[13px] font-semibold text-slate-200 hover:bg-slate-800/70" onClick={() => { setFollowed(null); openLostHelper({ from: "train", line: vehicle.route, nextStop: headName !== "—" ? headName : null, ...(headId ? { stationId: stationOf(vehicle.system === "bus" ? "subway" : vehicle.system, headId) } : {}) }); }}>{headName && headName !== "—" ? `Exits at ${headName}` : appT("findExit")}</button>}
       </div>}
     />;
   }

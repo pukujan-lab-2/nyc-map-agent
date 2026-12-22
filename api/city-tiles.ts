@@ -18,20 +18,45 @@ interface Asset {
 }
 
 const cached = new Map<string, { asset: Asset; at: number }>();
-const MANIFEST_TTL_MS = 10 * 60 * 1000;
+const MANIFEST_TTL_MS = 60 * 60 * 1000;
 
 async function manifest(name: string): Promise<Asset | null> {
   const hit = cached.get(name);
   if (hit && Date.now() - hit.at < MANIFEST_TTL_MS) return hit.asset;
-  const { rows } = await octoQuery<{ total_bytes: string; etag: string; parts: unknown }>(
-    "SELECT total_bytes, etag, parts FROM core.published_assets WHERE name = $1",
-    [name],
-  );
-  if (!rows[0]) return null;
-  const parts = (typeof rows[0].parts === "string" ? JSON.parse(rows[0].parts) : rows[0].parts) as Part[];
-  const asset = { total: Number(rows[0].total_bytes), etag: rows[0].etag, parts };
-  cached.set(name, { asset, at: Date.now() });
-  return asset;
+  try {
+    const { rows } = await octoQuery<{ total_bytes: string; etag: string; parts: unknown }>(
+      "SELECT total_bytes, etag, parts FROM core.published_assets WHERE name = $1",
+      [name],
+    );
+    if (!rows[0]) return hit?.asset ?? null;
+    const parts = (typeof rows[0].parts === "string" ? JSON.parse(rows[0].parts) : rows[0].parts) as Part[];
+    const asset = { total: Number(rows[0].total_bytes), etag: rows[0].etag, parts };
+    cached.set(name, { asset, at: Date.now() });
+    return asset;
+  } catch (err) {
+    if (hit) return hit.asset;
+    throw err;
+  }
+}
+
+async function fetchSlice(url: string, from: number, to: number): Promise<Uint8Array> {
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url, {
+        headers: { range: `bytes=${from}-${to}` },
+        signal: AbortSignal.timeout(8_000),
+      });
+      if (res.status !== 206 && res.status !== 200) throw new Error(`upstream ${res.status}`);
+      const buf = new Uint8Array(await res.arrayBuffer());
+      // A 200 means the upstream ignored Range; cut the slice ourselves.
+      return res.status === 200 ? buf.subarray(from, to + 1) : buf;
+    } catch (err) {
+      lastErr = err;
+      if (attempt === 0) await new Promise((r) => setTimeout(r, 350));
+    }
+  }
+  throw lastErr;
 }
 
 /** Parses a single `bytes=a-b` / `bytes=a-` / `bytes=-n` range. */
@@ -90,13 +115,7 @@ async function serve(name: string, request: Request, contentType: string): Promi
   }
   const [start, end] = range;
   const chunks = await Promise.all(
-    partSlices(asset.parts, start, end).map(async ({ url, from, to }) => {
-      const res = await fetch(url, { headers: { range: `bytes=${from}-${to}` } });
-      if (res.status !== 206 && res.status !== 200) throw new Error(`upstream ${res.status}`);
-      const buf = new Uint8Array(await res.arrayBuffer());
-      // A 200 means the upstream ignored Range; cut the slice ourselves.
-      return res.status === 200 ? buf.subarray(from, to + 1) : buf;
-    }),
+    partSlices(asset.parts, start, end).map(({ url, from, to }) => fetchSlice(url, from, to)),
   ).catch(() => null);
   if (!chunks) return new Response("upstream error", { status: 502 });
   const body = new Uint8Array(end - start + 1);
