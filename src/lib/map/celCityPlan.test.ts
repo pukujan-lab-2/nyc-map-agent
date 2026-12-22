@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { CEL_PILOT, celLocal, celStyle, straighten, clipToCircle, fillet, splitAtCrossings, frontKind, anchorNear, inCelCoverage, onTileBorder, planBase, planDetail, planStreets, splitFronts, type Pt } from "./celCityPlan";
+import { CEL_PILOT, celBudgetFor, celLocal, celStyle, straighten, clipToCircle, fillet, splitAtCrossings, frontKind, anchorNear, inCelCoverage, onTileBorder, planBase, planDetail, planStreets, splitFronts, type Pt } from "./celCityPlan";
+import { startTierFor } from "./three/celCity";
 
 const M = 111_320, KX = M * Math.cos((CEL_PILOT.lat * Math.PI) / 180);
 /** A lng/lat point `x` m east and `y` m north of the pilot block. */
@@ -314,5 +315,38 @@ describe("cel city plan", () => {
     const [x, y] = celLocal(...ll(30, -40));
     expect(x).toBeCloseTo(30, 6);
     expect(y).toBeCloseTo(-40, 6);
+  });
+
+  it("uses a lighter reach and skips citywide parks on compact devices", () => {
+    const desktop = celBudgetFor(false);
+    const compact = celBudgetFor(true);
+    expect(compact.zoneM).toBeLessThan(desktop.zoneM);
+    expect(compact.planReachM).toBeLessThan(desktop.planReachM);
+    expect(compact.nearM).toBeLessThan(desktop.nearM);
+    expect(compact.quickM).toBeLessThanOrEqual(desktop.quickM);
+    expect(desktop.includeCityParks).toBe(true);
+    expect(compact.includeCityParks).toBe(false);
+
+    // A building beyond compact reach is left out when compact bounds are passed.
+    const farB = { ring: box(380, 0, 395, 20), h: 12, facade: "walkup" };
+    const nearB = { ring: box(-10, 15, 10, 35), h: 12, facade: "walkup" };
+    const compactBase = planBase({ buildings: [nearB, farB], roads: [], trees: [] }, CEL_PILOT, { zoneM: compact.zoneM, planReachM: compact.planReachM });
+    expect(compactBase.buildings).toHaveLength(1);
+    const desktopBase = planBase({ buildings: [nearB, farB], roads: [], trees: [] }, CEL_PILOT, { zoneM: desktop.zoneM, planReachM: desktop.planReachM });
+    expect(desktopBase.buildings).toHaveLength(2);
+
+    // planDetail respects custom nearM and zoneM.
+    const [lng, lat] = ll(120, 0);
+    const dShort = planDetail(compactBase, [{ name: "Far", lng, lat, brg: 180, sw: 3, w: 6, cat: "food", kind: "restaurant", fl: 0 }], [0, 0], compact.nearM, compact.zoneM);
+    const dLong = planDetail(compactBase, [{ name: "Far", lng, lat, brg: 180, sw: 3, w: 6, cat: "food", kind: "restaurant", fl: 0 }], [0, 0], desktop.nearM, desktop.zoneM);
+    expect(dShort.signs).toHaveLength(0);
+    expect(dLong.signs).toHaveLength(1);
+  });
+
+  it("starts compact phones on lite quality even when hardware looks fast", () => {
+    expect(startTierFor({ eco: true, cores: 8, memoryGb: 8, compact: false })).toBe("low");
+    expect(startTierFor({ eco: false, cores: 6, memoryGb: undefined, compact: true })).toBe("lite");
+    expect(startTierFor({ eco: false, cores: 4, memoryGb: 8, compact: false })).toBe("lite");
+    expect(startTierFor({ eco: false, cores: 8, memoryGb: 8, compact: false })).toBe("full");
   });
 });

@@ -10,21 +10,24 @@
  */
 import { PMTiles } from "pmtiles";
 import { baseBuffers, detailBuffers, transferables, type BaseBuffers, type DetailBuffers } from "./celBuffers";
-import { CEL_PLAN_REACH_M, CEL_ZONE_M, planBase, planDetail, snapShops, type CelAnchor, type CelBase, type CelShopIn, type Pt } from "./celCityPlan";
+import { DESKTOP_CEL_BUDGET, celBudgetFor, planBase, planDetail, snapShops, type CelAnchor, type CelBase, type CelBudget, type CelShopIn, type Pt } from "./celCityPlan";
 import { decodeCityTile, decodeRoadTile, type CityTile, type RoadTile } from "./celTiles";
 import { CITY_Z, ROAD_Z, tileKey, tilesAround, type TileId } from "./celTileIds";
 
 export interface RawTile extends TileId { bytes: ArrayBuffer }
-export interface PlanRequest { type: "plan"; id: number; at: CelAnchor; eye: Pt; cityUrl?: string; roadUrl?: string; city: RawTile[]; roads: RawTile[] }
+export interface WarmRequest { type: "warm"; cityUrl?: string }
+export interface PlanRequest { type: "plan"; id: number; at: CelAnchor; eye: Pt; compact?: boolean; cityUrl?: string; roadUrl?: string; city: RawTile[]; roads: RawTile[] }
+export type WorkerRequest = WarmRequest | PlanRequest;
 export interface PlanReply { type: "plan"; id: number; at: CelAnchor; pending?: boolean; base?: BaseBuffers; walls?: { rings: Pt[][]; segs: CelBase["segs"] }; detail: DetailBuffers; stats: { baseMs: number; detailMs: number; buildings: number; pieces: number; ink: number; tiles: number } }
 
-const ctx = self as unknown as { postMessage(m: unknown, transfer: Transferable[]): void; onmessage: ((e: MessageEvent<PlanRequest>) => void) | null };
+const ctx = self as unknown as { postMessage(m: unknown, transfer: Transferable[]): void; onmessage: ((e: MessageEvent<WorkerRequest>) => void) | null };
 
 /** Decoded tiles, kept across anchors; the oldest go once there are more than this. */
 const KEEP_TILES = 80;
 const city = new Map<string, CityTile>();
 const roads = new Map<string, RoadTile>();
 let at: CelAnchor | null = null;
+let budget: CelBudget = DESKTOP_CEL_BUDGET;
 let wantCity: TileId[] = [], wantRoads: TileId[] = [];
 let base: CelBase | null = null;
 let shops: CelShopIn[] = [];
@@ -32,19 +35,29 @@ let baseMs = 0;
 let lastEye: Pt = [0, 0];
 let archive: PMTiles | null = null;
 let archiveUrl = "";
-let fetching = false;
+let fetchGen = 0;
+let fetchingGen = -1;
 /** Tiles of the current anchor that could not be had (fetch failed or empty): planning does not wait for them. */
 const missing = new Set<string>();
 
 const sameAnchor = (a: CelAnchor | null, b: CelAnchor) => !!a && Math.abs(a.lng - b.lng) < 1e-9 && Math.abs(a.lat - b.lat) < 1e-9;
 
-function moveTo(next: CelAnchor) {
-  if (sameAnchor(at, next)) return;
+function ensureArchive(cityUrl: string | undefined) {
+  if (cityUrl && archiveUrl !== cityUrl) {
+    archive = new PMTiles(cityUrl);
+    archiveUrl = cityUrl;
+  }
+}
+
+function moveTo(next: CelAnchor, nextBudget: CelBudget) {
+  if (sameAnchor(at, next) && budget === nextBudget) return;
   at = next;
-  wantCity = tilesAround(next.lng, next.lat, CEL_PLAN_REACH_M, CITY_Z);
-  wantNear = new Set(tilesAround(next.lng, next.lat, QUICK_M, CITY_Z).map(tileKey));
+  budget = nextBudget;
+  fetchGen++;
+  wantCity = tilesAround(next.lng, next.lat, budget.planReachM, CITY_Z);
+  wantNear = new Set(tilesAround(next.lng, next.lat, budget.quickM, CITY_Z).map(tileKey));
   quick = false;
-  wantRoads = tilesAround(next.lng, next.lat, CEL_ZONE_M + 60, ROAD_Z);
+  wantRoads = tilesAround(next.lng, next.lat, budget.zoneM + 60, ROAD_Z);
   base = null;
   missing.clear();
 }
@@ -106,29 +119,23 @@ function loadParks(): Promise<void> {
 }
 
 /** The parks and playgrounds whose outline comes within the anchor's plate. */
-function parksNear(a: CelAnchor): Array<{ kind: "park" | "playground"; name: string; rings: Pt[][] }> {
-  const dLat = (CEL_ZONE_M + 100) / 111_320, dLng = dLat / Math.cos((a.lat * Math.PI) / 180);
+function parksNear(a: CelAnchor, zoneM: number): Array<{ kind: "park" | "playground"; name: string; rings: Pt[][] }> {
+  const dLat = (zoneM + 100) / 111_320, dLng = dLat / Math.cos((a.lat * Math.PI) / 180);
   return (cityParks ?? [])
     .filter((p) => p.box[0] < a.lng + dLng && p.box[2] > a.lng - dLng && p.box[1] < a.lat + dLat && p.box[3] > a.lat - dLat)
     .flatMap((p) => p.polys.map((rings) => ({ kind: p.kind, name: p.name, rings })));
 }
 
-/** Every tile the anchor needs is here, or known to be unobtainable, and the parks file has been read. */
+/** Every tile the anchor needs is here, or known to be unobtainable, and the parks file has been read when enabled. */
 const complete = () =>
-  cityParks !== null &&
+  (!budget.includeCityParks || cityParks !== null) &&
   wantCity.every((t) => city.has(tileKey(t)) || missing.has(`c${tileKey(t)}`)) && wantRoads.every((t) => roads.has(tileKey(t)) || missing.has(`r${tileKey(t)}`));
 
 /**
- * The anchor's streets and buildings, planned once, when all its tiles are in: planning with some
- * missing and again as they arrive made the street change shape under the walker.
- */
-/**
  * A first, quick plan (#341: today's look showed for 5 to 15 s on a cold start): as soon as the streets'
- * tiles are in and the buildings' within QUICK_M, plan with those. The full plan follows once every
- * tile and the parks file are in. Both plan the streets from the same tiles, so the ground keeps its
- * shape; the full one adds the far buildings and the parks' content.
+ * tiles are in and the buildings' within budget.quickM, plan with those. The full plan follows once every
+ * tile (and the parks file on desktop) is in.
  */
-const QUICK_M = 250;
 let quick = false;
 let wantNear = new Set<string>();
 const quickReady = () =>
@@ -143,7 +150,11 @@ function plan(): BaseBuffers | undefined {
   const t0 = performance.now();
   const tiles = wantCity.filter((t) => full || wantNear.has(tileKey(t))).map((t) => city.get(tileKey(t))).filter((t): t is CityTile => !!t);
   const ground = wantRoads.map((t) => roads.get(tileKey(t))).filter((t): t is RoadTile => !!t);
-  base = planBase({ buildings: tiles.flatMap((t) => t.buildings), roads: ground.flatMap((t) => t.roads), trees: tiles.flatMap((t) => t.trees), green: ground.flatMap((t) => t.green), benches: tiles.flatMap((t) => t.benches), parks: full ? parksNear(at) : [], names: ground.flatMap((t) => t.names), hydrants: tiles.flatMap((t) => t.hydrants) }, at);
+  base = planBase(
+    { buildings: tiles.flatMap((t) => t.buildings), roads: ground.flatMap((t) => t.roads), trees: tiles.flatMap((t) => t.trees), green: ground.flatMap((t) => t.green), benches: tiles.flatMap((t) => t.benches), parks: budget.includeCityParks && full ? parksNear(at, budget.zoneM) : [], names: ground.flatMap((t) => t.names), hydrants: tiles.flatMap((t) => t.hydrants) },
+    at,
+    { zoneM: budget.zoneM, planReachM: budget.planReachM },
+  );
   shops = snapShops(base, tiles.flatMap((t) => t.shops));
   const out = baseBuffers(base);
   baseMs = performance.now() - t0;
@@ -158,7 +169,7 @@ function reply(id: number) {
     return;
   }
   const t0 = performance.now();
-  const d = planDetail(base, shops, lastEye);
+  const d = planDetail(base, shops, lastEye, budget.nearM, budget.zoneM);
   const detail = detailBuffers(d);
   // Buildings near the anchor, and street-tree trunks as small squares, so nobody walks through either.
   const trunks = base.pieces.filter((x) => x.piece === "tree").map((x) => {
@@ -176,7 +187,8 @@ function reply(id: number) {
     const [px, py] = x.p;
     return [[px - 0.2, py - 0.2], [px + 0.2, py - 0.2], [px + 0.2, py + 0.2], [px - 0.2, py + 0.2]] as Pt[];
   });
-  const walls = b ? { rings: [...base.buildings.filter((x) => Math.hypot(...x.rings[0][0]) < 350).map((x) => x.rings[0]), ...trunks, ...benches, ...posts], segs: base.segs } : undefined;
+  const wallLimit = Math.min(350, budget.zoneM - 10);
+  const walls = b ? { rings: [...base.buildings.filter((x) => Math.hypot(...x.rings[0][0]) < wallLimit).map((x) => x.rings[0]), ...trunks, ...benches, ...posts], segs: base.segs } : undefined;
   const msg: PlanReply = {
     type: "plan", id, at, base: b, walls, detail,
     stats: { baseMs: b ? baseMs : 0, detailMs: performance.now() - t0, buildings: base.buildings.length, pieces: base.pieces.length + d.pieces.length, ink: base.ink.length + d.ink.length, tiles: city.size + roads.size },
@@ -185,62 +197,65 @@ function reply(id: number) {
 }
 
 /** Tiles MapLibre has not loaded (behind the camera, say) are fetched here, then the city is planned again. */
-async function fetchMissing(cityUrl: string | undefined, roadUrl: string | undefined, id: number) {
-  if (fetching) return;
-  fetching = true;
+async function fetchMissing(cityUrl: string | undefined, roadUrl: string | undefined, id: number, gen: number) {
+  if (fetchingGen === gen) return;
+  fetchingGen = gen;
   try {
-    if (cityUrl && archiveUrl !== cityUrl) {
-      archive = new PMTiles(cityUrl);
-      archiveUrl = cityUrl;
-    }
+    ensureArchive(cityUrl);
     const cityJob = (t: TileId) => archive!.getZxy(t.z, t.x, t.y).then((r) => {
+      if (gen !== fetchGen) return;
       if (r?.data) take([{ ...t, bytes: r.data }], city, decodeCityTile);
       else missing.add(`c${tileKey(t)}`);
     }).catch(() => {
-      missing.add(`c${tileKey(t)}`);
+      if (gen === fetchGen) missing.add(`c${tileKey(t)}`);
     });
     const roadJob = (t: TileId) => {
       const url = roadUrl!.replace("{z}", String(t.z)).replace("{x}", String(t.x)).replace("{y}", String(t.y));
       return fetch(url).then((r) => (r.ok ? r.arrayBuffer() : null)).then((bytes) => {
+        if (gen !== fetchGen) return;
         if (bytes) take([{ ...t, bytes }], roads, decodeRoadTile);
         else missing.add(`r${tileKey(t)}`);
       }).catch(() => {
-        missing.add(`r${tileKey(t)}`);
+        if (gen === fetchGen) missing.add(`r${tileKey(t)}`);
       });
     };
     // In two rounds: the street tiles and the buildings near the anchor first, so the quick plan goes out
-    // as soon as they are in (tile requests queue behind one another); then the rest and the parks file.
+    // as soon as they are in (tile requests queue behind one another); then the rest (and parks on desktop).
     const near = [
       ...(roadUrl ? wantRoads.filter((t) => !roads.has(tileKey(t))).map(roadJob) : []),
       ...(cityUrl ? wantCity.filter((t) => wantNear.has(tileKey(t)) && !city.has(tileKey(t))).map(cityJob) : []),
     ];
-    const anchor = at;
     if (near.length) {
       await Promise.all(near);
-      if (at === anchor && !base && quickReady()) reply(id);
+      if (gen !== fetchGen) return;
+      if (!base && quickReady()) reply(id);
     }
     const rest = [
-      ...(cityParks === null ? [loadParks()] : []),
-      ...(cityUrl && at === anchor ? wantCity.filter((t) => !city.has(tileKey(t)) && !missing.has(`c${tileKey(t)}`)).map(cityJob) : []),
+      ...(budget.includeCityParks && cityParks === null ? [loadParks()] : []),
+      ...(cityUrl && gen === fetchGen ? wantCity.filter((t) => !city.has(tileKey(t)) && !missing.has(`c${tileKey(t)}`)).map(cityJob) : []),
     ];
     if (!near.length && !rest.length) return;
     await Promise.all(rest);
+    if (gen !== fetchGen) return;
     if (!base || quick) reply(id);
   } finally {
-    fetching = false;
+    if (fetchingGen === gen) fetchingGen = -1;
   }
-  // The anchor may have moved while we fetched: carry on for the new one.
-  if ((!base || quick) && !complete()) void fetchMissing(cityUrl, roadUrl, id);
 }
 
 ctx.onmessage = (e) => {
   const m = e.data;
+  if (m.type === "warm") {
+    ensureArchive(m.cityUrl);
+    if (archive) void archive.getHeader().catch(() => {});
+    return;
+  }
   if (m.type !== "plan") return;
-  moveTo(m.at);
+  moveTo(m.at, celBudgetFor(!!m.compact));
   take(m.city, city, decodeCityTile);
   take(m.roads, roads, decodeRoadTile);
   lastEye = m.eye;
   // The plan waits for all the anchor's tiles; detail near the walker follows it.
   reply(m.id);
-  void fetchMissing(m.cityUrl, m.roadUrl, m.id);
+  void fetchMissing(m.cityUrl, m.roadUrl, m.id, fetchGen);
 };
