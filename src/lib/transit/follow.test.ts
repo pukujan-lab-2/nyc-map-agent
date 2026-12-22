@@ -33,6 +33,11 @@ describe("followRig", () => {
     expect(followRig("overhead", 90, 8).eye[2]).toBeGreaterThan(300);
     expect(followRig("cab", 90, 8).eye[2]).toBeCloseTo(11.2);
   });
+  it("cab clears the front of a 20 m car and tilts with the ramp ahead", () => {
+    expect(followRig("cab", 0, 8).eye[1]).toBeGreaterThan(10);
+    expect(followRig("cab", 0, 22, false, 18).look[2]).toBeCloseTo(19.5);
+    expect(followRig("cab", 0, 18, false, 22).look[2]).toBeCloseTo(23.5);
+  });
 });
 
 describe("stop following", () => {

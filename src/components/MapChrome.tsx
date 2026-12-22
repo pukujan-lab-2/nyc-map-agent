@@ -77,13 +77,13 @@ function ViewTiles({ onPick }: { onPick: () => void }) {
   );
 }
 
-/** While following, the map style picks the follow camera; Street rides along at street level (trains and buses). */
+/** While following, the map style picks the follow camera; Front rides just ahead of the lead car on its track level. */
 const FOLLOW_VIEWS: Array<{ id: FollowMode; label: string }> = [
   { id: "map", label: "Map" },
   { id: "chase", label: "Chase" },
   { id: "side", label: "Side" },
   { id: "overhead", label: "Overhead" },
-  { id: "cab", label: "Street" },
+  { id: "cab", label: "Front" },
 ];
 
 /**

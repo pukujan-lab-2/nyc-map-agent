@@ -51,6 +51,8 @@ export type Vehicle = {
   alpha?: number;
   /** Metres above ground (track height profile); 0 for buses. */
   z?: number;
+  /** Track height (metres above ground) ~120 m ahead along travel, for front-view ramp tilt. */
+  zAhead?: number;
   dir: number | null;
   nextStop?: string;
   eta?: number;
@@ -179,6 +181,8 @@ export function estimateTrain(sys: StaticSystem, trip: LiveTrip, now: number, tr
   const here = pointAt(shape, m);
   const prof = trackHeightProfile(sys, trip.route);
   const z = prof ? prof.h[here.lo] + (prof.h[here.hi] - prof.h[here.lo]) * here.f : 0;
+  const aheadZ = pointAt(shape, m + forward * 120);
+  const zAhead = prof ? prof.h[aheadZ.lo] + (prof.h[aheadZ.hi] - prof.h[aheadZ.lo]) * aheadZ.f : 0;
   const grade = prof ? prof.grade[here.lo] : here.grade;
   const ahead = pointAt(shape, m + forward * 30);
   const route = sys.routes[trip.route];
@@ -200,6 +204,7 @@ export function estimateTrain(sys: StaticSystem, trip: LiveTrip, now: number, tr
     ...(age > 90 ? { cue: "Old report", alpha: 0.5 } : {}),
     grade,
     z,
+    zAhead,
     dir: trip.dir,
     nextStop: mo.phase === "dwell" || mo.phase === "origin" ? onward.id : next.id,
     eta: livePts[Math.min(mo.phase === "dwell" || mo.phase === "origin" ? mo.i + 1 : nextI, livePts.length - 1)].arr,
