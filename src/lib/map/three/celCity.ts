@@ -18,10 +18,10 @@ import type { CustomLayerInterface } from "maplibre-gl";
 import { getAmbient } from "../../ambient";
 import { toonGradient } from "./toon";
 import { CEL, SHOP } from "../celPalette";
-import { CEL_REANCHOR_M, CEL_ZONE_M, PROP_PIECES, anchorNear, celLocal, inCelCoverage, type CelAnchor, type Piece, type Pt } from "../celCityPlan";
+import { DESKTOP_CEL_BUDGET, PROP_PIECES, anchorNear, celBudgetFor, celLocal, inCelCoverage, type CelAnchor, type CelBudget, type Piece, type Pt } from "../celCityPlan";
 import type { BaseBuffers, DetailBuffers, InkArrays, MeshArrays, PieceArrays } from "../celBuffers";
 import { CITY_Z, ROAD_Z, tileKey, type TileId } from "../celTileIds";
-import type { PlanReply, PlanRequest, RawTile } from "../celWorker";
+import type { PlanReply, PlanRequest, RawTile, WarmRequest } from "../celWorker";
 import { MercatorCoordinate, type MapLibreMap, LEGACY_LIGHT, sharedRenderer } from "./core";
 import { CEL_REPLACES, setCelActive } from "../celActive";
 import { CEL_KERB_H, setCelGround } from "../celWalls";
@@ -218,11 +218,19 @@ function paintSign(g: CanvasRenderingContext2D, i: number, name: string, cat: st
 
 // ---- Device and frame-rate tiers ----
 
-function startTier(): CelTier {
-  if (getAmbient().eco) return "low";
-  const nav = navigator as Navigator & { deviceMemory?: number };
-  if ((nav.hardwareConcurrency ?? 8) <= 4 || (nav.deviceMemory ?? 8) <= 3) return "lite";
+export function isCompactDevice(): boolean {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 760px), (pointer: coarse)").matches;
+}
+
+export function startTierFor(opts: { eco: boolean; cores?: number; memoryGb?: number; compact: boolean }): CelTier {
+  if (opts.eco) return "low";
+  if (opts.compact || (opts.cores ?? 8) <= 4 || (opts.memoryGb ?? 8) <= 3) return "lite";
   return "full";
+}
+
+function startTier(compact: boolean): CelTier {
+  const nav = navigator as Navigator & { deviceMemory?: number };
+  return startTierFor({ eco: getAmbient().eco, cores: nav.hardwareConcurrency, memoryGb: nav.deviceMemory, compact });
 }
 
 /**
@@ -269,23 +277,25 @@ export function createCelCityLayer(): CustomLayerInterface {
   const camera = new THREE.Camera();
   const gradientMap = toonGradient();
   const toon = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap });
-  // Walls past the kit's windows (placed within about 160 m) get a painted grid of windows instead of
-  // standing as plain blocks (owner's audit review, #341): 3.2 m bays, 3.3 m floors, none on the ground
-  // floor, fading in from 155 to 175 m so the two never double up.
+  // Walls past the kit's windows get a painted grid of windows instead of standing as plain blocks
+  // (owner's audit review, #341): 3.2 m bays, 3.3 m floors, none on the ground floor, fading in right
+  // where the active budget's kit windows stop so the two never double up.
   const farEye = { value: new THREE.Vector3() };
+  const farFade = { value: new THREE.Vector2(DESKTOP_CEL_BUDGET.nearM - 5, DESKTOP_CEL_BUDGET.nearM + 15) };
   const wallMat = toon.clone();
   wallMat.onBeforeCompile = (sh) => {
     sh.uniforms.farEye = farEye;
+    sh.uniforms.farFade = farFade;
     sh.vertexShader = sh.vertexShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vLocalP;\nvarying vec3 vLocalN;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\nvLocalP = position;\nvLocalN = normal;");
     sh.fragmentShader = sh.fragmentShader
-      .replace("#include <common>", "#include <common>\nvarying vec3 vLocalP;\nvarying vec3 vLocalN;\nuniform vec3 farEye;")
+      .replace("#include <common>", "#include <common>\nvarying vec3 vLocalP;\nvarying vec3 vLocalN;\nuniform vec3 farEye;\nuniform vec2 farFade;")
       .replace(
         "#include <color_fragment>",
         `#include <color_fragment>
         if (abs(vLocalN.z) < 0.5 && vLocalP.z > 3.6) {
-          float fade = smoothstep(155.0, 175.0, distance(vLocalP.xy, farEye.xy));
+          float fade = smoothstep(farFade.x, farFade.y, distance(vLocalP.xy, farEye.xy));
           vec2 t = normalize(vec2(-vLocalN.y, vLocalN.x));
           float u = fract(dot(vLocalP.xy, t) / 3.2), v = fract(vLocalP.z / 3.3);
           float pane = step(0.28, u) * step(u, 0.72) * step(0.3, v) * step(v, 0.78);
@@ -374,6 +384,9 @@ export function createCelCityLayer(): CustomLayerInterface {
   const governor = frameGovernor();
   const sunDir = new THREE.Vector3(0, 0, 1), eye = new THREE.Vector3();
   let sunAt = -Infinity, sunMoved = true, day = true, pinned = false;
+  let compact = false;
+  let budget: CelBudget = DESKTOP_CEL_BUDGET;
+  let warmHandle: { kind: "idle" | "timeout"; id: number } | null = null;
   let kit: Map<string, THREE.BufferGeometry> | null = null;
   const stats: CelStats = { tier: "full", active: false, buildMs: 0, detailMs: 0, buildings: 0, pieces: 0, ink: 0, firstFrameAt: 0, activeAt: 0, steppedDown: 0, baseBuilds: 0, longestApplyMs: 0, oldHidden: false };
 
@@ -427,7 +440,7 @@ export function createCelCityLayer(): CustomLayerInterface {
         map.setFilter(id, orig as never);
         continue;
       }
-      const r = CEL_ZONE_M - 30, kx = 111_320 * Math.cos((at.lat * Math.PI) / 180);
+      const r = budget.zoneM - 30, kx = 111_320 * Math.cos((at.lat * Math.PI) / 180);
       const ring = Array.from({ length: 49 }, (_, i) => {
         const a = ((i % 48) / 48) * Math.PI * 2;
         return [at.lng + (Math.cos(a) * r) / kx, at.lat + (Math.sin(a) * r) / 111_320];
@@ -620,7 +633,35 @@ export function createCelCityLayer(): CustomLayerInterface {
   };
   const metresTo = (a: { lng: number; lat: number }) => Math.hypot(...celLocal(eyeLngLat().lng, eyeLngLat().lat, a));
   /** Whether the drawn plan reaches the camera with room to spare, so the cartoon city fills the view. */
-  const covers = () => !!drawnAt && metresTo(drawnAt) < CEL_ZONE_M - 60;
+  const covers = () => !!drawnAt && metresTo(drawnAt) < budget.zoneM - 60;
+
+  const getCityUrl = () => (map.getSource("city3d") as { url?: string } | undefined)?.url?.replace(/^pmtiles:\/\//, "");
+  const getRoadUrl = () => (map.getSource("openmaptiles") as { tiles?: string[] } | undefined)?.tiles?.[0];
+
+  const ensureWorker = () => {
+    if (worker) return worker;
+    worker = new Worker(new URL("../celWorker.ts", import.meta.url), { type: "module" });
+    worker.onmessage = onReply;
+    const cityUrl = getCityUrl();
+    if (cityUrl) {
+      const warm: WarmRequest = { type: "warm", cityUrl };
+      worker.postMessage(warm);
+    }
+    return worker;
+  };
+
+  const ensureKit = async () => {
+    if (kit) return kit;
+    kit = await loadCelKit();
+    return kit;
+  };
+
+  const cancelWarm = () => {
+    if (!warmHandle) return;
+    if (warmHandle.kind === "idle" && typeof cancelIdleCallback === "function") cancelIdleCallback(warmHandle.id);
+    else clearTimeout(warmHandle.id);
+    warmHandle = null;
+  };
 
   const request = () => {
     if (!worker || !kit) return;
@@ -629,28 +670,26 @@ export function createCelCityLayer(): CustomLayerInterface {
       return;
     }
     const city = newTiles("city3d", CITY_Z), roads = newTiles("openmaptiles", ROAD_Z);
-    const cityUrl = (map.getSource("city3d") as { url?: string } | undefined)?.url?.replace(/^pmtiles:\/\//, "");
-    const roadUrl = (map.getSource("openmaptiles") as { tiles?: string[] } | undefined)?.tiles?.[0];
+    const cityUrl = getCityUrl();
+    const roadUrl = getRoadUrl();
     const ll = eyeLngLat();
     // Plan round a new grid point once the walker has wandered far enough from the last one.
-    if (!askAt || metresTo(askAt) > CEL_REANCHOR_M) askAt = anchorNear(ll.lng, ll.lat);
+    if (!askAt || metresTo(askAt) > budget.reanchorM) askAt = anchorNear(ll.lng, ll.lat);
     detailAt = { lng: ll.lng, lat: ll.lat };
     inFlight = true;
-    const msg: PlanRequest = { type: "plan", id: nextId++, at: askAt, eye: eyeLocal(askAt), cityUrl, roadUrl, city, roads };
+    const msg: PlanRequest = { type: "plan", id: nextId++, at: askAt, eye: eyeLocal(askAt), compact, cityUrl, roadUrl, city, roads };
     worker.postMessage(msg, [...city, ...roads].map((t) => t.bytes));
   };
 
   const start = async () => {
-    if (worker) return;
-    worker = new Worker(new URL("../celWorker.ts", import.meta.url), { type: "module" });
-    worker.onmessage = onReply;
+    ensureWorker();
     try {
-      kit = await loadCelKit();
+      await ensureKit();
     } catch (err) {
       console.warn("cartoon city kit failed to load", err);
       return;
     }
-    request();
+    if (stats.active) request();
   };
 
   const check = () => {
@@ -678,7 +717,7 @@ export function createCelCityLayer(): CustomLayerInterface {
     }
     if (!want || !worker) return;
     hideOld(covers()); // the textured city's own visibility sync may have run since
-    const moved = !detailAt || metresTo(detailAt) > REBUILD_M || (!!askAt && metresTo(askAt) > CEL_REANCHOR_M);
+    const moved = !detailAt || metresTo(detailAt) > REBUILD_M || (!!askAt && metresTo(askAt) > budget.reanchorM);
     // New tiles around the block go to the worker, which plans again by itself.
     if (moved || hasNewTiles("city3d", CITY_Z) || hasNewTiles("openmaptiles", ROAD_Z)) request();
   };
@@ -691,7 +730,10 @@ export function createCelCityLayer(): CustomLayerInterface {
       map = m;
       renderer = sharedRenderer(m, gl);
       atlas.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-      stats.tier = startTier();
+      compact = isCompactDevice();
+      budget = celBudgetFor(compact);
+      farFade.value.set(budget.nearM - 5, budget.nearM + 15);
+      stats.tier = startTier(compact);
       content.visible = false;
       map.on("moveend", check);
       map.on("idle", check);
@@ -702,8 +744,23 @@ export function createCelCityLayer(): CustomLayerInterface {
           pinTier: (t: CelTier) => { pinned = true; setTier(t); } };
       }
       check();
+      // Quietly pre-warm the worker, kit GLB, and PMTiles header once the map is idle inside NYC.
+      const runWarm = () => {
+        warmHandle = null;
+        if (!map) return;
+        const c = map.getCenter();
+        if (!inCelCoverage(c.lng, c.lat)) return;
+        ensureWorker();
+        void ensureKit().catch(() => {});
+      };
+      if (typeof requestIdleCallback === "function") {
+        warmHandle = { kind: "idle", id: requestIdleCallback(runWarm, { timeout: 2500 }) };
+      } else {
+        warmHandle = { kind: "timeout", id: window.setTimeout(runWarm, 1200) };
+      }
     },
     onRemove() {
+      cancelWarm();
       map.off("moveend", check);
       map.off("idle", check);
       stopRibbonSub?.();

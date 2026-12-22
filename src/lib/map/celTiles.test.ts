@@ -8,11 +8,18 @@ const b = tileBounds(t);
 const mid = (a: number, c: number) => (a + c) / 2;
 
 describe("cel tiles", () => {
-  it("covers a circle with the tiles around it", () => {
-    const tiles = tilesAround(-73.879222, 40.7407803, 650, 16);
+  it("covers a circle with the tiles around it, closest tile first", () => {
+    const lng = -73.879222, lat = 40.7407803;
+    const tiles = tilesAround(lng, lat, 650, 16);
     expect(tiles.length).toBeGreaterThanOrEqual(9);
     expect(tiles.every((x) => x.z === 16)).toBe(true);
-    expect(tilesAround(-73.879222, 40.7407803, 1, 16)).toHaveLength(1);
+    const n = 2 ** 16;
+    const cx = ((lng + 180) / 360) * n;
+    const cy = ((1 - Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) / Math.PI) / 2) * n;
+    const d2 = (p: { x: number; y: number }) => (p.x + 0.5 - cx) ** 2 + (p.y + 0.5 - cy) ** 2;
+    expect(d2(tiles[0])).toBeLessThanOrEqual(d2(tiles[tiles.length - 1]));
+    for (let i = 1; i < tiles.length; i++) expect(d2(tiles[i])).toBeGreaterThanOrEqual(d2(tiles[i - 1]) - 1e-9);
+    expect(tilesAround(lng, lat, 1, 16)).toHaveLength(1);
   });
 
   it("cuts a building on the tile's edge to the tile's own square, so neighbours meet without overlap", () => {
