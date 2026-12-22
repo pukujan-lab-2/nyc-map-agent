@@ -18,8 +18,50 @@
  */
 const VERSION = "uw-3";
 const CACHE = `nyc-map-offline-${VERSION}`;
-/** Filled by the page (src/features/underground/offline.ts), small: one station area at a time. */
+/** Filled by the page (src/features/underground/offline.ts) and versioned OpenFreeMap assets. */
 const TILE_CACHE = "nyc-map-tiles-v1";
+const TILE_MAX = 400;
+const inflightTiles = new Map();
+const isVersionedBasemap = (url) =>
+  url.origin === "https://tiles.openfreemap.org" &&
+  (/^\/planet\/\d{8}_/.test(url.pathname) || url.pathname.startsWith("/fonts/") || url.pathname.startsWith("/sprites/"));
+async function pruneTiles() {
+  const cache = await caches.open(TILE_CACHE);
+  const keys = await cache.keys();
+  if (keys.length <= TILE_MAX) return;
+  await Promise.all(keys.slice(0, keys.length - TILE_MAX).map((k) => cache.delete(k)));
+}
+async function fetchTileShared(req, cacheable) {
+  const cache = await caches.open(TILE_CACHE);
+  if (cacheable) {
+    const hit = await cache.match(req.url);
+    if (hit) return hit;
+  }
+  const key = req.url;
+  const existing = inflightTiles.get(key);
+  if (existing) {
+    const res = await existing;
+    return res.clone();
+  }
+  const pending = fetch(req)
+    .then(async (res) => {
+      if (res.ok) {
+        void cache.put(key, res.clone()).then(() => pruneTiles()).catch(() => undefined);
+      }
+      return res;
+    })
+    .catch(async (err) => {
+      const hit = await cache.match(key);
+      if (hit) return hit;
+      throw err;
+    })
+    .finally(() => {
+      inflightTiles.delete(key);
+    });
+  inflightTiles.set(key, pending);
+  const res = await pending;
+  return res.clone();
+}
 /** Fetched at install so the first offline open works. */
 const PRECACHE = ["/app", "/favicon.svg", "/transit/subway.json", "/transit/equipment.json"];
 /** A slow station signal should not hold the page hostage: fall back to the saved copy. */
@@ -190,13 +232,7 @@ self.addEventListener("fetch", (event) => {
   if (how === "kept") return event.respondWith(kept(event));
   if (how === "clip") return event.respondWith(clip(event));
   if (how === "network-then-tiles") {
-    event.respondWith(
-      fetch(req).catch(async (err) => {
-        const hit = await caches.open(TILE_CACHE).then((c) => c.match(req.url));
-        if (hit) return hit;
-        throw err;
-      }),
-    );
+    event.respondWith(fetchTileShared(req, isVersionedBasemap(url)));
     return;
   }
   if (how === "network-first-shell") event.respondWith(networkFirst(req, "/app", NAV_TIMEOUT_MS));

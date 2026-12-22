@@ -83,6 +83,8 @@ export class VehicleMotion {
       ...target, alpha: s.opacity * (target.alpha ?? 1),
       lon: previous.lon + f * (target.lon - previous.lon),
       lat: previous.lat + f * (target.lat - previous.lat),
+      z: previous.z != null && target.z != null ? previous.z + f * (target.z - previous.z) : target.z,
+      zAhead: previous.zAhead != null && target.zAhead != null ? previous.zAhead + f * (target.zAhead - previous.zAhead) : target.zAhead,
       bearing: (previous.bearing + turn * (1 - Math.exp(-dt * 4)) + 360) % 360,
       stopped: approaching ? undefined : target.stopped,
       nextStop: approaching ? target.stopped?.stop : target.nextStop,

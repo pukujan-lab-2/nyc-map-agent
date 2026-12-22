@@ -15,7 +15,7 @@ const CAMERA_VIEWS: Array<{ id: FollowMode; label: string }> = [
   { id: "chase", label: "Chase" },
   { id: "side", label: "Side" },
   { id: "overhead", label: "Overhead" },
-  { id: "cab", label: "Street" },
+  { id: "cab", label: "Front" },
 ];
 
 export interface FollowSheetProps {

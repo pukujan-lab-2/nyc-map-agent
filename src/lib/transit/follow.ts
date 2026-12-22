@@ -148,7 +148,7 @@ export class ZoomKeeper {
  * (owner, 2026-10-26: "a bit further"); a phone's narrow screen gets a higher,
  * more top-down angle so the train stays clear of the card and the buttons.
  */
-export function followRig(m: FollowMode, bearing: number, z: number, phone = false): { eye: [number, number, number]; look: [number, number, number] } {
+export function followRig(m: FollowMode, bearing: number, z: number, phone = false, zAhead?: number): { eye: [number, number, number]; look: [number, number, number] } {
   const r = (bearing * Math.PI) / 180, fx = Math.sin(r), fy = Math.cos(r); // forward
   const rx = fy, ry = -fx; // right-hand side
   const at = Math.max(z, 0);
@@ -157,7 +157,10 @@ export function followRig(m: FollowMode, bearing: number, z: number, phone = fal
       ? { eye: [rx * 150, ry * 150, at + 120], look: [fx * 30, fy * 30, at] }
       : { eye: [rx * 170, ry * 170, at + 75], look: [fx * 40, fy * 40, at] };
     case "overhead": return { eye: [-fx * 20, -fy * 20, at + 320], look: [0, 0, at] };
-    case "cab": return { eye: [fx * 9, fy * 9, at + 3.2], look: [fx * 120, fy * 120, at + 2] };
+    case "cab": {
+      const ahead = Math.max(zAhead ?? z, 0);
+      return { eye: [fx * 10.5, fy * 10.5, at + 3.2], look: [fx * 120, fy * 120, ahead + 1.5] };
+    }
     default: return phone
       ? { eye: [-fx * 120, -fy * 120, at + 120], look: [fx * 20, fy * 20, at] }
       : { eye: [-fx * 140, -fy * 140, at + 70], look: [fx * 30, fy * 30, at] };

@@ -62,6 +62,7 @@ function moveTo(next: CelAnchor, nextBudget: CelBudget) {
   wantCity = tilesAround(next.lng, next.lat, budget.planReachM, CITY_Z);
   wantNear = new Set(tilesAround(next.lng, next.lat, budget.quickM, CITY_Z).map(tileKey));
   quick = false;
+  hadRoadsInBase = false;
   wantRoads = tilesAround(next.lng, next.lat, budget.zoneM + 60, ROAD_Z);
   base = null;
   missing.clear();
@@ -142,16 +143,24 @@ const complete = () =>
  * tile (and the parks file on desktop) is in.
  */
 let quick = false;
+let hadRoadsInBase = false;
 let wantNear = new Set<string>();
-const quickReady = () =>
-  wantRoads.every((t) => roads.has(tileKey(t)) || missing.has(`r${tileKey(t)}`)) &&
+const nearCityReady = () =>
   wantCity.every((t) => !wantNear.has(tileKey(t)) || city.has(tileKey(t)) || missing.has(`c${tileKey(t)}`));
+const hasAnyNearCity = () =>
+  wantCity.some((t) => wantNear.has(tileKey(t)) && city.has(tileKey(t)));
+const roadsReady = () =>
+  wantRoads.every((t) => roads.has(tileKey(t)) || missing.has(`r${tileKey(t)}`));
+const quickReady = () => roadsReady() && nearCityReady();
 
-function plan(): BaseBuffers | undefined {
+function plan(allowBuildingsOnly = false): BaseBuffers | undefined {
   if (!at || (base && !quick)) return undefined;
   const full = complete();
-  if (!full && (base || !quickReady())) return undefined;
+  const canUpgradeRoads = Boolean(base && quick && !hadRoadsInBase && roadsReady());
+  const canQuick = !base && (quickReady() || (allowBuildingsOnly && nearCityReady() && hasAnyNearCity()));
+  if (!full && !canQuick && !canUpgradeRoads) return undefined;
   quick = !full;
+  hadRoadsInBase = roadsReady();
   const t0 = performance.now();
   const tiles = wantCity.filter((t) => full || wantNear.has(tileKey(t))).map((t) => city.get(tileKey(t))).filter((t): t is CityTile => !!t);
   const ground = wantRoads.map((t) => roads.get(tileKey(t))).filter((t): t is RoadTile => !!t);
@@ -166,8 +175,8 @@ function plan(): BaseBuffers | undefined {
   return out;
 }
 
-function reply(id: number) {
-  const b = plan();
+function reply(id: number, allowBuildingsOnly = false) {
+  const b = plan(allowBuildingsOnly);
   if (!base || !at) {
     // Not planned yet (tiles still coming): say so, so the main thread can ask again later.
     ctx.postMessage({ type: "plan", id, at, pending: true }, []);
@@ -226,8 +235,10 @@ async function fetchMissing(cityUrl: string | undefined, roadUrl: string | undef
     const roadJob = async (t: TileId) => {
       const url = roadUrl!.replace("{z}", String(t.z)).replace("{x}", String(t.x)).replace("{y}", String(t.y));
       for (let attempt = 0; attempt < 2; attempt++) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 8000);
         try {
-          const r = await fetch(url);
+          const r = await fetch(url, { signal: ctrl.signal });
           if (gen !== fetchGen) return;
           if (r.ok) {
             const bytes = await r.arrayBuffer();
@@ -244,6 +255,8 @@ async function fetchMissing(cityUrl: string | undefined, roadUrl: string | undef
           }
         } catch {
           if (gen !== fetchGen) return;
+        } finally {
+          clearTimeout(timer);
         }
         if (attempt === 0) await new Promise((res) => setTimeout(res, 600));
       }
@@ -258,7 +271,8 @@ async function fetchMissing(cityUrl: string | undefined, roadUrl: string | undef
     if (near.length) {
       await Promise.all(near);
       if (gen !== fetchGen) return;
-      if (!base && quickReady()) reply(id);
+      if (!base && (quickReady() || (nearCityReady() && hasAnyNearCity()))) reply(id, true);
+      else if (base && quick && !hadRoadsInBase && roadsReady()) reply(id);
     }
     const rest = [
       ...(budget.includeCityParks && cityParks === null ? [loadParks()] : []),
@@ -267,7 +281,7 @@ async function fetchMissing(cityUrl: string | undefined, roadUrl: string | undef
     if (!near.length && !rest.length) return;
     await Promise.all(rest);
     if (gen !== fetchGen) return;
-    if (!base || quick) reply(id);
+    if (!base || quick) reply(id, true);
   } finally {
     if (fetchingGen === gen) fetchingGen = -1;
     if (hadError && gen === fetchGen && (!base || quick) && retries < 3) {

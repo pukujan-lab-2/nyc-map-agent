@@ -191,6 +191,23 @@ describe("street mini map", () => {
     expect(stops?.type === "symbol" && stops.paint?.["icon-opacity"]).toBe(1);
   });
 
+  it("restores hidden buildings and strips cartoon-city ground cutouts", () => {
+    const cutout = ["!", ["within", { type: "Polygon", coordinates: [[[0, 0], [1, 0], [1, 1], [0, 0]]] }]];
+    const s = miniStyle({
+      version: 8,
+      sources: { omt: { type: "vector", url: "https://example/tiles" } },
+      layers: [
+        { id: "building", type: "fill", source: "omt", "source-layer": "building", layout: { visibility: "none" } },
+        { id: "road_minor", type: "line", source: "omt", "source-layer": "transportation", filter: cutout },
+        { id: "road_major", type: "line", source: "omt", "source-layer": "transportation", filter: ["all", ["==", "class", "primary"], cutout] },
+      ],
+    } as StyleSpecification);
+    const [bldg, minor, major] = s.layers;
+    expect(bldg.type === "fill" && bldg.layout?.visibility).toBe("visible");
+    expect(minor.type === "line" && minor.filter).toBeUndefined();
+    expect(major.type === "line" && major.filter).toEqual(["==", "class", "primary"]);
+  });
+
   it("leaves sprite and glyphs out when the main style has none (maplibre rejects undefined)", () => {
     const s = miniStyle({ version: 8, sources: {}, layers: [{ id: "background", type: "background" }] } as StyleSpecification);
     expect("glyphs" in s).toBe(false);

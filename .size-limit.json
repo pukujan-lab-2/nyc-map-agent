@@ -137,7 +137,7 @@
   {
     "name": "feature: cartoon city's worker (lazy: tile reading, planning and geometry off the main thread; #341)",
     "path": ".size-build/assets/celWorker-*.js",
-    "limit": "34.4 kB"
+    "limit": "34.7 kB"
   },
   {
     "name": "lib: three.js meshopt decoder (lazy, reads the cartoon city's model kit)",
@@ -155,7 +155,7 @@
       "!.size-build/assets/celWorker-*.js",
       "!.size-build/assets/meshopt_decoder.module-*.js"
     ],
-    "limit": "1372 kB"
+    "limit": "1373 kB"
   },
   {
     "name": "feature: outage walk (lazy, opens with an elevator or escalator outage; reads the MTA's detour and names each entrance's corner)",

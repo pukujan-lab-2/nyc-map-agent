@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { buildStreetContext, closeAsk, openAsk } from "@/lib/agent/streetContext";
-import { followedTrain, usePreviewEye } from "@/lib/transit/follow";
+import { followedTrain, useFollowMode, useFollowed, usePreviewEye } from "@/lib/transit/follow";
 import { setMapInstance } from "@/lib/map/mapInstance";
 import { watchMapCovers } from "@/lib/map/mapCover";
 import { DirectionsFromHere } from "@/components/DirectionsFromHere";
@@ -563,6 +563,10 @@ export function MapView({
   const detailedCity = useFlag("detailedCity");
   // A trip preview at eye level is on the street too, for what the city draws.
   const previewEye = usePreviewEye();
+  const followedVehicleKey = useFollowed();
+  const followCamMode = useFollowMode();
+  const follow3d = Boolean(followedVehicleKey) && followCamMode !== "map";
+  const followCab = Boolean(followedVehicleKey) && followCamMode === "cab";
   const level = mapLevel(walking || previewEye, tilted);
   const { extrude, skyline: skylineOn, textured: texturedOn } = cityDetail({ level, flat: flatBuildings, eco, city3d, detailed: detailedCity });
   useEffect(() => {
@@ -1224,9 +1228,9 @@ export function MapView({
     // theme effect above, because applied from the player the theme painted over it (owner, 2026-11-10).
     const street = walking || previewEye;
     applyAtmosphere(map, street);
-    // Looking up puts the map centre in the air along the look ray; overhead
+    // Looking up or riding an elevated follow camera puts the centre in the air; overhead
     // it stays pinned to the ground as usual.
-    map.setCenterClampedToGround(!walking);
+    map.setCenterClampedToGround(!(walking || follow3d));
     applyStreetPalette(map, street);
     // Flat footprints are already the map option. Re-apply here: this effect
     // runs after the city load, and the street texture arrives a moment later.
@@ -1252,7 +1256,7 @@ export function MapView({
       if (layer.id === "restrooms") continue;
       map.setLayoutProperty(layer.id, "visibility", street ? "none" : "visible");
     }
-  }, [ready, walking, previewEye, extrude, styleEpoch, flatBuildings, t]);
+  }, [ready, walking, previewEye, follow3d, extrude, styleEpoch, flatBuildings, t]);
 
   // The location card names the nearest corner from the baked sign points.
   useEffect(() => {
@@ -1315,7 +1319,7 @@ export function MapView({
       if (!placed || movedM(c, at) >= 15) {
         lines = namedStreetLines(map);
         at = { lng: c.lng, lat: c.lat };
-        placed = true;
+        placed = lines.length > 0;
         // Only nearby landmarks on the street-level map, same cap as the header.
         focusLandmarks(map, { lon: c.lng, lat: c.lat });
       }
@@ -1331,7 +1335,7 @@ export function MapView({
     update();
     const id = window.setInterval(update, 350);
     const onData = (e: { sourceId?: string; isSourceLoaded?: boolean }) => {
-      if (e.sourceId === "openmaptiles" && e.isSourceLoaded) {
+      if (e.sourceId === "openmaptiles" && (e.isSourceLoaded || !lines.length)) {
         placed = false;
         update();
       }
@@ -1880,11 +1884,11 @@ export function MapView({
           customAttribution:
             'Station models: <a href="https://www.projectsubwaynyc.com" target="_blank" rel="noreferrer">Project Subway NYC</a> (projectsubwaynyc.com)',
         }}
-        maxPitch={walking ? WALK_MAX_PITCH : MAX_PITCH}
+        maxPitch={walking ? WALK_MAX_PITCH : followCab ? 95 : MAX_PITCH}
         minZoom={9}
         // An eye 1.7 m up sits around z22; the camera height comes from the
         // eye pose, not from scroll-zoom.
-        maxZoom={walking ? WALK_MAX_ZOOM : 22}
+        maxZoom={walking || followCab ? WALK_MAX_ZOOM : 22}
         // The built-in arrow-key panning has to stand down while walking, or
         // every keypress would move the camera twice.
         keyboard={!walking}

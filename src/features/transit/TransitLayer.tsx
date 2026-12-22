@@ -868,20 +868,24 @@ export default function TransitLayer() {
     const nowMs = performance.now();
     if (nowMs - lastPosAt.current > 500) { lastPosAt.current = nowMs; publishFollowPos({ lon: fv.lon, lat: fv.lat, bearing: headingHold.current.bearing }); }
     // Your own zoom stays on top of the follow camera, in every mode.
-    if (followZoomKey.current !== fv.key) { followZoomKey.current = fv.key; followZoom.current.reset(); }
+    const zoomKey = `${fv.key}|${f.followMode}`;
+    if (followZoomKey.current !== zoomKey) { followZoomKey.current = zoomKey; followZoom.current.reset(); }
     if (f.followMode === "map") {
       // Top-down and north up. One glide frames a new vehicle; after that the map stays
       // still and re-centres only when the vehicle nears the edge, never every frame.
       if (followFramed.current !== fv.key) {
         followFramed.current = fv.key;
-        m.easeTo({ center: [fv.lon, fv.lat], zoom: fv.system === "bus" ? 15.5 : 14.8, pitch: 0, bearing: 0, duration: f.reducedMotion ? 0 : 800 });
+        m.easeTo({ center: [fv.lon, fv.lat], elevation: 0, zoom: fv.system === "bus" ? 15.5 : 14.8, pitch: 0, bearing: 0, duration: f.reducedMotion ? 0 : 800 });
         return;
       }
       keepInView(m, [fv.lon, fv.lat]);
       return;
     }
     followFramed.current = null;
-    const { eye, look } = followRig(f.followMode, headingHold.current.bearing, fv.z ?? 0, window.innerWidth < 640);
+    // Keep the camera target above ground on viaducts and bridges so MapLibre does not drop it to street level.
+    if (m.getCenterClampedToGround()) m.setCenterClampedToGround(false);
+    if (f.followMode === "cab" && m.getMaxPitch() < 95) m.setMaxPitch(95);
+    const { eye, look } = followRig(f.followMode, headingHold.current.bearing, fv.z ?? 0, window.innerWidth < 640, fv.zAhead);
     const at = (dx: number, dy: number) => new LngLat(fv.lon + dx / (111_320 * Math.cos((fv.lat * Math.PI) / 180)), fv.lat + dy / 111_320);
     const cam = m.calculateCameraOptionsFromTo(at(eye[0], eye[1]), eye[2], at(look[0], look[1]), look[2]);
     m.jumpTo(cam.zoom === undefined ? cam : { ...cam, zoom: followZoom.current.next(cam.zoom, m.getZoom()) });
@@ -1141,7 +1145,7 @@ export default function TransitLayer() {
     if (!back.restore) return;
     const c = map.getCenter();
     const cam = back.cam ?? { center: [c.lng, c.lat] as [number, number], zoom: Math.min(map.getZoom(), 13), bearing: 0, pitch: 0 };
-    map.easeTo({ center: cam.center, zoom: cam.zoom, bearing: cam.bearing, pitch: cam.pitch, duration: reducedMotion ? 0 : 700 });
+    map.easeTo({ center: cam.center, elevation: 0, zoom: cam.zoom, bearing: cam.bearing, pitch: cam.pitch, duration: reducedMotion ? 0 : 700 });
   }, [map, followedKey, reducedMotion]);
   useEffect(() => {
     if (!map || !following) return;

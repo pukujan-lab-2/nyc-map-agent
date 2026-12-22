@@ -102,9 +102,32 @@ function insetLabel(l: LayerSpecification): LayerSpecification | null {
  */
 const INSET_OVERLAYS = ["agent-walk", "agent-drive", "agent-ride", "agent-exit-path", "agent-portal", "agent-note", "agent-exit-dest", "agent-exit-dot", "agent-points-dot", "agent-marker", "agent-note-label", "agent-points-label"] as const;
 
+/** Remove the cartoon city's `["!", ["within", ...]]` road cutout so the flat inset keeps its streets. */
+function isGroundCutout(f: unknown): boolean {
+  return Array.isArray(f) && f.length === 2 && f[0] === "!" && Array.isArray(f[1]) && f[1][0] === "within";
+}
+function stripGroundCutout(filter: FilterSpecification | undefined): FilterSpecification | undefined {
+  if (!filter) return undefined;
+  if (isGroundCutout(filter)) return undefined;
+  if (Array.isArray(filter) && filter[0] === "all") {
+    const kept = filter.slice(1).filter((part) => !isGroundCutout(part));
+    if (!kept.length) return undefined;
+    if (kept.length === 1) return kept[0] as FilterSpecification;
+    return ["all", ...kept] as FilterSpecification;
+  }
+  return filter;
+}
+
 /** Drop street-level pattern images and metre widths the inset does not have. */
 export function miniLayer(l: LayerSpecification): LayerSpecification {
   const next = { ...l, minzoom: undefined, maxzoom: undefined } as LayerSpecification;
+  // The cartoon city hides main-map footprints while it draws; the flat inset always shows them.
+  if (next.type === "line" || next.type === "fill") {
+    next.layout = { ...(next.layout ?? {}), visibility: "visible" };
+    const cleaned = stripGroundCutout(next.filter);
+    if (cleaned === undefined) delete next.filter;
+    else next.filter = cleaned;
+  }
   if ((next.type === "line" || next.type === "fill") && next.paint) {
     const paint = { ...next.paint } as Record<string, unknown>;
     delete paint["line-pattern"];

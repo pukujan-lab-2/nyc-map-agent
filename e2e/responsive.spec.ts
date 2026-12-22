@@ -1262,6 +1262,10 @@ for (const size of ONE_PLACE_SIZES) {
       await expect(camBar.getByRole("radio", { name: "Chase" })).toHaveAttribute("aria-checked", "true");
       await page.waitForTimeout(800);
       await expectLayout(page);
+      await camBar.getByRole("radio", { name: "Front" }).click();
+      await expect(camBar.getByRole("radio", { name: "Front" })).toHaveAttribute("aria-checked", "true");
+      await page.waitForTimeout(500);
+      await expectLayout(page);
       // App settings tab explains Elevators only in plain language.
       await page.getByTestId("follow-tab-settings").click();
       await expect(page.getByText("Plan routes without stairs or escalators")).toBeVisible();

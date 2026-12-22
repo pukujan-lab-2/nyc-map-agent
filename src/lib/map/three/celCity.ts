@@ -376,6 +376,7 @@ export function createCelCityLayer(): CustomLayerInterface {
   // The worker plans; this thread only turns its arrays into meshes. One request at a time.
   let worker: Worker | null = null;
   let inFlight = false, again = false, nextId = 1, appliedAt = 0;
+  let lastRoadUrl: string | undefined;
   /** Tiles already handed to the worker, so each is copied over once. */
   const sentTiles = new Set<string>();
   let shadowsDirty = true;
@@ -636,7 +637,12 @@ export function createCelCityLayer(): CustomLayerInterface {
   const covers = () => !!drawnAt && metresTo(drawnAt) < budget.zoneM - 60;
 
   const getCityUrl = () => (map.getSource("city3d") as { url?: string } | undefined)?.url?.replace(/^pmtiles:\/\//, "");
-  const getRoadUrl = () => (map.getSource("openmaptiles") as { tiles?: string[] } | undefined)?.tiles?.[0];
+  const getRoadUrl = () => {
+    const src = map.getSource("openmaptiles") as { tiles?: string[] } | undefined;
+    if (src?.tiles?.[0]) return src.tiles[0];
+    const spec = map.getStyle()?.sources?.openmaptiles as { tiles?: string[] } | undefined;
+    return spec?.tiles?.[0];
+  };
 
   const ensureWorker = () => {
     if (worker) return worker;
@@ -672,6 +678,7 @@ export function createCelCityLayer(): CustomLayerInterface {
     const city = newTiles("city3d", CITY_Z), roads = newTiles("openmaptiles", ROAD_Z);
     const cityUrl = getCityUrl();
     const roadUrl = getRoadUrl();
+    lastRoadUrl = roadUrl;
     const ll = eyeLngLat();
     // Plan round a new grid point once the walker has wandered far enough from the last one.
     if (!askAt || metresTo(askAt) > budget.reanchorM) askAt = anchorNear(ll.lng, ll.lat);
@@ -716,10 +723,12 @@ export function createCelCityLayer(): CustomLayerInterface {
       map.triggerRepaint();
     }
     if (!want || !worker) return;
+    if (!kit) void start();
     hideOld(covers()); // the textured city's own visibility sync may have run since
     const moved = !detailAt || metresTo(detailAt) > REBUILD_M || (!!askAt && metresTo(askAt) > budget.reanchorM);
+    const roadReadyNow = Boolean(!lastRoadUrl && getRoadUrl());
     // New tiles around the block go to the worker, which plans again by itself.
-    if (moved || hasNewTiles("city3d", CITY_Z) || hasNewTiles("openmaptiles", ROAD_Z)) request();
+    if (moved || roadReadyNow || hasNewTiles("city3d", CITY_Z) || hasNewTiles("openmaptiles", ROAD_Z)) request();
   };
 
   return {
