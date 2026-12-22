@@ -6,9 +6,11 @@ Older state: [`history/2026-11.md`](history/2026-11.md) and earlier months in `h
 
 ## Current projection
 
-*Updated 2026-12-14. Read this first; it says where the work stands so a new agent does not have to rebuild that from branches and pull requests.*
+*Updated 2026-12-22. Read this first; it says where the work stands so a new agent does not have to rebuild that from branches and pull requests.*
 
 ## Completed recently
+
+The December 20 weekly transit retraining job timed out after 45 minutes and hit its 3 GB memory ceiling while syncing saved tables and running DuckDB with unrestricted defaults (24.8 GiB memory limit, 12 threads). `ml/transit/lake.py` and `ml/transit/retrain_job.py` now cap DuckDB memory and threads with a disk spill folder, stream incremental subway observation and bus sample merges through DuckDB instead of loading multi-million-row Parquet files into pandas, free intermediate data before training, refresh slow multi-year Open NY tables monthly instead of weekly, and flush stage timings with memory usage to the journal as they finish.
 
 A line tapped before its panel loaded could stay behind the answer on desktop. [Release 408](https://github.com/pukujan-lab-2/nyc-map-agent/pull/408) cancels the pending instruction to open behind the answer when the rider selects that line. The regression test reproduced the incorrect order before the fix.
 

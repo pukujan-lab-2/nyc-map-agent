@@ -814,3 +814,87 @@ def test_per_system_promotion_publishes_only_passing_system(tmp_path: Path, monk
     (tmp_path / "eval_report.json").write_text(json.dumps(report_none), encoding="utf-8")
     with pytest.raises(RuntimeError, match="no promoted systems"):
         publish_all(tmp_path, cfg)
+
+
+def test_open_lake_connection_sets_memory_and_thread_limits(tmp_path: Path) -> None:
+    from ml.transit.lake import lake_paths, open_lake_connection
+
+    for p in lake_paths(tmp_path).values():
+        pd.DataFrame({"x": [1]}).to_parquet(p, index=False, compression="zstd")
+
+    con = open_lake_connection(tmp_path, memory_limit="512MB", threads=2)
+    try:
+        mem_setting, thr_setting, preserve_order = con.execute(
+            "SELECT current_setting('memory_limit'), current_setting('threads'), current_setting('preserve_insertion_order')"
+        ).fetchone()
+    finally:
+        con.close()
+
+    assert "MiB" in str(mem_setting) or "MB" in str(mem_setting)
+    assert int(thr_setting) == 2
+    assert preserve_order is False
+    assert (tmp_path / ".duckdb-tmp").exists()
+
+
+def test_sync_bus_samples_and_obs_duckdb_merge(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    import ml.transit.retrain_job as rj
+
+    cfg = OctoConfig(base_url="https://octodb.example", workspace_id="ws", api_key="k")
+
+    # Bus samples: keep existing row, overwrite matching key with newer delta, skip rewrite when delta is empty.
+    bus_path = tmp_path / "bus_samples.parquet"
+    pd.DataFrame([
+        {"route": "Q58", "dir": 0, "from_stop": "1", "to_stop": "2", "kind": "travel", "dow": 1, "hour": 8, "samples_json": "[60]"},
+        {"route": "Q59", "dir": 1, "from_stop": "3", "to_stop": "4", "kind": "travel", "dow": 2, "hour": 9, "samples_json": "[90]"},
+    ]).to_parquet(bus_path, index=False, compression="zstd")
+
+    monkeypatch.setattr(
+        rj,
+        "sql_query",
+        lambda _c, _sql, params=None, limit=50_000: (
+            {"rows": [{"route": "Q58", "dir": 0, "from_stop": "1", "to_stop": "2", "kind": "travel", "dow": 1, "hour": 8, "samples_json": "[75]"}]}
+            if params == [1]
+            else {"rows": []}
+        ),
+    )
+    rj._sync_bus_samples(cfg, bus_path)
+    bus_df = pd.read_parquet(bus_path).sort_values("route").reset_index(drop=True)
+    assert len(bus_df) == 2
+    assert bus_df.loc[bus_df["route"] == "Q58", "samples_json"].iloc[0] == "[75]"
+    assert bus_df.loc[bus_df["route"] == "Q59", "samples_json"].iloc[0] == "[90]"
+
+    mtime_before = bus_path.stat().st_mtime_ns
+    monkeypatch.setattr(rj, "sql_query", lambda *a, **kw: {"rows": []})
+    rj._sync_bus_samples(cfg, bus_path)
+    assert bus_path.stat().st_mtime_ns == mtime_before
+
+    # Obs: drop expired rows, deduplicate exact key, preserve newer delta rows.
+    obs_path = tmp_path / "obs.parquet"
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    old_ts = now - timedelta(days=30)
+    keep_ts = now - timedelta(hours=3)
+    new_ts = now - timedelta(hours=1)
+    pd.DataFrame([
+        {"observed_at": pd.Timestamp(old_ts), "system": "subway", "route": "7", "dir": 0, "from_stop": "701N", "to_stop": "702N", "kind": "travel", "seconds": 100},
+        {"observed_at": pd.Timestamp(keep_ts), "system": "subway", "route": "7", "dir": 0, "from_stop": "701N", "to_stop": "702N", "kind": "travel", "seconds": 110},
+    ]).to_parquet(obs_path, index=False, compression="zstd")
+
+    monkeypatch.setattr(
+        rj,
+        "sql_query",
+        lambda _c, _sql, params=None, limit=50_000: {"rows": [{"lo": keep_ts.isoformat(), "hi": new_ts.isoformat()}]},
+    )
+    monkeypatch.setattr(
+        rj,
+        "_query_time_slices",
+        lambda *a, **kw: [pd.DataFrame([
+            {"observed_at": keep_ts.isoformat(), "system": "subway", "route": "7", "dir": 0, "from_stop": "701N", "to_stop": "702N", "kind": "travel", "seconds": 115},
+            {"observed_at": new_ts.isoformat(), "system": "subway", "route": "7", "dir": 0, "from_stop": "701N", "to_stop": "702N", "kind": "travel", "seconds": 120},
+        ])],
+    )
+    rj._sync_obs(cfg, obs_path, obs_days=14)
+    obs_df = pd.read_parquet(obs_path).sort_values("observed_at").reset_index(drop=True)
+    assert len(obs_df) == 2
+    assert list(obs_df["seconds"]) == [115, 120]
+    assert not (tmp_path / "obs.delta.parquet").exists()
+    assert not (tmp_path / "bus_samples.delta.parquet").exists()

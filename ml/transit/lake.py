@@ -233,13 +233,43 @@ def optional_lake_paths(lake_dir: Path = DEFAULT_LAKE_DIR) -> dict[str, Path]:
     return {name: lake_dir / fname for name, (fname, _) in OPTIONAL_LAKE_SCHEMAS.items()}
 
 
-def open_lake_connection(lake_dir: Path = DEFAULT_LAKE_DIR) -> duckdb.DuckDBPyConnection:
+def configure_duckdb(
+    con: duckdb.DuckDBPyConnection,
+    temp_dir: Path | None = None,
+    memory_limit: str | None = None,
+    threads: int | None = None,
+) -> duckdb.DuckDBPyConnection:
+    """Applies bounded memory, thread, and disk-spill limits so jobs stay inside cgroup caps."""
+    mem = (memory_limit or os.environ.get("TRANSIT_DUCKDB_MEMORY_LIMIT", "1536MB")).strip()
+    thr_raw = threads if threads is not None else int(os.environ.get("TRANSIT_DUCKDB_THREADS", "2"))
+    thr = max(1, int(thr_raw))
+    quoted_mem = mem.replace("'", "''")
+    con.execute(f"SET memory_limit = '{quoted_mem}'")
+    con.execute(f"SET threads = {thr}")
+    con.execute("SET preserve_insertion_order = false")
+    if temp_dir is not None:
+        temp_dir.mkdir(parents=True, exist_ok=True)
+        quoted_tmp = str(temp_dir).replace("'", "''")
+        con.execute(f"SET temp_directory = '{quoted_tmp}'")
+    return con
+
+
+def open_lake_connection(
+    lake_dir: Path = DEFAULT_LAKE_DIR,
+    memory_limit: str | None = None,
+    threads: int | None = None,
+) -> duckdb.DuckDBPyConnection:
     """Opens an in-memory DuckDB connection with named views over required + optional Zstd Parquet snapshots."""
     paths = lake_paths(lake_dir)
     missing = [k for k, p in paths.items() if not p.exists()]
     if missing:
         raise FileNotFoundError(f"Missing DuckLake Parquet snapshots in {lake_dir}: {missing}")
-    con = duckdb.connect(":memory:")
+    con = configure_duckdb(
+        duckdb.connect(":memory:"),
+        temp_dir=lake_dir / ".duckdb-tmp",
+        memory_limit=memory_limit,
+        threads=threads,
+    )
     for name, path in paths.items():
         quoted = str(path).replace("'", "''")
         con.execute(f"CREATE OR REPLACE VIEW {name} AS SELECT * FROM read_parquet('{quoted}')")
