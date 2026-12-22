@@ -389,6 +389,8 @@ auditConfig:
     # #383 react-router v6 -> v7 (react-router-dom 6.30.6 -> 7.18.3+)
     - GHSA-x8j4-g9rr-8j87
     # #384 @capacitor/cli > tar v7 -> v8 (@capacitor/cli 8.6.x pins tar ^7.5.3)
+    # #384 @capacitor/cli > plist v3 -> v5
+    - GHSA-rwwr-mcmf-whxp
     - GHSA-25mm-r35j-6hgm
     - GHSA-mhqm-9wj8-w7r4
     - GHSA-jmj2-9c5q-vw73
