@@ -10,6 +10,8 @@ Older state: [`history/2026-11.md`](history/2026-11.md) and earlier months in `h
 
 ## Completed recently
 
+- Updated visual guidance for the transit editorial identity and the map interface. The image guidance preserves real routes and transit colors.
+
 A line tapped before its panel loaded could stay behind the answer on desktop. [Release 408](https://github.com/pukujan-lab-2/nyc-map-agent/pull/408) cancels the pending instruction to open behind the answer when the rider selects that line. The regression test reproduced the incorrect order before the fix.
 
 A rider already on the M still had to tell the app they boarded. The local [departure detector](../src/features/underground/boarding.ts) now starts the first subway ride from movement along the selected route. Automatic boarding from the walk and line panel and recovery without location passed at four screen sizes. Simulated M travel toward Jackson Heights triggered the detector and the reverse direction did not.
