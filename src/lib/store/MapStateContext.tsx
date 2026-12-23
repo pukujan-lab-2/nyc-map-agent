@@ -56,6 +56,10 @@ export interface WalkRequest {
   lat: number;
   /** Face this way instead of along the nearest street. */
   heading?: number;
+  /** Look up or down to this angle instead of the default street pitch. */
+  pitch?: number;
+  /** Keep the camera aimed at this point even after wall avoidance shifts it. */
+  lookAt?: { lon: number; lat: number };
   /** Stand right here instead of snapping to the middle of the street. */
   exact?: boolean;
   nonce: number;
@@ -112,7 +116,7 @@ interface MapStateActions {
   setCity3d: (on: boolean) => void;
   setTilted: (tilted: boolean) => void;
   /** Enter walk mode, optionally framing a point first. */
-  startWalk: (target?: { lon: number; lat: number; heading?: number; exact?: boolean } | null) => void;
+  startWalk: (target?: { lon: number; lat: number; heading?: number; pitch?: number; lookAt?: { lon: number; lat: number }; exact?: boolean } | null) => void;
   stopWalk: () => void;
   selectNta: (ntaCode: string | null) => void;
   selectBlock: (block: { key: string; ntaCode: string } | null) => void;
@@ -229,7 +233,7 @@ export function MapStateProvider({ children }: { children: ReactNode }) {
   );
 
   const startWalk = useCallback(
-    (target?: { lon: number; lat: number; heading?: number; exact?: boolean } | null) => {
+    (target?: { lon: number; lat: number; heading?: number; pitch?: number; lookAt?: { lon: number; lat: number }; exact?: boolean } | null) => {
       // Street level means the block grid: a neighborhood column is a wall you
       // would be standing inside.
       setScale("blocks");

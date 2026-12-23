@@ -18,8 +18,8 @@ export interface StreetCameraView {
   padBottom: number;
 }
 
-const TARGET_HEIGHT_M = 4.2;
-const MIN_POINTER_Y = 76;
+const TARGET_HEIGHT_M = 3.8;
+const MIN_HEADER_CLEAR_Y = 122;
 
 /**
  * Projects a street-level world coordinate onto screen pixels relative to the
@@ -51,8 +51,13 @@ export function projectEyePoint(
   const x = view.width / 2 + (view.padLeft - view.padRight) / 2 + (right / fwd) * f;
   const y = view.height / 2 + (view.padTop - view.padBottom) / 2 - (up / fwd) * f;
 
-  if (x < 16 || x > view.width - 16 || y < -40 || y > view.height - 32) return null;
-  return { x, y: Math.max(MIN_POINTER_Y, y) };
+  if (x < 8 || x > view.width - 8 || y > view.height - 24) return null;
+  const minY = Math.max(MIN_HEADER_CLEAR_Y, view.padTop + 58);
+  const maxY = Math.max(minY, view.height - view.padBottom - 16);
+  return {
+    x: Math.max(44, Math.min(view.width - 44, x)),
+    y: Math.min(maxY, Math.max(minY, y)),
+  };
 }
 
 /** Projects a geographic point above the street using a live MapLibre map. */

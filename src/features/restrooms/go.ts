@@ -18,11 +18,11 @@ export function useRestroomGo(): {
   preview: (o: RestroomOption, here: LngLat) => void;
 } {
   const { setRoutePoint, setFollowingRoute, beginRestroomTrip } = useDataView();
-  const { flyTo, setChatOpen } = useMapState();
+  const { flyTo, setChatOpen, stopWalk } = useMapState();
   const { closePanel } = usePanel();
   const walk = useCallback(
     (o: RestroomOption | RestroomWalkTarget, here: LngLat, startedAt = Date.now()) => {
-      setWalkTarget(o);
+      setWalkTarget({ ...o, preview: false });
       setRoutePoint("start", here);
       setRoutePoint("end", { lon: o.lon, lat: o.lat });
       setFollowingRoute(true);
@@ -30,9 +30,10 @@ export function useRestroomGo(): {
       saveWalk({ target: { id: o.id, name: o.name, lon: o.lon, lat: o.lat, business: o.business, floor: o.floor ?? null, address: o.address ?? null, googlePlaceId: o.googlePlaceId ?? null, open: o.open, fee: o.fee ?? null }, startedAt });
       setChatOpen(false);
       closePanel();
+      stopWalk();
       flyTo({ lon: here.lon, lat: here.lat, zoom: 16 });
     },
-    [setRoutePoint, setFollowingRoute, setChatOpen, closePanel, flyTo],
+    [setRoutePoint, setFollowingRoute, setChatOpen, closePanel, stopWalk, flyTo],
   );
   const preview = useCallback(
     (o: RestroomOption, here: LngLat) => {

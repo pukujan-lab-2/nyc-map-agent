@@ -19,7 +19,7 @@ interface StorePhoto {
  * page on Google Maps, found by name and address (never bare coordinates).
  * Loads only when a card opens, so the map itself stays photo-free.
  */
-export function RestroomPhoto({ lon, lat, name, address, placeId, photoId }: { lon: number; lat: number; name: string; address?: string | null; placeId?: string | null; photoId?: string | null }) {
+export function RestroomPhoto({ lon, lat, name, address, placeId, photoId, hideMapLink = false }: { lon: number; lat: number; name: string; address?: string | null; placeId?: string | null; photoId?: string | null; hideMapLink?: boolean }) {
   const photo = useQuery({
     queryKey: ["restroom-photo", photoId ?? "", lon.toFixed(5), lat.toFixed(5)],
     queryFn: async (): Promise<StorePhoto | null> => {
@@ -46,21 +46,27 @@ export function RestroomPhoto({ lon, lat, name, address, placeId, photoId }: { l
     staleTime: Infinity,
     retry: false,
   });
+  const mapHref = googleMapsLink({ name, address: address ?? found.data ?? null, lon, lat, placeId });
+  if (hideMapLink && !img) return null;
   return (
     <div className="mt-2 space-y-1" data-testid="restroom-photo">
       {img ? (
         <figure className="space-y-1" data-testid="restroom-store-photo">
-          <img src={img.url} alt={img.alt} loading="lazy" referrerPolicy="no-referrer" className="max-h-44 w-full rounded-lg object-cover" />
+          <a href={mapHref} target="_blank" rel="noreferrer" className="block">
+            <img src={img.url} alt={img.alt} loading="lazy" referrerPolicy="no-referrer" className="max-h-44 w-full rounded-lg object-cover" />
+          </a>
           <figcaption className="text-[11px] text-muted-foreground">
             {img.creditUrl ? <a href={img.creditUrl} target="_blank" rel="noreferrer" className="underline underline-offset-2">{img.credit}</a> : img.credit}
           </figcaption>
         </figure>
       ) : null}
-      <a href={googleMapsLink({ name, address: address ?? found.data ?? null, lon, lat, placeId })} target="_blank" rel="noreferrer"
-        data-testid="restroom-google-maps"
-        className="inline-flex min-h-11 items-center gap-1 text-xs text-foreground underline underline-offset-2">
-        <ExternalLink className="h-3 w-3" aria-hidden="true" /> Open in Google Maps
-      </a>
+      {hideMapLink ? null : (
+        <a href={mapHref} target="_blank" rel="noreferrer"
+          data-testid="restroom-google-maps"
+          className="inline-flex min-h-11 items-center gap-1 text-xs text-foreground underline underline-offset-2">
+          <ExternalLink className="h-3 w-3" aria-hidden="true" /> Open in Google Maps
+        </a>
+      )}
     </div>
   );
 }

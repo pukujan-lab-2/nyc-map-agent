@@ -23,7 +23,14 @@ export type CameraMode =
  * `exact` stands right there instead of snapping to the middle of the street
  * (going back to a spot you already stood on).
  */
-export interface StreetTarget { lon: number; lat: number; heading?: number; exact?: boolean }
+export interface StreetTarget {
+  lon: number;
+  lat: number;
+  heading?: number;
+  pitch?: number;
+  lookAt?: { lon: number; lat: number };
+  exact?: boolean;
+}
 
 export type CameraEvent =
   | { type: "street"; target?: StreetTarget | null }
