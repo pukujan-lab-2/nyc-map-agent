@@ -15,6 +15,8 @@ export interface PickTarget {
   lat: number;
   /** Height of the model, metres. */
   h: number;
+  /** Half-width of the tap target in metres; defaults to RADIUS_M. */
+  r?: number;
   props: Record<string, unknown>;
 }
 
@@ -72,7 +74,7 @@ export function pickAt(map: MapLibreMap, x: number, y: number): PickTarget | nul
     if (!(at > 0) || at >= bestT) continue; // behind the camera, or farther than one already found
     const z = ray.alt + dz * at;
     const off = Math.hypot(e - dx * at, n - dy * at, z - Math.min(Math.max(z, 0), t.h));
-    if (off > Math.max(RADIUS_M, (18 * at) / ray.f)) continue;
+    if (off > Math.max(t.r ?? RADIUS_M, (18 * at) / ray.f)) continue;
     best = t;
     bestT = at;
   }

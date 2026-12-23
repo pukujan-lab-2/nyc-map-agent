@@ -6,10 +6,10 @@ import { etaText, nearestStop } from "./busStop";
  * `onWatch` shows those routes' buses live on the map from above, centred on the stop;
  * `onFollow` focuses and follows the one bus on a tapped row (owner, 2026-10-27).
  */
-export function BusStopDetails({ lon, lat, onWatch, onFollow }: { lon: number; lat: number; onWatch?: (routes: string[]) => void; onFollow?: (arrival: BusArrival) => void }) {
+export function BusStopDetails({ lon, lat, stopId, onWatch, onFollow }: { lon: number; lat: number; stopId?: string; onWatch?: (routes: string[]) => void; onFollow?: (arrival: BusArrival) => void }) {
   const stops = useBusStopsNear({ lon, lat });
-  const stop = stops.data ? nearestStop(stops.data.stops, lon, lat) : undefined;
-  const arrivals = useBusArrivals(stop?.id);
+  const stop = stops.data ? (stopId ? stops.data.stops.find((x) => x.id === stopId) : undefined) ?? nearestStop(stops.data.stops, lon, lat) : undefined;
+  const arrivals = useBusArrivals(stopId ?? stop?.id);
   const now = Date.now() / 1000;
   if (stops.isLoading) return <p className="text-sm">Loading stop…</p>;
   if (!stop) return <p className="text-sm">Live bus times are not available for this stop right now.</p>;

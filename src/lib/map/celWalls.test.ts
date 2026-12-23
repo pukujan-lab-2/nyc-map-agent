@@ -178,4 +178,17 @@ describe("cel walls", () => {
     // One already on the sidewalk stays where it is.
     expect(xy({ lon: toKerb(ll(50, 7.5).lon, ll(50, 7.5).lat)[0], lat: toKerb(ll(50, 7.5).lon, ll(50, 7.5).lat)[1] })[1]).toBeCloseTo(7.5, 3);
   });
+
+  it("keeps a pole planted when re-snapped after registering its own post box", () => {
+    ground();
+    const raw = ll(30, 4);
+    const [lng, lat] = toKerb(raw.lon, raw.lat);
+    setPropPosts("furniture", [[lng, lat]]);
+    const [lng2, lat2] = toKerb(raw.lon, raw.lat);
+    expect(lng2).toBeCloseTo(lng, 6);
+    expect(lat2).toBeCloseTo(lat, 6);
+    // Walkers still step clear of the registered post.
+    const moved = xy(outOfWalls({ lon: lng, lat }));
+    expect(Math.hypot(moved[0] - xy({ lon: lng, lat })[0], moved[1] - xy({ lon: lng, lat })[1])).toBeGreaterThan(0.5);
+  });
 });
