@@ -8,6 +8,8 @@ export { setRestroomWalk as setWalkTarget, useRestroomWalk as useWalkTarget } fr
 
 /** Within this many metres of the restroom the walk has arrived (owner, 2026-11-29: "about 25 m"). */
 export const ARRIVE_M = 25;
+/** Street view preview gets right up to the storefront before framing the door. */
+export const PREVIEW_ARRIVE_M = 14;
 /** A location fix's own error counts for at most this much. */
 const SLACK_M = 10;
 
@@ -24,6 +26,8 @@ export function bearingTo(from: { lon: number; lat: number }, to: { lon: number;
 
 /** Street view steps back this far from the storefront on arrival: across the street, the whole front and its sign in view. */
 export const FRAME_M = 22;
+/** Closer framing used at the end of a Street view preview so the awning and door fill the view. */
+export const PREVIEW_FRAME_M = 11;
 
 /**
  * Where Street view stands to show the restroom's storefront (owner,

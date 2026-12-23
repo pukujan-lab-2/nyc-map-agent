@@ -19,9 +19,11 @@ export function streetPhotoUrl(s: Shop): string {
   return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${r6(lat)},${r6(lng)}&heading=${heading}&pitch=5`;
 }
 
-/** The shop's place on Google Maps: a search for its name, centred on its door. */
-export function placeUrl(s: Shop): string {
-  return `https://www.google.com/maps/search/${encodeURIComponent(s.name)}/@${r6(s.lat)},${r6(s.lng)},19z`;
+import { googleMapsLink } from "@/lib/geo/mapsLink";
+
+/** The shop's place on Google Maps: address-qualified when known, else centred on its door. */
+export function placeUrl(s: Shop, address?: string | null): string {
+  return googleMapsLink({ name: s.name, address: address ?? null, lon: s.lng, lat: s.lat });
 }
 
 const GROUPS: Record<string, string> = { food: "Food and drink", shop: "Shop", health: "Health", money: "Bank", service: "Service", mall: "Shops" };

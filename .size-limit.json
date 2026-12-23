@@ -155,7 +155,7 @@
       "!.size-build/assets/celWorker-*.js",
       "!.size-build/assets/meshopt_decoder.module-*.js"
     ],
-    "limit": "1373 kB"
+    "limit": "1375 kB"
   },
   {
     "name": "feature: outage walk (lazy, opens with an elevator or escalator outage; reads the MTA's detour and names each entrance's corner)",

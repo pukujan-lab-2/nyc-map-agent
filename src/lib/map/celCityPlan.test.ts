@@ -133,6 +133,23 @@ describe("cel city plan", () => {
     }
   });
 
+  it("aligns sidewalk benches parallel to angled streets and facing the street on both sides", () => {
+    const base = planBase({
+      buildings: [], trees: [],
+      roads: [{ line: [ll(-60, 60), ll(60, -60)], cls: "secondary" }],
+      benches: [ll(8, 8), ll(-8, -8)],
+    });
+    const bs = base.pieces.filter((p) => p.piece === "bench");
+    expect(bs).toHaveLength(2);
+    const streetDir: [number, number] = [Math.SQRT1_2, -Math.SQRT1_2];
+    for (const b of bs) {
+      expect(Math.abs(b.t[0] * streetDir[0] + b.t[1] * streetDir[1])).toBeGreaterThan(0.99);
+      const toStreet = [-b.p[0], -b.p[1]];
+      const d = Math.hypot(toStreet[0], toStreet[1]);
+      expect((b.n[0] * toStreet[0] + b.n[1] * toStreet[1]) / d).toBeGreaterThan(0.9);
+    }
+  });
+
   it("puts a corner name sign at a crossing, its pole behind the cartoon kerb, with both names on blades", () => {
     const base = planBase({
       buildings: [], trees: [],
