@@ -151,23 +151,25 @@ export async function installCity3d(map: MapLibreMap): Promise<void> {
       );
     }
   }
+  const on = () => map.getLayoutProperty("city3d-bridges", "visibility") === "visible";
+  const visFor = (id: string) => (on() && !(celActive() && id in CEL_REPLACES) ? "visible" : "none");
   // Corner street-name signs (three.js custom layer in this canvas); its own chunk.
   const { createStreetSignsLayer } = await import("./threeLayer");
   if (!map.getLayer("city3d-signs")) {
     map.addLayer(createStreetSignsLayer(), beforeId);
-    map.setLayoutProperty("city3d-signs", "visibility", "none");
+    map.setLayoutProperty("city3d-signs", "visibility", visFor("city3d-signs"));
   }
   // Bus stop pole signs and restroom kiosks (three.js, shared layer), street level only.
   const { createFurnitureLayer, FURNITURE_LAYER } = await import("./threeLayer");
   if (!map.getLayer(FURNITURE_LAYER)) {
     map.addLayer(createFurnitureLayer(), beforeId);
-    map.setLayoutProperty(FURNITURE_LAYER, "visibility", map.getLayoutProperty("city3d-signs", "visibility") ?? "none");
+    map.setLayoutProperty(FURNITURE_LAYER, "visibility", visFor(FURNITURE_LAYER));
   }
   // NYC hydrant models (three.js, shared layer).
   const { createHydrantLayer, HYDRANTS_3D_LAYER } = await import("./threeLayer");
   if (!map.getLayer(HYDRANTS_3D_LAYER)) {
     map.addLayer(createHydrantLayer(), beforeId);
-    map.setLayoutProperty(HYDRANTS_3D_LAYER, "visibility", map.getLayoutProperty("city3d-signs", "visibility") ?? "none");
+    map.setLayoutProperty(HYDRANTS_3D_LAYER, "visibility", visFor(HYDRANTS_3D_LAYER));
   }
   // Hero landmarks (glTF), whose footprints the tiles leave out, and motorway
   // and trunk overpasses lifted off the street (the tall decks stay the tiles').
@@ -175,7 +177,7 @@ export async function installCity3d(map: MapLibreMap): Promise<void> {
   for (const [id, make] of [["city3d-landmarks", createLandmarksLayer], ["city3d-overpasses", createOverpassLayer]] as const) {
     if (map.getLayer(id)) continue;
     map.addLayer(make(), beforeId);
-    map.setLayoutProperty(id, "visibility", map.getLayoutProperty("city3d-signs", "visibility") ?? "none");
+    map.setLayoutProperty(id, "visibility", visFor(id));
   }
 }
 
