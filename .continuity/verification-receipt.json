@@ -1,0 +1,32 @@
+{
+  "schema": "continuity.verification-receipt.v1",
+  "commit": "9bdcf2ab8cef45c9807d7ddf987bbb78a367e757",
+  "checks": [
+    {
+      "name": "type check",
+      "command": "pnpm typecheck",
+      "result": "pass",
+      "exit_code": 0,
+      "seconds": 32.4,
+      "ci_check": "check"
+    },
+    {
+      "name": "lint",
+      "command": "pnpm lint",
+      "result": "pass",
+      "exit_code": 0,
+      "seconds": 293.3,
+      "ci_check": "lint"
+    },
+    {
+      "name": "map credits layout spec, four screen sizes",
+      "command": "pnpm exec playwright test e2e/responsive.spec.ts -g credits the station model",
+      "result": "pass",
+      "exit_code": 0,
+      "seconds": 22.8,
+      "passed": 4,
+      "failed": 0,
+      "ci_check": "e2e"
+    }
+  ]
+}
