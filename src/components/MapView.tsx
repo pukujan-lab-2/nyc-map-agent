@@ -24,7 +24,7 @@ import { landmarkAt as landmarkModelAt } from "@/lib/map/landmarks";
 import { LandmarkDetails } from "@/components/LandmarkDetails";
 import { STREET_LEVEL_RANGE_M, describeGuide, pickGuideLandmarks } from "@/lib/guide/landmarkGuide";
 import { setWalkEye } from "@/lib/map/walkEye";
-import { arrivedRestroomTarget, clearRestroomPin } from "@/lib/store/restroomWalk";
+import { arrivedRestroomTarget, clearRestroomPin, requestRestroomArrival } from "@/lib/store/restroomWalk";
 import { applyMapTheme, buildingEdge, setThemeCoords, usePalette } from "@/lib/theme";
 import { sharedCoords } from "@/lib/geo/sharedLocation";
 
@@ -842,15 +842,7 @@ export function MapView({
           // If this shop is the restroom just walked or previewed to, reopen its unified card.
           const arrivedRestroom = arrivedRestroomTarget({ lon: shop.lng, lat: shop.lat });
           if (arrivedRestroom) {
-            void import("@/features/restrooms/ArrivalCard").then((m) =>
-              showPanel({
-                id: `restroom:arrived:${arrivedRestroom.id}`,
-                title: arrivedRestroom.name,
-                subtitle: arrivedRestroom.preview ? "Preview ended · Here it is" : "You're here",
-                snap: "half",
-                details: <m.ArrivalCard restroom={arrivedRestroom} />,
-              }),
-            );
+            requestRestroomArrival(arrivedRestroom);
             return;
           }
           // The card's code arrives with the first shop tapped, so the boot chunk stays inside its budget.

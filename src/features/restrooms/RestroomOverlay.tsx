@@ -7,7 +7,7 @@ import { useMapState } from "@/lib/store/MapStateContext";
 import { usePanel } from "@/lib/store/PanelContext";
 import { onRestroomPick } from "@/lib/store/restroomPick";
 import { bearingTo, framingSpot, FRAME_M, hasArrived, PREVIEW_ARRIVE_M, PREVIEW_FRAME_M, setWalkTarget, useWalkTarget } from "./arrival";
-import { clearRestroomPin, setRestroomArrived } from "@/lib/store/restroomWalk";
+import { clearRestroomPin, onRestroomArrival, setRestroomArrived } from "@/lib/store/restroomWalk";
 import { walkEye } from "@/lib/map/walkEye";
 import { ArrivalCard } from "./ArrivalCard";
 import { VisitQuestion } from "./VisitQuestion";
@@ -47,6 +47,19 @@ export default function RestroomOverlay() {
 
   useEffect(
     () => onRestroomPick(() => showPanel(pickPanel())),
+    [showPanel],
+  );
+  useEffect(
+    () =>
+      onRestroomArrival((t) =>
+        showPanel({
+          id: arrivalPanel(t.id),
+          title: t.name,
+          subtitle: t.preview ? "Preview ended · Here it is" : "You're here",
+          snap: "half",
+          details: <ArrivalCard restroom={t} />,
+        }),
+      ),
     [showPanel],
   );
 

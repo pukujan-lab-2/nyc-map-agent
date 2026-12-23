@@ -33,6 +33,16 @@ const listeners = new Set<() => void>();
 export interface RestroomPin { lon: number; lat: number; name: string }
 let pin: RestroomPin | null = null;
 const pinListeners = new Set<() => void>();
+const arrivalListeners = new Set<(target: RestroomWalkTarget) => void>();
+
+export function onRestroomArrival(listener: (target: RestroomWalkTarget) => void): () => void {
+  arrivalListeners.add(listener);
+  return () => arrivalListeners.delete(listener);
+}
+
+export function requestRestroomArrival(t: RestroomWalkTarget): void {
+  for (const l of arrivalListeners) l(t);
+}
 
 function setPin(next: RestroomPin | null): void {
   if (pin?.lon === next?.lon && pin?.lat === next?.lat && pin?.name === next?.name) return;
