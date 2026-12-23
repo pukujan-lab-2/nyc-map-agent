@@ -26,8 +26,8 @@ export function bearingTo(from: { lon: number; lat: number }, to: { lon: number;
 
 /** Street view steps back this far from the storefront on arrival: across the street, the whole front and its sign in view. */
 export const FRAME_M = 22;
-/** Closer framing used at the end of a Street view preview so the awning and door fill the view. */
-export const PREVIEW_FRAME_M = 11;
+/** Closer framing used at the end of a Street view preview so the awning, door, and pointer fit cleanly. */
+export const PREVIEW_FRAME_M = 16;
 
 /**
  * Where Street view stands to show the restroom's storefront (owner,
