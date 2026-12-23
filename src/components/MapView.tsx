@@ -11,6 +11,7 @@ import { useFlags } from "@/lib/flags";
 import { useFeatureToggles } from "@/lib/featureToggles";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { MapCompass } from "./MapCompass";
+import { StreetRestroomPointer } from "./StreetRestroomPointer";
 import { YouMarker } from "./YouMarker";
 import { ViewSwitcher } from "./ViewSwitcher";
 import { applyReadable, hideShields } from "@/lib/map/readable";
@@ -1968,6 +1969,7 @@ export function MapView({
       {walking && ready && mapRef.current ? (
         <StreetMiniMap main={mapRef.current.getMap()} getEye={getEye} onExit={stopWalk} onMap={() => showView("map")} filters={inset} />
       ) : null}
+      <StreetRestroomPointer map={ready ? (mapRef.current?.getMap() ?? null) : null} active={walking} />
 
       {hover && !walking && canHover && !sheetOpen && analytics ? (
         <div

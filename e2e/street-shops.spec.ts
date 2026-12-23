@@ -73,6 +73,11 @@ for (const size of SIZES) {
     // The noise and crash grid squares stay off at eye level: as 0.5 m translucent slabs over the foot
     // of every wall they flickered as you walked (owner, Dongan Ave & Broadway, 2026-11-29; #335).
     expect(await page.evaluate(() => (window as unknown as { __map: { getLayoutProperty(id: string, p: string): unknown } }).__map.getLayoutProperty("block-extrusion", "visibility"))).toBe("none");
+    // Bus stop poles and restroom kiosks stay visible on a cold Street View entry even when the cartoon city hides older 2D signs.
+    await expect.poll(
+      () => page.evaluate(() => (window as unknown as { __map: { getLayoutProperty(id: string, p: string): unknown } }).__map.getLayoutProperty("city3d-furniture", "visibility")),
+      { timeout: slow(15_000) },
+    ).toBe("visible");
 
     const signs = await page.evaluate<Sign[]>(`(() => {
       const v = ${VIEW}, here = v.at(${AHEAD}, 0), brg = (v.bearing + 180) % 360;

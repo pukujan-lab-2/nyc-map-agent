@@ -63,6 +63,10 @@ export function subscribeRestroomPin(listener: () => void): () => void {
   return () => pinListeners.delete(listener);
 }
 
+export function useRestroomPin(): RestroomPin | null {
+  return useSyncExternalStore(subscribeRestroomPin, restroomPin);
+}
+
 export function setRestroomWalk(next: RestroomWalkTarget | null): void {
   target = next;
   if (next) setPin({ lon: next.lon, lat: next.lat, name: next.name });
