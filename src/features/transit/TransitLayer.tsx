@@ -75,6 +75,8 @@ import { LineChooser } from "./LineChooser";
 
 /** Layers a click on the map should hand to transit instead of the area pick. */
 const TRANSIT_CLICK_LAYERS = ["transit-skip", "transit-alert-skipped", "transit-bus-badge-follow", "transit-bullet", "transit-bus-badge", "transit-bus-badge-full", "transit-bus-badge-selected", "transit-vehicle-2d", "transit-vehicle-hit", "transit-vehicle-hit-stop", "transit-vehicle-hit-raised", "transit-access", "transit-entrance", "transit-line-stop", "transit-line-stop-name", "transit-station-label", "transit-station-raised", "transit-station"];
+/** Live vehicle layers that take priority over a 3D street bus stop sign or entrance behind them. */
+const VEHICLE_CLICK_LAYERS = new Set(["transit-bullet", "transit-bus-badge", "transit-bus-badge-follow", "transit-bus-badge-full", "transit-bus-badge-selected", "transit-vehicle-2d", "transit-vehicle-hit", "transit-vehicle-hit-stop", "transit-vehicle-hit-raised"]);
 
 type Pos2 = [number, number];
 const MAX_VEHICLES = 400;
@@ -384,7 +386,7 @@ export default function TransitLayer() {
 
   // A bus stop's next buses, and a way to watch them come on the map from above.
   // Both put the stop's routes in focus around the stop until its card closes; your own lines come back after.
-  const openBusStop = useCallback((lon: number, lat: number, name: string) => {
+  const openBusStop = useCallback((lon: number, lat: number, name: string, stopId?: string) => {
     const panelId = `busstop:${lon.toFixed(5)},${lat.toFixed(5)}`;
     const watch = (routes: string[]) => {
       if (!routes.length) return;
@@ -396,7 +398,7 @@ export default function TransitLayer() {
       watchStopBuses({ routes: [a.route], at: { lon, lat }, panelId });
       if (a.vehicle) setFollowed(`bus:${a.vehicle}`); else showView("map", { lon, lat });
     };
-    showPanel({ id: panelId, title: formatStreetText(name), subtitle: "Bus stop", details: <BusStopDetails lon={lon} lat={lat} onWatch={watch} onFollow={follow} /> });
+    showPanel({ id: panelId, title: formatStreetText(name), subtitle: "Bus stop", details: <BusStopDetails lon={lon} lat={lat} stopId={stopId} onWatch={watch} onFollow={follow} /> });
   }, [showPanel]);
   // Closing the stop's card (or opening anything but a vehicle) ends the watch.
   const watchPanel = pins.watch?.panelId;
@@ -1197,9 +1199,15 @@ export default function TransitLayer() {
       setChoice(null);
       const layers = TRANSIT_CLICK_LAYERS.filter((id) => map.getLayer(id));
       const all = layers.length ? map.queryRenderedFeatures(e.point, { layers }) : [];
-      // Street view: a bus stop sign or a subway entrance under the tap, when no train or bus is.
-      const kit = walkingRef.current && !all.length ? pickStreet(map, e.point.x, e.point.y) : null;
-      if (kit?.kind === "busstop") { openBusStop(kit.lng, kit.lat, typeof kit.props.name === "string" ? kit.props.name : "Bus stop"); return; }
+      // Street view: a bus stop sign or a subway entrance under the tap, when no live vehicle is.
+      const hasVehicle = all.some((h) => VEHICLE_CLICK_LAYERS.has(h.layer.id));
+      const kit = walkingRef.current && !hasVehicle ? pickStreet(map, e.point.x, e.point.y) : null;
+      if (kit?.kind === "busstop") {
+        const stopLon = typeof kit.props.stopLon === "number" ? kit.props.stopLon : kit.lng;
+        const stopLat = typeof kit.props.stopLat === "number" ? kit.props.stopLat : kit.lat;
+        openBusStop(stopLon, stopLat, typeof kit.props.name === "string" ? kit.props.name : "Bus stop", kit.id);
+        return;
+      }
       if (kit?.kind === "entrance") { openStation("subway", kit.id, typeof kit.props.name === "string" ? kit.props.name : "Station"); return; }
       // A bullet in a station's route row: that station with only that line, even when a train sits on top.
       const label = all.find((h) => h.layer.id === "transit-station-label" && typeof h.properties?.row === "string" && h.properties.row);

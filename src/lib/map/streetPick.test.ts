@@ -62,6 +62,14 @@ describe("pickAt", () => {
     expect(pickAt(map, ...px(0, 8, 1.8))?.id).toBe("r1");
     setPickTargets([]);
   });
+  it("hits a bus stop's overhanging sign flag as well as the pole", () => {
+    const flagPole = { kind: "busstop" as const, id: "b3", ...at(0, 12), r: 0.75, h: 3.53, props: { name: "45 Av & Broadway" } };
+    setPickTargets([flagPole]);
+    expect(pickAt(map, ...px(0, 12, 2.6))?.id).toBe("b3");
+    expect(pickAt(map, ...px(0.55, 12, 2.6))?.id).toBe("b3");
+    expect(pickAt(map, ...px(1.2, 12, 2.6))).toBeNull();
+    setPickTargets([]);
+  });
 });
 
 describe("bus stop poles", () => {

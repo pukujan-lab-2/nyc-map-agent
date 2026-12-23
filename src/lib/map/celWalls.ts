@@ -36,6 +36,7 @@ interface CelGround {
 interface Held extends CelGround {
   kx: number;
   cells: Map<string, number[]>;
+  buildingCount: number;
 }
 
 const CELL = 20;
@@ -78,7 +79,7 @@ function index(): void {
       }
     }
   });
-  held = { ...g, rings, kx, cells };
+  held = { ...g, rings, kx, cells, buildingCount: g.rings.length };
 }
 
 /** Gives the walk code the ground the cartoon city just planned (or null when it stops drawing). */
@@ -117,10 +118,11 @@ function segDist(p: Pt, a: Pt, b: Pt): { d: number; q: Pt } {
   return { d: Math.hypot(p[0] - q[0], p[1] - q[1]), q };
 }
 
-/** Whether a point (metres round the held anchor) is inside a building or within the wall gap of one. */
-function blocked(h: Held, p: Pt, gap = WALL_GAP_M): boolean {
+/** Whether a point (metres round the held anchor) is inside a building (or prop post, unless `buildingsOnly`) or within the gap of one. */
+function blocked(h: Held, p: Pt, gap = WALL_GAP_M, buildingsOnly = false): boolean {
   const list = h.cells.get(`${Math.floor(p[0] / CELL)},${Math.floor(p[1] / CELL)}`) ?? [];
   for (const i of list) {
+    if (buildingsOnly && i >= h.buildingCount) continue;
     const r = h.rings[i];
     if (pointInRing(p, r)) return true;
     for (let k = 0; k < r.length; k++) if (segDist(p, r[k], r[(k + 1) % r.length]).d < gap) return true;
@@ -147,11 +149,11 @@ export function clearStep(from: { lon: number; lat: number }, to: { lon: number;
  * past `gap` outside the nearest wall that leads somewhere clear, onto a street if one can. Used for a
  * route followed through a building corner, and with a wider gap where Street view opens.
  */
-export function outOfWalls(p: { lon: number; lat: number }, gap = WALL_GAP_M): { lon: number; lat: number } {
+export function outOfWalls(p: { lon: number; lat: number }, gap = WALL_GAP_M, buildingsOnly = false): { lon: number; lat: number } {
   const h = held;
   if (!h) return p;
   const x = celLocal(p.lon, p.lat, h.at);
-  if (!blocked(h, x, gap)) return p;
+  if (!blocked(h, x, gap, buildingsOnly)) return p;
   // Every wall nearby is a way out, nearest first: in a dense block the nearest one often backs onto a
   // neighbour, so stepping out through it lands in the next building (#341: West 44th Street).
   const exits: Array<{ d: number; out: Pt }> = [];
@@ -160,7 +162,7 @@ export function outOfWalls(p: { lon: number; lat: number }, gap = WALL_GAP_M): {
   for (let i = -3; i <= 3; i++) {
     for (let j = -3; j <= 3; j++) {
       for (const k of h.cells.get(`${cx + i},${cy + j}`) ?? []) {
-        if (seen.has(k)) continue;
+        if (seen.has(k) || (buildingsOnly && k >= h.buildingCount)) continue;
         seen.add(k);
         const r = h.rings[k];
         for (let e = 0; e < r.length; e++) {
@@ -178,11 +180,11 @@ export function outOfWalls(p: { lon: number; lat: number }, gap = WALL_GAP_M): {
   exits.sort((u, v) => u.d - v.d);
   // Out onto a street's sidewalk if any exit leads there, not into a light well or a gap between buildings.
   const onStreet = (q: Pt) => h.segs.some((sg) => segDist(q, sg.a, sg.b).d < sg.hw + sg.sw + 1);
-  const clear = exits.filter((e) => !blocked(h, e.out, gap));
+  const clear = exits.filter((e) => !blocked(h, e.out, gap, buildingsOnly));
   const best = clear.find((e) => onStreet(e.out)) ?? clear[0];
   if (best) return toLL(h, best.out);
   // No room for the wider gap anywhere near: the walking gap will do.
-  return gap > WALL_GAP_M ? outOfWalls(p) : p;
+  return gap > WALL_GAP_M ? outOfWalls(p, WALL_GAP_M, buildingsOnly) : p;
 }
 
 /**
@@ -385,7 +387,7 @@ export function toKerb(lng: number, lat: number, setback = KERB_SETBACK_M): [num
     // Moved off one street, a corner pole may now stand in the crossing street: one more pass.
     x = [best.q[0] + ux * (best.s.hw + setback), best.q[1] + uy * (best.s.hw + setback)];
   }
-  const p = outOfWalls(toLL(h, x));
+  const p = outOfWalls(toLL(h, x), WALL_GAP_M, true);
   return [p.lon, p.lat];
 }
 

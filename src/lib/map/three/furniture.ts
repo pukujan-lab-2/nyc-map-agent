@@ -323,10 +323,12 @@ export function createFurnitureLayer(): CustomLayerInterface {
     let nf = 0;
     // Bus stop poles and kiosks are posts the walk code keeps clear of.
     const placedPosts: Array<[number, number]> = ks.map((k) => [k.lng, k.lat]);
+    const placedStops: Array<{ s: BusStop; lng: number; lat: number }> = [];
     near.forEach((s, i) => {
       drawBusPlate(bg, i, s.routes, s.heads);
       const [slng, slat] = toKerb(s.lon, s.lat);
       placedPosts.push([slng, slat]);
+      placedStops.push({ s, lng: slng, lat: slat });
       const [x, y] = toLocal(slng, slat, eye);
       const brg = streetBearingAt(lines, s.lon, s.lat, 40) ?? 0;
       const [ux, uy] = dirOf(brg);
@@ -373,7 +375,7 @@ export function createFurnitureLayer(): CustomLayerInterface {
     setPickTargets([
       ...ks.map(({ kind, id, lng, lat, h, props }) => ({ kind, id, lng, lat, h, props })),
       // The sign is the tap target: its next buses (owner, 2026-10-27).
-      ...near.map((s) => ({ kind: "busstop" as const, id: s.id, lng: s.lon, lat: s.lat, h: BUS_PLATE.z + BUS_PLATE.h + 0.2, props: { name: s.name, routes: s.routes } })),
+      ...placedStops.map(({ s, lng, lat }) => ({ kind: "busstop" as const, id: s.id, lng, lat, r: 0.75, h: BUS_PLATE.z + BUS_PLATE.h + 0.2, props: { name: s.name, routes: s.routes, stopLon: s.lon, stopLat: s.lat } })),
     ]);
     for (const x of all) x.instanceMatrix.needsUpdate = true;
     busSlot.needsUpdate = true;
