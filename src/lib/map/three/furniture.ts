@@ -196,18 +196,20 @@ export function createFurnitureLayer(): CustomLayerInterface {
   // 3D destination arrow hovering over the restroom being walked or previewed to (#417).
   const pointerGroup = new THREE.Group();
   pointerGroup.visible = false;
+  pointerGroup.frustumCulled = false;
   const pointerCone = new THREE.Mesh(
-    new THREE.ConeGeometry(0.65, 1.15, 10).rotateX(-Math.PI / 2).translate(0, 0, 5.1),
+    new THREE.ConeGeometry(0.65, 1.15, 10).rotateX(-Math.PI / 2).translate(0, 0, 3.8),
     toonMaterial(0xd4f53c, gradient),
   );
   const pointerShaft = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.24, 0.24, 1.0, 8).rotateX(Math.PI / 2).translate(0, 0, 6.1),
+    new THREE.CylinderGeometry(0.24, 0.24, 1.0, 8).rotateX(Math.PI / 2).translate(0, 0, 4.75),
     toonMaterial(0xd4f53c, gradient),
   );
   const pointerRing = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.76, 0.76, 0.14, 12).rotateX(Math.PI / 2).translate(0, 0, 5.68),
+    new THREE.CylinderGeometry(0.76, 0.76, 0.14, 12).rotateX(Math.PI / 2).translate(0, 0, 4.35),
     toonMaterial(0x16161a, gradient),
   );
+  for (const m of [pointerCone, pointerShaft, pointerRing]) m.frustumCulled = false;
   pointerGroup.add(pointerCone, pointerShaft, pointerRing);
   scene.add(pointerGroup);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8a8a, 1.1 * LEGACY_LIGHT));
@@ -393,7 +395,7 @@ export function createFurnitureLayer(): CustomLayerInterface {
     kioskBodies.count = ks.length;
     kioskFaces.count = kf;
     if (pin && Math.hypot(...toLocal(pin.lon, pin.lat, eye)) < 300) {
-      const [plng, plat] = onPavement(lines, pin.lon, pin.lat);
+      const [plng, plat] = toKerb(...onPavement(lines, pin.lon, pin.lat));
       const [px, py] = toLocal(plng, plat, eye);
       pointerGroup.position.set(px, py, 0);
       pointerGroup.visible = true;

@@ -1711,7 +1711,6 @@ export function MapView({
       cancelAnimationFrame(frame);
       setStationHere(null);
       setUnderground(false);
-      clearRestroomPin();
       held.clear();
       walkPad.current = WALK_IDLE;
       window.removeEventListener("keydown", onKeyDown);
@@ -1726,6 +1725,10 @@ export function MapView({
     // `describeAt` comes through a ref so a data refresh cannot tear down the
     // loop and drop the keys the walker is holding.
   }, [ready, walking, stopWalk, followingRoute, setFollowingRoute]);
+
+  useEffect(() => {
+    if (!walking) clearRestroomPin();
+  }, [walking]);
 
   // An elevated station is drawn on the map while you walk beside it, so its platform is there to climb to.
   useEffect(() => {
