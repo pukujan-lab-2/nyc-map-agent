@@ -6,7 +6,7 @@ import { useDataView } from "@/lib/store/DataViewContext";
 import { useMapState } from "@/lib/store/MapStateContext";
 import { usePanel } from "@/lib/store/PanelContext";
 import { onRestroomPick } from "@/lib/store/restroomPick";
-import { bearingTo, framingSpot, FRAME_M, hasArrived, PREVIEW_ARRIVE_M, PREVIEW_FRAME_M, setWalkTarget, useWalkTarget } from "./arrival";
+import { bearingTo, framingSpot, FRAME_M, hasArrived, PREVIEW_ARRIVE_M, PREVIEW_FRAME_M, PREVIEW_FRAME_PITCH, setWalkTarget, useWalkTarget } from "./arrival";
 import { clearRestroomPin, onRestroomArrival, setRestroomArrived } from "@/lib/store/restroomWalk";
 import { walkEye } from "@/lib/map/walkEye";
 import { ArrivalCard } from "./ArrivalCard";
@@ -122,8 +122,13 @@ export default function RestroomOverlay() {
     wasFollowing.current = false;
     setWalkTarget(null);
     clearRoute();
-    // Street view turns to face the restroom's building: closer for a preview so the awning and door fill the view.
-    if (walking) startWalk({ ...framingSpot(target, at, target.preview ? PREVIEW_FRAME_M : FRAME_M), exact: true });
+    // Street view turns to face the restroom's building, angled gently upward so the awning, sign, and pointer fit above the card.
+    if (walking) startWalk({
+      ...framingSpot(target, at, target.preview ? PREVIEW_FRAME_M : FRAME_M),
+      pitch: PREVIEW_FRAME_PITCH,
+      lookAt: { lon: target.lon, lat: target.lat },
+      exact: true,
+    });
     setRestroomArrived(target);
     clearWalk();
     // Only a phone that is really there is asked later; a Street view preview never is.

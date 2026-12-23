@@ -152,6 +152,8 @@ interface Eye {
   inside?: boolean;
   /** Placed explicitly (e.g. restroom preview arrival): keep out of walls, skip sidewalk/back-off pushes. */
   exact?: boolean;
+  /** Re-aim toward this target if wall avoidance shifts the camera sideways. */
+  lookAt?: { lon: number; lat: number };
 }
 
 /** Feet this far below the street and the eye is under it: the station's own view takes over. */
@@ -1388,8 +1390,8 @@ export function MapView({
     const heading = walkRequest?.heading;
     const snapped = walkRequest?.exact ? null : snapToStreet(target, streetLines(map), heading ?? map.getBearing());
     const eye: Eye = snapped
-      ? { lon: snapped.lon, lat: snapped.lat, bearing: heading ?? snapped.bearing, pitch: WALK_PITCH }
-      : { lon: target[0], lat: target[1], bearing: heading ?? map.getBearing(), pitch: WALK_PITCH, exact: Boolean(walkRequest?.exact) };
+      ? { lon: snapped.lon, lat: snapped.lat, bearing: heading ?? snapped.bearing, pitch: walkRequest?.pitch ?? WALK_PITCH, lookAt: walkRequest?.lookAt }
+      : { lon: target[0], lat: target[1], bearing: heading ?? map.getBearing(), pitch: walkRequest?.pitch ?? WALK_PITCH, exact: Boolean(walkRequest?.exact), lookAt: walkRequest?.lookAt };
     eyeRef.current = eye;
     setWalkEye(eye);
     // Unclamped before the camera moves: while the centre is clamped, MapLibre puts it back on the ground every
@@ -1636,6 +1638,10 @@ export function MapView({
           if (side.lon !== eye.lon || side.lat !== eye.lat) {
             eye.lon = side.lon;
             eye.lat = side.lat;
+            if (eye.lookAt) {
+              const k = Math.cos(((eye.lat + eye.lookAt.lat) / 2) * (Math.PI / 180));
+              eye.bearing = ((Math.atan2((eye.lookAt.lon - eye.lon) * k, eye.lookAt.lat - eye.lat) * 180) / Math.PI + 360) % 360;
+            }
             moved = true;
           }
         }
