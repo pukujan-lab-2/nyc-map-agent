@@ -6,9 +6,11 @@ import { Button } from "@/components/ui/button";
 import { reverseAddress } from "@/lib/api/geosearch";
 import { googleMapsLink } from "@/lib/geo/mapsLink";
 import { sharedCoords, startSharing } from "@/lib/geo/sharedLocation";
+import { walkEye } from "@/lib/map/walkEye";
 import { hoursLabel, stateAt } from "@/lib/openHours";
 import type { RestroomWalkTarget } from "@/lib/store/restroomWalk";
 import { floorStep } from "@/lib/restroomFloor";
+import { arrivalPhotoUrl } from "./arrival";
 import { useRestroomGo } from "./go";
 
 /**
@@ -37,7 +39,7 @@ export function ArrivalCard({ restroom }: { restroom: RestroomWalkTarget }) {
     lat: restroom.lat,
     placeId: restroom.googlePlaceId,
   });
-  const photoHref = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${restroom.lat.toFixed(6)},${restroom.lon.toFixed(6)}`;
+  const photoHref = arrivalPhotoUrl(restroom, walkEye());
   const startWalking = () => {
     if (busy) return;
     setBusy(true);

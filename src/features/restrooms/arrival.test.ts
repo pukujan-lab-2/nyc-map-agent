@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARRIVE_M, bearingTo, FRAME_M, framingSpot, hasArrived } from "./arrival";
+import { ARRIVE_M, arrivalPhotoUrl, bearingTo, FRAME_M, framingSpot, hasArrived } from "./arrival";
 import { arrivedNear, setRestroomArrived } from "@/lib/store/restroomWalk";
 import { answerLine, nearbyOptions } from "./data";
 
@@ -81,5 +81,35 @@ describe("arrivedNear", () => {
     expect(arrivedNear({ lon: -73.876823, lat: 40.738563 }, now + 60_000)).toBe(false);
     expect(arrivedNear({ lon: -73.8792, lat: 40.7408 }, now + 31 * 60_000)).toBe(false);
     setRestroomArrived(null);
+  });
+});
+
+describe("arrivalPhotoUrl", () => {
+  const target = { lon: -73.879222, lat: 40.74078 };
+  const lonPerM = 1 / (111_320 * Math.cos((target.lat * Math.PI) / 180));
+
+  it("steps out to the street west of the target and aims east at the doorway", () => {
+    const eye = { lon: target.lon - 22 * lonPerM, lat: target.lat };
+    const url = new URL(arrivalPhotoUrl(target, eye));
+    const [lat, lon] = url.searchParams.get("viewpoint")!.split(",").map(Number);
+    expect(lon).toBeLessThan(target.lon);
+    expect(lat).toBeCloseTo(target.lat, 5);
+    expect(url.searchParams.get("heading")).toBe("90");
+    expect(url.searchParams.get("pitch")).toBe("5");
+  });
+
+  it("clamps a close sidewalk eye out to 12 m toward the roadway", () => {
+    const eye = { lon: target.lon - 4 * lonPerM, lat: target.lat };
+    const url = new URL(arrivalPhotoUrl(target, eye));
+    const [, lon] = url.searchParams.get("viewpoint")!.split(",").map(Number);
+    const outM = (target.lon - lon) / lonPerM;
+    expect(outM).toBeCloseTo(12, 0);
+    expect(url.searchParams.get("heading")).toBe("90");
+  });
+
+  it("falls back cleanly to the target coordinates when no street eye exists", () => {
+    const url = new URL(arrivalPhotoUrl(target, null));
+    expect(url.searchParams.get("viewpoint")).toBe("40.740780,-73.879222");
+    expect(url.searchParams.get("heading")).toBeNull();
   });
 });
