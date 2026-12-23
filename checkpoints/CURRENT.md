@@ -10,11 +10,15 @@ Older state: [`history/2026-11.md`](history/2026-11.md) and earlier months in `h
 
 ## Completed recently
 
+The archived 6 train preview jumped from the last skipped stop to a transfer marker. The local Notice Walk collection now shows both arrivals, the return rides through all nine skipped stops and separate animated recaps for getting to and leaving those stops. The collection also extends the A ride to 59th Street, waits for the 7 before starting the shuttle and shows the train and bus rides back to Bedford Park. Both approved Gold snapshots remain unchanged.
+
 Future changes to Notice Walk need a reference for the timing, map camera and spoken directions. The owner approved the A train walkthrough on December 13, 2026. The local Git tag `notice-walk-gold-2026-12-13` preserves that version. Compare future changes against the seven skipped stops, both accessible station announcements and the final transfer with Replay.
 
 Riders had to wait through long pauses and a destination question after hearing both detours. The summary now advances once the narration and map movement finish and ends on the last platform change. The camera stayed at city scale in a split window because the notice reserved space on both sides of the map. It now follows each station, holds on a platform change and lets the rider switch to the full stretch. Notice Walk now shows each skipped stop, the passenger crossing to the return platform and the places to get off or board on Map Agent’s own tracks. The chat bar accepts a destination after the overview.
 
 ## In flight
+
+The changes to the archived examples are in the local Notice Walk collection and its source archive. They have not shipped in the live app.
 
 Two MTA notices for the same seven stops give different advice. The local branch `codex/notice-walk-clarity` tests the archived A or D transfer (35348) and the A-only overnight notice for January 1–4, 2027 (36846). The browser test at 879 × 688 checks the zoom, movement and both camera choices. The A train preview announces station accessibility at 125 St and 59 St–Columbus Circle using the December 13 MTA station list. A reported elevator outage suppresses the announcement. The animation follows the line named in every leg. Other detours keep their existing player.
 
@@ -42,6 +46,8 @@ Two MTA notices for the same seven stops give different advice. The local branch
 
 **After tapping Walk me there on a restroom or walking trip, the camera stayed flat and north-up with a plain blue dot, transient GPS timeouts stopped tracking, and the cartoon street view's sidewalk clipped flat 2D walking lines into wide stripes (#380, #327, #341, #342; branch `fix/street-walk-ribbon-and-gps`).** Walking guidance now frames the whole route briefly before following the rider tilted and turned along their walking heading, hides the flat 2D walking layers while the cartoon street city is visible so a 3D ribbon and forward chevrons draw above the sidewalk plate instead, keeps location watching alive across temporary timeouts with two-fix teleport confirmation and a Weak GPS indicator above 40 metres, and adds a direct Open in Maps walking fallback link. Next: merge PR and test "Walk me there" outdoors on a phone in Midtown and under the elevated train in Elmhurst.
 ## Next
+
+A station marked accessible may still have an unavailable transfer. Check the archived same-platform change and the elevator alternatives on a phone with narration before promoting the collection.
 
 A platform change does not establish a step-free route. Verify the full path and elevator status before showing an accessible transfer or exit. Check the pacing, device speech and dictation on a phone. Refresh the station list when MTA accessibility designations change.
 
