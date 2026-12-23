@@ -192,12 +192,22 @@ export function onTileBorder(a: Pt, b: Pt): boolean {
   return false;
 }
 
-/** Distance from p to segment ab, and how far along it (0..1) the nearest point is. */
+/** Distance from p to segment ab, closest point q on it, and unit direction t. */
 function segDist(p: Pt, a: Pt, b: Pt): number {
   const dx = b[0] - a[0], dy = b[1] - a[1];
   const l2 = dx * dx + dy * dy;
   const t = l2 ? Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2)) : 0;
   return Math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy);
+}
+
+function closestOnSeg(p: Pt, a: Pt, b: Pt): { d: number; q: Pt; t: Pt } | null {
+  const dx = b[0] - a[0], dy = b[1] - a[1];
+  const l2 = dx * dx + dy * dy;
+  if (l2 < 1e-4) return null;
+  const k = Math.max(0, Math.min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2));
+  const q: Pt = [a[0] + k * dx, a[1] + k * dy];
+  const l = Math.sqrt(l2);
+  return { d: Math.hypot(p[0] - q[0], p[1] - q[1]), q, t: [dx / l, dy / l] };
 }
 
 /** A uniform grid over segments or boxes, so "what is near here" never scans the whole city. */
@@ -767,20 +777,28 @@ function planParks(base: CelBase, roads: Array<CelRoadIn & { local: Pt[] }>, ben
       }
     }
   }
-  // Benches: the city's own, and one every 25 m beside park paths.
+  // Benches: the city's own (parallel to the nearest road or park path, facing toward it),
+  // and one every 25 m beside park paths.
   // The city's data draws a bench as more than one shape: one bench per 2.5 m.
   const kept: Pt[] = [];
+  const checkSeg = (p: Pt, a: Pt, b: Pt, best: { d: number; q: Pt; t: Pt } | null) => {
+    const hit = closestOnSeg(p, a, b);
+    return hit && (!best || hit.d < best.d) ? hit : best;
+  };
   for (const p of benches) {
     if (!near(p) || kept.some((q) => len(sub(p, q)) < 2.5)) continue;
     kept.push(p);
-    let n: Pt = [0, 1], d = Infinity;
-    for (const [a, b] of paths) {
-      const dd = segDist(p, a, b);
-      if (dd < d) {
-        d = dd;
-        const t = unit(sub(b, a));
-        n = [t[1], -t[0]];
-      }
+    let best: { d: number; q: Pt; t: Pt } | null = null;
+    for (const [a, b] of paths) best = checkSeg(p, a, b, best);
+    for (const r of roads) {
+      for (let i = 1; i < r.local.length; i++) best = checkSeg(p, r.local[i - 1], r.local[i], best);
+    }
+    let n: Pt = [0, 1];
+    if (best) {
+      n = [best.t[1], -best.t[0]];
+      const toSeg = sub(best.q, p);
+      // Bench backrest sits at -n (z = -0.2 in cel-kit), so +n faces the walkway/road.
+      if (n[0] * toSeg[0] + n[1] * toSeg[1] < 0) n = [-n[0], -n[1]];
     }
     base.pieces.push({ piece: "bench", p: [...p, KERB_H], t: [-n[1], n[0]], n, s: [1, 1, 1] });
   }

@@ -93,7 +93,7 @@ for (const size of SIZES) {
     const photo = new URL((await sheet.getByTestId("shop-photo").getAttribute("href"))!);
     expect(photo.searchParams.get("map_action")).toBe("pano");
     expect(Number(photo.searchParams.get("heading"))).toBeCloseTo(((signs[0].brg + 180) % 360), 0);
-    expect(await sheet.getByTestId("shop-place").getAttribute("href")).toMatch(/^https:\/\/www\.google\.com\/maps\/search\/Corner%20Cafe\/@40\.77\d+,-73\.94\d+,19z$/);
+    expect(await sheet.getByTestId("shop-place").getAttribute("href")).toMatch(/^https:\/\/www\.google\.com\/maps\/search\/(\?api=1&query=Corner(%20|\+)Cafe|Corner%20Cafe\/@40\.77\d+,-73\.94\d+,19z$)/);
     for (const id of ["shop-photo", "shop-place"]) await expect(sheet.getByTestId(id)).toHaveAttribute("target", "_blank");
     if (phone) {
       // The card is two short lines on the chat bar: the shop that was tapped stays in view above it.

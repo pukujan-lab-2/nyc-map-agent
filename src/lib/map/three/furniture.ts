@@ -4,6 +4,7 @@ import { toonGradient, toonMaterial } from "./toon";
 import { celGroundVersion, onCelGround, setPropPosts, toKerb } from "../celWalls";
 import { dirOf, onPavement, streetBearingAt, toLocal } from "../signPlacement";
 import { busStopsShown, eyeOrCenter, kioskSources, setPickTargets, subscribeBusStops, type PickTarget } from "../streetPick";
+import { restroomPin, subscribeRestroomPin } from "@/lib/store/restroomWalk";
 import { drawRestroomPictogram } from "../restroomPictogram";
 import type { CustomLayerInterface, CustomRenderMethodInput } from "maplibre-gl";
 import { MercatorCoordinate, type MapLibreMap, REBUILD_M, movedM, LEGACY_LIGHT, sharedRenderer } from "./core";
@@ -192,6 +193,23 @@ export function createFurnitureLayer(): CustomLayerInterface {
     m.castShadow = m !== busFaces && m !== kioskFaces;
     scene.add(m);
   }
+  // 3D destination arrow hovering over the restroom being walked or previewed to (#417).
+  const pointerGroup = new THREE.Group();
+  pointerGroup.visible = false;
+  const pointerCone = new THREE.Mesh(
+    new THREE.ConeGeometry(0.65, 1.15, 10).rotateX(-Math.PI / 2).translate(0, 0, 5.1),
+    toonMaterial(0xd4f53c, gradient),
+  );
+  const pointerShaft = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.24, 0.24, 1.0, 8).rotateX(Math.PI / 2).translate(0, 0, 6.1),
+    toonMaterial(0xd4f53c, gradient),
+  );
+  const pointerRing = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.76, 0.76, 0.14, 12).rotateX(Math.PI / 2).translate(0, 0, 5.68),
+    toonMaterial(0x16161a, gradient),
+  );
+  pointerGroup.add(pointerCone, pointerShaft, pointerRing);
+  scene.add(pointerGroup);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8a8a, 1.1 * LEGACY_LIGHT));
   const sun = new THREE.DirectionalLight(0xffffff, 0.6 * LEGACY_LIGHT);
   sun.position.set(0.4, -0.6, 1);
@@ -205,6 +223,7 @@ export function createFurnitureLayer(): CustomLayerInterface {
   let lastCheck = 0;
   let shown = "";
   let unsubStops: (() => void) | null = null;
+  let unsubPin: (() => void) | null = null;
 
   const loadStops = (eye: { lng: number; lat: number }) => {
     if (!busStopsShown()) return;
@@ -304,7 +323,8 @@ export function createFurnitureLayer(): CustomLayerInterface {
         .map((x) => x.s)
       : [];
     const found = kiosks(eye);
-    const key = `${celGroundVersion()}|${showBus ? 1 : 0}|` + near.map((s) => s.id).join(",") + "|" + found.map((k) => k.id).join(",") + `|${eye.lng.toFixed(4)},${eye.lat.toFixed(4)}`;
+    const pin = restroomPin();
+    const key = `${celGroundVersion()}|${showBus ? 1 : 0}|${pin ? `${pin.lon.toFixed(5)},${pin.lat.toFixed(5)}` : ""}|` + near.map((s) => s.id).join(",") + "|" + found.map((k) => k.id).join(",") + `|${eye.lng.toFixed(4)},${eye.lat.toFixed(4)}`;
     if (key === shown) return;
     shown = key;
     eyeAt = eye;
@@ -372,6 +392,14 @@ export function createFurnitureLayer(): CustomLayerInterface {
     });
     kioskBodies.count = ks.length;
     kioskFaces.count = kf;
+    if (pin && Math.hypot(...toLocal(pin.lon, pin.lat, eye)) < 300) {
+      const [plng, plat] = onPavement(lines, pin.lon, pin.lat);
+      const [px, py] = toLocal(plng, plat, eye);
+      pointerGroup.position.set(px, py, 0);
+      pointerGroup.visible = true;
+    } else {
+      pointerGroup.visible = false;
+    }
     setPickTargets([
       ...ks.map(({ kind, id, lng, lat, h, props }) => ({ kind, id, lng, lat, h, props })),
       // The sign is the tap target: its next buses (owner, 2026-10-27).
@@ -429,6 +457,11 @@ export function createFurnitureLayer(): CustomLayerInterface {
       });
       unsubGround?.();
       unsubGround = onCelGround(refresh);
+      unsubPin?.();
+      unsubPin = subscribeRestroomPin(() => {
+        shown = "";
+        refresh();
+      });
       refresh();
     },
     onRemove(mp) {
@@ -436,9 +469,15 @@ export function createFurnitureLayer(): CustomLayerInterface {
       mp.off("sourcedata", onData);
       unsubStops?.();
       unsubGround?.();
+      unsubPin?.();
       unsubStops = null;
+      unsubPin = null;
       setPickTargets([]);
       for (const x of all) {
+        x.geometry.dispose();
+        (x.material as THREE.Material).dispose();
+      }
+      for (const x of [pointerCone, pointerShaft, pointerRing]) {
         x.geometry.dispose();
         (x.material as THREE.Material).dispose();
       }
@@ -452,7 +491,7 @@ export function createFurnitureLayer(): CustomLayerInterface {
         const e = eyeLngLat(map);
         if (movedM(e, eyeAt) > REBUILD_M) refresh();
       }
-      if (map.getZoom() < FURN_MIN_ZOOM || (!busPoles.count && !kioskBodies.count)) return;
+      if (map.getZoom() < FURN_MIN_ZOOM || (!busPoles.count && !kioskBodies.count && !pointerGroup.visible)) return;
       const s = meters;
       const l = new THREE.Matrix4().makeTranslation(origin.x, origin.y, origin.z ?? 0).scale(new THREE.Vector3(s, -s, s));
       camera.projectionMatrix = new THREE.Matrix4().fromArray(args.defaultProjectionData.mainMatrix as unknown as number[]).multiply(l);

@@ -24,6 +24,7 @@ import { landmarkAt as landmarkModelAt } from "@/lib/map/landmarks";
 import { LandmarkDetails } from "@/components/LandmarkDetails";
 import { STREET_LEVEL_RANGE_M, describeGuide, pickGuideLandmarks } from "@/lib/guide/landmarkGuide";
 import { setWalkEye } from "@/lib/map/walkEye";
+import { arrivedRestroomTarget, clearRestroomPin, requestRestroomArrival } from "@/lib/store/restroomWalk";
 import { applyMapTheme, buildingEdge, setThemeCoords, usePalette } from "@/lib/theme";
 import { sharedCoords } from "@/lib/geo/sharedLocation";
 
@@ -148,6 +149,8 @@ interface Eye {
   z?: number;
   /** On a station's stairs and floors rather than the street. */
   inside?: boolean;
+  /** Placed explicitly (e.g. restroom preview arrival): keep out of walls, skip sidewalk/back-off pushes. */
+  exact?: boolean;
 }
 
 /** Feet this far below the street and the eye is under it: the station's own view takes over. */
@@ -836,6 +839,12 @@ export function MapView({
         // of it. Signs hang 0.15 m off their wall and the footprints are a metre or two loose.
         const shop = signsMod.current?.storefrontOnRay(event.target, event.point.x, event.point.y, hit && hit.kind !== "ground" ? hit.t + 2 : Infinity);
         if (shop) {
+          // If this shop is the restroom just walked or previewed to, reopen its unified card.
+          const arrivedRestroom = arrivedRestroomTarget({ lon: shop.lng, lat: shop.lat });
+          if (arrivedRestroom) {
+            requestRestroomArrival(arrivedRestroom);
+            return;
+          }
           // The card's code arrives with the first shop tapped, so the boot chunk stays inside its budget.
           void import("@/components/StorefrontCard").then((m) => showPanel(m.storefrontPanel(shop)));
           return;
@@ -1379,7 +1388,7 @@ export function MapView({
     const snapped = walkRequest?.exact ? null : snapToStreet(target, streetLines(map), heading ?? map.getBearing());
     const eye: Eye = snapped
       ? { lon: snapped.lon, lat: snapped.lat, bearing: heading ?? snapped.bearing, pitch: WALK_PITCH }
-      : { lon: target[0], lat: target[1], bearing: heading ?? map.getBearing(), pitch: WALK_PITCH };
+      : { lon: target[0], lat: target[1], bearing: heading ?? map.getBearing(), pitch: WALK_PITCH, exact: Boolean(walkRequest?.exact) };
     eyeRef.current = eye;
     setWalkEye(eye);
     // Unclamped before the camera moves: while the centre is clamped, MapLibre puts it back on the ground every
@@ -1621,9 +1630,8 @@ export function MapView({
         placedOn = celGroundVersion();
         postsOn = celPostsVersion();
         if (!followed) {
-          // On the sidewalk, and never inside a building.
-          // Then a few metres of room ahead: never facing a wall, trunk, pole or bench at arm's length.
-          const side = backOff(outOfWalls(toSidewalk(eye), OPEN_GAP_M), eye.bearing);
+          // Explicit arrival framing keeps out of walls without pushing further back down the street.
+          const side = eye.exact ? outOfWalls(eye) : backOff(outOfWalls(toSidewalk(eye), OPEN_GAP_M), eye.bearing);
           if (side.lon !== eye.lon || side.lat !== eye.lat) {
             eye.lon = side.lon;
             eye.lat = side.lat;
@@ -1703,6 +1711,7 @@ export function MapView({
       cancelAnimationFrame(frame);
       setStationHere(null);
       setUnderground(false);
+      clearRestroomPin();
       held.clear();
       walkPad.current = WALK_IDLE;
       window.removeEventListener("keydown", onKeyDown);

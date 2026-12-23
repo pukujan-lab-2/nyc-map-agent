@@ -6,8 +6,8 @@ import { useDataView } from "@/lib/store/DataViewContext";
 import { useMapState } from "@/lib/store/MapStateContext";
 import { usePanel } from "@/lib/store/PanelContext";
 import { onRestroomPick } from "@/lib/store/restroomPick";
-import { bearingTo, framingSpot, hasArrived, setWalkTarget, useWalkTarget } from "./arrival";
-import { setRestroomArrived } from "@/lib/store/restroomWalk";
+import { bearingTo, framingSpot, FRAME_M, hasArrived, PREVIEW_ARRIVE_M, PREVIEW_FRAME_M, setWalkTarget, useWalkTarget } from "./arrival";
+import { clearRestroomPin, onRestroomArrival, setRestroomArrived } from "@/lib/store/restroomWalk";
 import { walkEye } from "@/lib/map/walkEye";
 import { ArrivalCard } from "./ArrivalCard";
 import { VisitQuestion } from "./VisitQuestion";
@@ -49,6 +49,19 @@ export default function RestroomOverlay() {
     () => onRestroomPick(() => showPanel(pickPanel())),
     [showPanel],
   );
+  useEffect(
+    () =>
+      onRestroomArrival((t) =>
+        showPanel({
+          id: arrivalPanel(t.id),
+          title: t.name,
+          subtitle: t.preview ? "Preview ended · Here it is" : "You're here",
+          snap: "half",
+          details: <ArrivalCard restroom={t} />,
+        }),
+      ),
+    [showPanel],
+  );
 
   // The page reloaded in the middle of a walk (iPhone throws away a tab left in the background): pick the walk up
   // again, from the last place guidance believed if that was in the last ten minutes, else from the first fix.
@@ -88,9 +101,11 @@ export default function RestroomOverlay() {
     const phone = shared.status === "on" ? shared.coords : null;
     const at = walking ? eye : phone;
     const away = at ? metresBetween([at.lon, at.lat], [target.lon, target.lat]) : Infinity;
-    const there = at !== null && hasArrived(away, walking ? 0 : (shared.accuracy ?? null));
+    const arriveThreshold = walking && target.preview ? PREVIEW_ARRIVE_M : undefined;
+    const there = at !== null && (arriveThreshold !== undefined ? away <= arriveThreshold : hasArrived(away, walking ? 0 : (shared.accuracy ?? null)));
+    const endedClose = walking && at !== null && wasFollowing.current && !followingRoute && away <= LAST_STEPS_M;
     // The Street view walk ends where the route does, on the street; a storefront set back from it is a few steps on.
-    if (walking && at && !there && wasFollowing.current && !followingRoute && away <= LAST_STEPS_M) {
+    if (walking && at && !there && endedClose && !target.preview) {
       const back = bearingTo(target, at);
       const k = Math.cos(target.lat * (Math.PI / 180));
       const r = (back * Math.PI) / 180;
@@ -98,25 +113,41 @@ export default function RestroomOverlay() {
       return;
     }
     // The walk was stopped short, or now goes somewhere else.
-    if (!there && ((wasFollowing.current && !followingRoute) || (routeEnd !== null && !toTarget))) {
+    if (!there && !endedClose && ((wasFollowing.current && !followingRoute) || (routeEnd !== null && !toTarget))) {
       wasFollowing.current = false;
       setWalkTarget(null);
       return;
     }
-    if (!there || !at || !(followingRoute || wasFollowing.current)) return;
+    if (!(there || endedClose) || !at || !(followingRoute || wasFollowing.current)) return;
     wasFollowing.current = false;
     setWalkTarget(null);
     clearRoute();
-    // Street view turns to face the restroom's building.
-    // Street view steps back across the street to show the whole storefront and its sign, facing it.
-    if (walking) startWalk({ ...framingSpot(target, at), exact: true });
-    setRestroomArrived({ lon: target.lon, lat: target.lat });
+    // Street view turns to face the restroom's building: closer for a preview so the awning and door fill the view.
+    if (walking) startWalk({ ...framingSpot(target, at, target.preview ? PREVIEW_FRAME_M : FRAME_M), exact: true });
+    setRestroomArrived(target);
     clearWalk();
     // Only a phone that is really there is asked later; a Street view preview never is.
     const onSite = phone !== null && hasArrived(metresBetween([phone.lon, phone.lat], [target.lon, target.lat]), shared.accuracy ?? null);
     if (onSite && !target.preview) saveVisit({ id: target.id, name: target.name, lon: target.lon, lat: target.lat, arrivedAt: Date.now() });
-    showPanel({ id: arrivalPanel(target.id), title: target.name, subtitle: "You're here", snap: "half", details: <ArrivalCard restroom={target} /> });
+    showPanel({
+      id: arrivalPanel(target.id),
+      title: target.name,
+      subtitle: target.preview ? "Preview ended · Here it is" : "You're here",
+      snap: "half",
+      details: <ArrivalCard restroom={target} />,
+    });
   }, [target, followingRoute, walking, eye, routeEnd, shared, clearRoute, showPanel, startWalk]);
+
+  // Clear the 3D Street view pointer once the arrival panel is closed.
+  const arrivalOpen = Boolean(content?.id.startsWith("restroom:arrived:"));
+  const hadArrival = useRef(false);
+  useEffect(() => {
+    if (arrivalOpen) hadArrival.current = true;
+    else if (hadArrival.current && !target) {
+      hadArrival.current = false;
+      clearRestroomPin();
+    }
+  }, [arrivalOpen, target]);
 
   // The reminder: looked at when the app comes back, every so often while it is open, and as the rider moves.
   const [look, setLook] = useState(0);

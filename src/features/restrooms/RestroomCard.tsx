@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 import { currentOrigin } from "@/lib/geo/directionsFromHere";
 import { startSharing } from "@/lib/geo/sharedLocation";
 import { useDataView } from "@/lib/store/DataViewContext";
+import { usePanel } from "@/lib/store/PanelContext";
+import { setWalkTarget } from "./arrival";
 import type { RestroomInfo } from "./layers";
 import { RestroomPhoto } from "@/components/RestroomPhoto";
 import { arrivedNear } from "@/lib/store/restroomWalk";
@@ -15,6 +17,7 @@ import { restroomRows, restroomSourceLine } from "./source";
 /** A clicked public restroom's details, shown in the map panel. */
 export function RestroomDetails({ restroom, distanceLabel }: { restroom: RestroomInfo; distanceLabel?: string | null }) {
   const { beginRestroomTrip } = useDataView();
+  const { closePanel } = usePanel();
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const rows = restroomRows(restroom);
@@ -31,6 +34,18 @@ export function RestroomDetails({ restroom, distanceLabel }: { restroom: Restroo
           setNote("Location isn't shared. Allow it, or use My location, then try again.");
           return;
         }
+        setWalkTarget({
+          id: `${restroom.lon.toFixed(5)},${restroom.lat.toFixed(5)}`,
+          name: restroom.name,
+          lon: restroom.lon,
+          lat: restroom.lat,
+          business: false,
+          floor: restroom.floor ?? null,
+          open: restroom.open ?? undefined,
+          fee: restroom.fee ?? null,
+          preview: true,
+        });
+        closePanel();
         beginRestroomTrip(here, { lon: restroom.lon, lat: restroom.lat });
       } finally {
         setBusy(false);
