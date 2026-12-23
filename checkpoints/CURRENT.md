@@ -8,7 +8,13 @@ Older state: [`history/2026-11.md`](history/2026-11.md) and earlier months in `h
 
 *Updated 2026-11-30. Read this first; it says where the work stands so a new agent does not have to rebuild that from branches and pull requests.*
 
+## Completed recently
+
+A single elevator cue hid the change of lifts at Union Square. The local trip preview now follows the animated rider between the street, mezzanine and uptown N/Q/R/W platform. The camera keeps its bearing in both lifts and pulls back at the turn. The view is labelled as an illustration because the interior is schematic. Both directions passed with the trip sheet open at all four browser sizes using a sample trip and offline tiles. The focused suite passed 47 tests, and TypeScript and lint passed.
+
 ## In flight
+
+The original station checkout was missing recent map changes. The local branch `codex/union-square-handoff` carries the Union Square preview onto the December 13 main branch. The original checkout still holds the separate station explorer and unrelated edits.
 
 **Phases 0 through 7 of the transit learning loop are built, verified on 173,976 unseen holdout predictions, and published to Octo (`lgbm-20261213T174901Z`, branch `feat/transit-learning-loop`, building on #391 `9a02808e`).** Phase 0 fixes deployed to the VPS resumed live 15-minute bus sampling and prediction scoring after the Dec 1 30 s statement timeout, and 7 datasets are archived in Octo DuckLake (6.67M subway obs, 5.30M bus samples, 985K prediction scores, Open-Meteo weather, street events, 190K MTA bus speeds, and 192 elevator outages). `ml/transit/` runs MTA GTFS shared corridors (no proprietary `subs.nyc`), `river` ADWIN streaming, `ruptures` PELT corridor slowdowns across 8 NYC trunks, `lifelines` elevator repair survival curves, and `HistGradientBoostingRegressor` quantile models distilled into `26,166` live SQL adjustment rows (cutting unseen subway MAE from `43.53 s` to `39.29 s` lookup / `33.81 s` GBDT and bus MAE from `119.41 s` old / `60.34 s` base to `45.16 s` lookup / `37.55 s` GBDT, with `+1.18 s` bias). Added `GET /api/transit-health/learning`, promoted adjustments in `/api/transit-segments` and `src/features/transit/history.ts`, a > 45 min watchdog in `scripts/feeds.ts`, and a 5,000-trace Quint safety proof (`docs/specs/transit_learning_loop.qnt`). Next: merge PR #2 and verify `/api/transit-health/learning` live on production.
 
@@ -34,6 +40,8 @@ Older state: [`history/2026-11.md`](history/2026-11.md) and earlier months in `h
 
 **After tapping Walk me there on a restroom or walking trip, the camera stayed flat and north-up with a plain blue dot, transient GPS timeouts stopped tracking, and the cartoon street view's sidewalk clipped flat 2D walking lines into wide stripes (#380, #327, #341, #342; branch `fix/street-walk-ribbon-and-gps`).** Walking guidance now frames the whole route briefly before following the rider tilted and turned along their walking heading, hides the flat 2D walking layers while the cartoon street city is visible so a 3D ribbon and forward chevrons draw above the sidewalk plate instead, keeps location watching alive across temporary timeouts with two-fix teleport confirmation and a Weak GPS indicator above 40 metres, and adds a direct Open in Maps walking fallback link. Next: merge PR and test "Walk me there" outdoors on a phone in Midtown and under the elevated train in Elmhurst.
 ## Next
+
+A desktop browser cannot establish how smoothly a phone draws the map and station together. Check entry and exit on a physical phone with live tiles and the trip sheet open before shipping.
 
 - **Transit learning loop Phases 1–7 (`docs/PLAN-transit-learning-loop.md`, branch `fix/transit-phase0-foundation`):** Phase 0 DuckLake archival (`985,136` scores, `5,300,220` bus samples, `6,674,460` subway obs), 21-day rollup fix, and bus dwell fixes are verified locally and in Octo; deploy to VPS next, verify 24 hours of resumed bus/subway scores, then build Phase 1 shared-corridor and weather/roadwork context in DuckLake (without proprietary `subs.nyc`).
 - **Hands-free voice takes one turn at a time, and nobody has measured how long a turn takes (owner, 2026-11-28; issue 299, task NMA-0096).** `docs/PLAN-livekit-hands-free.md` plans a live LiveKit call behind a `liveCall` flag, reusing design-bakery's worker and the speech gateway's existing `nyc-map` route, with no routing change and no cloud speech. First move: measure today's hands-free turn end to end. Two questions wait for the owner: where the worker lives, and whose LiveKit server it uses.

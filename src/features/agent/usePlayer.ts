@@ -1,3 +1,4 @@
+import { CROSSING_START, crossingFrame } from "./unionSquarePreview";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { LngLat, type Map as MapLibreMap } from "maplibre-gl";
 import { getMapInstance } from "@/lib/map/mapInstance";
@@ -24,6 +25,9 @@ import type { DollhouseState } from "@/lib/map/three/dollhouse";
 import { useFlag } from "@/lib/flags";
 
 export type Speed = PlaybackSpeed;
+const playbackSeconds = (seg: Segment, speed: Speed, reduced: boolean) =>
+  reduced ? (seg.illustration ? 15 : 3) : wallSeconds(seg, speed);
+
 export interface PlayerState extends Playback {
   active: boolean; playing: boolean; segs: Segment[]; callout: string;
   /** "On Queens Blvd · near Aldi" while a walk plays, or where you end up once the trip ends. */
@@ -235,11 +239,42 @@ export function usePlayer(onCallout?: (text: string) => void) {
     doll.current?.stop();
     doll.current = null;
   }, []);
+  type Illustration = { seg: Segment; f: number; reduced: boolean; view?: ReturnType<typeof import("@/lib/map/three/unionSquareScene").mountCrossing> };
+  const illustration = useRef<Illustration | null>(null);
+  const hideIllustration = useCallback(() => {
+    illustration.current?.view?.stop();
+    illustration.current = null;
+  }, []);
+  const showIllustration = useCallback((map: MapLibreMap, seg: Segment, f: number, reduced: boolean) => {
+    const direction = seg.illustration;
+    if (illustration.current?.seg !== seg) hideIllustration();
+    if (!direction) return;
+    if (illustration.current) {
+      const state = illustration.current;
+      state.f = f;
+      state.reduced = reduced;
+      state.view?.render(crossingFrame(f, reduced, direction), reduced);
+      return;
+    }
+    const state: Illustration = { seg, f, reduced };
+    illustration.current = state;
+    void import("@/lib/map/three/unionSquareScene").then(async ({ loadUnionSquare, mountCrossing }) => {
+      const data = await loadUnionSquare();
+      if (illustration.current !== state) return;
+      state.view = mountCrossing(map, data, direction);
+      state.view?.render(crossingFrame(state.f, state.reduced, direction), state.reduced);
+    }).catch(() => {
+      // A missing blueprint or WebGL context leaves the map and the same timed cues.
+      state.view?.stop();
+      state.view = undefined;
+    });
+  }, [hideIllustration]);
   const hideInside = useCallback(() => {
+    hideIllustration();
     inside.current?.stop();
     inside.current = null;
     hideDoll();
-  }, [hideDoll]);
+  }, [hideDoll, hideIllustration]);
   /**
    * Draw a station leg's walls, guide line and train (owner, 2026-11-08): below the street on a
    * canvas over the map, as street view does; an elevated platform on the map itself.
@@ -330,6 +365,8 @@ export function usePlayer(onCallout?: (text: string) => void) {
    * model. Below the street the signal drops, and Play is often pressed there.
    */
   const warmReplay = useCallback((t: Segment[]) => {
+    if (t.some((seg) => seg.illustration)) void import("@/lib/map/three/unionSquareScene").then((m) => m.loadUnionSquare()).catch(() => undefined);
+
     if (!t.some((seg) => seg.station)) return;
     void import("@/lib/map/three/stationScene").catch(() => undefined);
     const stations = new Set(t.flatMap((seg, i) => (seg.kind === "ascend" ? t.slice(Math.max(0, i - 2), i).map((ride) => dollhouseLeg(seg, ride)) : [])).filter((s) => s != null));
@@ -374,6 +411,7 @@ export function usePlayer(onCallout?: (text: string) => void) {
     setCallout(t[0]?.label ?? "");
     setWhere(null);
     setProgress(0);
+    hideIllustration();
     home.current = null;
     // A new preview starts in the Auto view (owner, 2026-11-28); a view picked during it then stays until it ends.
     setFollowMode("hybrid");
@@ -383,7 +421,7 @@ export function usePlayer(onCallout?: (text: string) => void) {
     addStairs(trip.id, t);
     translate(trip.id, t);
     warmReplay(t);
-  }, [addStairs, translate, warmReplay]);
+  }, [addStairs, translate, warmReplay, hideIllustration]);
   /**
    * Fetch what a trip's replay needs as soon as its card shows, before anyone presses Play (#132):
    * the rider may already be below the street with no signal by then. Loads nothing into the player.
@@ -442,12 +480,22 @@ export function usePlayer(onCallout?: (text: string) => void) {
   const toggle = useCallback(() => dispatch({ type: "toggle" }), []);
   const play = useCallback(() => dispatch({ type: "play" }), []);
   const setSpeed = useCallback((speed: Speed) => dispatch({ type: "speed", speed }), []);
-  const skip = useCallback(() => dispatch({ type: "skip" }), []);
-  const back = useCallback(() => dispatch({ type: "back" }), []);
+  const jump = useCallback((direction: 1 | -1) => {
+    const s = pbRef.current;
+    const next = Math.max(0, s.seg + direction);
+    if (s.status === "paused" && next < s.segCount && segsRef.current.some((seg) => seg.illustration)) {
+      // Settle on the new scene even with the playback clock stopped.
+      const target = segsRef.current[next];
+      seekAt.current = target?.illustration ? CROSSING_START * playbackSeconds(target, s.speed, reduced) : 0;
+      dispatch({ type: "seek", seg: next });
+    } else dispatch({ type: direction === 1 ? "skip" : "back" });
+  }, [reduced]);
+  const skip = useCallback(() => jump(1), [jump]);
+  const back = useCallback(() => jump(-1), [jump]);
   /** Jump to a spot (0 to 1) of the whole preview, as dragging a video's bar does. */
   const seek = useCallback((f: number) => {
     const s = pbRef.current;
-    const all = segsRef.current.map((x) => (reduced ? 3 : wallSeconds(x, s.speed)));
+    const all = segsRef.current.map((x) => playbackSeconds(x, s.speed, reduced));
     if (!isActive(s) || !all.length) return;
     const sum = all.reduce((a, b) => a + b, 0);
     let t = Math.max(0, Math.min(1, f)) * sum, seg = 0;
@@ -478,6 +526,8 @@ export function usePlayer(onCallout?: (text: string) => void) {
     const s0 = pbRef.current;
     const settleUntil = performance.now() + 700;
     if (seekAt.current !== null) {
+      // A seek is already expressed in seconds at the selected speed.
+      playedSpeed.current = s0.speed;
       elapsed.current = seekAt.current;
       seekAt.current = null;
       counted.current = { restart: s0.restart, seg: s0.seg };
@@ -513,8 +563,8 @@ export function usePlayer(onCallout?: (text: string) => void) {
       const dt = (now - prev) / 1000;
       if (!settling) elapsed.current += dt;
       prev = now;
-      const total = reduced ? 3 : wallSeconds(seg, s.speed);
-      const f = reduced ? 1 : Math.min(1, elapsed.current / total);
+      const total = playbackSeconds(seg, s.speed, reduced);
+      const f = reduced && !seg.illustration ? 1 : Math.min(1, elapsed.current / total);
       // A station leg walks, then stands on the platform for the train (or the other way round).
       const fm = moveAt(seg, f);
       const wait = waitAt(seg, f);
@@ -523,7 +573,9 @@ export function usePlayer(onCallout?: (text: string) => void) {
       // A bus ride starts at the stop: the bus pulls in, the rider steps on, then it drives off (owner, 2026-11-13).
       const bus = seg.kind === "ride" && seg.mode === "bus";
       const board = bus && wait !== null ? boardingAt(seg, wait) : null;
-      const mark = board ? board.rider : seg.kind === "ride" ? along(seg.coords, fm) : pose.center;
+      const corner = seg.illustration ? seg.coords[seg.illustration === "enter" ? 0 : seg.coords.length - 1] : null;
+      const mark = corner ?? (board ? board.rider : seg.kind === "ride" ? along(seg.coords, fm) : pose.center);
+
       const mode = followMode();
       const newLeg = styledSeg.current !== s.seg;
       if (newLeg) {
@@ -531,10 +583,11 @@ export function usePlayer(onCallout?: (text: string) => void) {
         styledSeg.current = s.seg;
         setPreviewDim(map, true);
         // Inside a station walked at eye level the walls show the way, not an x-ray (owner, 2026-11-08).
-        setXray(map, seg.underground && seg.kind !== "walk" && !seg.inside);
+        setXray(map, seg.underground && seg.kind !== "walk" && !seg.inside && !seg.illustration);
         showStairs(seg.depths && seg.station && !seg.inside ? seg.station : null);
       }
       // The walk through the station can arrive after its leg has started.
+      showIllustration(map, seg, f, reduced);
       if (seg.inside) showInside(map, seg);
       else if (inside.current) { inside.current.stop(); inside.current = null; }
       // The dollhouse lasts through its leg and the street walk after it.
@@ -553,7 +606,9 @@ export function usePlayer(onCallout?: (text: string) => void) {
       // Off the stop with the bus, or off the train: ease from the held view to the 3D camera.
       else if (hybrid && !reduced && !board && (camKind.current === "board" || camKind.current === "ride")) rise.current = { from: camNow(map), t: 0 };
       if (eyeLeg || !hybrid) rise.current = null;
-      if (eyeLeg) {
+      if (corner) {
+        if (newLeg) map.easeTo({ center: corner, zoom: 18.5, pitch: 45, duration: reduced || settling ? 0 : 900 });
+      } else if (eyeLeg) {
         // On foot the preview sees through the rider's eyes, from the start until the train and from
         // getting off to the door (owner, 2026-11-07); it eases in from wherever the camera was.
         if (!eye.current) {
@@ -662,7 +717,7 @@ export function usePlayer(onCallout?: (text: string) => void) {
       }
       if (now - progressAt.current >= PROGRESS_MS) {
         progressAt.current = now;
-        const all = segsRef.current.map((x) => (reduced ? 3 : wallSeconds(x, s.speed)));
+        const all = segsRef.current.map((x) => playbackSeconds(x, s.speed, reduced));
         const sum = all.reduce((a, b) => a + b, 0) || 1;
         setProgress((all.slice(0, s.seg).reduce((a, b) => a + b, 0) + f * total) / sum);
         // The mini map follows the rider, as it follows a train, at the same calm pace as the bar.
@@ -686,13 +741,13 @@ export function usePlayer(onCallout?: (text: string) => void) {
       alive = false;
       cancelAnimationFrame(rafId.current);
     };
-  }, [pb.status, pb.seg, pb.run, reduced, leaveEye, showStairs, showInside, hideInside, hideDoll, inLang]);
+  }, [pb.status, pb.seg, pb.run, reduced, leaveEye, showStairs, showInside, showIllustration, hideInside, hideDoll, inLang]);
 
   // Where the trip ended: the street and what to look for at the destination.
   useEffect(() => {
     if (pb.status !== "ended") return;
     // Arrived: the station layer goes, so it stops drawing over the map.
-    hideDoll();
+    hideInside();
     const end = segsRef.current.at(-1)?.coords.at(-1);
     const map = getMapInstance();
     place.current = { read: null, readAt: 0, at: 0 };
@@ -710,7 +765,7 @@ export function usePlayer(onCallout?: (text: string) => void) {
       camKind.current = "other";
       frameLeg(map, last.coords, reduced);
     }
-  }, [pb.status, leaveEye, reduced, hideDoll]);
+  }, [pb.status, leaveEye, reduced, hideInside]);
 
   const state: PlayerState = { ...pb, active: isActive(pb), playing: pb.status === "playing", segs, callout, where, progress: pb.status === "ended" ? 1 : progress };
   return { state, load, warm, start, select, stop, release, toggle, play, setSpeed, skip, back, seek };

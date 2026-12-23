@@ -599,6 +599,94 @@ for (const size of SIZES) {
       expect(await page.evaluate(() => localStorage.getItem("restroom-visit"))).toBeNull();
     });
 
+    test("Union Square elevator illustration opens on Next and clears at the train", async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "reduce" });
+      const entrance = [-73.98984, 40.73471];
+      const route = { ...trip, destination: { label: "Uptown Q", at: [-73.988, 40.747] }, routes: ["Q"], elevators: [], legs: [
+        { kind: "walk", label: "Walk to Union Square", coords: [[-73.991, 40.733], entrance], durationS: 120, distanceM: 180 },
+        { kind: "enter", label: "Union Square", station: { id: "R20", name: "14 St-Union Sq", lon: -73.9905, lat: 40.7357 },
+          portal: { label: "14 St & 4 Av", lon: entrance[0], lat: entrance[1], type: "Elevator", elevatorOnly: true, stepFree: true } },
+        { kind: "ride", route: "Q", label: "Uptown Q", coords: [[-73.9905, 40.7357], [-73.988, 40.747]],
+          durationS: 120, underground: true, geometrySource: "straight-line" },
+      ] };
+      await open(page, [
+        { type: "command", command: { type: "showRoute", trip: route } },
+        { type: "command", command: { type: "openPanel", trip: route } },
+        { type: "text", text: "Take the uptown Q." },
+      ]);
+      await ask(page, "Preview the uptown Q from Union Square");
+      const preview = page.getByRole("region", { name: "Trip preview" });
+      await preview.getByRole("button", { name: "Preview", exact: true }).click();
+      await preview.getByRole("button", { name: "Pause preview" }).click();
+      const seek = preview.getByTestId("trip-seek");
+      await seek.fill("1");
+      const skip = preview.getByRole("button", { name: "Next step", exact: true });
+      await skip.click();
+      const scene = page.getByTestId("union-square-preview");
+      await expect(scene).toHaveText("Street · Illustration");
+      await expect(preview.getByTestId("trip-caption")).toContainText("EL217");
+      await expectLayout(page);
+      // Reduced motion gives the street and train 3 seconds each and the station 15.
+      for (const [value, floor] of [["500", "Mezzanine"], ["740", "Platform"], ["200", "Street"]]) {
+        await seek.fill(value);
+        await expect(scene).toHaveAttribute("data-floor", floor);
+        await expectLayout(page);
+        if (process.env.STATION_CAPTURE) await page.screenshot({ path: process.env.STATION_CAPTURE + "/" + size.width + "-" + floor + ".png" });
+        const box = await scene.boundingBox();
+        expect(box).not.toBeNull();
+        const center = { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2 };
+        expect(await page.evaluate(({ x, y }) =>
+          document.elementFromPoint(x, y)?.closest("[data-map-cover], .task-top, .task-bottom") == null, center)).toBe(true);
+      }
+      await skip.click();
+      await expect(scene).toHaveCount(0);
+      await expectLayout(page);
+      await preview.getByRole("button", { name: "Previous step" }).click();
+      await expect(scene).toHaveAttribute("data-floor", "Street");
+      await preview.getByRole("button", { name: "Resume preview" }).click();
+      await expect(scene).toHaveAttribute("data-floor", "Mezzanine", { timeout: 8000 });
+      await expectLayout(page);
+    });
+
+    test("Union Square elevator exit follows the rider back to the street", async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: "no-preference" });
+      const entrance = [-73.98984, 40.73471];
+      const route = { ...trip, destination: { label: "14 St & 4 Av", at: [-73.991, 40.733] }, routes: ["Q"], elevators: [], legs: [
+        { kind: "ride", route: "Q", label: "Uptown Q", coords: [[-74, 40.72], [-73.9905, 40.7357]],
+          durationS: 120, underground: true, geometrySource: "straight-line" },
+        { kind: "exit", label: "Union Square", station: { id: "R20", name: "14 St-Union Sq", lon: -73.9905, lat: 40.7357 },
+          portal: { label: "14 St & 4 Av", lon: entrance[0], lat: entrance[1], type: "Elevator", elevatorOnly: true, stepFree: true } },
+        { kind: "walk", label: "Walk from Union Square", coords: [entrance, [-73.991, 40.733]], durationS: 120, distanceM: 180 },
+      ] };
+      await open(page, [
+        { type: "command", command: { type: "showRoute", trip: route } },
+        { type: "command", command: { type: "openPanel", trip: route } },
+        { type: "text", text: "Get off at Union Square." },
+      ]);
+      await ask(page, "Preview the uptown Q to Union Square");
+      const preview = page.getByRole("region", { name: "Trip preview" });
+      await preview.getByTestId("trip-preview-start").click();
+      await preview.getByRole("button", { name: "Pause preview" }).click();
+      const scene = page.getByTestId("union-square-preview");
+      const seek = preview.getByTestId("trip-seek");
+      // At 10x the train takes six seconds, the station 24 and the walk four.
+      for (const [value, floor] of [["260", "Platform"], ["420", "EL219"], ["580", "Mezzanine"], ["745", "EL217"], ["830", "Street"]]) {
+        await seek.fill(value);
+        await expect(scene).toHaveAttribute("data-floor", floor);
+        await expectLayout(page);
+        if (process.env.STATION_CAPTURE) await page.screenshot({ path: process.env.STATION_CAPTURE + "/" + size.width + "-exit-" + floor + ".png" });
+      }
+      await seek.fill("920");
+      await expect(scene).toHaveCount(0);
+      await expectLayout(page);
+      await preview.getByRole("button", { name: "Next step", exact: true }).click();
+      await preview.getByRole("button", { name: "Replay preview" }).click();
+      await preview.getByRole("button", { name: "Pause preview" }).click();
+      await seek.fill("420");
+      await expect(scene).toHaveAttribute("data-floor", "EL219");
+      await expectLayout(page);
+    });
+
     test("a trip card", async ({ page }) => {
       await open(page, [
         { type: "command", command: { type: "showRoute", trip } },

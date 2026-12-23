@@ -1,3 +1,4 @@
+import { crossingCallouts, unionSquareCrossing, type Crossing } from "./unionSquarePreview";
 import type { NearStation } from "@/lib/map/stationNear";
 import type { LngLatTuple, Trip } from "./schema";
 
@@ -34,6 +35,7 @@ export interface Segment {
   paced?: { seconds: number; waitS: number };
   /** Elevators only (#133): the rider takes the elevator, so no stair or corridor walk is drawn. */
   elevator?: boolean;
+  illustration?: Crossing;
   /** A ride's vehicle ("bus", "subway"...) and its line colour, from the planner. */
   mode?: string;
   color?: string;
@@ -139,7 +141,7 @@ function joinUp(segs: Draft[]): Draft[] {
 
 export function buildTimeline(trip: Trip): Segment[] {
   const segs: Draft[] = [];
-  for (const leg of trip.legs) {
+  for (const [index, leg] of trip.legs.entries()) {
     if (leg.kind === "drive") {
       segs.push({ kind: "drive", label: leg.label, coords: leg.coords, realS: leg.durationS, underground: false, callouts: leg.turns.map((t) => ({ f: 0, at: t.at, text: t.text })) });
     } else if (leg.kind === "walk" || leg.kind === "transfer") {
@@ -161,6 +163,12 @@ export function buildTimeline(trip: Trip): Segment[] {
       const lift = leg.portal.stepFree === true;
       const up = lift ? " Take the elevator up to the street." : "";
       segs.push({ kind: "ascend", label: leg.label, coords: [s, p], realS: 60, underground: true, station: leg.station.id, callouts: [{ f: 0, text: `${leg.label}.${up}${outage}` }], ...(lift ? { elevator: true } : {}) });
+    }
+    const crossing = unionSquareCrossing(trip, index);
+    if (crossing) {
+      const part = segs[segs.length - 1];
+      part.illustration = crossing;
+      part.callouts = crossingCallouts(crossing);
     }
   }
   // Join the parts first, then place each callout on the line it ended up on.
@@ -257,6 +265,7 @@ export function wallSeconds(seg: Segment, speed: number): number {
   const foot = Math.min(12 * pace, Math.max(4 * pace, seg.realS / (speed * FOOT_RATE)));
   // Through a station the walk is paced by its length, about 2.5 m a second on screen plus the wait for
   // the train, never under 22 s: a long way round Fulton St in 22 s went by too fast to follow (owner, 2026-11-10).
+  if (seg.illustration) return 24 * pace;
   if (seg.inside) return Math.min(60, Math.max(22, (cumulative(seg.coords).at(-1) ?? 0) / INSIDE_MPS + 6)) * pace;
   if (seg.depths) return 6 * pace;
   if (onFoot(seg)) return foot;

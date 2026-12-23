@@ -1,0 +1,83 @@
+{
+  "schema": "nyc-station-schematic.v1",
+  "id": "67-av",
+  "station": "67 Av",
+  "stop_id": "G12",
+  "origin": [-73.8527, 40.7265],
+  "lines": [
+    ["M", "#ff6319"],
+    ["R", "#fccc0a"]
+  ],
+  "toward": "Manhattan",
+  "street": "Queens Boulevard",
+  "levels": [
+    {
+      "id": "B1",
+      "name": "Mezzanine",
+      "depth_m": 0.0,
+      "floors": [
+        { "id": "b1-west", "kind": "concourse", "points": [[0, 0], [9.6, 0], [9.6, 7.6], [0, 7.6]] },
+        { "id": "b1-north-bridge", "kind": "concourse", "points": [[9.6, 1.6], [12.0, 1.6], [12.0, 7.6], [9.6, 7.6]] },
+        { "id": "b1-east", "kind": "concourse", "points": [[12.0, 0], [16.5, 0], [16.5, 7.6], [12.0, 7.6]] }
+      ],
+      "lines": [
+        { "id": "b1-fare-gates", "kind": "fare_gates", "from": [1.4, 4.6], "to": [1.4, 7.2] }
+      ],
+      "points": [
+        { "id": "col-1", "kind": "column", "color": "#1d4ed8", "at": [4.2, 4.0] },
+        { "id": "col-2", "kind": "column", "color": "#1d4ed8", "at": [8.0, 4.0] },
+        { "id": "col-3", "kind": "column", "color": "#1d4ed8", "at": [13.2, 4.0] }
+      ]
+    },
+    {
+      "id": "B2",
+      "name": "M · R Platforms",
+      "depth_m": -3.68,
+      "floors": [
+        { "id": "b2-platform-near", "kind": "platform", "points": [[-6, -4.2], [26, -4.2], [26, 2.2], [-6, 2.2]] },
+        { "id": "b2-platform-far", "kind": "platform", "points": [[-6, 15.2], [26, 15.2], [26, 19.6], [-6, 19.6]] }
+      ],
+      "edges": [
+        [-6, 2.2, 26, 2.2, -3.68],
+        [-6, 15.2, 26, 15.2, -3.68]
+      ],
+      "lines": [
+        { "id": "track-local-near", "kind": "track", "from": [-6, 3.9], "to": [26, 3.9] },
+        { "id": "track-express-1", "kind": "track", "from": [-6, 7.1], "to": [26, 7.1] },
+        { "id": "track-express-2", "kind": "track", "from": [-6, 10.3], "to": [26, 10.3] },
+        { "id": "track-local-far", "kind": "track", "from": [-6, 13.5], "to": [26, 13.5] }
+      ],
+      "points": [
+        { "id": "bench-1", "kind": "bench", "at": [16.5, -2.8] }
+      ],
+      "track": { "at": [10, 3.9, -4.48], "angle": 0 }
+    }
+  ],
+  "connectors": [
+    {
+      "id": "stair-b1-b2",
+      "kind": "stairs",
+      "from_level": "B1",
+      "to_level": "B2",
+      "from": [10.8, 1.6],
+      "to": [10.8, -2.98],
+      "width_m": 2.2
+    }
+  ],
+  "routes": [
+    {
+      "id": "turnstile-to-platform",
+      "name": "Turnstiles to M / R platform",
+      "waypoints": [
+        { "level": "B1", "at": [0.6, 5.9], "label": "Pass through the fare gates" },
+        { "level": "B1", "at": [2.4, 5.9], "label": "Walk straight down the mezzanine" },
+        { "level": "B1", "at": [2.4, 2.6], "label": "Follow the hall past the blue columns" },
+        { "level": "B1", "at": [10.8, 2.6], "label": "Turn 90° right to the stairs" },
+        { "level": "B1", "at": [10.8, 1.6], "label": "Take the stairs to the platform" },
+        { "level": "B2", "at": [10.8, -2.98], "label": "Continue along the platform" },
+        { "level": "B2", "at": [13.2, -1.0], "label": "Walk to the boarding area" },
+        { "level": "B2", "at": [13.2, 1.4], "label": "Boarding area reached" }
+      ]
+    }
+  ]
+}

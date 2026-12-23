@@ -1,7 +1,7 @@
 import { WhenControl } from "./WhenControl";
 import { whenOfTrip } from "./tripWhen";
 import "@/components/task-screens.css";
-import { BellRing, ChevronDown, ChevronLeft, ChevronRight, Clock, MapPin, Navigation, PartyPopper, Play, TriangleAlert, X } from "lucide-react";
+import { BellRing, ChevronDown, ChevronLeft, ChevronRight, Clock, MapPin, Navigation, PartyPopper, Pause, Play, TriangleAlert, X } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { useColumnWide } from "@/lib/sheet/sheet";
 import { toast } from "sonner";
@@ -23,7 +23,8 @@ import { TRIP_CHOICES, type TripChoice } from "./tripChoices";
 export function TripPreview(p: {
   trip: Trip; state: PlayerState; speed: PlaybackSpeed;
   /** Start the preview: only the Preview button calls it. */
-  onPlay: () => void; onSpeed: (s: PlaybackSpeed) => void;
+  onPlay: () => void;
+  onToggle?: () => void; onSpeed: (s: PlaybackSpeed) => void;
   /** Pick another of the trip's route options, and draw it on the map. */
   onPick?: (t: TripCore) => void;
   /** Show one step of the trip on the map. */
@@ -117,7 +118,14 @@ export function TripPreview(p: {
       {stepBtn("Next step", p.onNext, <ChevronRight size={22} />, state.status === "ended")}
       {p.onEndPreview ? <button type="button" className="task-action task-close" aria-label="End preview" onClick={p.onEndPreview}><X size={18} /></button> : close}
     </div>
-    <div className="flex items-center gap-2">{bar}{speeds}</div>
+    <div className="flex items-center gap-2">
+      {p.onToggle && state.segs.some((seg) => seg.illustration) &&
+        <button type="button" className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-slate-900/50"
+          aria-label={state.status === "ended" ? "Replay preview" : state.playing ? "Pause preview" : "Resume preview"} onClick={p.onToggle}>
+          {state.playing ? <Pause size={16} /> : <Play size={16} />}
+        </button>}
+      {bar}{speeds}
+    </div>
   </div>;
   const details = <div className="flex flex-col gap-2.5" data-testid="trip-details">
     {/* A trip the day's changes break says so first, whole. */}
