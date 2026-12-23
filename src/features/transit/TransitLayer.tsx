@@ -1377,7 +1377,10 @@ export default function TransitLayer() {
   // during load made MapView swap the whole basemap to the raster fallback.
   const onLine = (lineSel ? ["all", ["==", ["get", "system"], "subway"], ["in", ` ${lineSel} `, ["concat", " ", ["get", "routes"], " "]]] : ["boolean", false]) as never;
   // An open notice names its skipped stations itself (transit-alert-skipped): the line's own label skips them, so each name shows once.
-  const namedByAlert = (alertGeo?.skipped ?? []).map((x) => String(x.id));
+  const namedByAlert = [...(alertGeo?.skipped ?? []).map(x => String(x.id)), ...(walkFocus?.map?.stations ?? [])];
+  // At a close-up transfer, the walk owns the station name and direction. A second
+  // platform in the same complex can otherwise print its name over the instruction.
+  const closeTransfer = walkFocus?.map?.change?.some(c => walkFocus.map?.focus?.includes(c.at));
   const lineStopName = (namedByAlert.length ? ["all", onLine, ["!", ["in", ["to-string", ["get", "id"]], ["literal", namedByAlert]]]] : onLine) as never;
   return (
     <>
@@ -1455,7 +1458,7 @@ export default function TransitLayer() {
             Collision detection drops overlapping labels so they never pile up. */}
         <Layer id="transit-station-label" type="symbol" minzoom={11}
           filter={["all", ["==", ["get", "system"], "subway"], ...nearEye, ...(lineSel ? [["!", onLine]] : []), ["any", ["all", [">=", ["zoom"], 15], ["==", ["get", "labelled"], true]], ["all", [">=", ["zoom"], 14], ["==", ["get", "major"], true], ["==", ["get", "labelled"], true]], ["==", ["get", "id"], hoverStation], ["==", ["get", "id"], openStationId]]] as never}
-          layout={{ "icon-image": ["get", "row"], "icon-size": walking ? 1.35 : ["interpolate", ["linear"], ["zoom"], 13, 0.8, 17, 1], "icon-anchor": "top",
+          layout={{ visibility: closeTransfer ? "none" : "visible", "icon-image": ["get", "row"], "icon-size": walking ? 1.35 : ["interpolate", ["linear"], ["zoom"], 13, 0.8, 17, 1], "icon-anchor": "top",
             // At eye level the camera is nearly flat, so collision boxes squash together and would drop the name; only the walker's nearby stations draw, so let them overlap.
             "text-allow-overlap": eyeLevel, "icon-allow-overlap": eyeLevel, "text-pitch-alignment": "viewport",
             "icon-offset": (three ? ["case", ["get", "raised"], ["literal", [0, -RAISED_LIFT_PX]], ["literal", [0, 6]]] : [0, 6]) as [number, number],

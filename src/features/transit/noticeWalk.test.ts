@@ -288,6 +288,21 @@ describe("notices as the phone keeps them", () => {
     for (const s of w.steps) expect(s.text).not.toMatch(/What's happening|Why:/i);
   });
 
+  it("keeps arriving and leaving distinct at every skipped A stop, with the camera on the right transfer", () => {
+    const ask = noticeAsk(live.aSkip, sys, "A");
+    expect(ask.stops).toHaveLength(7);
+    for (const stop of ask.stops) {
+      const part = ask.part(stop);
+      expect(part.map(s => s.section)).toEqual(["Going to", "Leaving from"].flatMap(action =>
+        [0, 1, 2].map(index => ({ title: `${action} ${chipName(stationName(stop))}`, index, total: 3 }))));
+      expect(part[1].map.focus).toEqual(["A15"]);
+      expect(part[4].map.focus).toEqual(["A24"]);
+      expect(part[2].map.ride?.to).toBe(stop);
+      expect(part[3].map.ride?.from).toBe(stop);
+      expect(part.map(s => s.say)).toEqual([...ask.alternative(stop, "off"), ...ask.alternative(stop, "on")].map(s => s.say));
+    }
+  });
+
   it("walks an older notice the rules can read from its text alone", () => {
     const w = noticeWalk(live.aSkip, sys, "A", { stop: "A17", mode: "off" });
     expect(w.read).toBe(true);

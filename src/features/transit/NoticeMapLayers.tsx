@@ -199,7 +199,7 @@ function Layers({ fx, plan, theme }: { fx: NoticeMapFeatures; plan: NoticeAnimPl
       <Source id="notice-changes" type="geojson" data={fx.changes}>
         <Layer id="notice-change" type="circle" paint={{ "circle-radius": 8, "circle-color": "rgba(14,23,38,0.6)", "circle-stroke-color": "#60a5fa", "circle-stroke-width": 3 }} />
         <Layer id="notice-change-label" type="symbol"
-          layout={{ ...TEXT, "text-size": 11, "text-field": ["get", "label"], "text-anchor": "top", "text-offset": [0, 1.3], "text-max-width": 12, "text-optional": true }}
+          layout={{ ...TEXT, "text-size": 12, "text-field": ["get", "label"], "text-anchor": "top", "text-offset": [0, 1.3], "text-max-width": 12, "text-allow-overlap": true }}
           paint={{ "text-color": theme.dark ? "#93c5fd" : "#1d4ed8", ...halo }} />
       </Source>
       <Source id="notice-stations" type="geojson" data={fx.stations}>
@@ -249,9 +249,7 @@ function Layers({ fx, plan, theme }: { fx: NoticeMapFeatures; plan: NoticeAnimPl
           layout={{ "icon-image": "notice-walk", "icon-allow-overlap": true, "icon-ignore-placement": true }} />
         <Layer id="notice-mover-rider" type="symbol" filter={["==", ["get", "kind"], "rider"]}
           layout={{ "icon-image": "notice-rider", "icon-offset": ["get", "offset"] as never, "icon-allow-overlap": true, "icon-ignore-placement": true }} />
-        <Layer id="notice-mover-hop" type="symbol" filter={["==", ["get", "kind"], "hop"]}
-          layout={{ ...TEXT, "text-field": ["get", "label"], "text-size": 12, "text-anchor": "bottom", "text-offset": [0, -1.6], "text-allow-overlap": true, "text-ignore-placement": true }}
-          paint={{ "text-color": "#ffffff", "text-halo-color": "#2563eb", "text-halo-width": 4 }} />
+        {/* The transfer ring animates. Its instruction stays in notice-change-label, including with reduced motion. */}
       </Source>
     </>
   );

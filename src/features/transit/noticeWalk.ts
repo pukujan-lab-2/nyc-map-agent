@@ -23,6 +23,8 @@ export type StepPart = { key: PatternKey; slots: Record<string, string> };
 /** What the step's words name, for the map audit: every one of these must be in `map`. */
 export type Named = { stations: string[]; lines: string[]; buses: string[]; entrances: Array<{ station: string; id: string | null }> };
 export interface WalkStep {
+  /** Rider context for a station walkthrough. Never infer the trip from translated prose. */
+  section?: { title: string; index: number; total: number };
   parts: StepPart[];
   /** What the panel shows. */
   text: string;
@@ -502,6 +504,7 @@ function tripSteps(sys: StaticSystem, e: Effect, facts: NoticeFacts, trip: NonNu
     const b = step();
     b.say("skip.otherPlatform", { at: b.st(next), trains: b.trains(L, other) });
     b.map.change = [{ at: next, kind: "cross" }];
+    b.map.focus = [next];
     b.map.you = x;
     const back = seq.indexOf(next) - i;
     const r = step();
@@ -527,6 +530,7 @@ function tripSteps(sys: StaticSystem, e: Effect, facts: NoticeFacts, trip: NonNu
   const b = step();
   b.say("skip.otherPlatform", { at: b.st(z), trains: b.trains(L, c.toward) });
   b.map.change = [{ at: z, kind: "cross" }];
+  b.map.focus = [z];
   const r = step();
   r.say("skip.rideOn", { train: r.train(L, c.toward), you: r.st(x), end: endWord(c.toward!) });
   r.map.ride = { line: L, from: z, to: after, toward: c.toward };
@@ -995,7 +999,18 @@ export function noticeAsk(a: TransitAlert & { facts?: NoticeFacts }, sys: Static
     const same = on.length === off.length && on.every((x, k) => x.text.replace(/^Getting on/, "Getting off") === off[k].text);
     // Where to change trains belongs to the one stop's part; with several stops it is said once, in the overview,
     // rather than after every stop.
-    return [...off, ...(same ? [] : on), ...(sys ? nearbyWalk(sys, p.nearby, stop) : []), ...(one ? p.transfers : [])];
+    const nearby = sys ? nearbyWalk(sys, p.nearby, stop) : [];
+    const transfers = one ? p.transfers : [];
+    // Two independent trips. Keep both in autoplay, but give each its own heading and count.
+    if (same || !off.length || !on.length) return [...off, ...(same ? [] : on), ...nearby, ...transfers];
+    const station = chipName(String(sys?.stations.features.find(f => f.properties.id === stop)?.properties.name ?? stop));
+    const group = (steps: WalkStep[], title: string) => steps.map((s, index) => ({
+      ...s, section: { title, index, total: steps.length },
+    }));
+    return [
+      ...group(off, `Going to ${station}`), ...group(on, `Leaving from ${station}`),
+      ...group(nearby, "Nearby stations"), ...group(transfers, "Transfer options"),
+    ];
   };
   const one = p.stops.length === 1;
   if (!p.stops.length) return { stops: [], overview: [...p.lead, ...p.rider, ...p.others, ...(p.when ? [p.when] : [])], alternative, part, read: p.read };

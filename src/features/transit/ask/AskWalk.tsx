@@ -9,7 +9,7 @@ import { useNoticeLines } from "../noticeLang";
 import { ASK_QUESTIONS, askItem, askReducer, askStart, askTotal, type AskItem, type AskRun } from "./askSequence";
 
 /** A line the walk shows and says. Any other fields (the step's map) come back through `onStep`. */
-export interface AskLine { text: string; say: string }
+export interface AskLine { text: string; say: string; section?: { title: string; index: number; total: number } }
 /**
  * A chip under a question. One with `steps` plays only those (the overview is never said again); one with `side`
  * asks that side's question instead ("Leaving from one of these", "I need step-free").
@@ -41,7 +41,7 @@ export interface AskPlan<S extends AskLine> {
  * live refresh (every 30 s), so an unchanged walk arrives as a new object; this tells it apart from another walk.
  */
 export function askPlanKey<S extends AskLine>(plan: AskPlan<S>): string {
-  return JSON.stringify([plan.overview.map((s) => s.text), plan.sides.map((x) => [x.key, x.question, x.again === null, x.chips.map((c) => [c.key, c.label, c.side ?? null, (c.steps ?? []).map((s) => s.text)])])]);
+  return JSON.stringify([plan.overview.map((s) => s.text), plan.sides.map((x) => [x.key, x.question, x.again === null, x.chips.map((c) => [c.key, c.label, c.side ?? null, (c.steps ?? []).map((s) => [s.text, s.section])])])]);
 }
 
 /** A side that asks nothing, as the chips the walk plays by itself; undefined for a side that asks. */
@@ -97,7 +97,8 @@ export function AskWalk<S extends AskLine>({ plan: given, auto, name, mta, onSte
     return m;
   }, [plan, chipsAll]);
   const labels = useMemo(() => chipsAll.filter((c) => c.translate !== false).map((c) => c.label), [chipsAll]);
-  const words = useMemo(() => [...flat.map((s) => s.text), ...sides.map((x) => x.question ?? ""), ...labels, ...WORDS], [flat, sides, labels]);
+  const headings = useMemo(() => [...new Set(flat.flatMap(st => st.section ? [st.section.title] : []))], [flat]);
+  const words = useMemo(() => [...flat.map((s) => s.text), ...sides.map((x) => x.question ?? ""), ...labels, ...WORDS, ...headings], [flat, sides, labels, headings]);
   const said = useNoticeLines(words, lang);
   const spokenEnglish = lang === "en" || said.failed;
   const qAt = flat.length, lAt = qAt + sides.length, wAt = lAt + labels.length;
@@ -192,6 +193,18 @@ export function AskWalk<S extends AskLine>({ plan: given, auto, name, mta, onSte
         active: item.i === k,
       }))
       : [];
+  const sectionAt = (i: number) => item.kind === "alt" ? picked?.steps?.[i]?.section : undefined;
+  const heading = (title: string) => said.lines[wAt + WORDS.length + headings.indexOf(title)] ?? title;
+  const section = item.kind === "alt" ? step?.section : undefined;
+  const list = useRef<HTMLOListElement>(null);
+  useEffect(() => {
+    const el = list.current;
+    const active = el?.querySelector<HTMLElement>('[aria-current="step"]');
+    if (!el || !active) return;
+    // Scroll only this list. Scrolling the whole sheet can push the map out of view.
+    const row = active.parentElement!.getBoundingClientRect(), view = el.getBoundingClientRect();
+    if (row.top < view.top || row.bottom > view.bottom) el.scrollTop += row.top - view.top;
+  }, [s.at, s.picked, showSteps]);
   const replay = () => { unlockAudio(); setAudioBlocked(false); send({ type: "go", to: s.at }); };
   return (
     <div data-testid={`${name}-walk`} data-step={s.at} data-side={s.side || undefined} data-ask={item.kind === "ask" || undefined} data-playing={s.playing || undefined}
@@ -209,15 +222,24 @@ export function AskWalk<S extends AskLine>({ plan: given, auto, name, mta, onSte
         ))}
       </div>
       {said.failed ? <p className="text-[12px] text-[#a5b4cb]">Could not translate this notice, so it is in English.</p> : null}
+      {section ? (
+        <div data-testid={`${name}-context`} aria-live="polite" className="flex items-center justify-between gap-2 text-sm font-semibold text-sky-200">
+          <span>{heading(section.title)}</span>
+          <span className="shrink-0 text-xs tabular-nums">{section.index + 1} / {section.total}</span>
+        </div>
+      ) : null}
       <p data-testid={`${name}-say`} aria-live="polite" className="min-h-11 text-[16px] font-medium leading-[1.4]">{line}</p>
       {showSteps && sectionSteps.length > 1 ? (
-        <ol data-testid={`${name}-steps`} className="max-h-24 space-y-1 overflow-y-auto overscroll-contain pr-1 text-[12.5px] leading-[1.35]">
+        <ol ref={list} data-testid={`${name}-steps`} className="max-h-24 space-y-1 overflow-y-auto overscroll-contain pr-1 text-[12.5px] leading-[1.35]">
           {sectionSteps.map((st, k) => (
             <li key={k}>
+              {sectionAt(k)?.index === 0 ? (
+                <div className="px-1.5 py-1 font-semibold text-sky-200">{heading(sectionAt(k)!.title)}</div>
+              ) : null}
               <button type="button" aria-current={st.active ? "step" : undefined}
                 onClick={() => { unlockAudio(); setAudioBlocked(false); send({ type: "go", to: st.goTo }); }}
                 className={`flex min-h-[26px] w-full items-center gap-1.5 rounded-md px-1.5 py-0.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60a5fa] ${st.active ? "bg-[rgba(37,99,235,0.28)] font-semibold text-white" : "text-[#cbd5e1] hover:bg-white/5"}`}>
-                <span className="shrink-0 tabular-nums text-[#94a3b8]">{k + 1}.</span>
+                <span className="shrink-0 tabular-nums text-[#94a3b8]">{(sectionAt(k)?.index ?? k) + 1}.</span>
                 <span className="min-w-0 truncate">{st.text}</span>
               </button>
             </li>
