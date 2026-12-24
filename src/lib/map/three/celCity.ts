@@ -29,6 +29,7 @@ import { buildWalkRibbonGeometry, getWalkRibbonSegments, onWalkRibbon } from "..
 import { hideRoadNames } from "./roadNames";
 import { cameraTransform } from "../cameraTransform";
 import { CEL_KIT_VERSION } from "../celKitVersion";
+import { isCompactViewport } from "../walk";
 
 export const CEL_LAYER = "city3d-cel";
 const CEL_KIT_URL = `/models/cel-kit/cel-kit.glb?v=${CEL_KIT_VERSION}`;
@@ -218,9 +219,7 @@ function paintSign(g: CanvasRenderingContext2D, i: number, name: string, cat: st
 
 // ---- Device and frame-rate tiers ----
 
-export function isCompactDevice(): boolean {
-  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(max-width: 760px), (pointer: coarse)").matches;
-}
+export const isCompactDevice = isCompactViewport;
 
 export function startTierFor(opts: { eco: boolean; cores?: number; memoryGb?: number; compact: boolean }): CelTier {
   if (opts.eco) return "low";
@@ -238,14 +237,14 @@ function startTier(compact: boolean): CelTier {
  * after the first frames (which build shaders), a run of 45 frames averaging over 22 ms (under about 45
  * a second). Gaps of half a second or more are a pause or a hidden tab, not the device's pace.
  */
-function frameGovernor(slowMs = 22): (now: number) => boolean {
+function frameGovernor(slowMs = 22, warmup = 30, samples = 45): (now: number) => boolean {
   let last = 0, seen = 0, sum = 0, n = 0;
   return (now) => {
     const gap = now - last;
     last = now;
-    if (++seen <= 30 || gap <= 0 || gap >= 500) return false;
+    if (++seen <= warmup || gap <= 0 || gap >= 500) return false;
     sum += gap;
-    if (++n < 45) return false;
+    if (++n < samples) return false;
     const slow = sum / n > slowMs;
     sum = n = 0;
     if (slow) seen = 0; // give the lighter tier its own warm-up before judging it
@@ -382,7 +381,7 @@ export function createCelCityLayer(): CustomLayerInterface {
   let shadowsDirty = true;
   let lastCheck = 0;
   const saved: Record<string, string> = {};
-  const governor = frameGovernor();
+  let governor = frameGovernor();
   const sunDir = new THREE.Vector3(0, 0, 1), eye = new THREE.Vector3();
   let sunAt = -Infinity, sunMoved = true, day = true, pinned = false;
   let compact = false;
@@ -409,6 +408,7 @@ export function createCelCityLayer(): CustomLayerInterface {
    * (if the textured city itself is on; the walls layer's own visibility before we touched it says so).
    */
   const hideOld = (on: boolean) => {
+    if (on && stats.oldHidden && Object.keys(saved).length > 0) return;
     stats.oldHidden = on;
     hideRoadNames(on);
     setCelActive(on);
@@ -773,6 +773,7 @@ export function createCelCityLayer(): CustomLayerInterface {
       atlas.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
       compact = isCompactDevice();
       budget = celBudgetFor(compact);
+      if (compact) governor = frameGovernor(28, 12, 18);
       farFade.value.set(budget.nearM - 5, budget.nearM + 15);
       stats.tier = startTier(compact);
       content.visible = false;
@@ -850,15 +851,17 @@ export function createCelCityLayer(): CustomLayerInterface {
       const cam = cameraTransform(map);
       const [ex, ey] = eyeLocal();
       eye.set(ex, ey, cam?.getCameraAltitude() ?? 0);
-      // The shadow map covers 280 m round the walker and follows in 40 m steps.
-      const fx = Math.round(ex / 40) * 40, fy = Math.round(ey / 40) * 40;
-      if (sunMoved || sun.target.position.x !== fx || sun.target.position.y !== fy) {
-        sunMoved = false;
-        sun.target.position.set(fx, fy, 0);
-        sun.position.copy(sun.target.position).addScaledVector(sunDir, 300);
-        sun.target.updateMatrixWorld();
-        sun.updateMatrixWorld();
-        shadowsDirty = true;
+      if (sun.castShadow) {
+        // The shadow map covers 280 m round the walker and follows in 40 m steps.
+        const fx = Math.round(ex / 40) * 40, fy = Math.round(ey / 40) * 40;
+        if (sunMoved || sun.target.position.x !== fx || sun.target.position.y !== fy) {
+          sunMoved = false;
+          sun.target.position.set(fx, fy, 0);
+          sun.position.copy(sun.target.position).addScaledVector(sunDir, 300);
+          sun.target.updateMatrixWorld();
+          sun.updateMatrixWorld();
+          shadowsDirty = true;
+        }
       }
       (ink.uniforms.resolution.value as THREE.Vector2).set(gl.drawingBufferWidth, gl.drawingBufferHeight);
       (ink.uniforms.eye.value as THREE.Vector3).copy(eye);
@@ -868,14 +871,19 @@ export function createCelCityLayer(): CustomLayerInterface {
       renderer.resetState();
       renderer.setViewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
       // The shared renderer's shadow map is ours alone, and redrawn only when the sun or the city moved.
-      renderer.shadowMap.enabled = sun.castShadow;
-      renderer.shadowMap.type = THREE.PCFShadowMap;
-      renderer.shadowMap.autoUpdate = false;
-      renderer.shadowMap.needsUpdate = sun.castShadow && shadowsDirty;
+      const cs = sun.castShadow;
+      if (cs) {
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFShadowMap;
+        renderer.shadowMap.autoUpdate = false;
+        renderer.shadowMap.needsUpdate = shadowsDirty;
+      }
       renderer.render(scene, camera);
-      if (sun.castShadow) shadowsDirty = false;
-      renderer.shadowMap.autoUpdate = true;
-      renderer.shadowMap.enabled = false;
+      if (cs) {
+        shadowsDirty = false;
+        renderer.shadowMap.autoUpdate = true;
+        renderer.shadowMap.enabled = false;
+      }
       if (!stats.firstFrameAt) {
         stats.firstFrameAt = now;
         performance.mark("cel-city:first-frame");

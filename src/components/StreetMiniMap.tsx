@@ -149,6 +149,7 @@ export function StreetMiniMap({ main, getEye, onExit, onMap, filters }: {
   placeRef.current = place;
   const grab = useRef<Placement | null>(null);
   const [bearing, setBearing] = useState(0);
+  const coneRef = useRef<HTMLDivElement>(null);
   const miniRef = useRef<MapLibreMap | null>(null);
   // The closest restroom to the eye, even when it is past the inset's edge.
   const [nearest, setNearest] = useState<NearestRestroom | null>(null);
@@ -189,6 +190,7 @@ export function StreetMiniMap({ main, getEye, onExit, onMap, filters }: {
       interactive: false,
       attributionControl: false,
       fadeDuration: 0,
+      pixelRatio: 1,
     });
     miniRef.current = mini;
     let shown = "";
@@ -257,10 +259,17 @@ export function StreetMiniMap({ main, getEye, onExit, onMap, filters }: {
       });
       mini.resize();
     });
+    let lastC: [number, number] | null = null, lastF = "", lastAt = 0;
     const sync = () => {
       const e = getEye();
-      if (e) mini.jumpTo({ center: [e.lon, e.lat] });
-      setBearing(e?.bearing ?? main.getBearing());
+      if (e && (!lastC || metresBetween([e.lon, e.lat], lastC) >= 2)) {
+        lastC = [e.lon, e.lat];
+        mini.jumpTo({ center: lastC });
+      }
+      const nextB = e?.bearing ?? main.getBearing(), rot = coneRotation(nextB), cone = coneRef.current;
+      if (cone) { cone.style.transform = `rotate(${rot}deg)`; cone.dataset.bearing = String(Math.round(rot)); }
+      const now = performance.now(), f = facingLabel(nextB);
+      if (f !== lastF || now - lastAt >= 150) { lastF = f; lastAt = now; setBearing(nextB); }
       syncRestrooms();
     };
     sync();
@@ -297,7 +306,8 @@ export function StreetMiniMap({ main, getEye, onExit, onMap, filters }: {
     const onSource = (e: { sourceDataType?: string; sourceId?: string }) => {
       if (e.sourceDataType !== "content" || !e.sourceId) return;
       const mini = miniRef.current;
-      if (mini) refreshInsetSource(mini, main, e.sourceId);
+      if (!mini || !mini.getSource(e.sourceId)) return;
+      refreshInsetSource(mini, main, e.sourceId);
     };
     schedule();
     main.on("styledata", schedule);
@@ -409,6 +419,7 @@ export function StreetMiniMap({ main, getEye, onExit, onMap, filters }: {
           <div aria-hidden className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
             <div className="relative h-16 w-16">
               <div
+                ref={coneRef}
                 data-testid="minimap-cone"
                 data-bearing={Math.round(coneRotation(bearing))}
                 className="absolute inset-0"

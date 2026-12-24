@@ -209,6 +209,15 @@ export function poseAlongRoute(
   return null;
 }
 
+export const isCompactViewport = (): boolean => !!globalThis.matchMedia?.("(max-width: 760px), (pointer: coarse)").matches;
+
+/** Caps WebGL pixel ratio: eco is 1x, mobile street mode caps at 1.25x, others cap at 2x. */
+export function mapPixelRatio(dpr: number, opts: { eco: boolean; walking: boolean; compact: boolean }): number {
+  if (opts.eco) return 1;
+  const safe = dpr > 0 && Number.isFinite(dpr) ? dpr : 1;
+  return Math.min(safe, opts.walking && opts.compact ? 1.25 : 2);
+}
+
 /**
  * Snaps a point to the nearest street centreline so the eye never spawns
  * inside a building footprint or against a wall: the middle of the street is

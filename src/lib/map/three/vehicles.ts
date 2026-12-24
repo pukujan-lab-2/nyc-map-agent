@@ -559,8 +559,11 @@ export function createVehicleLayer() {
   /** Metres above the given z so a body is not coplanar with the pavement or the viaduct deck (that pair strobes). */
   const BODY_CLEAR_M = 0.4;
 
+  let hadAny = false;
   /** Push the tweened vehicles (already culled and capped by the caller). */
   function update(vehicles: VehicleInstance[]) {
+    if (!vehicles.length && !hadAny) return;
+    hadAny = vehicles.length > 0;
     last = vehicles;
     loadModels();
     const detailed = vehicleModelsWanted();

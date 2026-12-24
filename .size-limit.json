@@ -67,7 +67,7 @@
   {
     "name": "feature: transit layers (lazy)",
     "path": ".size-build/assets/layers-*.js",
-    "limit": "32.3 kB"
+    "limit": "32.4 kB"
   },
   {
     "name": "feature: line panel (lazy)",
@@ -155,7 +155,7 @@
       "!.size-build/assets/celWorker-*.js",
       "!.size-build/assets/meshopt_decoder.module-*.js"
     ],
-    "limit": "1375 kB"
+    "limit": "1377 kB"
   },
   {
     "name": "feature: outage walk (lazy, opens with an elevator or escalator outage; reads the MTA's detour and names each entrance's corner)",

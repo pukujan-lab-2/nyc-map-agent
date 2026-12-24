@@ -1446,6 +1446,10 @@ for (const size of SIZES) {
     await ask(page, "Walk from 7 Av to Times Square");
     await page.getByTestId("trip-go").click();
     await expect(page.getByRole("region", { name: "Walking guidance", exact: true })).toBeVisible();
+    if (size.width < 640) {
+      const bannerBox = (await page.getByRole("region", { name: "Walking guidance", exact: true }).boundingBox())!;
+      expect(bannerBox.height).toBeLessThanOrEqual(46);
+    }
     await expect(page.getByRole("link", { name: "Open in Maps" })).toHaveAttribute("href", /google\.com\/maps\/dir|maps\.apple\.com/);
     const cam = () => page.evaluate(() => {
       const m = (window as unknown as { __map: { getZoom(): number; getPitch(): number; isMoving(): boolean } }).__map;

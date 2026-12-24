@@ -42,7 +42,7 @@ const MILE = 1609.344;
 const LiveViewBeta = lazy(() => import("./LiveViewBeta"));
 
 function TurnIcon({ step }: { step: RouteStep | null }) {
-  const cls = "h-7 w-7 shrink-0 text-primary";
+  const cls = "h-4 w-4 sm:h-7 sm:w-7 shrink-0 text-primary";
   if (!step) return <ArrowUp className={cls} />;
   if (step.type === "arrive") return <Flag className={cls} />;
   const m = step.modifier ?? "";
@@ -387,11 +387,16 @@ export default function RouteGuide() {
       : progress ? (progress.next.type === "arrive" && place ? `Arrive at ${place}` : progress.instruction) : "Follow the walking route";
     const credit = hint ? photoCredit(hint.landmark.picture!.artist) : null;
     return <>
-      {/* The turn banner, as Apple Maps navigates: the next turn or landmark, at the top. */}
-      {bannerUp ? <section ref={banner} className="task-panel task-top flex items-center gap-3 px-3.5 py-3 min-[380px]:gap-3.5 min-[380px]:px-4 min-[380px]:py-3.5" aria-label="Walking guidance">
+      {/* The turn banner, as Apple Maps navigates: compact single-line pill on phones, full card from 640 px. */}
+      {bannerUp ? <section ref={banner} data-testid="walk-banner" className="task-panel task-top flex items-center gap-2 sm:gap-3.5 sm:px-4 sm:py-3.5" aria-label="Walking guidance">
         <TurnIcon step={arrived ? { type: "arrive" } as RouteStep : progress?.next ?? null} />
-        <div className="min-w-0 flex-1"><h2 className="text-base font-bold leading-tight min-[380px]:text-xl"><span className="line-clamp-2">{headline}</span></h2>
-          {away ? <p className="mt-0.5 truncate text-sm font-semibold text-amber-300" role="alert" data-testid="wrong-way">{turnAroundLine(awayFrom ?? "")}</p> : !arrived ? <p className="mt-0.5 truncate text-sm text-slate-300">{[progress ? `In ${formatMetres(progress.metresToNext)}` : null, street].filter(Boolean).join(" · ")}</p> : null}</div>
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-2">
+            <h2 className="min-w-0 truncate text-[13px] font-bold leading-tight sm:text-xl"><span className="sm:line-clamp-2 sm:whitespace-normal">{headline}</span></h2>
+            {!away && !arrived && progress ? <span className="shrink-0 text-[12px] font-semibold tabular-nums text-[#F7B500] sm:hidden">{formatMetres(progress.metresToNext)}</span> : null}
+          </div>
+          {away ? <p className="mt-0.5 truncate text-xs font-semibold text-amber-300 sm:text-sm" role="alert" data-testid="wrong-way">{turnAroundLine(awayFrom ?? "")}</p> : !arrived ? <p className="mt-0.5 hidden truncate text-sm text-slate-300 sm:block">{[progress ? `In ${formatMetres(progress.metresToNext)}` : null, street].filter(Boolean).join(" · ")}</p> : null}
+        </div>
         {arFlag && progress ? (
           <Suspense fallback={null}>
             <LiveViewBeta
