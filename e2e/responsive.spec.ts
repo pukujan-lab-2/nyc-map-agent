@@ -457,6 +457,7 @@ for (const size of SIZES) {
       const mins = (await rows.allTextContents()).slice(0, 3).map((t) => Number(/(\d+)\s*min/.exec(t)?.[1] ?? NaN));
       expect(mins).toEqual([...mins].sort((x, y) => x - y));
       // Closed last, greyed, with no walk button.
+      await expect(page.getByTestId("restroom-closed-heading")).toHaveText("Closed now");
       await expect(rows.last()).toContainText("Battery Park");
       await expect(page.getByRole("button", { name: "Walk to Battery Park", exact: true })).toHaveCount(0);
       for (const name of ["Dey St Café", "Fulton Center", "Pearl St Deli"]) {

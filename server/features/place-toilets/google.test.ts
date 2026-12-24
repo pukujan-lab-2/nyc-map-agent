@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { openState } from "../../lib/openingHours";
-import { fetchGoogleHours, googleHoursToOsm, matchPlace, searchRequest, type GPlace } from "./google";
+import { fetchGoogleHours, googleHoursToOsm, matchPlace, remainingMonthlyBudget, searchRequest, type GPlace } from "./google";
 import { placeFloor, placeOpen } from "./routes";
 
 const p = (day: number, open: [number, number], close: [number, number], date?: [number, number, number]) => ({
@@ -115,14 +115,23 @@ describe("placeOpen", () => {
     expect(placeOpen(osm, sunday).open.status).toBe("open");
     const scrape = { openingHours: "Mo 08:00-22:00; Tu 08:00-22:00; We 08:00-22:00; Th 08:00-23:00; Fr 08:00-23:00; Sa 08:00-23:00; Su 08:00-22:00", detailedAt: "2026-11-29T20:00:00Z" };
     expect(placeOpen(osm, sunday, scrape)).toMatchObject({ hoursSource: "google", open: { status: "closed" } });
-    // Read over a week ago: OpenStreetMap's again.
-    expect(placeOpen(osm, sunday, { ...scrape, detailedAt: "2026-11-20T20:00:00Z" }).hoursSource).toBe("openstreetmap");
+    // Read 18 days ago: still trusted inside the 90-day window.
+    expect(placeOpen(osm, sunday, { ...scrape, detailedAt: "2026-11-12T20:00:00Z" })).toMatchObject({ hoursSource: "google", open: { status: "closed" } });
+    // Read over 90 days ago: falls back to OpenStreetMap's.
+    expect(placeOpen(osm, sunday, { ...scrape, detailedAt: "2026-08-20T20:00:00Z" }).hoursSource).toBe("openstreetmap");
   });
   it("fills missing hours from Google", () => {
     expect(placeOpen({ opening_hours: null, refreshed_at: fresh, google_hours: "Mo-Su 10:00-21:30", google_fetched_at: fresh }, now)).toMatchObject({ hoursSource: "google", open: { status: "open" } });
   });
-  it("never says open from a Google copy over seven days old", () => {
-    expect(placeOpen({ opening_hours: null, refreshed_at: fresh, google_hours: "24/7", google_fetched_at: "2026-11-16T15:00:00Z" }, now)).toMatchObject({ hoursSource: "google", open: { status: "unknown", reason: "stale" } });
+  it("keeps Google copies up to 90 days and marks copies older than 90 days stale", () => {
+    expect(placeOpen({ opening_hours: null, refreshed_at: fresh, google_hours: "24/7", google_fetched_at: "2026-11-08T15:00:00Z" }, now)).toMatchObject({ hoursSource: "google", open: { status: "open" } });
+    expect(placeOpen({ opening_hours: null, refreshed_at: fresh, google_hours: "24/7", google_fetched_at: "2026-08-01T15:00:00Z" }, now)).toMatchObject({ hoursSource: "google", open: { status: "unknown", reason: "stale" } });
+  });
+  it("caps monthly Google Places lookups strictly under the free-tier limit", () => {
+    expect(remainingMonthlyBudget(0, 900, 150)).toBe(150);
+    expect(remainingMonthlyBudget(820, 900, 150)).toBe(80);
+    expect(remainingMonthlyBudget(900, 900, 150)).toBe(0);
+    expect(remainingMonthlyBudget(950, 900, 150)).toBe(0);
   });
   it("is unknown, missing, when neither has hours", () => {
     expect(placeOpen({ opening_hours: null, refreshed_at: fresh, google_hours: null, google_fetched_at: null }, now)).toMatchObject({ hoursSource: null, open: { status: "unknown", reason: "missing" } });

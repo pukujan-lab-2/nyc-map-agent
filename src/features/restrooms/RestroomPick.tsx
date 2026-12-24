@@ -177,18 +177,30 @@ function RestroomPick() {
     <div className="flex flex-col gap-2" data-testid="restroom-pick">
       {heading ? <p className="px-1 text-sm font-semibold text-foreground" data-testid="restroom-heading">{heading}</p> : null}
       <div className="flex flex-col gap-0.5" role="group" aria-label={all ? "All restrooms nearby" : "Closest open restroom"}>
-        {shown.map((o) => (
-          <Row
-            key={o.id}
-            o={o}
-            now={now}
-            tag={all ? undefined : o === closest ? "Closest" : `Free, ${o.minutes - (closest?.minutes ?? 0)} min further`}
-            answer={answers[o.id]}
-            onOpen={() => openCard(o)}
-            onGo={() => here && walk(o, here)}
-            onPreview={() => here && preview(o, here)}
-          />
-        ))}
+        {shown.map((o, i) => {
+          const prev = i > 0 ? shown[i - 1].open.status : null;
+          const sep = all && prev
+            ? o.open.status === "unknown" && prev === "open"
+              ? ["restroom-unknown-heading", "Hours unknown"]
+              : o.open.status === "closed" && prev !== "closed"
+                ? ["restroom-closed-heading", "Closed now"]
+                : null
+            : null;
+          return (
+            <div key={o.id} className="contents">
+              {sep ? <p data-testid={sep[0]} className="px-2 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{sep[1]}</p> : null}
+              <Row
+                o={o}
+                now={now}
+                tag={all ? undefined : o === closest ? "Closest" : `Free, ${o.minutes - (closest?.minutes ?? 0)} min further`}
+                answer={answers[o.id]}
+                onOpen={() => openCard(o)}
+                onGo={() => here && walk(o, here)}
+                onPreview={() => here && preview(o, here)}
+              />
+            </div>
+          );
+        })}
       </div>
       {closest ? (
         <button type="button" className="flex min-h-10 items-center justify-between rounded-xl px-2.5 text-sm text-muted-foreground hover:bg-muted" aria-expanded={all} onClick={() => setAll(!all)}>

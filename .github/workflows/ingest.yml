@@ -1,8 +1,8 @@
 name: nightly-ingest
 on:
   # Restroom data every night (09:20 UTC, 4:20 or 5:20 in New York), so hours
-  # never go stale: OpenStreetMap's are hidden past 30 days, Google's past 7
-  # (#249). The other sources still run on demand only.
+  # stay current: OpenStreetMap's hide past 30 days, Google/shared past 90 days.
+  # Google Places lookups stay capped under 900/month (1,000/month free tier).
   schedule:
     - cron: "20 9 * * *"
   workflow_dispatch:
@@ -27,6 +27,8 @@ jobs:
       SOCRATA_APP_TOKEN: ${{ secrets.SOCRATA_APP_TOKEN }}
       # Google Places, for business restroom hours OpenStreetMap lacks; the google-hours source skips without it.
       GOOGLE_PLACES_KEY: ${{ secrets.GOOGLE_PLACES_KEY }}
+      GOOGLE_PLACES_MAX: "150"
+      GOOGLE_PLACES_MONTHLY_CAP: "900"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4

@@ -13,10 +13,10 @@ import { indexShared, sharedConfig, sharedMatch, sharedPlaces, type SharedIndex 
  * so the response is cached for five minutes only.
  *
  * Hours come from OpenStreetMap when it has them; otherwise from Google
- * Places (core.place_toilet_google, refreshed weekly), which counts as stale
+ * Places (core.place_toilet_google, refreshed monthly), which counts as stale
  * after {@link GOOGLE_STALE_DAYS} days so an old copy never says open now.
  */
-const GOOGLE_STALE_DAYS = 7;
+const GOOGLE_STALE_DAYS = 90;
 
 interface Row {
   id: string;
