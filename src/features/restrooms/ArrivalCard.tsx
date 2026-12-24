@@ -1,22 +1,20 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Camera, Footprints, MapPin } from "lucide-react";
+import { Footprints, MapPin } from "lucide-react";
 import { RestroomPhoto } from "@/components/RestroomPhoto";
 import { Button } from "@/components/ui/button";
 import { reverseAddress } from "@/lib/api/geosearch";
 import { googleMapsLink } from "@/lib/geo/mapsLink";
 import { sharedCoords, startSharing } from "@/lib/geo/sharedLocation";
-import { walkEye } from "@/lib/map/walkEye";
 import { hoursLabel, stateAt } from "@/lib/openHours";
 import type { RestroomWalkTarget } from "@/lib/store/restroomWalk";
 import { floorStep } from "@/lib/restroomFloor";
-import { arrivalPhotoUrl } from "./arrival";
 import { useRestroomGo } from "./go";
 
 /**
  * When a walk or preview ends at a restroom (#249, #417, #425): what helps at the door,
  * and no question (owner, 2026-11-30). After a preview, offers one compact row of
- * Walk, Photo, and Google Maps buttons; on physical arrival, those stay quiet.
+ * Walk and Google Maps buttons; on physical arrival, those stay quiet.
  */
 export function ArrivalCard({ restroom }: { restroom: RestroomWalkTarget }) {
   const { walk } = useRestroomGo();
@@ -39,7 +37,6 @@ export function ArrivalCard({ restroom }: { restroom: RestroomWalkTarget }) {
     lat: restroom.lat,
     placeId: restroom.googlePlaceId,
   });
-  const photoHref = arrivalPhotoUrl(restroom, walkEye());
   const startWalking = () => {
     if (busy) return;
     setBusy(true);
@@ -76,11 +73,6 @@ export function ArrivalCard({ restroom }: { restroom: RestroomWalkTarget }) {
             <Footprints className="h-3.5 w-3.5" aria-hidden="true" />
             Walk
           </Button>
-          <a href={photoHref} target="_blank" rel="noreferrer" data-testid="arrival-street-photo"
-            className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-semibold text-foreground hover:bg-muted">
-            <Camera className="h-3.5 w-3.5" aria-hidden="true" />
-            Photo
-          </a>
           <a href={googleHref} target="_blank" rel="noreferrer" data-testid="arrival-google-maps"
             className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border px-3 text-xs font-semibold text-foreground hover:bg-muted">
             <MapPin className="h-3.5 w-3.5" aria-hidden="true" />

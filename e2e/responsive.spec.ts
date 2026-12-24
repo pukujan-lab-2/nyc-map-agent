@@ -594,6 +594,7 @@ for (const size of SIZES) {
       await expect(arrival.getByText("May be customers only")).toBeVisible();
       await expect(arrival.getByTestId("restroom-store-photo")).toBeVisible();
       await expect(arrival.getByTestId("restroom-google-maps")).toBeVisible();
+      await expect(arrival.getByTestId("arrival-street-photo")).toHaveCount(0);
       await expect(page.getByText("Did you get to use the restroom?")).toHaveCount(0);
       for (const gone of ["Website", "Call", "Directions from here", "Save as Home", "Save as Work"]) await expect(arrival.getByText(gone, { exact: true })).toHaveCount(0);
       if (process.env.CAPTURE_OUT) await page.screenshot({ path: `${process.env.CAPTURE_OUT}-door-${size.width}.png` });

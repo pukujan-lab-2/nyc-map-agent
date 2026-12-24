@@ -46,31 +46,3 @@ export function framingSpot(target: { lon: number; lat: number }, eye: { lon: nu
     heading: (away + 180) % 360,
   };
 }
-
-/**
- * Google Street View link standing on the street facing the restroom entrance.
- * Passing the building's own coordinates drops into indoor photo spheres when
- * one exists (e.g. Elmhurst Library); stepping out to the street-side camera
- * eye and aiming back at the doorway opens the outdoor street photo instead.
- */
-export function arrivalPhotoUrl(
-  target: { lon: number; lat: number },
-  eye: { lon: number; lat: number } | null,
-): string {
-  const r6 = (v: number) => v.toFixed(6);
-  if (eye) {
-    const k = Math.cos(((target.lat + eye.lat) / 2) * (Math.PI / 180));
-    const distM = Math.hypot((eye.lon - target.lon) * k * 111_320, (eye.lat - target.lat) * 110_540);
-    if (distM >= 2) {
-      // Clamp viewpoint to 12–22 m out along the street-side vector so it lands in the roadway, never inside the building.
-      const outM = Math.min(22, Math.max(12, distM));
-      const away = bearingTo(target, eye);
-      const rad = (away * Math.PI) / 180;
-      const lat = target.lat + (outM * Math.cos(rad)) / 110_540;
-      const lon = target.lon + (outM * Math.sin(rad)) / (111_320 * Math.cos((target.lat * Math.PI) / 180));
-      const heading = Math.round(bearingTo({ lon, lat }, target));
-      return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${r6(lat)},${r6(lon)}&heading=${heading}&pitch=5`;
-    }
-  }
-  return `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${r6(target.lat)},${r6(target.lon)}`;
-}
