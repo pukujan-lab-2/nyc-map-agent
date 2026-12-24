@@ -20,6 +20,8 @@ import { applyPlaces, classesFor, placesStale, usePlaces, withQuickPlaces } from
 import { insetFilters } from "@/lib/map/miniStyle";
 import { useMapOptions } from "@/lib/map/mapOptions";
 import { applyBuildings, cityDetail, mapLevel, wantsFlatBuildings } from "@/lib/map/buildings";
+import { celActive, onCelActive } from "@/lib/map/celActive";
+import { CEL_KIT_VERSION } from "@/lib/map/celKitVersion";
 import { focusLandmarks, guideLandmarkNamed, installLandmarkLabels, isLandmarkLayer, landmarkAt } from "@/lib/map/landmarkLabels";
 import { landmarkAt as landmarkModelAt } from "@/lib/map/landmarks";
 import { LandmarkDetails } from "@/components/LandmarkDetails";
@@ -344,6 +346,8 @@ export function MapView({
   const citibike = useQuickLayer("citibike");
   const storefrontsFlag = useFlag("storefronts");
   const celCityOn = useFlag("celCity");
+  const [celReady, setCelReady] = useState(() => celActive());
+  useEffect(() => onCelActive(setCelReady), []);
   usePanelChip(schoolsOn ? { id: "schools", label: "Schools", active: schoolIcons, onToggle: toggleSchools } : null);
   const restroomsMod = useRef<typeof import("@/lib/map/restrooms") | null>(null);
   /** So leaving walk mode can restore the overhead camera exactly once. */
@@ -575,6 +579,8 @@ export function MapView({
   const followCab = Boolean(followedVehicleKey) && followCamMode === "cab";
   const level = mapLevel(walking || previewEye, tilted);
   const { extrude, skyline: skylineOn, textured: texturedOn } = cityDetail({ level, flat: flatBuildings, eco, city3d, detailed: detailedCity });
+  const streetLoading3d = (walking || previewEye) && celCityOn && !eco && !celReady;
+  const streetSkeleton: false | "light" | "dark" = streetLoading3d ? (t.dark ? "dark" : "light") : false;
   useEffect(() => {
     const map = mapRef.current?.getMap();
     if (!map || !ready) return;
@@ -606,13 +612,13 @@ export function MapView({
       if (!analytics && map.getLayer("label_other") && map.getLayoutProperty("label_other", "visibility") !== "none") map.setLayoutProperty("label_other", "visibility", "none");
     };
     map.on("styledata", keep);
-    applyBuildings(map, !extrude, t.building, buildingEdge(t), flatBuildings);
+    applyBuildings(map, !extrude, t.building, buildingEdge(t), flatBuildings, streetSkeleton);
     // A few named landmarks so the light map still says where you are (#363).
     installLandmarkLabels(map, t.dark ? "#f1f5f9" : "#1f2937", t.land);
     return () => {
       map.off("styledata", keep);
     };
-  }, [ready, styleEpoch, transitFocus, places, businesses, health, parksPlaces, citibike, opts, t, extrude, flatBuildings, analytics, walking, previewEye]);
+  }, [ready, styleEpoch, transitFocus, places, businesses, health, parksPlaces, citibike, opts, t, extrude, flatBuildings, streetSkeleton, analytics, walking, previewEye]);
 
   const loaded = useRef(false);
   const handleLoad = useCallback(() => {
@@ -1103,6 +1109,26 @@ export function MapView({
       .catch((err) => console.warn("restrooms failed to load", err));
   }, [ready, styleEpoch, restrooms]);
 
+  // Prefetch the cartoon city kit and warm the city-tiles manifest once on Top view idle inside NYC.
+  useEffect(() => {
+    const w = window as unknown as { __celPrefetched?: boolean };
+    if (!ready || !celCityOn || walking || eco || w.__celPrefetched || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    const c = mapRef.current?.getMap().getCenter();
+    if (!c || c.lng <= -74.26 || c.lng >= -73.69 || c.lat <= 40.49 || c.lat >= 40.92) return;
+    const id = window.setTimeout(() => {
+      w.__celPrefetched = true;
+      const url = `/models/cel-kit/cel-kit.glb?v=${CEL_KIT_VERSION}`;
+      void caches?.open("cel-kit").then(async (cache) => {
+        if (!(await cache.match(url))) {
+          const res = await fetch(url);
+          if (res.ok) await cache.put(url, res);
+        }
+      }).catch(() => {});
+      void fetch("/api/city-tiles", { headers: { range: "bytes=0-127" } }).catch(() => {});
+    }, 1800);
+    return () => clearTimeout(id);
+  }, [ready, celCityOn, walking, eco]);
+
   // Textured 3D city: installed lazily the first time it is switched on.
   useEffect(() => {
     if (!ready) return;
@@ -1244,17 +1270,18 @@ export function MapView({
     // it stays pinned to the ground as usual.
     map.setCenterClampedToGround(!(walking || follow3d));
     applyStreetPalette(map, street);
-    // Flat footprints are already the map option. Re-apply here: this effect
-    // runs after the city load, and the street texture arrives a moment later.
-    const flat = walking ? flatBuildings : previewEye ? !extrude : flatBuildings;
-    applyBuildings(map, flat, t.building, buildingEdge(t));
+    // Street view always shows 3D massing while the cartoon city builds (not flat footprints).
+    const flat = street ? !extrude : flatBuildings;
+    applyBuildings(map, flat, t.building, buildingEdge(t), flatBuildings, streetSkeleton);
     // After the street palette, so time-of-day lighting re-tints on top of it.
     setAmbient({ walking: street });
     // The sidewalk texture arrives a moment later; repaint once it has.
+    let cancelled = false;
     if (street) {
       void loadStreetTextures(map).then(() => {
+        if (cancelled) return;
         applyStreetPalette(map, true);
-        applyBuildings(map, flat, t.building, buildingEdge(t));
+        applyBuildings(map, flat, t.building, buildingEdge(t), flatBuildings, streetSkeleton);
       }).catch(() => {});
     }
     // At eye level basemap labels stand on the horizon and float in the sky,
@@ -1268,7 +1295,10 @@ export function MapView({
       if (layer.id === "restrooms") continue;
       map.setLayoutProperty(layer.id, "visibility", street ? "none" : "visible");
     }
-  }, [ready, walking, previewEye, follow3d, extrude, styleEpoch, flatBuildings, t]);
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, walking, previewEye, follow3d, extrude, styleEpoch, flatBuildings, streetSkeleton, t]);
 
   // The location card names the nearest corner from the baked sign points.
   useEffect(() => {
@@ -1952,6 +1982,7 @@ export function MapView({
           place={walkPlace}
           street={streetHere}
           corner={corner}
+          loading3d={streetLoading3d}
           onInput={(input) => {
             walkPad.current = input;
           }}

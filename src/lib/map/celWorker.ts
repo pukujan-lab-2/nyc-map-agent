@@ -262,14 +262,23 @@ async function fetchMissing(cityUrl: string | undefined, roadUrl: string | undef
       }
       if (gen === fetchGen) hadError = true;
     };
-    // In two rounds: the street tiles and the buildings near the anchor first, so the quick plan goes out
-    // as soon as they are in (tile requests queue behind one another); then the rest (and parks on desktop).
-    const near = [
-      ...(roadUrl ? wantRoads.filter((t) => !roads.has(tileKey(t)) && !missing.has(`r${tileKey(t)}`)).map(roadJob) : []),
-      ...(cityUrl ? wantCity.filter((t) => wantNear.has(tileKey(t)) && !city.has(tileKey(t)) && !missing.has(`c${tileKey(t)}`)).map(cityJob) : []),
-    ];
-    if (near.length) {
-      await Promise.all(near);
+    // In two parallel lanes: start street tiles and near building tiles together, but reply with
+    // building walls as soon as the internal city tiles arrive instead of blocking on external roads.
+    const nearCityJobs = cityUrl
+      ? wantCity.filter((t) => wantNear.has(tileKey(t)) && !city.has(tileKey(t)) && !missing.has(`c${tileKey(t)}`)).map(cityJob)
+      : [];
+    const nearRoadJobs = roadUrl
+      ? wantRoads.filter((t) => !roads.has(tileKey(t)) && !missing.has(`r${tileKey(t)}`)).map(roadJob)
+      : [];
+    const nearCityPromise = nearCityJobs.length ? Promise.all(nearCityJobs) : null;
+    const nearRoadPromise = nearRoadJobs.length ? Promise.all(nearRoadJobs) : null;
+    if (nearCityPromise) {
+      await nearCityPromise;
+      if (gen !== fetchGen) return;
+      if (!base && nearCityReady() && hasAnyNearCity()) reply(id, true);
+    }
+    if (nearRoadPromise) {
+      await nearRoadPromise;
       if (gen !== fetchGen) return;
       if (!base && (quickReady() || (nearCityReady() && hasAnyNearCity()))) reply(id, true);
       else if (base && quick && !hadRoadsInBase && roadsReady()) reply(id);
@@ -278,7 +287,7 @@ async function fetchMissing(cityUrl: string | undefined, roadUrl: string | undef
       ...(budget.includeCityParks && cityParks === null ? [loadParks()] : []),
       ...(cityUrl && gen === fetchGen ? wantCity.filter((t) => !city.has(tileKey(t)) && !missing.has(`c${tileKey(t)}`)).map(cityJob) : []),
     ];
-    if (!near.length && !rest.length) return;
+    if (!nearCityPromise && !nearRoadPromise && !rest.length) return;
     await Promise.all(rest);
     if (gen !== fetchGen) return;
     if (!base || quick) reply(id, true);
