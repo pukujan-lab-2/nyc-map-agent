@@ -8,8 +8,8 @@ import { RESTROOM_PICTOGRAM } from "./restroomPictogram";
  * green restroom badge. Never "WC". Glyphs are lucide's (ISC), drawn as paths
  * so the map canvas and React draw the same shapes.
  */
-export const RESTROOM_GREEN = "#15803d";
-export const BUSINESS_INK = "#6d28d9";
+export const RESTROOM_GREEN = "#006B3F";
+export const BUSINESS_INK = "#0B0B0B";
 
 export type BusinessKind = "cafe" | "food" | "bar" | "shop";
 

@@ -100,20 +100,20 @@ export function WalkControls({
         (owner, 2026-10-27).
       */}
       <div className="pointer-events-none absolute inset-x-3 top-[calc(env(safe-area-inset-top)+12px)] z-30 flex justify-start sm:justify-center">
-        <div data-testid="walk-bar" className="pointer-events-auto flex min-w-0 max-w-[min(100%,560px)] items-center gap-2 rounded-2xl border border-[#263449] bg-[rgba(15,23,42,0.92)] py-1.5 pl-1.5 pr-1.5 text-[#f1f5f9] shadow-[0_6px_18px_rgba(0,0,0,0.35)] backdrop-blur-md max-sm:mr-14">
+        <div data-testid="walk-bar" className="pointer-events-auto flex min-w-0 max-w-[min(100%,560px)] items-center gap-2 rounded-2xl border border-[#262626] bg-[rgba(11,11,11,0.92)] py-1.5 pl-1.5 pr-1.5 text-white shadow-[0_6px_18px_rgba(0,0,0,0.35)] backdrop-blur-md max-sm:mr-14">
           <button type="button" onClick={onExit} aria-label="Back to the map"
-            className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-white/10 px-3 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60a5fa]">
+            className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-white/10 px-3 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500]">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Map
           </button>
           <div className="min-w-0 flex-1 px-1">
-            <p data-testid="walk-street" aria-live="polite" className="truncate text-[14px] font-semibold leading-tight">
+            <p data-testid="walk-street" aria-live="polite" className="truncate text-[14px] font-bold leading-tight" style={{ fontFamily: "var(--font-sign)" }}>
               {here || "Street level"}
             </p>
-            {second ? <p data-testid="walk-ahead" className="truncate text-[12px] leading-tight text-[#a5b4cb]">{second}</p> : null}
+            {second ? <p data-testid="walk-ahead" className="truncate text-[12px] leading-tight text-[#A3A3A3]">{second}</p> : null}
           </div>
           {onAsk ? (
             <button type="button" aria-label="Ask about this spot" onClick={onAsk}
-              className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-[#2563eb] px-3 text-[13px] font-semibold text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60a5fa]">
+              className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-[#F7B500] px-3 text-[13px] font-bold text-[#0B0B0B] hover:bg-[#ffc524] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500]">
               <MessageCircleQuestion className="h-4 w-4" aria-hidden="true" /> Ask
             </button>
           ) : null}

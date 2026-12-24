@@ -18,7 +18,7 @@ export default function App() {
       <Route path="/present" element={<Suspense fallback={<div className="fixed inset-0 bg-black" />}><PresentPage /></Suspense>} />
       <Route path="/record" element={<Suspense fallback={<div className="fixed inset-0 bg-black" />}><RecordPage /></Suspense>} />
       <Route path="/station-3d" element={<Suspense fallback={<div className="fixed inset-0 bg-black" />}><StationCloudPage /></Suspense>} />
-      <Route path="/tracker-health" element={<Suspense fallback={<div className="fixed inset-0 bg-[#0b1220]" />}><TrackerHealthPage /></Suspense>} />
+      <Route path="/tracker-health" element={<Suspense fallback={<div className="fixed inset-0 bg-[#0B0B0B]" />}><TrackerHealthPage /></Suspense>} />
     </Routes>
   );
 }

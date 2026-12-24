@@ -107,23 +107,23 @@ function drawKioskPanels(g: CanvasRenderingContext2D) {
   ["anyone", "customers"].forEach((access, ai) => {
     [false, true].forEach((wc, wi) => {
       const x = (ai * 2 + wi) * S;
-      g.fillStyle = "#f6f3ea";
+      g.fillStyle = "#FFFFFF";
       g.fillRect(x, 0, S, S);
-      g.fillStyle = "#16161a";
+      g.fillStyle = "#0B0B0B";
       g.fillRect(x + 10, 10, S - 20, 14);
       g.textAlign = "center";
       g.textBaseline = "middle";
-      drawRestroomPictogram(g, x + S / 2, 150, 170, "#16161a");
+      drawRestroomPictogram(g, x + S / 2, 150, 170, "#0B0B0B");
       g.font = '600 46px "Helvetica Neue", Arial, sans-serif';
       g.fillText("Restroom", x + S / 2, 262);
       const band = access === "anyone";
-      g.fillStyle = band ? "#d4f53c" : "#16161a";
+      g.fillStyle = band ? "#006B3F" : "#0B0B0B";
       g.fillRect(x + 22, 316, S - 44, 108);
-      g.fillStyle = band ? "#16161a" : "#f6f3ea";
+      g.fillStyle = band ? "#FFFFFF" : "#F7B500";
       g.font = `800 ${band ? 70 : 56}px "Helvetica Neue", Arial, sans-serif`;
       g.fillText(band ? "Anyone" : "Customers only", x + S / 2, 372, S - 64);
       if (wc) {
-        g.fillStyle = "#16161a";
+        g.fillStyle = "#0B0B0B";
         g.font = '700 64px "Helvetica Neue", Arial, sans-serif';
         g.fillText("\u267F accessible", x + S / 2, 470, S - 60);
       }

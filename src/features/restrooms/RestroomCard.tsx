@@ -60,8 +60,8 @@ export function RestroomDetails({ restroom, distanceLabel }: { restroom: Restroo
       {/* Public · free and its hours, as the restroom pick says them (#249). */}
       <div className="mb-2 flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
         {/* A card built without the server's open-now (a 3D kiosk tap) shows the hours row below instead. */}
-        {restroom.open !== undefined ? <span className={open.status === "open" ? "rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-900" : "rounded-full bg-stone-200 px-2 py-0.5 text-stone-800"}>{hoursLabel(open, new Date())}</span> : null}
-        <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-900">{restroom.fee === true ? "Public · fee" : "Public · free"}</span>
+        {restroom.open !== undefined ? <span className={open.status === "open" ? "rounded-full bg-[#006B3F] px-2.5 py-0.5 text-white" : open.status === "closed" ? "rounded-full bg-[#C8102E] px-2.5 py-0.5 text-white" : "rounded-full bg-[#262626] px-2.5 py-0.5 text-[#E5E5E5]"}>{hoursLabel(open, new Date())}</span> : null}
+        <span className="rounded-full bg-[#006B3F] px-2.5 py-0.5 text-white">{restroom.fee === true ? "Public · fee" : "Public · free"}</span>
       </div>
       {floorLine(restroom.floor) ? <p className="mb-1 text-xs font-medium text-foreground" data-testid="restroom-floor">{floorLine(restroom.floor)}</p> : null}
       {distanceLabel ? <p className="mb-2 text-xs text-foreground">{distanceLabel}</p> : null}

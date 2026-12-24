@@ -5,13 +5,13 @@
  * are near-monochrome; the route is the one accent.
  */
 :where(html) {
-  --nav-route: #1a73e8;
-  --nav-glow: #4f8ff7;
+  --nav-route: #006B3F;
+  --nav-glow: #008751;
   --nav-ink: #ffffff;
 }
 :where(html.dark, html.theme-ink) {
-  --nav-route: #8ab4f8;
-  --nav-glow: #8ab4f8;
+  --nav-route: #F7B500;
+  --nav-glow: #FFB000;
   --nav-ink: #0b0b0b;
 }
 :where(html.theme-neon) {

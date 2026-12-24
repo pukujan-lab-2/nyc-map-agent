@@ -51,22 +51,22 @@ export function FollowSheet(p: FollowSheetProps) {
   const bannerRef = useCssHeight("--task-top-h", 12);
   const bannerUp = useNavBanner("follow");
   const banner = !bannerUp ? null : <section ref={bannerRef} className="task-panel task-top flex items-center gap-2.5 px-3.5 py-3" aria-label="Next stop" data-testid="follow-heading">
-        <span className={`flex h-8 min-w-8 shrink-0 items-center justify-center px-2 text-[13px] font-extrabold ${p.bus ? "rounded-[10px]" : "rounded-full"}`} style={{ background: p.bus ? "#0ea5e9" : p.color }}>{p.route}</span>
+        <span className={`flex h-8 min-w-8 shrink-0 items-center justify-center px-2 text-[13px] font-extrabold text-white ${p.bus ? "rounded-[10px]" : "rounded-full"}`} style={{ background: p.bus ? "#0052A5" : p.color }}>{p.route}</span>
         <span className="min-w-0 flex-1 truncate text-[17px] font-bold">{p.next ? `Next: ${p.next.name}` : "No upcoming stop reported"}</span>
-        {p.next ? <span className="shrink-0 text-[17px] font-bold text-amber-200">{p.next.eta}</span> : null}
+        {p.next ? <span className="shrink-0 text-[17px] font-bold text-[#FFB000]">{p.next.eta}</span> : null}
       </section>;
   const header = <div className="flex items-center gap-2.5">
         <button type="button" data-testid="follow-line" className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left" aria-expanded={open > 0}
           onClick={() => setLevel((l) => (l === 0 ? 1 : l))}>
           <span className="truncate text-[15px] font-bold">Following your {p.route}</span>
-          <span className="min-w-0 truncate text-xs text-amber-200">{p.status}</span>
+          <span className="min-w-0 truncate text-xs text-[#FFB000]">{p.status}</span>
         </button>
         <button type="button" className="task-action task-close" aria-label="Stop following" onClick={stopFollowing}><X size={18} /></button>
       </div>;
   const body = <>
-      <div role="tablist" aria-label="Sheet" className="mt-2 grid grid-cols-3 gap-1 rounded-full bg-slate-900/50 p-1">
+      <div role="tablist" aria-label="Sheet" className="mt-2 grid grid-cols-3 gap-1 rounded-full bg-[#151515] p-1">
         {TABS.map((id) => <button key={id} type="button" role="tab" aria-selected={tab === id} data-testid={`follow-tab-${id}`} onClick={() => setTab(id)}
-          className={`min-h-9 truncate rounded-full px-2 text-[13px] font-semibold ${tab === id ? "bg-slate-100 text-slate-900" : "text-slate-300"}`}>{tabLabel[id]}</button>)}
+          className={`min-h-9 truncate rounded-full px-2 text-[13px] font-semibold ${tab === id ? "bg-[#F7B500] text-[#0B0B0B]" : "text-neutral-300"}`}>{tabLabel[id]}</button>)}
       </div>
       <div role="tabpanel" aria-label={tabLabel[tab]} className="pull-sheet-body mt-2 flex flex-col gap-2">
         {tab === "train" ? <>
@@ -74,13 +74,13 @@ export function FollowSheet(p: FollowSheetProps) {
             {CAMERA_VIEWS.map((v) => {
               const on = mode === v.id;
               return <button key={v.id} type="button" role="radio" aria-checked={on} onClick={() => setFollowMode(v.id)}
-                className={`min-h-8 rounded-full px-3 text-[12px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60a5fa] ${on ? "bg-slate-100 text-slate-900" : "border border-slate-400/25 bg-slate-900/45 text-slate-200"}`}>{v.label}</button>;
+                className={`min-h-8 rounded-full px-3 text-[12px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500] ${on ? "bg-[#F7B500] text-[#0B0B0B]" : "border border-[#262626] bg-[#151515] text-neutral-200"}`}>{v.label}</button>;
             })}
           </div>
           <div className="flex flex-col gap-0.5 px-1">{open === 2 ? p.stops : p.stops.slice(0, 2)}</div>
           {p.dest}
           {p.actions}
-        </> : tab === "notices" ? (p.notices.length ? p.notices : <p className="px-1 text-[13px] text-slate-300">No notices reported</p>) : <SettingsBody />}
+        </> : tab === "notices" ? (p.notices.length ? p.notices : <p className="px-1 text-[13px] text-neutral-300">No notices reported</p>) : <SettingsBody />}
       </div>
   </>;
   return (<>

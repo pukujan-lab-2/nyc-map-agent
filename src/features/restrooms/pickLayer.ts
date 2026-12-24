@@ -35,7 +35,7 @@ function install(map: MapLibreMap): void {
       type: "line",
       source: ROUTE_SRC,
       layout: { "line-cap": "round", "line-join": "round" },
-      paint: { "line-color": "#2563eb", "line-width": 5, "line-dasharray": [0.2, 1.6] },
+      paint: { "line-color": "#006B3F", "line-width": 5, "line-dasharray": [0.2, 1.6] },
     });
   }
   if (!map.getSource(SRC)) map.addSource(SRC, { type: "geojson", data: EMPTY });

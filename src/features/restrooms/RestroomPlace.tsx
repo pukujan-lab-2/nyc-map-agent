@@ -75,12 +75,12 @@ export function RestroomPlace({ option: o, here, answer }: { option: RestroomOpt
   return (
     <div className="flex flex-col gap-2.5" data-testid="restroom-place">
       <div className="flex flex-wrap items-center gap-1.5 text-[12px] font-medium">
-        <span className={open ? "rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-900" : "rounded-full bg-stone-200 px-2 py-0.5 text-stone-800"}>{hoursLabel(o.open, now)}</span>
-        <span className={o.business ? "rounded-full bg-amber-100 px-2 py-0.5 text-amber-900" : "rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-900"}>{accessLine(o)}</span>
+        <span className={open ? "rounded-full bg-[#006B3F] px-2.5 py-0.5 text-white" : o.open.status === "closed" ? "rounded-full bg-[#C8102E] px-2.5 py-0.5 text-white" : "rounded-full bg-[#262626] px-2.5 py-0.5 text-[#E5E5E5]"}>{hoursLabel(o.open, now)}</span>
+        <span className={o.business ? "rounded-full bg-[#F7B500] px-2.5 py-0.5 font-semibold text-[#0B0B0B]" : "rounded-full bg-[#006B3F] px-2.5 py-0.5 text-white"}>{accessLine(o)}</span>
         <span className="tabular-nums text-foreground"><b>{o.minutes}</b> min walk</span>
       </div>
       {where ? <p className="text-sm text-foreground" data-testid="restroom-floor">{where}</p> : null}
-      {said ? <p className={`text-sm ${said.warn ? "font-semibold text-amber-300" : "text-emerald-300"}`}>{said.text}</p> : null}
+      {said ? <p className={`text-sm ${said.warn ? "font-semibold text-[#FFB000]" : "text-emerald-300"}`}>{said.text}</p> : null}
       {o.address ? <p className="text-sm text-foreground">{o.address}</p> : null}
       {o.hours ? <p className="whitespace-pre-line text-xs text-muted-foreground">Hours: {o.hours}</p> : null}
       <div className="flex flex-col gap-2">
