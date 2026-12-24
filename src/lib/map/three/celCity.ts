@@ -389,6 +389,9 @@ export function createCelCityLayer(): CustomLayerInterface {
   let budget: CelBudget = DESKTOP_CEL_BUDGET;
   let warmHandle: { kind: "idle" | "timeout"; id: number } | null = null;
   let kit: Map<string, THREE.BufferGeometry> | null = null;
+  let pendingBasePieces: Partial<Record<Piece, PieceArrays>> | null = null;
+  let pendingDetail: DetailBuffers | null = null;
+  let removed = false;
   const stats: CelStats = { tier: "full", active: false, buildMs: 0, detailMs: 0, buildings: 0, pieces: 0, ink: 0, firstFrameAt: 0, activeAt: 0, steppedDown: 0, baseBuilds: 0, longestApplyMs: 0, oldHidden: false };
 
   const setTier = (t: CelTier) => {
@@ -510,7 +513,12 @@ export function createCelCityLayer(): CustomLayerInterface {
     const walls = meshOf(b.walls, wallMat, 5);
     walls.castShadow = true;
     baseGroup.add(walls);
-    addPieces(baseGroup, b.pieces);
+    if (kit) {
+      addPieces(baseGroup, b.pieces);
+      pendingBasePieces = null;
+    } else {
+      pendingBasePieces = b.pieces;
+    }
     addInk(baseGroup, b.ink);
     haveBase = true;
     stats.baseBuilds++;
@@ -519,7 +527,12 @@ export function createCelCityLayer(): CustomLayerInterface {
   /** Windows, doors, shop fronts, signs and roof tanks near the walker. */
   const applyDetail = (d: DetailBuffers) => {
     clear(detailGroup);
-    addPieces(detailGroup, d.pieces);
+    if (kit) {
+      addPieces(detailGroup, d.pieces);
+      pendingDetail = null;
+    } else {
+      pendingDetail = d;
+    }
     g2d.clearRect(0, 0, 1024, 1024);
     // One painted cell per name, shared by every sign that shows it (a street's name is on many corners,
     // each blade has two faces); signs past the atlas's cells are left out, farthest first.
@@ -557,9 +570,28 @@ export function createCelCityLayer(): CustomLayerInterface {
     addInk(detailGroup, d.ink);
   };
 
+  const flushPendingKit = () => {
+    if (!kit || removed) return;
+    let added = false;
+    if (pendingBasePieces) {
+      addPieces(baseGroup, pendingBasePieces);
+      pendingBasePieces = null;
+      added = true;
+    }
+    if (pendingDetail) {
+      addPieces(detailGroup, pendingDetail.pieces);
+      pendingDetail = null;
+      added = true;
+    }
+    if (added) {
+      setTier(stats.tier);
+      map?.triggerRepaint();
+    }
+  };
+
   const onReply = (e: MessageEvent<PlanReply>) => {
     const r = e.data;
-    if (r.type !== "plan" || !kit) return;
+    if (r.type !== "plan" || removed) return;
     if (r.pending || !r.detail) {
       // Still fetching tiles for this anchor: the worker sends the plan by itself once they are in.
       inFlight = false;
@@ -659,6 +691,7 @@ export function createCelCityLayer(): CustomLayerInterface {
   const ensureKit = async () => {
     if (kit) return kit;
     kit = await loadCelKit();
+    if (!removed && stats.active) flushPendingKit();
     return kit;
   };
 
@@ -670,7 +703,7 @@ export function createCelCityLayer(): CustomLayerInterface {
   };
 
   const request = () => {
-    if (!worker || !kit) return;
+    if (!worker) return;
     if (inFlight) {
       again = true;
       return;
@@ -688,15 +721,14 @@ export function createCelCityLayer(): CustomLayerInterface {
     worker.postMessage(msg, [...city, ...roads].map((t) => t.bytes));
   };
 
-  const start = async () => {
+  const start = () => {
     ensureWorker();
-    try {
-      await ensureKit();
-    } catch (err) {
-      console.warn("cartoon city kit failed to load", err);
-      return;
+    if (stats.active && !haveBase && !inFlight) request();
+    if (!kit) {
+      void ensureKit().catch((err) => {
+        console.warn("cartoon city kit failed to load", err);
+      });
     }
-    if (stats.active) request();
   };
 
   const check = () => {
@@ -769,6 +801,9 @@ export function createCelCityLayer(): CustomLayerInterface {
       }
     },
     onRemove() {
+      removed = true;
+      pendingBasePieces = null;
+      pendingDetail = null;
       cancelWarm();
       map.off("moveend", check);
       map.off("idle", check);

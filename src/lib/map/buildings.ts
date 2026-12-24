@@ -62,16 +62,41 @@ export function cityDetail(o: { level: MapLevel; flat: boolean; eco: boolean; ci
   return { extrude, skyline: extrude, textured: extrude && o.city3d };
 }
 
-const saved = new WeakMap<MapLibreMap, Map<string, { vis: unknown; min?: number; max?: number; color: unknown; outline: unknown }>>();
+export const SKELETON_BUILDING_STYLE = {
+  light: "#CFCAC0",
+  dark: "#6C788C",
+  opacity: 0.9,
+} as const;
+
+export function skeletonBuildingColor(mode: "light" | "dark"): string {
+  return mode === "dark" ? SKELETON_BUILDING_STYLE.dark : SKELETON_BUILDING_STYLE.light;
+}
+
+const saved = new WeakMap<
+  MapLibreMap,
+  Map<string, { vis: unknown; min?: number; max?: number; color: unknown; outline: unknown; opacity: unknown; gradient: unknown }>
+>();
 
 /**
  * `flat` draws footprints instead of extrusions; `plainBlocks` (default: same
  * as `flat`) hides the density-shaded block fill, which is the Flat choice and
- * not a 3D cost, so Top view keeps it.
+ * not a 3D cost, so Top view keeps it. When `skeleton` is set, extruded
+ * buildings render as crisp architectural massing placeholders while the
+ * cartoon street city loads.
  */
-export function applyBuildings(map: MapLibreMap, flat: boolean, tint: string, edge: string = tint, plainBlocks: boolean = flat): void {
+export function applyBuildings(
+  map: MapLibreMap,
+  flat: boolean,
+  tint: string,
+  edge: string = tint,
+  plainBlocks: boolean = flat,
+  skeleton: false | "light" | "dark" = false,
+): void {
   let store = saved.get(map);
-  if (!store) { store = new Map<string, { vis: unknown; min?: number; max?: number; color: unknown; outline: unknown }>(); saved.set(map, store); }
+  if (!store) {
+    store = new Map();
+    saved.set(map, store);
+  }
   for (const l of (map.getStyle()?.layers ?? []) as Layer[]) {
     const hide = hiddenWhenFlat(l);
     const foot = isFootprint(l);
@@ -83,13 +108,25 @@ export function applyBuildings(map: MapLibreMap, flat: boolean, tint: string, ed
         max: l.maxzoom,
         color: foot ? map.getPaintProperty(l.id, "fill-color") : l.type === "fill-extrusion" ? map.getPaintProperty(l.id, "fill-extrusion-color") : undefined,
         outline: foot ? map.getPaintProperty(l.id, "fill-outline-color") : undefined,
+        opacity: l.type === "fill-extrusion" ? map.getPaintProperty(l.id, "fill-extrusion-opacity") : undefined,
+        gradient: l.type === "fill-extrusion" ? map.getPaintProperty(l.id, "fill-extrusion-vertical-gradient") : undefined,
       });
     }
     const o = store.get(l.id)!;
     const off = l.id === "block-tile-fill" ? plainBlocks : flat;
     if (hide) map.setLayoutProperty(l.id, "visibility", off ? "none" : ((o.vis as "visible" | "none" | undefined) ?? "visible"));
-    // 3D: extrusions take the theme's building tint so they read against the land (#2).
-    if (hide && l.type === "fill-extrusion" && !flat) map.setPaintProperty(l.id, "fill-extrusion-color", tint);
+    // 3D: extrusions take crisp architectural skeleton massing while the cartoon street loads, else the theme tint.
+    if (hide && l.type === "fill-extrusion" && !flat) {
+      if (skeleton) {
+        map.setPaintProperty(l.id, "fill-extrusion-color", skeletonBuildingColor(skeleton));
+        map.setPaintProperty(l.id, "fill-extrusion-opacity", SKELETON_BUILDING_STYLE.opacity);
+        map.setPaintProperty(l.id, "fill-extrusion-vertical-gradient", true);
+      } else {
+        map.setPaintProperty(l.id, "fill-extrusion-color", tint);
+        if (o.opacity !== undefined) map.setPaintProperty(l.id, "fill-extrusion-opacity", o.opacity as never);
+        if (o.gradient !== undefined) map.setPaintProperty(l.id, "fill-extrusion-vertical-gradient", o.gradient as never);
+      }
+    }
     if (foot) {
       map.setLayerZoomRange(l.id, flat ? 13 : (o.min ?? 0), flat ? 24 : (o.max ?? 24));
       map.setPaintProperty(l.id, "fill-color", (flat ? tint : o.color) as never);

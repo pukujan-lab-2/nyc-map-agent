@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cityDetail, hiddenWhenFlat, isFootprint, mapLevel, wantsFlatBuildings } from "./buildings";
+import { applyBuildings, cityDetail, hiddenWhenFlat, isFootprint, mapLevel, SKELETON_BUILDING_STYLE, skeletonBuildingColor, wantsFlatBuildings } from "./buildings";
 
 describe("calm buildings", () => {
   it("hides extruded basemap buildings and block shading when flat", () => {
@@ -58,5 +58,36 @@ describe("simple block map by default, detailed city optional (#363)", () => {
     expect(cityDetail({ ...base, city3d: true, level: "street" })).toEqual({ extrude: true, skyline: true, textured: true });
     expect(cityDetail({ ...base, eco: true, city3d: true, level: "street" })).toEqual({ extrude: false, skyline: false, textured: false });
     expect(cityDetail({ ...base, flat: false, city3d: true, level: "street" })).toEqual({ extrude: true, skyline: true, textured: true });
+  });
+});
+
+describe("instant 3D skeleton buildings while Street View loads", () => {
+  it("picks light and dark architectural massing colours and restores original paint once loaded", () => {
+    expect(skeletonBuildingColor("light")).toBe(SKELETON_BUILDING_STYLE.light);
+    expect(skeletonBuildingColor("dark")).toBe(SKELETON_BUILDING_STYLE.dark);
+
+    const layout: Record<string, Record<string, unknown>> = { "building-3d": { visibility: "visible" } };
+    const paint: Record<string, Record<string, unknown>> = {
+      "building-3d": { "fill-extrusion-color": "#111111", "fill-extrusion-opacity": 0.65, "fill-extrusion-vertical-gradient": false },
+    };
+    const map = {
+      getStyle: () => ({ layers: [{ id: "building-3d", type: "fill-extrusion", "source-layer": "building" }] }),
+      getLayoutProperty: (id: string, prop: string) => layout[id]?.[prop],
+      setLayoutProperty: (id: string, prop: string, val: unknown) => { (layout[id] ??= {})[prop] = val; },
+      getPaintProperty: (id: string, prop: string) => paint[id]?.[prop],
+      setPaintProperty: (id: string, prop: string, val: unknown) => { (paint[id] ??= {})[prop] = val; },
+      setLayerZoomRange: () => {},
+    } as unknown as Parameters<typeof applyBuildings>[0];
+
+    applyBuildings(map, false, "#334455", "#223344", true, "dark");
+    expect(layout["building-3d"].visibility).toBe("visible");
+    expect(paint["building-3d"]["fill-extrusion-color"]).toBe(SKELETON_BUILDING_STYLE.dark);
+    expect(paint["building-3d"]["fill-extrusion-opacity"]).toBe(SKELETON_BUILDING_STYLE.opacity);
+    expect(paint["building-3d"]["fill-extrusion-vertical-gradient"]).toBe(true);
+
+    applyBuildings(map, false, "#334455", "#223344", true, false);
+    expect(paint["building-3d"]["fill-extrusion-color"]).toBe("#334455");
+    expect(paint["building-3d"]["fill-extrusion-opacity"]).toBe(0.65);
+    expect(paint["building-3d"]["fill-extrusion-vertical-gradient"]).toBe(false);
   });
 });

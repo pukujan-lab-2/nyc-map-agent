@@ -1492,3 +1492,15 @@ test("rebranded home screen keeps the NYC yellow theme token and clears layout c
     await expectLayout(page);
   }
 });
+
+test("Street view shows a non-blocking loading pill under the street bar while cartoon buildings load", async ({ page }) => {
+  for (const size of SIZES) {
+    await page.setViewportSize(size);
+    await open(page);
+    await page.waitForFunction(() => typeof (window as unknown as { __showView?: unknown }).__showView === "function", undefined, { timeout: slow(15_000) });
+    await page.evaluate(() => (window as unknown as { __showView(v: string, at: object, h: number, o: object): void }).__showView("street", { lon: -73.88125, lat: 40.741906 }, 135, { exact: true }));
+    await expect(page.getByTestId("walk-bar")).toBeVisible({ timeout: slow(15_000) });
+    await expect(page.getByTestId("street-loading-pill")).toHaveText("Loading street details…");
+    await expectLayout(page);
+  }
+});
