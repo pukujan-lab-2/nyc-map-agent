@@ -1109,34 +1109,23 @@ export function MapView({
       .catch((err) => console.warn("restrooms failed to load", err));
   }, [ready, styleEpoch, restrooms]);
 
-  // Quietly prefetch the cartoon city kit and warm the city-tiles manifest once on Top view idle inside NYC.
+  // Prefetch the cartoon city kit and warm the city-tiles manifest once on Top view idle inside NYC.
   useEffect(() => {
-    if (!ready || !celCityOn || walking || eco) return;
-    if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return;
-    const map = mapRef.current?.getMap();
-    if (!map) return;
-    const c = map.getCenter();
-    if (c.lng <= -74.26 || c.lng >= -73.69 || c.lat <= 40.49 || c.lat >= 40.92) return;
     const w = window as unknown as { __celPrefetched?: boolean };
-    if (w.__celPrefetched) return;
-    const warm = () => {
-      if (w.__celPrefetched) return;
+    if (!ready || !celCityOn || walking || eco || w.__celPrefetched || (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+    const c = mapRef.current?.getMap().getCenter();
+    if (!c || c.lng <= -74.26 || c.lng >= -73.69 || c.lat <= 40.49 || c.lat >= 40.92) return;
+    const id = window.setTimeout(() => {
       w.__celPrefetched = true;
       const url = `/models/cel-kit/cel-kit.glb?v=${CEL_KIT_VERSION}`;
-      if (typeof caches !== "undefined") {
-        void caches.open("cel-kit").then(async (cache) => {
-          if (await cache.match(url)) return;
+      void caches?.open("cel-kit").then(async (cache) => {
+        if (!(await cache.match(url))) {
           const res = await fetch(url);
           if (res.ok) await cache.put(url, res);
-        }).catch(() => {});
-      }
+        }
+      }).catch(() => {});
       void fetch("/api/city-tiles", { headers: { range: "bytes=0-127" } }).catch(() => {});
-    };
-    if (typeof requestIdleCallback === "function") {
-      const id = requestIdleCallback(warm, { timeout: 1800 });
-      return () => cancelIdleCallback(id);
-    }
-    const id = window.setTimeout(warm, 1800);
+    }, 1800);
     return () => clearTimeout(id);
   }, [ready, celCityOn, walking, eco]);
 

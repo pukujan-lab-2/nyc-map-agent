@@ -117,12 +117,11 @@ export function applyBuildings(
     if (hide) map.setLayoutProperty(l.id, "visibility", off ? "none" : ((o.vis as "visible" | "none" | undefined) ?? "visible"));
     // 3D: extrusions take crisp architectural skeleton massing while the cartoon street loads, else the theme tint.
     if (hide && l.type === "fill-extrusion" && !flat) {
+      map.setPaintProperty(l.id, "fill-extrusion-color", skeleton ? skeletonBuildingColor(skeleton) : tint);
       if (skeleton) {
-        map.setPaintProperty(l.id, "fill-extrusion-color", skeletonBuildingColor(skeleton));
         map.setPaintProperty(l.id, "fill-extrusion-opacity", SKELETON_BUILDING_STYLE.opacity);
         map.setPaintProperty(l.id, "fill-extrusion-vertical-gradient", true);
       } else {
-        map.setPaintProperty(l.id, "fill-extrusion-color", tint);
         if (o.opacity !== undefined) map.setPaintProperty(l.id, "fill-extrusion-opacity", o.opacity as never);
         if (o.gradient !== undefined) map.setPaintProperty(l.id, "fill-extrusion-vertical-gradient", o.gradient as never);
       }
