@@ -205,8 +205,19 @@ export async function fetchGoogleHours(
 
 type Query = (sql: string, params?: unknown[]) => Promise<{ rows: unknown[] }>;
 
-/** Refetched once its copy is this old, so every place is refreshed at least weekly. */
-const REFRESH_DAYS = 6;
+/** Refetched once its copy is this old, so every place refreshes monthly inside Google's free tier. */
+const REFRESH_DAYS = 30;
+
+/**
+ * How many Google Places lookups this run may perform without crossing the
+ * monthly free-tier cap (e.g. 900/month under Google's 1,000 Enterprise free cap).
+ */
+export function remainingMonthlyBudget(usedThisMonth: number, monthlyCap: number, runMax: number): number {
+  const used = Number.isFinite(usedThisMonth) && usedThisMonth > 0 ? Math.floor(usedThisMonth) : 0;
+  const cap = Number.isFinite(monthlyCap) && monthlyCap > 0 ? Math.floor(monthlyCap) : 0;
+  const max = Number.isFinite(runMax) && runMax > 0 ? Math.floor(runMax) : 0;
+  return Math.max(0, Math.min(max, cap - used));
+}
 
 /**
  * The places to ask Google about: OpenStreetMap has no hours for them, and

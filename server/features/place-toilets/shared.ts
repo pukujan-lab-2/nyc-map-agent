@@ -18,7 +18,7 @@ import type { SharedPlacesResponse, SharedPlace } from "./schema";
  */
 const REFRESH_MS = 15 * 60_000;
 const FULL_MS = 6 * 3_600_000;
-const STALE_DAYS = 7;
+const STALE_DAYS = 90;
 /** A shared place this close to one of ours with the same name is the same place. */
 const SAME_PLACE_M = 80;
 /** New York City, roughly: the scrape has a few rows from elsewhere. */

@@ -115,6 +115,8 @@ describe("which shared rows the app shows", () => {
     expect(s.detailedAt).toBe("2026-12-05T10:01:50.012Z");
     expect(toFeature(s, new Date("2026-12-08T03:27:00Z")).properties.open?.status).toBe("closed"); // Mon 10:27 PM ET
     expect(toFeature(s, new Date("2026-12-07T15:00:00Z")).properties.open?.status).toBe("open"); // Mon 10:00 AM ET
+    // 18 days after the shared feed last checked Elm Roastery: still trusted inside the 90-day window.
+    expect(toFeature(s, new Date("2026-12-24T04:35:00Z")).properties.open?.status).toBe("closed"); // Wed 11:35 PM ET
   });
   it("reads Open 24 hours, Closed, and dash inside hour objects, and rejects partial objects", () => {
     expect(weekdayLinesToOsm({
