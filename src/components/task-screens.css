@@ -2,7 +2,7 @@
 .task-panel {
   pointer-events: auto;
   color: #ffffff;
-  background: rgba(11, 11, 11, .78);
+  background: rgba(11, 11, 11, .90);
   border: 1px solid #262626;
   border-radius: 22px;
   padding: 12px;
@@ -16,7 +16,7 @@
   --popover-foreground: 0 0% 100%;
   --secondary-foreground: 0 0% 100%;
   --accent-foreground: 0 0% 100%;
-  --muted-foreground: 0 0% 64%;
+  --muted-foreground: 0 0% 74%;
   --primary: 44 100% 48%;
   --primary-foreground: 0 0% 4%;
   --ring: 44 100% 48%;
