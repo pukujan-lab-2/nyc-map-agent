@@ -16,48 +16,60 @@
     --topbar-h: 90px; /* search row 46 + gap 8 + chip row 36 */
     /* FollowCard publishes its height plus a gap while a vehicle is followed; 0 otherwise. */
     --follow-card-h: 0px;
+    /* Brand tokens matching nyc-map-site */
+    --brand-ink: #0B0B0B;
+    --brand-paper: #FFFFFF;
+    --brand-yellow: #F7B500;
+    --brand-green: #006B3F;
+    --brand-amber: #FFB000;
+    --brand-red: #C8102E;
+    --brand-soft: #A3A3A3;
+    --brand-rule: #262626;
+    --font-display: "Inter Tight", system-ui, -apple-system, sans-serif;
+    --font-sign: "Overpass", system-ui, sans-serif;
+    --font-board: "Doto", ui-monospace, monospace;
     --background: 0 0% 100%;
     --foreground: 222 47% 11%;
     --card: 0 0% 100%;
     --card-foreground: 222 47% 11%;
     --popover: 0 0% 100%;
     --popover-foreground: 222 47% 11%;
-    --primary: 199 89% 42%;
-    --primary-foreground: 0 0% 100%;
+    --primary: 44 100% 48%;
+    --primary-foreground: 0 0% 4%;
     --secondary: 210 40% 96%;
     --secondary-foreground: 222 47% 11%;
     --muted: 210 40% 96%;
     --muted-foreground: 215 16% 42%;
     --accent: 210 40% 96%;
     --accent-foreground: 222 47% 11%;
-    --destructive: 0 72% 51%;
+    --destructive: 350 85% 42%;
     --destructive-foreground: 0 0% 100%;
     --border: 214 32% 91%;
     --input: 214 32% 91%;
-    --ring: 199 89% 42%;
+    --ring: 44 100% 48%;
     --radius: 0.75rem;
   }
 
   .dark {
-    --background: 222 47% 6%;
-    --foreground: 210 40% 96%;
-    --card: 222 45% 9%;
-    --card-foreground: 210 40% 96%;
-    --popover: 222 45% 9%;
-    --popover-foreground: 210 40% 96%;
-    --primary: 199 89% 52%;
-    --primary-foreground: 222 47% 6%;
-    --secondary: 217 33% 15%;
-    --secondary-foreground: 210 40% 96%;
-    --muted: 217 33% 15%;
-    --muted-foreground: 215 20% 65%;
-    --accent: 217 33% 18%;
-    --accent-foreground: 210 40% 96%;
-    --destructive: 0 63% 45%;
-    --destructive-foreground: 210 40% 96%;
-    --border: 217 33% 20%;
-    --input: 217 33% 20%;
-    --ring: 199 89% 52%;
+    --background: 0 0% 4%;
+    --foreground: 0 0% 100%;
+    --card: 0 0% 8%;
+    --card-foreground: 0 0% 100%;
+    --popover: 0 0% 8%;
+    --popover-foreground: 0 0% 100%;
+    --primary: 44 100% 48%;
+    --primary-foreground: 0 0% 4%;
+    --secondary: 0 0% 15%;
+    --secondary-foreground: 0 0% 100%;
+    --muted: 0 0% 15%;
+    --muted-foreground: 0 0% 64%;
+    --accent: 0 0% 15%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 350 85% 42%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 0 0% 15%;
+    --input: 0 0% 15%;
+    --ring: 44 100% 48%;
   }
 
   * {
@@ -72,6 +84,7 @@
 
   body {
     @apply bg-background text-foreground antialiased;
+    font-family: var(--font-display);
     overscroll-behavior: none;
   }
 }
@@ -198,8 +211,8 @@
     --border: 45 13% 88%;
     --input: 45 13% 88%;
     --ring: 0 0% 7%;
-    --acc: 72 98% 49%;
-    --acc-foreground: 0 0% 7%;
+    --acc: 44 100% 48%;
+    --acc-foreground: 0 0% 4%;
     --map-land: #F2F1ED;
     --map-water: #CFE0EE;
     --map-park: #DCEFE3;
@@ -207,11 +220,11 @@
     --serif: "DejaVu Serif", Georgia, serif;
   }
   html.theme-ink {
-    --background: 0 0% 8%;
+    --background: 0 0% 4%;
     --foreground: 48 16% 94%;
-    --card: 0 0% 10%;
+    --card: 0 0% 8%;
     --card-foreground: 48 16% 94%;
-    --popover: 0 0% 10%;
+    --popover: 0 0% 8%;
     --popover-foreground: 48 16% 94%;
     --primary: 48 16% 94%;
     --primary-foreground: 0 0% 7%;
@@ -221,11 +234,11 @@
     --muted-foreground: 43 3% 59%;
     --accent: 60 1% 15%;
     --accent-foreground: 48 16% 94%;
-    --border: 60 2% 18%;
-    --input: 60 2% 18%;
+    --border: 0 0% 15%;
+    --input: 0 0% 15%;
     --ring: 48 16% 94%;
-    --acc: 72 98% 49%;
-    --acc-foreground: 0 0% 7%;
+    --acc: 44 100% 48%;
+    --acc-foreground: 0 0% 4%;
     --map-land: #141414;
     --map-water: #1D2523;
     --map-park: #1C2620;
@@ -250,8 +263,8 @@
     --border: 45 13% 88%;
     --input: 45 13% 88%;
     --ring: 0 0% 7%;
-    --acc: 72 98% 49%;
-    --acc-foreground: 0 0% 7%;
+    --acc: 44 100% 48%;
+    --acc-foreground: 0 0% 4%;
     --map-land: #F2F1ED;
     --map-water: #CFE0EE;
     --map-park: #DCEFE3;
@@ -276,8 +289,8 @@
     --border: 212 16% 30%;
     --input: 212 16% 30%;
     --ring: 48 16% 94%;
-    --acc: 72 98% 49%;
-    --acc-foreground: 0 0% 7%;
+    --acc: 44 100% 48%;
+    --acc-foreground: 0 0% 4%;
     --map-land: #141414;
     --map-water: #1D2523;
     --map-park: #1C2620;

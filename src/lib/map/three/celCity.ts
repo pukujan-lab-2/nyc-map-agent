@@ -342,7 +342,7 @@ export function createCelCityLayer(): CustomLayerInterface {
   const baseGroup = new THREE.Group(), detailGroup = new THREE.Group(), ribbonGroup = new THREE.Group();
   content.add(baseGroup, detailGroup, ribbonGroup);
   scene.add(content);
-  const ribbonMat = new THREE.MeshBasicMaterial({ color: 0x2563eb, transparent: true, opacity: 0.82, depthTest: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const ribbonMat = new THREE.MeshBasicMaterial({ color: 0xf7b500, transparent: true, opacity: 0.82, depthTest: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const chevronMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthTest: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   let stopRibbonSub: (() => void) | null = null;
   const rebuildRibbon = () => {

@@ -22,9 +22,9 @@ export class ErrorBoundary extends Component<{ children: ReactNode; fallback?: R
     if (!this.state.failed) return this.props.children;
     if (this.props.fallback !== undefined) return this.props.fallback;
     return (
-      <div role="alert" className="flex h-dvh flex-col items-center justify-center gap-3 bg-[#0b1220] p-6 text-center text-slate-100">
+      <div role="alert" className="flex h-dvh flex-col items-center justify-center gap-3 bg-[#0B0B0B] p-6 text-center text-white">
         <p className="text-base font-semibold">Something went wrong.</p>
-        <button type="button" className="rounded-full bg-blue-600 px-5 py-2.5 text-sm font-semibold" onClick={() => window.location.reload()}>
+        <button type="button" className="rounded-full bg-[#F7B500] px-5 py-2.5 text-sm font-bold text-[#0B0B0B]" onClick={() => window.location.reload()}>
           Reload
         </button>
       </div>

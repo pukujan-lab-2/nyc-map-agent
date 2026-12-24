@@ -8,8 +8,8 @@ import { usePanel, type PanelChip } from "@/lib/store/PanelContext";
 import { EXPRESS_GROUPS, groupBusRoutes } from "@/lib/transit/busGroups";
 import { MAX_PICKED_LINES } from "@/lib/transit/busReveal";
 
-const RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60a5fa]";
-const SWITCH = "data-[state=checked]:bg-[#2563eb] data-[state=unchecked]:bg-[#334155]";
+const RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500]";
+const SWITCH = "data-[state=checked]:bg-[#F7B500] data-[state=unchecked]:bg-[#262626] [&>span]:data-[state=unchecked]:bg-white [&>span]:data-[state=checked]:bg-[#0B0B0B]";
 const LAYER_ICON = "h-[22px] w-[22px] shrink-0";
 const LAYER_ROW = "min-h-[52px] text-[15px]";
 
@@ -35,7 +35,7 @@ export const RestroomIcon = ({ size = 22 }: { size?: number }) => (
 function RouteChip({ route, on, onClick }: { route: string; on: boolean; onClick: () => void }) {
   return (
     <button type="button" aria-pressed={on} onClick={onClick}
-      className={`h-8 min-w-[52px] rounded-full border px-3 text-[13px] font-semibold ${on ? "border-[#2563eb] bg-[#2563eb] text-white" : "border-[#334155] bg-transparent text-[#f1f5f9] hover:bg-white/5"} ${RING}`}>
+      className={`h-8 min-w-[52px] rounded-full border px-3 text-[13px] font-semibold ${on ? "border-[#F7B500] bg-[#F7B500] text-[#0B0B0B]" : "border-[#262626] bg-transparent text-white hover:bg-white/5"} ${RING}`}>
       {route}
     </button>
   );
@@ -62,7 +62,7 @@ function RouteGroups({ catalog, routes, toggle }: { catalog: () => Promise<strin
       <div role="group" aria-label="Route groups" className="flex flex-wrap items-center gap-1.5">
         {[...groups.keys()].map((g) => (
           <button key={g} type="button" aria-expanded={g === group} onClick={() => setGroup(g === group ? null : g)}
-            className={`h-8 min-w-[44px] rounded-[8px] border px-2.5 text-[13px] font-semibold ${g === group ? "border-[#60a5fa] bg-[#60a5fa]/15 text-white" : "border-[#334155] text-[#cbd5e1] hover:bg-white/5"} ${express.has(g) ? "italic" : ""} ${RING}`}>
+            className={`h-8 min-w-[44px] rounded-[8px] border px-2.5 text-[13px] font-semibold ${g === group ? "border-[#F7B500] bg-[#F7B500]/15 text-[#F7B500]" : "border-[#262626] text-neutral-300 hover:bg-white/5"} ${express.has(g) ? "italic" : ""} ${RING}`}>
             {g}
           </button>
         ))}
@@ -124,8 +124,8 @@ function BusRoutePicker({ chip }: { chip: PanelChip }) {
             if (r && (routes.includes(r) || !full)) { setRoutes([...routes.filter((x) => x !== r), r]); setTyped(""); }
           }}>
             <input value={typed} onChange={(e) => setTyped(e.target.value)} aria-label="Add a bus route" placeholder="Or type a route, like Q58"
-              className={`h-9 min-w-0 flex-1 rounded-full border border-[#334155] bg-[rgba(15,23,42,0.9)] px-3 text-[13px] text-[#f1f5f9] placeholder:text-[#64748b] ${RING}`} />
-            <button type="submit" className={`h-9 shrink-0 rounded-full bg-[#2563eb] px-3.5 text-[13px] font-semibold text-white ${RING}`}>Add</button>
+              className={`h-9 min-w-0 flex-1 rounded-full border border-[#262626] bg-[#151515] px-3 text-[13px] text-white placeholder:text-[#737373] ${RING}`} />
+            <button type="submit" className={`h-9 shrink-0 rounded-full bg-[#F7B500] px-3.5 text-[13px] font-bold text-[#0B0B0B] ${RING}`}>Add</button>
           </form>
         </div>
       ) : null}

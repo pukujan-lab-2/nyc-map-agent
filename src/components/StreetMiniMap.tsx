@@ -104,8 +104,8 @@ function openBusinessRestroom(pick: DefaultRestroom, distanceLabel: string): voi
     details: (
       <div>
         <div className="mb-2 flex flex-wrap items-center gap-1.5 text-[11px] font-medium">
-          <span className={pick.open.status === "open" ? "rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-900" : "rounded-full bg-stone-200 px-2 py-0.5 text-stone-800"}>{hoursLabel(pick.open, new Date())}</span>
-          <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-900">May be customers only</span>
+          <span className={pick.open.status === "open" ? "rounded-full bg-[#006B3F] px-2.5 py-0.5 text-white" : pick.open.status === "closed" ? "rounded-full bg-[#C8102E] px-2.5 py-0.5 text-white" : "rounded-full bg-[#262626] px-2.5 py-0.5 text-[#E5E5E5]"}>{hoursLabel(pick.open, new Date())}</span>
+          <span className="rounded-full bg-[#F7B500] px-2.5 py-0.5 font-semibold text-[#0B0B0B]">May be customers only</span>
         </div>
         <RestroomPhoto lon={pick.lon} lat={pick.lat} name={pick.name} address={str("address")} placeId={placeId} photoId={placeId && id ? id : null} />
       </div>
@@ -416,13 +416,13 @@ export function StreetMiniMap({ main, getEye, onExit, onMap, filters }: {
               >
                 <div
                   className="absolute bottom-1/2 left-1/2 h-0 w-0 -translate-x-1/2 border-x-[16px] border-b-[34px] border-x-transparent"
-                  style={{ borderBottomColor: "#c6f702" }}
+                  style={{ borderBottomColor: "#F7B500" }}
                 />
               </div>
-              <div className="absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#c6f702] bg-[#121212]" />
+              <div className="absolute left-1/2 top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-[#F7B500] bg-[#0B0B0B]" />
             </div>
           </div>
-          <div className="pointer-events-none absolute inset-x-1 bottom-1 z-10 rounded-full bg-[#F2F1ED]/95 px-1 py-0.5 text-center text-[10px] font-semibold leading-tight text-[#121212]">
+          <div className="pointer-events-none absolute inset-x-1 bottom-1 z-10 rounded-full bg-[#0B0B0B]/90 px-1 py-0.5 text-center text-[10px] font-semibold leading-tight text-white">
             You · {facing}
           </div>
         </button>

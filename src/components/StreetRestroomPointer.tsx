@@ -171,6 +171,11 @@ export function StreetRestroomPointer({
 
   if (!active || !pin || !map) return null;
 
+  const isPublic = pin.business === false;
+  const fill = isPublic ? "#006B3F" : "#F7B500";
+  const ink = isPublic ? "#FFFFFF" : "#0B0B0B";
+  const edge = isPublic ? "#FFFFFF" : "#0B0B0B";
+
   return (
     <div
       ref={ref}
@@ -179,20 +184,23 @@ export function StreetRestroomPointer({
       className="pointer-events-none select-none absolute left-0 top-0 z-10 flex flex-col items-center"
       style={{ opacity: 0, willChange: "transform, opacity" }}
     >
-      <div className="flex max-w-[220px] items-center gap-1.5 whitespace-nowrap rounded-full border-2 border-[#16161a] bg-[#d4f53c] px-3 py-1 text-[13px] font-extrabold text-[#16161a] shadow-lg">
+      <div
+        className="flex max-w-[220px] items-center gap-1.5 whitespace-nowrap rounded-full border-2 px-3 py-1 text-[13px] font-extrabold shadow-lg"
+        style={{ backgroundColor: fill, borderColor: edge, color: ink }}
+      >
         <svg width="14" height="14" viewBox="0 0 16 16" fill="none" className="shrink-0">
-          <circle cx="5" cy="3.2" r="1.4" fill="#16161a" />
-          <path d="M3 6.2h4v4.2H6v3.6H4v-3.6H3V6.2Z" fill="#16161a" />
-          <circle cx="11" cy="3.2" r="1.4" fill="#16161a" />
-          <path d="M9.6 6.2h2.8l1.2 4.5h-1.4V14h-2.4v-3.3H8.4l1.2-4.5Z" fill="#16161a" />
+          <circle cx="5" cy="3.2" r="1.4" fill={ink} />
+          <path d="M3 6.2h4v4.2H6v3.6H4v-3.6H3V6.2Z" fill={ink} />
+          <circle cx="11" cy="3.2" r="1.4" fill={ink} />
+          <path d="M9.6 6.2h2.8l1.2 4.5h-1.4V14h-2.4v-3.3H8.4l1.2-4.5Z" fill={ink} />
         </svg>
         <span className="truncate">{pin.name}</span>
       </div>
       <svg width="28" height="22" viewBox="0 0 28 22" fill="none" className="-mt-0.5 drop-shadow">
         <path
           d="M14 20L3 3h22L14 20Z"
-          fill="#d4f53c"
-          stroke="#16161a"
+          fill={fill}
+          stroke={edge}
           strokeWidth="2.5"
           strokeLinejoin="round"
         />

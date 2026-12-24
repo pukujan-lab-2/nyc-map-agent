@@ -1600,7 +1600,7 @@ export default function TransitLayer() {
       </Source>
       <Source id="transit-bus-route" type="geojson" data={busRouteFc}>
         <Layer id="transit-bus-route-line" type="line" filter={["==", ["get", "kind"], "line"]} layout={{ "line-cap": "round", "line-join": "round" }}
-          paint={{ "line-color": home ? "#0ea5e9" : theme.bus, "line-width": home ? 8 : ["interpolate", ["linear"], ["zoom"], 11, 2.5, 16, 5], "line-opacity": 0.85 }} />
+          paint={{ "line-color": home ? "#0052A5" : theme.bus, "line-width": home ? 8 : ["interpolate", ["linear"], ["zoom"], 11, 2.5, 16, 5], "line-opacity": 0.85 }} />
         <Layer id="transit-bus-route-stop" type="circle" filter={["==", ["get", "kind"], "stop"]}
           paint={{ "circle-radius": home ? 7 : ["interpolate", ["linear"], ["zoom"], 11, 2, 16, 4.5], "circle-color": home ? "#0e1726" : "#ffffff", "circle-stroke-color": home ? "#ffffff" : theme.bus, "circle-stroke-width": home ? 3 : 1.5 }} />
         <Layer id="transit-bus-route-stop-name" type="symbol" minzoom={15} filter={["==", ["get", "kind"], "stop"]}

@@ -12,7 +12,7 @@
       content="A free chat and voice helper for getting around New York, in your own language. Which subway exit to take, the nearest open restroom, trip planning and plain-language subway notices, shown on the map. No app to install."
     />
     <link rel="canonical" href="https://nyc.design-bakery.com/app" />
-    <meta name="theme-color" content="#0b1220" />
+    <meta name="theme-color" content="#0B0B0B" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -38,15 +38,18 @@
     <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin />
     <link rel="preload" href="https://tiles.openfreemap.org/styles/liberty" as="fetch" crossorigin />
     <link rel="preload" href="https://tiles.openfreemap.org/planet" as="fetch" crossorigin />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Doto:wght@700;900&family=Inter+Tight:wght@600;700;800;900&family=Overpass:wght@700;800&display=swap" />
     <style>
       /* The first screen before the app's script has run (#368): map ground and the chat bar.
          The real chat bar removes this one when it mounts and keeps anything typed into it. */
       html, body { margin: 0; height: 100%; background: hsl(48 16% 94%); }
-      #shell-bar { position: fixed; z-index: 45; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 1.5rem); display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 30px; background: #f8fafc; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
-      #shell-ask { flex: 1; min-width: 0; height: 44px; padding: 0 0 0 12px; border: 0; background: transparent; font: 16px system-ui, -apple-system, sans-serif; color: #0f172a; outline: none; }
-      #shell-ask::placeholder { color: #64748b; }
-      #shell-mic { width: 44px; height: 44px; flex: none; display: grid; place-items: center; color: #475569; }
-      #shell-orb { width: 52px; height: 52px; flex: none; display: grid; place-items: center; border-radius: 50%; background: #2563eb; color: #fff; }
+      #shell-bar { position: fixed; z-index: 45; left: 16px; right: 16px; bottom: calc(env(safe-area-inset-bottom) + 1.5rem); display: flex; align-items: center; gap: 8px; padding: 6px; border-radius: 30px; background: #ffffff; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
+      #shell-ask { flex: 1; min-width: 0; height: 44px; padding: 0 0 0 12px; border: 0; background: transparent; font: 16px "Inter Tight", system-ui, -apple-system, sans-serif; color: #0b0b0b; outline: none; }
+      #shell-ask::placeholder { color: #737373; }
+      #shell-mic { width: 44px; height: 44px; flex: none; display: grid; place-items: center; color: #404040; }
+      #shell-orb { width: 52px; height: 52px; flex: none; display: grid; place-items: center; border-radius: 50%; background: #F7B500; color: #0B0B0B; }
       /* From 640 px the bar sits at the foot of the left card (AgentHome): the card's edge, border and padding. */
       @media (min-width: 640px) { #shell-bar { left: 25px; right: auto; width: calc(min(400px, 44vw) - 26px); bottom: 29px; box-shadow: none; } }
       @media (min-width: 1024px) { #shell-bar { left: 29px; } }

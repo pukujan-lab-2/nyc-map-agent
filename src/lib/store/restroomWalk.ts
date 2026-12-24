@@ -30,7 +30,7 @@ let target: RestroomWalkTarget | null = null;
 const listeners = new Set<() => void>();
 
 /** Active or just-arrived restroom pin shown as a 3D pointer arrow in Street view. */
-export interface RestroomPin { lon: number; lat: number; name: string }
+export interface RestroomPin { lon: number; lat: number; name: string; business?: boolean }
 let pin: RestroomPin | null = null;
 const pinListeners = new Set<() => void>();
 const arrivalListeners = new Set<(target: RestroomWalkTarget) => void>();
@@ -45,7 +45,7 @@ export function requestRestroomArrival(t: RestroomWalkTarget): void {
 }
 
 function setPin(next: RestroomPin | null): void {
-  if (pin?.lon === next?.lon && pin?.lat === next?.lat && pin?.name === next?.name) return;
+  if (pin?.lon === next?.lon && pin?.lat === next?.lat && pin?.name === next?.name && pin?.business === next?.business) return;
   pin = next;
   for (const l of pinListeners) l();
 }
@@ -69,7 +69,7 @@ export function useRestroomPin(): RestroomPin | null {
 
 export function setRestroomWalk(next: RestroomWalkTarget | null): void {
   target = next;
-  if (next) setPin({ lon: next.lon, lat: next.lat, name: next.name });
+  if (next) setPin({ lon: next.lon, lat: next.lat, name: next.name, business: next.business });
   for (const l of listeners) l();
 }
 
@@ -99,7 +99,7 @@ export function setRestroomArrived(at: RestroomWalkTarget | { lon: number; lat: 
   }
   const full = "id" in at ? at : undefined;
   arrived = { lon: at.lon, lat: at.lat, at: now, target: full };
-  if (full) setPin({ lon: full.lon, lat: full.lat, name: full.name });
+  if (full) setPin({ lon: full.lon, lat: full.lat, name: full.name, business: full.business });
 }
 
 /** True when a restroom walk arrived within 40 m of this point in the last half hour. */

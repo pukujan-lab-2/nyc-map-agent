@@ -1480,3 +1480,14 @@ test("live map layout holds when zoomed in with held and bunched transit vehicle
   await expect(page.getByTestId("agent-bar")).toBeVisible();
   await expectLayout(page);
 });
+
+test("rebranded home screen keeps the NYC yellow theme token and clears layout checks", async ({ page }) => {
+  for (const size of SIZES) {
+    await page.setViewportSize(size);
+    await open(page);
+    await expect(page.getByTestId("agent-bar")).toBeVisible();
+    const yellow = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--brand-yellow").trim().toUpperCase());
+    expect(yellow).toBe("#F7B500");
+    await expectLayout(page);
+  }
+});

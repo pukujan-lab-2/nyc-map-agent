@@ -22,12 +22,12 @@ import { PullSheet } from "./PullSheet";
  * 640 px, + and − at the bottom right; a phone pinches.
  */
 
-const ROUND = "flex h-11 w-11 shrink-0 items-center justify-center rounded-full p-0 shadow-[0_6px_18px_rgba(0,0,0,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60a5fa]";
-const DARK = "border border-[#263449] bg-[rgba(15,23,42,0.92)] text-[#f1f5f9]";
-const RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60a5fa]";
+const ROUND = "flex h-11 w-11 shrink-0 items-center justify-center rounded-full p-0 shadow-[0_6px_18px_rgba(0,0,0,0.35)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500]";
+const DARK = "border border-[#262626] bg-[rgba(11,11,11,0.92)] text-white";
+const RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500]";
 /** Apple Maps' stacked pair: two square buttons in one rounded glass slab. */
-const PAIR = "pointer-events-auto flex w-11 flex-col overflow-hidden rounded-[14px] border border-[#263449] bg-[rgba(15,23,42,0.92)] shadow-[0_6px_18px_rgba(0,0,0,0.35)] backdrop-blur-[14px]";
-const PAIR_BTN = "flex h-11 w-11 items-center justify-center text-[#60a5fa] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#60a5fa]";
+const PAIR = "pointer-events-auto flex w-11 flex-col overflow-hidden rounded-[14px] border border-[#262626] bg-[rgba(11,11,11,0.92)] shadow-[0_6px_18px_rgba(0,0,0,0.35)] backdrop-blur-[14px]";
+const PAIR_BTN = "flex h-11 w-11 items-center justify-center text-[#F7B500] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[#F7B500]";
 
 const svg = { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 2, strokeLinecap: "round" as const, strokeLinejoin: "round" as const, "aria-hidden": true };
 // The "my location" crosshair people know from Google Maps (Material Icons, Apache-2.0).
@@ -67,7 +67,7 @@ function ViewTiles({ onPick }: { onPick: () => void }) {
         return (
           <button key={v.id} type="button" role="radio" aria-checked={on} onClick={() => { if (!on) pickView(map, v.id, walking, spot); onPick(); }}
             className={`flex min-h-[64px] flex-col items-center justify-center gap-1 rounded-[14px] border text-[14px] font-semibold ${RING}`}
-            style={{ background: on ? "rgba(37,99,235,0.22)" : "rgba(15,23,42,0.45)", borderColor: on ? "rgba(96,165,250,0.7)" : "rgba(148,163,184,0.16)" }}>
+            style={{ background: on ? "rgba(247,181,0,0.2)" : "rgba(21,21,21,0.8)", borderColor: on ? "#F7B500" : "#262626", color: on ? "#F7B500" : "#FFFFFF" }}>
             {v.icon}
             {v.label}
           </button>
@@ -108,7 +108,7 @@ function FollowTiles({ preview, onPick }: { preview?: boolean; onPick: () => voi
         return (
           <button key={v.id} type="button" role="radio" aria-checked={on} onClick={() => { setFollowMode(v.id); onPick(); }}
             className={`h-11 rounded-full border px-4 text-[14px] font-semibold ${RING}`}
-            style={{ background: on ? "#f8fafc" : "transparent", color: on ? "#0f172a" : undefined, borderColor: on ? "transparent" : "rgba(148,163,184,0.3)" }}>
+            style={{ background: on ? "#F7B500" : "transparent", color: on ? "#0B0B0B" : undefined, borderColor: on ? "transparent" : "#3a3a3a" }}>
             {v.label}
           </button>
         );
@@ -129,16 +129,16 @@ function MapStyleSheet({ onClose, follow, preview }: { onClose: () => void; foll
         <h2 className="min-w-0 flex-1 truncate text-[17px] font-bold">Map</h2>
         <button type="button" aria-label="Close map style" onClick={onClose} className="task-action task-close"><X className="h-[18px] w-[18px]" strokeWidth={2.5} aria-hidden /></button>
       </div>}>
-      <div className="pull-sheet-body mt-1 flex flex-col gap-3 text-[#f1f5f9]">
+      <div className="pull-sheet-body mt-1 flex flex-col gap-3 text-white">
         {/* A pick puts the sheet away, so the map (and the follow mini map) shows the new view. */}
         {follow || preview ? <FollowTiles preview={!follow} onPick={onClose} /> : <ViewTiles onPick={onClose} />}
-        {follow ? <button type="button" onClick={() => { stopFollowing(); onClose(); }} className={`min-h-11 rounded-full border border-[rgba(148,163,184,0.3)] text-[14px] font-semibold text-[#fca5a5] ${RING}`}>Stop following</button> : null}
-        <div data-testid="map-style-layers" className="flex flex-col rounded-[16px] bg-[rgba(15,23,42,0.45)] py-1">
+        {follow ? <button type="button" onClick={() => { stopFollowing(); onClose(); }} className={`min-h-11 rounded-full border border-[#C8102E]/60 text-[14px] font-semibold text-[#ff8fa3] ${RING}`}>Stop following</button> : null}
+        <div data-testid="map-style-layers" className="flex flex-col rounded-[16px] bg-[#151515]/85 py-1">
           <LiveLayerRows />
           <button type="button" data-testid="more-layers" onClick={() => setDrawerOpen(true)} className={`flex min-h-12 items-center gap-3 px-2 text-left text-[14px] font-medium ${RING}`}>
             <Layers className="h-[22px] w-[22px] shrink-0" aria-hidden />
             <span className="flex-1">More layers</span>
-            <ChevronRight className="h-5 w-5 shrink-0 text-[#a5b4cb]" aria-hidden />
+            <ChevronRight className="h-5 w-5 shrink-0 text-[#A3A3A3]" aria-hidden />
           </button>
         </div>
       </div>
@@ -154,9 +154,9 @@ function ZoomPair({ map }: { map: MapLibreMap | null }) {
   const step = (d: number) => { if (map) map.easeTo({ zoom: Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, map.getZoom() + d)), duration: 250 }, BY_HAND); };
   return (
     <div data-testid="zoom-buttons" className={`${PAIR} absolute bottom-[44px] right-4 z-40 max-sm:hidden`}>
-      <button type="button" aria-label="Zoom in" className={`${PAIR_BTN} text-[22px] font-semibold text-[#f1f5f9]`} onClick={() => step(1)}>+</button>
-      <span className="h-px bg-[#263449]" aria-hidden />
-      <button type="button" aria-label="Zoom out" className={`${PAIR_BTN} text-[22px] font-semibold text-[#f1f5f9]`} onClick={() => step(-1)}>−</button>
+      <button type="button" aria-label="Zoom in" className={`${PAIR_BTN} text-[22px] font-semibold text-white`} onClick={() => step(1)}>+</button>
+      <span className="h-px bg-[#262626]" aria-hidden />
+      <button type="button" aria-label="Zoom out" className={`${PAIR_BTN} text-[22px] font-semibold text-white`} onClick={() => step(-1)}>−</button>
     </div>
   );
 }
@@ -187,7 +187,7 @@ function LocateButton() {
   const label = camera === "follow" && canTurn ? "Turn the map with me" : camera === "turn" ? "Keep north up" : "Center on my location";
   return (
     <button type="button" aria-label={label} aria-pressed={camera !== "off"} aria-busy={asking} onClick={locate} data-testid="locate-button" data-camera={camera}
-      className={`${PAIR_BTN} ${camera === "off" ? "" : "bg-[#2563eb] !text-white"} ${asking ? "animate-pulse motion-reduce:animate-none" : ""}`}>
+      className={`${PAIR_BTN} ${camera === "off" ? "" : "bg-[#F7B500] !text-[#0B0B0B]"} ${asking ? "animate-pulse motion-reduce:animate-none" : ""}`}>
       {camera === "turn" ? <TurnIcon /> : <LocateIcon />}
     </button>
   );
@@ -197,7 +197,7 @@ function LocateButton() {
 function RecenterButton() {
   return (
     <button type="button" aria-label="Re-center" data-testid="recenter-button" onClick={() => sendWalkFollow({ type: "recenter" })}
-      className={`${PAIR_BTN} bg-[#2563eb] !text-white`}>
+      className={`${PAIR_BTN} bg-[#F7B500] !text-[#0B0B0B]`}>
       <TurnIcon />
     </button>
   );
@@ -208,7 +208,7 @@ function Compass({ map, bearing, style }: { map: MapLibreMap; bearing: number; s
     <button type="button" aria-label={`Compass, bearing ${Math.round(bearing)} degrees. Reset north and flat`} data-testid="compass"
       onClick={() => map.easeTo({ bearing: 0, pitch: 0 })} className={`${ROUND} ${DARK} pointer-events-auto`} style={style}>
       <span className="flex flex-col items-center leading-none" style={{ transform: `rotate(${-bearing}deg)` }}>
-        <span className="block h-0 w-0 border-x-[5px] border-b-[8px] border-x-transparent border-b-[#ef4444]" aria-hidden />
+        <span className="block h-0 w-0 border-x-[5px] border-b-[8px] border-x-transparent border-b-[#C8102E]" aria-hidden />
         <span className="text-[11px] font-bold">N</span>
       </span>
     </button>
@@ -266,10 +266,10 @@ export function MapChrome() {
       <div ref={stack} data-testid="map-chrome" className="pointer-events-none absolute right-4 z-40 flex flex-col items-end gap-2.5" style={{ top }}>
         <div className={PAIR}>
           <button type="button" aria-label="Map style and layers" aria-haspopup="dialog" aria-expanded={styleOpen} data-testid="map-style-button"
-            onClick={() => setOpenMenu(styleOpen ? null : "view")} className={`${PAIR_BTN} ${styleOpen ? "bg-[#f8fafc] !text-[#0f172a]" : ""}`}>
+            onClick={() => setOpenMenu(styleOpen ? null : "view")} className={`${PAIR_BTN} ${styleOpen ? "bg-[#F7B500] !text-[#0B0B0B]" : ""}`}>
             <MapIcon className="h-[22px] w-[22px]" strokeWidth={2} aria-hidden />
           </button>
-          <span className="h-px bg-[#263449]" aria-hidden />
+          <span className="h-px bg-[#262626]" aria-hidden />
           {walkPaused ? <RecenterButton /> : <LocateButton />}
         </div>
         {rotated && map ? <Compass map={map} bearing={bearing} /> : null}

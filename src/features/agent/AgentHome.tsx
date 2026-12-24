@@ -66,7 +66,7 @@ function useSlow(ms: number): boolean {
   return slow;
 }
 
-const SECONDARY = "h-12 rounded-full border border-slate-700 bg-transparent text-sm font-semibold text-slate-100 hover:bg-slate-800 hover:text-white";
+const SECONDARY = "h-12 rounded-full border border-[#3a3a3a] bg-transparent text-sm font-semibold text-white hover:bg-[#262626] hover:text-white";
 
 export interface AnswerCardProps {
   question: string | null;
@@ -137,17 +137,17 @@ export function AnswerCard(p: AnswerCardProps) {
   return (
     <div className="flex flex-col gap-3.5" data-testid="answer-card">
       {p.question ? (
-        <div className="max-w-[80%] self-end rounded-[18px] rounded-br-[4px] bg-blue-900 px-3.5 py-2.5 text-sm leading-snug text-slate-50">{p.question}</div>
+        <div className="max-w-[80%] self-end rounded-[18px] rounded-br-[4px] border border-[#3a3a3a] bg-[#262626] px-3.5 py-2.5 text-sm leading-snug text-white">{p.question}</div>
       ) : null}
       {p.text ? (
-        <div className="flex flex-col gap-3 rounded-[18px] border border-[#22314a] bg-[#111c2f]/90 p-3.5">
-          <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-slate-100" aria-live="polite">{formatStationName(plainText(p.text))}</p>
+        <div className="flex flex-col gap-3 rounded-[18px] border border-[#262626] bg-[#151515]/95 p-3.5">
+          <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-white" aria-live="polite">{formatStationName(plainText(p.text))}</p>
           {done ? (
             <div className="flex flex-col gap-2">
               {p.location ? <div ref={locationEl} className="flex flex-col gap-2">{p.location}</div> : null}
               {/* Asking where you are never hides what the answer shows on the map (owner, 2026-10-27: the 7's weekend work). */}
               {p.primary ? (
-                <Button type="button" variant={p.location ? "outline" : "default"} className={cn("h-[52px] rounded-full text-[15px] font-semibold", p.location ? "border-[#2c3d5a] bg-transparent text-slate-100 hover:bg-slate-800" : "bg-blue-600 text-white hover:bg-blue-500")} onClick={p.primary.run}>
+                <Button type="button" variant={p.location ? "outline" : "default"} className={cn("h-[52px] rounded-full text-[15px] font-bold", p.location ? "border-[#3a3a3a] bg-transparent text-white hover:bg-[#262626]" : "bg-[#F7B500] text-[#0B0B0B] hover:bg-[#ffc524]")} onClick={p.primary.run}>
                   {p.primary.label}
                 </Button>
               ) : null}
@@ -186,7 +186,7 @@ function VoiceOrb({ listening, transcript, onStop }: { listening: boolean; trans
   return (
     <section aria-label="Hands-free" data-testid="voice-listening" className="flex flex-col items-center gap-2 px-2 py-2 text-center">
       <button type="button" aria-label={t("stopListening")} onClick={onStop}
-        className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-blue-300/50 bg-blue-950 text-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300">
+        className="grid h-12 w-12 shrink-0 place-items-center rounded-full border border-[#F7B500]/60 bg-[#0B0B0B] text-[#F7B500] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500]">
         <span aria-hidden="true" className="flex h-6 items-center gap-[3px]">
           {[8, 15, 23, 15, 8].map((height, i) => (
             <span key={i} className={cn("w-[3px] rounded-full bg-current", active && "animate-voice-wave motion-reduce:animate-none")}
@@ -386,7 +386,7 @@ export function AgentHome(p: AgentHomeProps) {
     <form
       ref={barRef}
       data-testid="agent-bar"
-      className={cn("pointer-events-auto flex shrink-0 items-center gap-2 rounded-[30px] bg-slate-50 p-1.5", !sheet && !column && !viewUp && "shadow-[0_8px_24px_rgba(0,0,0,0.45)]")}
+      className={cn("pointer-events-auto flex shrink-0 items-center gap-2 rounded-[30px] bg-white p-1.5", !sheet && !column && !viewUp && "shadow-[0_8px_24px_rgba(0,0,0,0.45)]")}
       onSubmit={(e) => { e.preventDefault(); p.onSend(p.input); }}
     >
       <input
@@ -397,7 +397,7 @@ export function AgentHome(p: AgentHomeProps) {
         placeholder={p.placeholder ?? (answerOpen ? t("askFollowUp") : t("askAnything"))}
         aria-label={t("askLabel")}
         enterKeyHint="send"
-        className="h-11 min-w-0 flex-1 rounded-full bg-transparent pl-3 text-base text-slate-900 outline-none placeholder:text-slate-500 focus-visible:ring-2 focus-visible:ring-blue-500/60"
+        className="h-11 min-w-0 flex-1 rounded-full bg-transparent pl-3 text-base text-[#0B0B0B] outline-none placeholder:text-[#737373] focus-visible:ring-2 focus-visible:ring-[#F7B500]/60"
       />
       <Button
         type="button"
@@ -405,13 +405,13 @@ export function AgentHome(p: AgentHomeProps) {
         aria-label="Dictate"
         aria-pressed={p.dictation.on}
         aria-disabled={!p.dictation.supported}
-        className={cn("h-11 w-11 shrink-0 rounded-full p-0 hover:bg-slate-200", p.dictation.on ? "bg-blue-100 text-blue-700 hover:text-blue-700" : "text-slate-600 hover:text-slate-900")}
+        className={cn("h-11 w-11 shrink-0 rounded-full p-0 hover:bg-neutral-200", p.dictation.on ? "bg-[#F7B500]/25 text-[#0B0B0B] hover:text-[#0B0B0B]" : "text-[#404040] hover:text-[#0B0B0B]")}
         onClick={p.dictation.toggle}
       >
         <Mic className={cn("!h-[22px] !w-[22px]", p.dictation.on && "animate-pulse motion-reduce:animate-none")} aria-hidden="true" />
       </Button>
       {typed && !p.dictation.on ? (
-        <Button type="submit" aria-label="Send" className={cn("shrink-0 rounded-full bg-blue-600 p-0 text-white hover:bg-blue-500", sheet ? "h-12 w-12" : "h-[52px] w-[52px]")}>
+        <Button type="submit" aria-label="Send" className={cn("shrink-0 rounded-full bg-[#F7B500] p-0 text-[#0B0B0B] hover:bg-[#ffc524]", sheet ? "h-12 w-12" : "h-[52px] w-[52px]")}>
           <ArrowUp className="!h-6 !w-6" strokeWidth={2.4} aria-hidden="true" />
         </Button>
       ) : (
@@ -419,7 +419,7 @@ export function AgentHome(p: AgentHomeProps) {
           type="button"
           aria-label="Hands-free conversation"
           aria-pressed={p.handsFree.on}
-          className={cn("shrink-0 rounded-full p-0 text-white", sheet ? "h-12 w-12" : "h-[52px] w-[52px]", p.handsFree.on ? "bg-violet-600 ring-4 ring-blue-400/40 hover:bg-violet-500" : "bg-blue-600 hover:bg-blue-500")}
+          className={cn("shrink-0 rounded-full p-0", sheet ? "h-12 w-12" : "h-[52px] w-[52px]", p.handsFree.on ? "bg-[#C8102E] text-white ring-4 ring-[#F7B500]/40 hover:bg-[#df193a]" : "bg-[#F7B500] text-[#0B0B0B] hover:bg-[#ffc524]")}
           onClick={p.handsFree.toggle}
         >
           <AudioLines className="!h-6 !w-6" strokeWidth={2.4} aria-hidden="true" />
@@ -427,7 +427,7 @@ export function AgentHome(p: AgentHomeProps) {
       )}
       {p.onMe ? (
         <Button type="button" variant="ghost" aria-label={t("youAndMore")} data-testid="me-button" onClick={p.onMe}
-          className="h-11 w-11 shrink-0 rounded-full bg-slate-200 p-0 text-slate-800 hover:bg-slate-300 hover:text-slate-900">
+          className="h-11 w-11 shrink-0 rounded-full bg-neutral-200 p-0 text-[#0B0B0B] hover:bg-neutral-300 hover:text-[#0B0B0B]">
           <UserRound className="!h-[22px] !w-[22px]" aria-hidden="true" />
         </Button>
       ) : null}
@@ -446,8 +446,8 @@ export function AgentHome(p: AgentHomeProps) {
             <button type="button" data-testid="answer-grip" aria-label={level === 2 ? "Show less" : "Show more"} aria-expanded={level > 0}
               onPointerDown={pull}
               onClick={() => { if (swiped.current) swiped.current = false; else setLevel((l) => (l === 2 ? 0 : ((l + 1) as SheetLevel))); }}
-              className="-mt-3 mb-2 flex h-6 w-full touch-none items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400 sm:hidden">
-              <span aria-hidden="true" className="h-1.5 w-10 rounded-full bg-slate-500/70" />
+              className="-mt-3 mb-2 flex h-6 w-full touch-none items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500] sm:hidden">
+              <span aria-hidden="true" className="h-1.5 w-10 rounded-full bg-neutral-500/70" />
             </button>
           )}
           {/* Its own row: laid over the answer, the X sat on the text once the question scrolled away (320px iPhone, 2026-10-25). */}
@@ -456,7 +456,7 @@ export function AgentHome(p: AgentHomeProps) {
             variant="ghost"
             aria-label={t("closeAnswer")}
             // Solid, like the task screens' close, so it never reads as part of the text behind it.
-            className="-ml-2 -mt-2 h-11 w-11 self-start rounded-full border border-slate-400/45 bg-[#0b1220] p-0 text-slate-300 shadow-[0_4px_12px_rgba(0,0,0,.35)] hover:bg-slate-800 hover:text-white"
+            className="-ml-2 -mt-2 h-11 w-11 self-start rounded-full border border-[#3a3a3a] bg-[#0B0B0B] p-0 text-neutral-200 shadow-[0_4px_12px_rgba(0,0,0,.35)] hover:bg-[#262626] hover:text-white"
             onClick={onCloseAnswer}
           >
             <X className="!h-5 !w-5" aria-hidden="true" />
@@ -470,7 +470,7 @@ export function AgentHome(p: AgentHomeProps) {
         p.idle
       )}
       {p.notice ? (
-        <p role="alert" data-testid="agent-notice" className="pointer-events-auto shrink-0 rounded-xl border border-slate-700 bg-slate-900/90 px-3 py-2 text-sm text-slate-100 backdrop-blur-md">
+        <p role="alert" data-testid="agent-notice" className="pointer-events-auto shrink-0 rounded-xl border border-[#262626] bg-[#0B0B0B]/92 px-3 py-2 text-sm text-white backdrop-blur-md">
           {p.notice}
         </p>
       ) : null}
@@ -504,14 +504,14 @@ export function AgentHome(p: AgentHomeProps) {
         className={cn(
           "dark pointer-events-none flex w-full flex-col",
           column
-            ? "pointer-events-auto mt-auto min-h-0 gap-3 rounded-[24px] border border-[#263449] bg-[#0b1220]/80 p-3 shadow-2xl backdrop-blur-xl"
+            ? "pointer-events-auto mt-auto min-h-0 gap-3 rounded-[24px] border border-[#262626] bg-[#0B0B0B]/88 p-3 shadow-2xl backdrop-blur-xl"
             : cn(
               "sm:mb-4 sm:max-w-[480px]",
               shown && sheet && "max-h-[calc(100dvh-5rem)] rounded-t-[24px] border-t px-4 pt-4",
               !(shown && sheet) && "px-4",
-              viewUp && "pointer-events-auto bg-[rgba(11,18,32,.55)] pt-2 backdrop-blur-[14px]",
+              viewUp && "pointer-events-auto bg-[rgba(11,11,11,.78)] pt-2 backdrop-blur-[14px]",
               p.lift ? "pb-[calc(env(safe-area-inset-bottom)+4.25rem)]" : "pb-[calc(env(safe-area-inset-bottom)+1.5rem)]",
-              shown && sheet ? "pointer-events-auto gap-3.5 border-[#263449] bg-[#0b1220]/80 shadow-2xl backdrop-blur-xl" : "gap-3",
+              shown && sheet ? "pointer-events-auto gap-3.5 border-[#262626] bg-[#0B0B0B]/88 shadow-2xl backdrop-blur-xl" : "gap-3",
             ),
         )}
       >

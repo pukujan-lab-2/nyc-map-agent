@@ -54,7 +54,7 @@ export function installYouLayer(map: MapLibreMap): void {
   }
   if (!map.getLayer("you-accuracy")) map.addLayer({ id: "you-accuracy", type: "circle", source: SRC, paint: { "circle-radius": 0, "circle-color": "#3b82f6", "circle-opacity": 0.12, "circle-stroke-color": "#3b82f6", "circle-stroke-opacity": 0.35, "circle-stroke-width": 1, "circle-pitch-alignment": "map" } });
   if (!map.getLayer("you-beam")) map.addLayer({ id: "you-beam", type: "symbol", source: SRC, filter: ["has", "heading"], layout: { "icon-image": ["get", "beam"], "icon-rotate": ["get", "heading"], "icon-rotation-alignment": "map", "icon-allow-overlap": true, "icon-ignore-placement": true } });
-  map.addLayer({ id: "you-dot", type: "circle", source: SRC, paint: { "circle-radius": 8, "circle-color": "#2563eb", "circle-stroke-color": "#ffffff", "circle-stroke-width": 3, "circle-pitch-alignment": "map" } });
+  map.addLayer({ id: "you-dot", type: "circle", source: SRC, paint: { "circle-radius": 8, "circle-color": "#F7B500", "circle-stroke-color": "#0B0B0B", "circle-stroke-width": 3, "circle-pitch-alignment": "map" } });
 }
 
 /** Keep the marker on top of layers other features added after it. */
