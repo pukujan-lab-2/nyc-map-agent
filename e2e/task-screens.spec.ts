@@ -187,6 +187,10 @@ for (const width of [390, 1280]) {
     await page.getByTestId("trip-go").click();
     const banner = page.getByRole("region", { name: "Walking guidance", exact: true });
     await expect(banner).toBeVisible();
+    if (width < 640) {
+      const box = (await banner.boundingBox())!;
+      expect(box.height).toBeLessThanOrEqual(46);
+    }
     // The banner says the turn, never a far landmark (owner, 2026-11-29: "Walk toward Chrysler Building").
     await expect(banner.getByRole("heading")).toHaveText(/^(Head out|Turn|Continue|Keep|Arrive at|Go)/);
     await expect(banner).not.toContainText("Walk toward");

@@ -48,11 +48,11 @@ export const DESKTOP_CEL_BUDGET: CelBudget = {
 };
 
 export const COMPACT_CEL_BUDGET: CelBudget = {
-  zoneM: 260,
-  planReachM: 340,
-  quickM: 110,
-  nearM: 105,
-  reanchorM: 110,
+  zoneM: 200,
+  planReachM: 270,
+  quickM: 95,
+  nearM: 75,
+  reanchorM: 95,
   includeCityParks: false,
 };
 

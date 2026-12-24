@@ -85,7 +85,9 @@ import {
   clampLookPitch,
   EYE_HEIGHT_M,
   lookTarget,
+  isCompactViewport,
   LOOK_DEG_PER_PX,
+  mapPixelRatio,
   poseAlongRoute,
   resolveWalkInput,
   snapToStreet,
@@ -1354,9 +1356,14 @@ export function MapView({
     let lines: ReturnType<typeof namedStreetLines> = [];
     let at = { lng: 0, lat: 0 };
     let placed = false;
+    let lastKey = "";
     const update = () => {
       const eye = eyeRef.current;
       const c = eye ? { lng: eye.lon, lat: eye.lat } : map.getCenter();
+      const bearing = eye ? eye.bearing : map.getBearing();
+      const key = `${c.lng.toFixed(6)},${c.lat.toFixed(6)},${Math.round(bearing / 5)}`;
+      if (placed && key === lastKey) return;
+      lastKey = key;
       // The street underfoot is stable while you only turn your head. Reread tiles after a short walk.
       if (!placed || movedM(c, at) >= 15) {
         lines = namedStreetLines(map);
@@ -1369,7 +1376,7 @@ export function MapView({
       const pos = streetPosition(lines, c.lng, c.lat);
       const street = streetLabel(pos);
       const guide = describeGuide(
-        pickGuideLandmarks({ lon: c.lng, lat: c.lat }, eye ? eye.bearing : map.getBearing(), { max: 1, maxDistanceM: STREET_LEVEL_RANGE_M }),
+        pickGuideLandmarks({ lon: c.lng, lat: c.lat }, bearing, { max: 1, maxDistanceM: STREET_LEVEL_RANGE_M }),
       );
       const label = [street, guide].filter(Boolean).join(" · ") || null;
       setStreetHere((prev) => (prev === label ? prev : label));
@@ -1628,6 +1635,7 @@ export function MapView({
     let postsOn = -1;
     let stepped = false;
     let below = false;
+    let lastElevation: number | null = null;
     const tick = (now: number) => {
       const dt = (now - last) / 1000;
       last = now;
@@ -1729,11 +1737,13 @@ export function MapView({
       }
       // Anything that put the map's centre back on the ground (the ground clamp, a camera ease) leaves the eye
       // below 1.7 m until the next step: re-place it as soon as the camera is still.
-      if (!moved && !map.isMoving() && Math.abs(map.getCenterElevation() - (eyeCamera(map, eye).elevation ?? 0)) > 0.05) moved = true;
+      if (!moved && !map.isMoving() && lastElevation !== null && Math.abs(map.getCenterElevation() - lastElevation) > 0.05) moved = true;
       if (moved) {
         // The camera is re-derived from the eye every frame: moving cancels
         // any camera animation in flight, and the eye never drifts upward.
-        map.jumpTo(eyeCamera(map, eye));
+        const nextCam = eyeCamera(map, eye);
+        lastElevation = nextCam.elevation ?? 0;
+        map.jumpTo(nextCam);
         const key = blockKey(eye.lat, eye.lon).key;
         if (key !== standingOn) {
           standingOn = key;
@@ -1907,11 +1917,11 @@ export function MapView({
 
   useEffect(warmBasemapFonts, []);
 
-  // Eco mode: render at 1x instead of the device pixel ratio.
+  // Eco mode renders at 1x; mobile street mode caps at 1.25x so WebGL stays smooth.
   useEffect(() => {
     if (!ready) return;
-    mapRef.current?.getMap().setPixelRatio(eco ? 1 : window.devicePixelRatio);
-  }, [ready, eco]);
+    mapRef.current?.getMap().setPixelRatio(mapPixelRatio(window.devicePixelRatio, { eco, walking, compact: isCompactViewport() }));
+  }, [ready, eco, walking]);
 
   const hoverNtaName =
     hover?.kind === "block"

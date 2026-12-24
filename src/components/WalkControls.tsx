@@ -103,7 +103,7 @@ export function WalkControls({
         (owner, 2026-10-27).
       */}
       <div className="pointer-events-none absolute inset-x-3 top-[calc(env(safe-area-inset-top)+12px)] z-30 flex flex-col items-start gap-1.5 sm:items-center">
-        <div data-testid="walk-bar" className="pointer-events-auto flex min-w-0 max-w-[min(100%,560px)] items-center gap-2 rounded-2xl border border-[#262626] bg-[rgba(11,11,11,0.92)] py-1.5 pl-1.5 pr-1.5 text-white shadow-[0_6px_18px_rgba(0,0,0,0.35)] backdrop-blur-md max-sm:max-w-[calc(100%-3.5rem)]">
+        <div data-testid="walk-bar" className="pointer-events-auto flex min-w-0 max-w-[min(100%,560px)] items-center gap-2 rounded-2xl border border-[#262626] bg-[rgba(11,11,11,0.94)] py-1.5 pl-1.5 pr-1.5 text-white shadow-[0_6px_18px_rgba(0,0,0,0.35)] sm:backdrop-blur-md max-sm:max-w-[calc(100%-3.5rem)]">
           <button type="button" onClick={onExit} aria-label="Back to the map"
             className="flex h-9 shrink-0 items-center gap-1 rounded-full bg-white/10 px-3 text-[13px] font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500]">
             <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Map

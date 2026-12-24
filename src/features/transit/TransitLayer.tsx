@@ -1,4 +1,5 @@
 import { formatStreetText } from "@/lib/streetName";
+import { isCompactViewport } from "@/lib/map/walk";
 import { VehicleMotion, markNearbyTrains, metresApart } from "./vehicleMotion";
 import { liveProgress } from "./monotonic";
 import { BusEstimator } from "./busEstimate";
@@ -827,26 +828,33 @@ export default function TransitLayer() {
   const lastPosAt = useRef(0);
   /** The vehicle the flat follow camera has already framed once. */
   const followFramed = useRef<string | null>(null);
+  const hadData = useRef(3);
   // Positions go straight to MapLibre (GeoJSON source) and the three.js layer, never through
   // React state: a per-frame setState re-rendered this whole layer ~15 times a second (#365).
   const drawFrame = useCallback((list: Vehicle[]) => {
     const f = frame.current;
     const m = f?.map;
     if (!f || !m) return;
-    const src = m.getSource<GeoJSONSource>("transit-vehicles");
     const fc = vehicleCollection(list, f.alerted, f.theme, f.followedKey);
     // Street level keeps only the nearby trains' bullets, so you can tell which line is passing.
     const walker = f.walking ? streetEye(m) : null;
     const bearing = m.getBearing();
-    const near = walker ? { ...fc, features: fc.features.filter((x) => x.properties?.system === "subway" && x.geometry.type === "Point" && metresBetween(walker, x.geometry.coordinates) < STREET_TRAIN_M) } : fc;
-    void src?.setData(f.hide ? EMPTY : near);
-    // Street level empties the vehicle source of buses; the followed bus keeps its badge in its own source.
-    void m.getSource<GeoJSONSource>("transit-followed-bus")?.setData({ type: "FeatureCollection", features: fc.features.filter((x) => x.properties?.followed === 1 && x.properties?.system === "bus") });
+    const out = f.hide ? EMPTY : walker ? { ...fc, features: fc.features.filter((x) => x.properties?.system === "subway" && x.geometry.type === "Point" && metresBetween(walker, x.geometry.coordinates) < STREET_TRAIN_M) } : fc;
+    const fBus = fc.features.filter((x) => x.properties?.followed === 1 && x.properties?.system === "bus");
+    const put = (bit: number, id: string, feats: GeoJSON.Feature[]) => {
+      if (feats.length || (hadData.current & bit)) {
+        hadData.current = feats.length ? hadData.current | bit : hadData.current & ~bit;
+        void m.getSource<GeoJSONSource>(id)?.setData(feats.length ? { type: "FeatureCollection", features: feats } : EMPTY);
+      }
+    };
+    put(1, "transit-vehicles", out.features);
+    put(2, "transit-followed-bus", fBus);
     if (f.three) {
+      const cull = walker && !f.followedKey;
       v3d.current?.update(
         list
           // The followed (boarded) train always draws, whatever its grade.
-          .filter((v) => (v.alpha ?? 1) > 0.25 && (v.key === f.followedKey || v.grade !== "underground" || (f.xrayOn && (!walker || inStreetXray(walker, bearing, v.lon, v.lat)))))
+          .filter((v) => (v.alpha ?? 1) > 0.25 && (!cull || metresBetween(walker, [v.lon, v.lat]) < STREET_TRAIN_M) && (v.key === f.followedKey || v.grade !== "underground" || (f.xrayOn && (!walker || inStreetXray(walker, bearing, v.lon, v.lat)))))
           .map((v) => {
             const ghost = v.grade === "underground";
             return { lon: v.lon, lat: v.lat, bearing: v.bearing, z: ghost ? XRAY_DEPTH_M : v.z ?? 0, color: v.color, kind: v.system === "bus" ? "bus" : v.system === "subway" ? "subway" : "rail", livery: v.system === "bus" ? busLivery(v.route) : undefined, ghost };
@@ -893,13 +901,14 @@ export default function TransitLayer() {
     m.jumpTo(cam.zoom === undefined ? cam : { ...cam, zoom: followZoom.current.next(cam.zoom, m.getZoom()) });
   }, []);
 
-  // Tween displayed positions and headings toward the targets (~15 fps).
+  // Tween displayed positions and headings toward the targets (~15 fps, ~4 fps on mobile street mode).
   useEffect(() => {
     const motion = new VehicleMotion();
+    const compact = isCompactViewport();
     let raf = 0, last = 0;
     const loop = (t: number) => {
       raf = requestAnimationFrame(loop);
-      if (t - last < 66) return;
+      if (t - last < (compact && frame.current?.walking && !frame.current?.followedKey ? 250 : 66)) return;
       last = t;
       const next = new Map<string, Vehicle>();
       const nowS = Date.now() / 1000;
