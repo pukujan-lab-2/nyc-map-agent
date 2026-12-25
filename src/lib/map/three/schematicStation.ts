@@ -334,7 +334,7 @@ export type BuiltSchematicScene = {
   bounds: { center: P3; radius: number };
   setSpread: (spread: number) => void;
   setRoute: (route: NormalizedRoute, spread: number) => void;
-  updateRider: (rider: SampledRider, progress: number, spread: number, explore?: boolean) => void;
+  updateRider: (rider: SampledRider, progress: number, spread: number, explore?: boolean, streetApproach?: boolean) => void;
   dispose: () => void;
 };
 
@@ -889,53 +889,97 @@ export function buildSchematicScene(s: StationSchematic): BuiltSchematicScene {
   root.add(trainGroup);
   const trackAnchor = trackLevel?.track ?? { at: [10, 3.9, (trackLevel?.depth_m ?? -3.68) - 0.8] as P3, angle: 0 };
 
-  // Sleek flat pink route ribbon + always-visible Google-Maps-style rider beacon (scales with station size)
+  // Sleek flat route ribbons: outdoor street approach kept separate so real streets stay visible before entering
+  const streetRouteGroup = new THREE.Group();
+  streetRouteGroup.renderOrder = 10;
+  root.add(streetRouteGroup);
+
   const routeGroup = new THREE.Group();
   routeGroup.renderOrder = 10;
   root.add(routeGroup);
 
   const markerScale = 0.92;
   const riderGroup = new THREE.Group();
-  riderGroup.renderOrder = 20;
+  riderGroup.renderOrder = 30;
 
   const halo = new THREE.Mesh(
-    track(new THREE.CircleGeometry(1.15 * markerScale, 28)),
-    track(new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthTest: false })),
+    track(new THREE.CircleGeometry(1.85 * markerScale, 32)),
+    track(new THREE.MeshBasicMaterial({ color: 0x3b82f6, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthTest: false, depthWrite: false })),
   );
   halo.rotation.x = -Math.PI / 2;
   halo.position.y = 0.12;
-  halo.renderOrder = 19;
+  halo.renderOrder = 30;
   riderGroup.add(halo);
 
   const ring = new THREE.Mesh(
-    track(new THREE.CircleGeometry(0.62 * markerScale, 28)),
-    track(new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false, transparent: true })),
+    track(new THREE.CircleGeometry(0.95 * markerScale, 32)),
+    track(new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: true })),
   );
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.16;
-  ring.renderOrder = 20;
+  ring.renderOrder = 31;
   riderGroup.add(ring);
 
   const dot = new THREE.Mesh(
-    track(new THREE.CircleGeometry(0.46 * markerScale, 28)),
-    track(new THREE.MeshBasicMaterial({ color: 0x2563eb, side: THREE.DoubleSide, depthTest: false, transparent: true })),
+    track(new THREE.CircleGeometry(0.70 * markerScale, 32)),
+    track(new THREE.MeshBasicMaterial({ color: 0x2563eb, side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: true })),
   );
   dot.rotation.x = -Math.PI / 2;
   dot.position.y = 0.18;
-  dot.renderOrder = 21;
+  dot.renderOrder = 32;
   riderGroup.add(dot);
 
-  // Subtle floating pin-head above the dot so you spot the rider immediately from low side angles too
-  const pin = new THREE.Mesh(
-    track(new THREE.SphereGeometry(0.42 * markerScale, 18, 14)),
-    track(new THREE.MeshBasicMaterial({ color: 0x2563eb, depthTest: false, transparent: true })),
+  // Forward-pointing heading chevron (-Z = local North) so direction of travel is unmistakable
+  const chevOutShape = new THREE.Shape();
+  chevOutShape.moveTo(0, 0.96 * markerScale);
+  chevOutShape.lineTo(-0.62 * markerScale, -0.08 * markerScale);
+  chevOutShape.lineTo(0.62 * markerScale, -0.08 * markerScale);
+  chevOutShape.closePath();
+  const chevOutGeo = track(new THREE.ShapeGeometry(chevOutShape));
+  chevOutGeo.rotateX(-Math.PI / 2);
+  const chevOut = new THREE.Mesh(
+    chevOutGeo,
+    track(new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: true })),
   );
-  pin.position.y = 1.15 * markerScale;
-  pin.renderOrder = 22;
+  chevOut.position.set(0, 0.19, -0.95 * markerScale);
+  chevOut.renderOrder = 32;
+  riderGroup.add(chevOut);
+
+  const chevShape = new THREE.Shape();
+  chevShape.moveTo(0, 0.78 * markerScale);
+  chevShape.lineTo(-0.44 * markerScale, 0);
+  chevShape.lineTo(0.44 * markerScale, 0);
+  chevShape.closePath();
+  const chevGeo = track(new THREE.ShapeGeometry(chevShape));
+  chevGeo.rotateX(-Math.PI / 2);
+  const chev = new THREE.Mesh(
+    chevGeo,
+    track(new THREE.MeshBasicMaterial({ color: 0x1d4ed8, side: THREE.DoubleSide, depthTest: false, depthWrite: false, transparent: true })),
+  );
+  chev.position.set(0, 0.21, -0.98 * markerScale);
+  chev.renderOrder = 33;
+  riderGroup.add(chev);
+
+  // Subtle floating white-rimmed blue pin-head so you spot the rider immediately from low side angles too
+  const pinRim = new THREE.Mesh(
+    track(new THREE.SphereGeometry(0.62 * markerScale, 18, 14)),
+    track(new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, depthWrite: false, transparent: true })),
+  );
+  pinRim.position.y = 1.35 * markerScale;
+  pinRim.renderOrder = 33;
+  riderGroup.add(pinRim);
+
+  const pin = new THREE.Mesh(
+    track(new THREE.SphereGeometry(0.52 * markerScale, 18, 14)),
+    track(new THREE.MeshBasicMaterial({ color: 0x2563eb, depthTest: false, depthWrite: false, transparent: true })),
+  );
+  pin.position.y = 1.35 * markerScale;
+  pin.renderOrder = 34;
   riderGroup.add(pin);
   root.add(riderGroup);
 
   let currentRoute: NormalizedRoute | null = null;
+  streetRouteGroup.name = "street-path";
   routeGroup.name = "path";
   connectorGroup.name = "connections";
   trainGroup.name = "train";
@@ -945,7 +989,14 @@ export function buildSchematicScene(s: StationSchematic): BuiltSchematicScene {
     drawPath(-1, spread);
   }
 
-  function addBeacon(pos: THREE.Vector3, color: number, radius: number) {
+  function clearGroupGeos(group: THREE.Group) {
+    while (group.children.length) {
+      const ch = group.children.pop()!;
+      if ((ch as THREE.Mesh).geometry) (ch as THREE.Mesh).geometry.dispose();
+    }
+  }
+
+  function addBeacon(pos: THREE.Vector3, color: number, radius: number, target: THREE.Group = routeGroup) {
     // Clean concentric ground ring + glow disc (no overlapping vertical cylinder colliding with entrance pins)
     const glow = new THREE.Mesh(
       new THREE.CircleGeometry(radius * 1.15, 28),
@@ -954,7 +1005,7 @@ export function buildSchematicScene(s: StationSchematic): BuiltSchematicScene {
     glow.rotation.x = -Math.PI / 2;
     glow.position.set(pos.x, pos.y + 0.13, pos.z);
     glow.renderOrder = 13;
-    routeGroup.add(glow);
+    target.add(glow);
 
     const outer = new THREE.Mesh(
       new THREE.RingGeometry(radius * 0.72, radius * 1.05, 28),
@@ -963,42 +1014,29 @@ export function buildSchematicScene(s: StationSchematic): BuiltSchematicScene {
     outer.rotation.x = -Math.PI / 2;
     outer.position.set(pos.x, pos.y + 0.16, pos.z);
     outer.renderOrder = 14;
-    routeGroup.add(outer);
+    target.add(outer);
   }
 
-  function drawPath(_step: number, spread: number) {
-    // Always render the FULL continuous route across every floor, stair, corridor, and elevator shaft
-    // so riders never see a cut-off path segment.
-    const route = currentRoute;
-    while (routeGroup.children.length) {
-      const ch = routeGroup.children.pop()!;
-      if ((ch as THREE.Mesh).geometry) (ch as THREE.Mesh).geometry.dispose();
-    }
-    if (!route || route.points.length < 2) return;
-
-    const ribbonW = Math.max(0.36, Math.min(0.85, bounds.radius / 48));
-    const fullPts = route.points.map((p) => toThree(p.x, p.y, p.z * spread + 0.18));
-
-    // Split into contiguous non-vertical runs (ribbons) and vertical shafts (glowing elevator tubes)
-    let run: THREE.Vector3[] = [fullPts[0]];
+  function addSegmentedRibbon(pts: THREE.Vector3[], ribbonW: number, target: THREE.Group) {
+    if (pts.length < 2) return;
+    let run: THREE.Vector3[] = [pts[0]];
     const flushRun = () => {
       if (run.length < 2) return;
       const glow = new THREE.Mesh(makeRouteRibbon(run, ribbonW * 2.15), pinkGlowMat);
       glow.renderOrder = 10;
       const core = new THREE.Mesh(makeRouteRibbon(run, ribbonW), pinkMat);
       core.renderOrder = 11;
-      routeGroup.add(glow);
-      routeGroup.add(core);
+      target.add(glow);
+      target.add(core);
     };
 
-    for (let i = 1; i < fullPts.length; i++) {
-      const prev = fullPts[i - 1];
-      const curr = fullPts[i];
+    for (let i = 1; i < pts.length; i++) {
+      const prev = pts[i - 1];
+      const curr = pts[i];
       const flat = Math.hypot(curr.x - prev.x, curr.z - prev.z);
       const dy = Math.abs(curr.y - prev.y);
       if (flat < 0.08 && dy > 0.15) {
         flushRun();
-        // Vertical elevator/shaft connector tube
         const shaftGlow = new THREE.Mesh(
           new THREE.CylinderGeometry(ribbonW * 0.72, ribbonW * 0.72, dy, 12),
           pinkGlowMat,
@@ -1011,18 +1049,42 @@ export function buildSchematicScene(s: StationSchematic): BuiltSchematicScene {
         );
         shaftCore.position.set(prev.x, (prev.y + curr.y) / 2, prev.z);
         shaftCore.renderOrder = 11;
-        routeGroup.add(shaftGlow);
-        routeGroup.add(shaftCore);
+        target.add(shaftGlow);
+        target.add(shaftCore);
         run = [curr];
       } else {
         run.push(curr);
       }
     }
     flushRun();
+  }
 
+  function drawPath(_step: number, spread: number) {
+    // Always render the FULL continuous route across every floor, stair, corridor, and elevator shaft
+    // so riders never see a cut-off path segment.
+    const route = currentRoute;
+    clearGroupGeos(streetRouteGroup);
+    clearGroupGeos(routeGroup);
+    if (!route || route.points.length < 2) return;
+
+    const ribbonW = Math.max(0.36, Math.min(0.85, bounds.radius / 48));
+    const fullPts = route.points.map((p) => toThree(p.x, p.y, p.z * spread + 0.18));
     const pinR = Math.max(0.85, Math.min(1.5, bounds.radius / 60));
-    addBeacon(fullPts[0], 0x006b3f, pinR);
-    addBeacon(fullPts[fullPts.length - 1], 0xf7b500, pinR);
+    const hasStreetApproach = route.points[0].label.startsWith("Walk from ") && fullPts.length >= 2;
+
+    if (hasStreetApproach) {
+      addSegmentedRibbon(fullPts.slice(0, 2), ribbonW, streetRouteGroup);
+      addBeacon(fullPts[0], 0x1463cc, pinR, streetRouteGroup);
+      addBeacon(fullPts[1], 0x006b3f, pinR, streetRouteGroup);
+      if (fullPts.length > 2) {
+        addSegmentedRibbon(fullPts.slice(1), ribbonW, routeGroup);
+        addBeacon(fullPts[fullPts.length - 1], 0xf7b500, pinR, routeGroup);
+      }
+    } else {
+      addSegmentedRibbon(fullPts, ribbonW, routeGroup);
+      addBeacon(fullPts[0], 0x006b3f, pinR, routeGroup);
+      addBeacon(fullPts[fullPts.length - 1], 0xf7b500, pinR, routeGroup);
+    }
   }
 
   function setSpread(spread: number) {
@@ -1062,8 +1124,12 @@ export function buildSchematicScene(s: StationSchematic): BuiltSchematicScene {
       if (previous === amount) return;
       previous = amount;
       for (const [source, mat] of copies) {
+        const nextTransparent = source.transparent || amount < 1;
+        if (mat.transparent !== nextTransparent) {
+          mat.transparent = nextTransparent;
+          mat.needsUpdate = true;
+        }
         mat.opacity = source.opacity * amount;
-        mat.transparent = source.transparent || amount < 1;
         mat.depthWrite = source.depthWrite && amount === 1;
       }
     };
@@ -1071,22 +1137,37 @@ export function buildSchematicScene(s: StationSchematic): BuiltSchematicScene {
   const fades = levelGroups.map(({ group, baseDepth }) => ({ level: group.name, depth: baseDepth, fade: floorFade(group) }));
   const fadeTrain = floorFade(trainGroup);
 
-  function updateRider(rider: SampledRider, progress: number, spread: number, explore = false) {
-    const riderDepth = depthOf.get(rider.level) ?? 0;
-    const opacity = (level: string, depth: number) => {
-      if (explore) return depth === 0 ? 0.36 : 0.94;
-      if (level === rider.level) return 1;
-      // Levels strictly ABOVE the rider turn into translucent glass so ceilings never hide the rider or stairs.
-      if (depth > riderDepth) return 0.18;
-      // Levels BELOW stay clearly readable so you always see stairs, mezzanines, and tracks underneath.
-      return 0.86;
-    };
-    for (const { level, depth, fade } of fades) fade(opacity(level, depth));
-    fadeTrain(1);
-    // Keep ALL stairs, escalators, and elevators visible at all times so the station always makes spatial sense.
-    for (const mesh of connectorGroup.children) mesh.visible = true;
-    riderGroup.scale.setScalar(explore ? Math.max(1, bounds.radius / 16) : 1.15);
+  function updateRider(rider: SampledRider, progress: number, spread: number, explore = false, streetApproach = false) {
+    if (streetApproach && !explore) {
+      // Outdoors on the street: hide all underground slabs, stairs, trains, and interior path so real streets lead to the entrance.
+      for (const { fade } of fades) fade(0);
+      fadeTrain(0);
+      connectorGroup.visible = false;
+      routeGroup.visible = false;
+      streetRouteGroup.visible = true;
+    } else {
+      const riderDepth = depthOf.get(rider.level) ?? 0;
+      const opacity = (level: string, depth: number) => {
+        if (explore) return depth === 0 ? 0.36 : 0.94;
+        if (level === rider.level) return 1;
+        // Levels strictly ABOVE the rider turn into ultra-light translucent glass so ceilings/viaducts never hide you or stairs.
+        if (depth > riderDepth) return 0.12;
+        // Levels BELOW stay clearly readable so you always see stairs, mezzanines, and tracks underneath.
+        return 0.86;
+      };
+      for (const { level, depth, fade } of fades) fade(opacity(level, depth));
+      fadeTrain(explore ? 1 : 0.55);
+      // Keep ALL stairs, escalators, and elevators visible at all times so the station always makes spatial sense.
+      for (const mesh of connectorGroup.children) mesh.visible = true;
+      connectorGroup.visible = true;
+      routeGroup.visible = true;
+      streetRouteGroup.visible = explore;
+    }
+    const followScale = Math.max(1.45, Math.min(2.6, bounds.radius / 30));
+    riderGroup.scale.setScalar(explore ? Math.max(1.6, bounds.radius / 18) : followScale);
     riderGroup.position.copy(toThree(rider.x, rider.y, rider.z));
+    riderGroup.rotation.y = -rider.heading;
+    halo.scale.setScalar(1 + 0.18 * Math.sin(performance.now() * 0.006));
 
     const trainBaseZ = trackAnchor.at[2] + (trackLevel?.depth_m ?? 0) * (spread - 1);
     // Start beside the train on an exit walk. On entry it arrives while the rider descends.
@@ -1109,14 +1190,9 @@ export function buildSchematicScene(s: StationSchematic): BuiltSchematicScene {
     setRoute,
     updateRider,
     dispose() {
-      while (connectorGroup.children.length) {
-        const ch = connectorGroup.children.pop()!;
-        if ((ch as THREE.Mesh).geometry) (ch as THREE.Mesh).geometry.dispose();
-      }
-      while (routeGroup.children.length) {
-        const ch = routeGroup.children.pop()!;
-        if ((ch as THREE.Mesh).geometry) (ch as THREE.Mesh).geometry.dispose();
-      }
+      clearGroupGeos(connectorGroup);
+      clearGroupGeos(streetRouteGroup);
+      clearGroupGeos(routeGroup);
       for (const d of disposables) d.dispose();
     },
   };

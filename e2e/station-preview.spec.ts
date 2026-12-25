@@ -18,6 +18,7 @@ for (const { name, width, height } of SIZES) {
     await expect(page.getByRole("button", { name: "Back to map" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Explore" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Step-free route" })).toBeVisible();
+    await expect(page.getByTestId("schematic-rider-marker")).toBeVisible({ timeout: 15000 });
     await expectLayout(page);
 
     const follow = page.getByTestId("follow-cam-toggle");

@@ -12,6 +12,7 @@ import {
   buildSchematicScene,
   sampleRouteAt,
   type NormalizedRoute,
+  type SampledRider,
   type StationSchematic,
 } from "./schematicStation";
 
@@ -55,8 +56,8 @@ function clip(s: string, max = 42): string {
 
 function zoomForSpan(spanM: number): number {
   const w = typeof window !== "undefined" ? window.innerWidth : 1280;
-  const base = 20.4 - Math.log2(Math.max(24, spanM) / 22) - (w < 640 ? 0.65 : 0);
-  return Math.max(16.2, Math.min(20.0, base));
+  const base = 20.4 - Math.log2(Math.max(24, spanM) / 22) - (w < 640 ? 1.35 : 0);
+  return Math.max(15.6, Math.min(20.0, base));
 }
 
 function cameraPadding() {
@@ -69,7 +70,7 @@ function cameraPadding() {
       bottom: 56,
     };
   }
-  return { left: 16, top: 145, right: 64, bottom: 260 };
+  return { left: 32, top: 145, right: 64, bottom: 260 };
 }
 
 function routeMetrics(route: NormalizedRoute) {
@@ -126,6 +127,7 @@ export function mountSchematicOnMap(
   const hasUnderground = schematic.levels.some((l) => l.depth_m < 0);
   let veilGeo: THREE.CircleGeometry | null = null;
   let veilMat: THREE.MeshBasicMaterial | null = null;
+  let veilMesh: THREE.Mesh | null = null;
   if (hasUnderground) {
     veilGeo = new THREE.CircleGeometry(Math.max(45, built.bounds.radius * 1.15), 48);
     veilMat = new THREE.MeshBasicMaterial({
@@ -134,10 +136,10 @@ export function mountSchematicOnMap(
       opacity: 0.34,
       depthWrite: false,
     });
-    const veil = new THREE.Mesh(veilGeo, veilMat);
-    veil.position.set(built.bounds.center[0], built.bounds.center[1], -0.15);
-    veil.renderOrder = -1;
-    scene.add(veil);
+    veilMesh = new THREE.Mesh(veilGeo, veilMat);
+    veilMesh.position.set(built.bounds.center[0], built.bounds.center[1], -0.15);
+    veilMesh.renderOrder = -1;
+    scene.add(veilMesh);
   }
 
   // Z-up lighting scaled for core.ts's legacy color management mode — balanced so slabs keep crisp detail on dark maps.
@@ -158,25 +160,49 @@ export function mountSchematicOnMap(
   const prevMaxZoom = map.getMaxZoom();
   if (!opts.passive) map.setMaxZoom(22);
 
-  // Temporarily hide extruded 3D street buildings so the underground station stays unobstructed.
-  let hiddenBuildings: Array<[string, "visible" | "none"]> | null = null;
-  const setBuildingsVisible = (show: boolean) => {
+  // Dynamically toggle cutaway mode: keep real buildings and elevated viaducts visible outdoors on the
+  // street approach, then hide them (including the city map's opaque "three-vehicles" elevated deck)
+  // while viewing or walking inside the 3D station cutaway.
+  let hiddenLayers: Array<[string, "visible" | "none"]> | null = null;
+  let cutawayActive: boolean | null = null;
+  const hideExtraIfMounted = (id: string) => {
+    try {
+      if (!map.getLayer(id) || hiddenLayers?.some(([k]) => k === id)) return;
+      const prev = (map.getLayoutProperty(id, "visibility") ?? "visible") as "visible" | "none";
+      if (prev === "none") return;
+      (hiddenLayers ??= []).push([id, prev]);
+      map.setLayoutProperty(id, "visibility", "none");
+    } catch {
+      // Ignore if layer is mid-transition.
+    }
+  };
+  const setCutawayMode = (active: boolean) => {
+    if (cutawayActive === active) {
+      if (active) {
+        hideExtraIfMounted("three-vehicles");
+        hideExtraIfMounted("transit-viaduct");
+        hideExtraIfMounted("transit-pier");
+      }
+      return;
+    }
+    cutawayActive = active;
+    if (veilMesh) veilMesh.visible = active;
     try {
       const style = map.getStyle();
       if (!style?.layers) return;
-      if (!show && !hiddenBuildings) {
-        hiddenBuildings = [];
+      if (active && !hiddenLayers) {
+        hiddenLayers = [];
         for (const l of style.layers) {
-          if (l.type !== "fill-extrusion") continue;
+          if (l.type !== "fill-extrusion" && l.id !== "three-vehicles") continue;
           const prev = (map.getLayoutProperty(l.id, "visibility") ?? "visible") as "visible" | "none";
-          hiddenBuildings.push([l.id, prev]);
+          hiddenLayers.push([l.id, prev]);
           map.setLayoutProperty(l.id, "visibility", "none");
         }
-      } else if (show && hiddenBuildings) {
-        for (const [id, prev] of hiddenBuildings) {
+      } else if (!active && hiddenLayers) {
+        for (const [id, prev] of hiddenLayers) {
           if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", prev);
         }
-        hiddenBuildings = null;
+        hiddenLayers = null;
       }
     } catch {
       // Style may not be ready yet during early teardown or reload.
@@ -258,6 +284,25 @@ export function mountSchematicOnMap(
     }
     return el;
   };
+  const makeRiderMarker = () => {
+    const el = document.createElement("div");
+    el.dataset.testid = "schematic-rider-marker";
+    el.style.zIndex = "30";
+    el.style.pointerEvents = "none";
+    const inner = document.createElement("div");
+    inner.className = "flex flex-col items-center gap-0.5";
+    inner.style.transform = "translate(-50%, calc(-100% + 7px))";
+    const pill = document.createElement("div");
+    pill.className = "whitespace-nowrap rounded-full border border-white/95 bg-[#1d4ed8] px-2 py-0.5 text-[11px] font-bold leading-tight text-white shadow-lg";
+    pill.textContent = "You";
+    const dot = document.createElement("div");
+    dot.className = "h-3.5 w-3.5 rounded-full border-2 border-white bg-[#2563eb]";
+    dot.style.boxShadow = "0 0 0 5px rgba(59,130,246,0.38)";
+    inner.appendChild(pill);
+    inner.appendChild(dot);
+    el.appendChild(inner);
+    return el;
+  };
   const findGraphNode = (x: number, y: number, level: string, kind?: string) =>
     (schematic.graph?.nodes ?? []).find(
       (n) => n.level === level && (!kind || n.kind === kind) && Math.hypot(n.at[0] - x, n.at[1] - y) < 1.2,
@@ -321,13 +366,39 @@ export function mountSchematicOnMap(
   }
 
   const projVec = new THREE.Vector4();
-  const renderLabels = (mvp: THREE.Matrix4, overview: boolean, spread: number) => {
+  const renderLabels = (mvp: THREE.Matrix4, overview: boolean, spread: number, rider: SampledRider | null, streetApproach = false) => {
     if (!labelLayer) return;
     const width = labelLayer.clientWidth;
     const height = labelLayer.clientHeight;
     if (!width || !height) return;
     for (const el of tagNodes.values()) el.style.visibility = "hidden";
     const occupied: Array<{ l: number; r: number; t: number; b: number }> = [];
+
+    // Place the live "You" marker FIRST so no station or connector sign can ever cover the rider.
+    // Note: rider.z from sampleRouteAt() is already multiplied by spread.
+    if (rider) {
+      const youEl = ensureTag("rider-you", makeRiderMarker);
+      if (youEl) {
+        projVec.set(rider.x, rider.y, rider.z, 1).applyMatrix4(mvp);
+        if (projVec.w > 0 && Math.abs(projVec.z / projVec.w) <= 1) {
+          const rx = ((projVec.x / projVec.w) + 1) * (width / 2);
+          const ry = (1 - (projVec.y / projVec.w)) * (height / 2);
+          if (rx >= 0 && rx <= width && ry >= 0 && ry <= height) {
+            youEl.style.transform = `translate(${Math.round(rx)}px,${Math.round(ry)}px)`;
+            youEl.style.visibility = "visible";
+            const rw = youEl.offsetWidth || 44;
+            const rh = youEl.offsetHeight || 42;
+            const pad = 10;
+            occupied.push({
+              l: rx - rw / 2 - pad,
+              r: rx + rw / 2 + pad,
+              t: ry - rh + 7 - pad,
+              b: ry + 7 + pad,
+            });
+          }
+        }
+      }
+    }
 
     const place = (keyName: string, lx: number, ly: number, lz: number, build: () => HTMLDivElement, priority = false) => {
       const el = ensureTag(keyName, build);
@@ -375,7 +446,9 @@ export function mountSchematicOnMap(
       const startEnt = findGraphNode(first.x, first.y, first.level, "entrance");
       const startPlat = findGraphNode(first.x, first.y, first.level, "platform");
       if (first.label.startsWith("Walk from ")) {
-        place("route-start", first.x, first.y, first.z * spread + 2.8, () => makePill(clip(opts.approachLabel || "You", 42), "#1463cc"), true);
+        if (!streetApproach) {
+          place("route-start", first.x, first.y, first.z * spread + 2.8, () => makePill(clip(opts.approachLabel || "Start", 42), "#1463cc"), true);
+        }
       } else if (startEnt?.name) {
         const accessible = startEnt.accessibility === "elevator" || startEnt.accessibility === "ramp";
         const startLabel = `${clip(startEnt.name, 42)}${accessible ? " ♿" : ""}`;
@@ -387,60 +460,70 @@ export function mountSchematicOnMap(
         place("route-start", first.x, first.y, first.z * spread + 2.8, () => makePill("Entrance", "#006B3F", "#fff", ENTRANCE_SVG), true);
       }
 
-      const endPlat = findGraphNode(last.x, last.y, last.level, "platform");
-      const endEnt = findGraphNode(last.x, last.y, last.level, "entrance");
-      const destLines = [...new Set((endPlat?.routes ?? []).map((r) => r.replace(/X$/, "")))].slice(0, 4);
-      const dirTxt = endPlat?.direction === "N" ? "Uptown" : endPlat?.direction === "S" ? "Downtown" : "Train";
-      if (destLines.length) {
-        place("route-end", last.x, last.y, last.z * spread + 2.9, () => makeLinesPill(destLines, dirTxt), true);
-      } else if (endEnt?.name) {
-        const exitLabel = `Exit · ${clip(endEnt.name, 42)}`;
-        place("route-end", last.x, last.y, last.z * spread + 2.9, () => makePill(exitLabel, "#e11d74", "#fff", ENTRANCE_SVG), true);
+      if (streetApproach) {
+        const entPt = st.route.points[1];
+        const entNode = findGraphNode(entPt.x, entPt.y, entPt.level, "entrance");
+        const accessible = entNode?.accessibility === "elevator" || entNode?.accessibility === "ramp";
+        const entLabel = entNode?.name
+          ? `${clip(entNode.name, 42)}${accessible ? " ♿" : ""}`
+          : "Entrance";
+        place("route-ent", entPt.x, entPt.y, entPt.z * spread + 2.8, () => makePill(entLabel, "#006B3F", "#fff", ENTRANCE_SVG), true);
       } else {
-        place("route-end", last.x, last.y, last.z * spread + 2.8, () => makePill("Finish", "#e11d74"), true);
-      }
-
-      // Show floating badges ONLY for stairs, escalators, and elevators on the rider's active route.
-      for (const step of st.route.steps) {
-        const conn = step.connector;
-        if (!conn) continue;
-        const p = st.route.points[step.start];
-        const p2 = st.route.points[step.end];
-        const arrow = p2.z > p.z ? " ↑" : p2.z < p.z ? " ↓" : "";
-        const mx = (p.x + p2.x) / 2;
-        const my = (p.y + p2.y) / 2;
-        const mz = Math.max(p.z, p2.z) * spread + 1.5;
-        if (conn.kind === "elevator") {
-          const text = `${conn.equipment_id ?? "Elevator"}${arrow}`;
-          place(`act-c-${conn.id}`, mx, my, mz, () => makePill(text, "#2563eb", "#fff", ELEV_SVG), true);
-        } else if (conn.kind === "escalator") {
-          place(`act-c-${conn.id}`, mx, my, mz, () => makePill(`Escalator${arrow}`, "#7c3aed", "#fff", ESC_SVG), true);
+        const endPlat = findGraphNode(last.x, last.y, last.level, "platform");
+        const endEnt = findGraphNode(last.x, last.y, last.level, "entrance");
+        const destLines = [...new Set((endPlat?.routes ?? []).map((r) => r.replace(/X$/, "")))].slice(0, 4);
+        const dirTxt = endPlat?.direction === "N" ? "Uptown" : endPlat?.direction === "S" ? "Downtown" : "Train";
+        if (destLines.length) {
+          place("route-end", last.x, last.y, last.z * spread + 2.9, () => makeLinesPill(destLines, dirTxt), true);
+        } else if (endEnt?.name) {
+          const exitLabel = `Exit · ${clip(endEnt.name, 42)}`;
+          place("route-end", last.x, last.y, last.z * spread + 2.9, () => makePill(exitLabel, "#e11d74", "#fff", ENTRANCE_SVG), true);
         } else {
-          place(`act-c-${conn.id}`, mx, my, mz, () => makePill(`Stairs${arrow}`, "#059669", "#fff", STAIRS_SVG), true);
+          place("route-end", last.x, last.y, last.z * spread + 2.8, () => makePill("Finish", "#e11d74"), true);
         }
-      }
 
-      for (const edge of schematic.graph?.edges ?? []) {
-        if (edge.kind !== "gate" && edge.kind !== "wide_gate") continue;
-        const na = nodeById.get(edge.from);
-        const nb = nodeById.get(edge.to);
-        if (!na || !nb) continue;
-        const touchesRoute =
-          st.route.points.some((p) => Math.hypot(p.x - na.at[0], p.y - na.at[1]) < 1.2 && p.level === na.level) &&
-          st.route.points.some((p) => Math.hypot(p.x - nb.at[0], p.y - nb.at[1]) < 1.2 && p.level === nb.level);
-        if (!touchesRoute) continue;
-        const z = (depthOf.get(na.level) ?? 0) * spread + 1.4;
-        const mx = (na.at[0] + nb.at[0]) / 2;
-        const my = (na.at[1] + nb.at[1]) / 2;
-        const isWide = edge.kind === "wide_gate" || edge.step_free;
-        place(
-          `act-g-${edge.from}-${edge.to}`,
-          mx,
-          my,
-          z,
-          () => makePill(isWide ? "Wide gate ♿" : "Turnstile", isWide ? "#2563eb" : "#0B0B0B", "#fff", GATE_SVG),
-          true,
-        );
+        // Show floating badges ONLY for stairs, escalators, and elevators on the rider's active route.
+        for (const step of st.route.steps) {
+          const conn = step.connector;
+          if (!conn) continue;
+          const p = st.route.points[step.start];
+          const p2 = st.route.points[step.end];
+          const arrow = p2.z > p.z ? " ↑" : p2.z < p.z ? " ↓" : "";
+          const mx = (p.x + p2.x) / 2;
+          const my = (p.y + p2.y) / 2;
+          const mz = Math.max(p.z, p2.z) * spread + 1.5;
+          if (conn.kind === "elevator") {
+            const text = `${conn.equipment_id ?? "Elevator"}${arrow}`;
+            place(`act-c-${conn.id}`, mx, my, mz, () => makePill(text, "#2563eb", "#fff", ELEV_SVG), true);
+          } else if (conn.kind === "escalator") {
+            place(`act-c-${conn.id}`, mx, my, mz, () => makePill(`Escalator${arrow}`, "#7c3aed", "#fff", ESC_SVG), true);
+          } else {
+            place(`act-c-${conn.id}`, mx, my, mz, () => makePill(`Stairs${arrow}`, "#059669", "#fff", STAIRS_SVG), true);
+          }
+        }
+
+        for (const edge of schematic.graph?.edges ?? []) {
+          if (edge.kind !== "gate" && edge.kind !== "wide_gate") continue;
+          const na = nodeById.get(edge.from);
+          const nb = nodeById.get(edge.to);
+          if (!na || !nb) continue;
+          const touchesRoute =
+            st.route.points.some((p) => Math.hypot(p.x - na.at[0], p.y - na.at[1]) < 1.2 && p.level === na.level) &&
+            st.route.points.some((p) => Math.hypot(p.x - nb.at[0], p.y - nb.at[1]) < 1.2 && p.level === nb.level);
+          if (!touchesRoute) continue;
+          const z = (depthOf.get(na.level) ?? 0) * spread + 1.4;
+          const mx = (na.at[0] + nb.at[0]) / 2;
+          const my = (na.at[1] + nb.at[1]) / 2;
+          const isWide = edge.kind === "wide_gate" || edge.step_free;
+          place(
+            `act-g-${edge.from}-${edge.to}`,
+            mx,
+            my,
+            z,
+            () => makePill(isWide ? "Wide gate ♿" : "Turnstile", isWide ? "#2563eb" : "#0B0B0B", "#fff", GATE_SVG),
+            true,
+          );
+        }
       }
     }
 
@@ -469,7 +552,7 @@ export function mountSchematicOnMap(
   const clearDynamicTags = () => {
     if (!labelLayer) return;
     for (const [k, el] of tagNodes) {
-      if (k.startsWith("route-") || k.startsWith("eq-") || k.startsWith("act-c-") || k.startsWith("act-g-") || k.startsWith("ent-")) {
+      if (k === "rider-you" || k.startsWith("route-") || k.startsWith("eq-") || k.startsWith("act-c-") || k.startsWith("act-g-") || k.startsWith("ent-")) {
         el.remove();
         tagNodes.delete(k);
       }
@@ -483,14 +566,13 @@ export function mountSchematicOnMap(
     onAdd(m, gl) {
       try {
         renderer = sharedRenderer(m, gl);
-        setBuildingsVisible(false);
         updateCanvasView(st.cameraMode !== "follow", st.route?.points[0]?.level);
       } catch {
         opts.onWebglError();
       }
     },
     onRemove() {
-      setBuildingsVisible(true);
+      setCutawayMode(false);
       // Never dispose the shared renderer — other custom layers share this GL context.
       renderer = null;
     },
@@ -503,8 +585,10 @@ export function mountSchematicOnMap(
         built.setSpread(spread);
       }
       const rider = st.route ? sampleRouteAt(st.route, st.progress, spread) : null;
+      const streetApproach = !overview && Boolean(rider && rider.stepLabel.startsWith("Walk from "));
+      setCutawayMode(!streetApproach);
       if (st.route && rider) {
-        built.updateRider(rider, st.progress, spread, overview);
+        built.updateRider(rider, st.progress, spread, overview, streetApproach);
         updateCanvasView(overview, rider.level);
       } else {
         updateCanvasView(true);
@@ -523,7 +607,7 @@ export function mountSchematicOnMap(
       renderer.resetState();
       renderer.localClippingEnabled = prevClipping;
 
-      renderLabels(mvp, overview, spread);
+      renderLabels(mvp, overview, spread, rider, streetApproach);
     },
   };
 
@@ -532,7 +616,6 @@ export function mountSchematicOnMap(
     try {
       if (!map.getStyle()) return;
       map.addLayer(layer);
-      setBuildingsVisible(false);
       map.triggerRepaint();
     } catch {
       // Wait for styledata/load if MapLibre is still initializing its style.
@@ -541,7 +624,8 @@ export function mountSchematicOnMap(
 
   const onStyleLoad = () => {
     if (disposed) return;
-    hiddenBuildings = null;
+    hiddenLayers = null;
+    cutawayActive = null;
     attachLayer();
   };
 
@@ -594,7 +678,7 @@ export function mountSchematicOnMap(
       if (!st.manual) {
         if (!camSeeded) seedCamera();
         const [targetLng, targetLat] = toLngLat(rider.x, rider.y);
-        const targetZoom = 19.0;
+        const targetZoom = 19.2;
         const targetBearing = st.north ? 0 : (rider.heading * 180) / Math.PI;
         const alpha = 1 - Math.exp(-4.5 * dt);
         camLng += (targetLng - camLng) * alpha;
@@ -734,7 +818,7 @@ export function mountSchematicOnMap(
       } catch {
         // Ignore if map was already torn down.
       }
-      setBuildingsVisible(true);
+      setCutawayMode(false);
       try {
         if (!opts.passive) map.setMaxZoom(prevMaxZoom);
         delete map.getCanvas().dataset.schematicView;
