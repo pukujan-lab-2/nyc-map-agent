@@ -147,6 +147,14 @@ So the two fit together. The draft knows how a station connects and what the sig
 - Whether NaviLens's reader can run inside a web page or needs a native app.
 - Whether steps counted from the accelerometer (pull request 230) behave better than the phone's own pedometer.
 
+## 2026-12-25 update: LiDAR capture stack and stationary landmarks
+
+We compared Sensor Logger against MiSensorKit and RTAB-Map, reviewed how Washington, Singapore, Tokyo, London, and Seoul position riders underground, and selected candidate open-source mapping and relocalization tools in [`docs/research/2026-12-25-underground-slam-lidar-and-capture-stack.md`](research/2026-12-25-underground-slam-lidar-and-capture-stack.md).
+
+- **Capture tool decision:** Once a LiDAR iPhone is available, MiSensorKit (free, no account) becomes the main station-mapping recorder because it captures synced video, LiDAR depth, ARKit 6-DoF camera poses, accelerometer, gyroscope, magnetometer, barometer, and GPS in one run. RTAB-Map serves as an optional live hallway loop-closure check. Sensor Logger stays for pocket/background rider tests, watch recordings, WebRTC Sandbox desk tests, and MCP workflows; all six existing Sensor Logger walks remain valid.
+- **Mapping vs. live guidance *(proposal)*:** Map stations offline and upload on Wi-Fi rather than streaming video underground. Prioritize stationary landmarks (overhead signs, pillars, elevators, stairs, turnstiles) and a compact ~4 MB Niantic ACE relocalizer over full Gaussian splats, keeping step counting and barometer floor detection 100% offline on riders' phones.
+- **Pilot plan *(proposal)*:** One 10-minute off-peak MiSensorKit walk at Union Square or Elmhurst Av paired with a busier-day non-LiDAR walk to test whether stationary signs and ACE lock on cleanly before scaling or adding a custom recorder inside the Capacitor iOS app.
+
 ## First moves
 
 1. Land the metamorphic tests that need no new data (step 0). Done in pull request 256.
