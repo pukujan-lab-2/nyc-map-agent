@@ -1,7 +1,8 @@
 import { Accessibility, ArrowRight, Box, ChevronDown, ExternalLink, Footprints } from "lucide-react";
 import { Fragment, useState } from "react";
 import { matchSchematicEntry, type SchematicIndexEntry } from "@/lib/map/schematicRegistry";
-import { openStationSchematic, useSchematicIndex } from "@/lib/map/schematicStore";
+import { unlockAudio } from "@/lib/voice/audioUnlock";
+import { openStationSchematic, useSchematicIndex, type StationSchematicOpen } from "@/lib/map/schematicStore";
 import { appleMapsUrl, googleMapsUrl } from "./openInMaps";
 import { RouteBullet } from "./TripSummary";
 import type { Leg, Trip, TripCore } from "./schema";
@@ -9,15 +10,18 @@ import { routeOptions, tripSteps } from "./tripOptions";
 
 function simulateTarget(
   entries: readonly SchematicIndexEntry[],
+  outOfServiceEquipment: string[],
   leg: Leg,
   nextRide?: Extract<Leg, { kind: "ride" }>,
   prevRide?: Extract<Leg, { kind: "ride" }>,
-): { schematicId: string; mode: "board" | "exit" | "transfer"; nearGeo?: [number, number]; targetRoute?: string; fromRoute?: string; stepFree?: boolean } | null {
+): StationSchematicOpen {
   if (!entries.length) return null;
+  const playback = { autoPlay: true, outOfServiceEquipment };
   if (leg.kind === "enter") {
     const match = matchSchematicEntry(entries, leg.station.id, leg.station.name);
     if (!match) return null;
     return {
+      ...playback,
       schematicId: match.id,
       mode: "board",
       nearGeo: [leg.portal.lon, leg.portal.lat],
@@ -29,6 +33,7 @@ function simulateTarget(
     const match = matchSchematicEntry(entries, leg.station.id, leg.station.name);
     if (!match) return null;
     return {
+      ...playback,
       schematicId: match.id,
       mode: "exit",
       nearGeo: [leg.portal.lon, leg.portal.lat],
@@ -40,8 +45,8 @@ function simulateTarget(
     const match = matchSchematicEntry(entries, null, leg.fromStop);
     if (!match) return null;
     return prevRide?.mode === "subway"
-      ? { schematicId: match.id, mode: "transfer", fromRoute: prevRide.route, targetRoute: leg.route }
-      : { schematicId: match.id, mode: "board", targetRoute: leg.route };
+      ? { ...playback, schematicId: match.id, mode: "transfer", fromRoute: prevRide.route, targetRoute: leg.route }
+      : { ...playback, schematicId: match.id, mode: "board", targetRoute: leg.route };
   }
   return null;
 }
@@ -55,6 +60,8 @@ export function TripRoutes({ trip, onPick, onLeg }: { trip: Trip; onPick?: (t: T
   const options = routeOptions(trip);
   const steps = tripSteps(trip);
   const schematics = useSchematicIndex();
+  const notices = [...(trip.elevators ?? []), ...(trip.impacts ?? []).map((impact) => impact.text)];
+  const equipment = [...new Set(notices.join(" ").toUpperCase().match(/\bE[LS]\d+[A-Z]*\b/g) ?? [])];
   const [openIn, setOpenIn] = useState(false);
   return <div className="flex flex-col gap-3">
     {options.length > 1 ? <div role="radiogroup" aria-label="Routes" data-testid="trip-routes" className="flex flex-col gap-1.5">
@@ -91,7 +98,7 @@ export function TripRoutes({ trip, onPick, onLeg }: { trip: Trip; onPick?: (t: T
       {steps.map((s, i) => {
         const nextRide = steps.slice(i + 1).find((st) => st.leg.kind === "ride")?.leg as Extract<Leg, { kind: "ride" }> | undefined;
         const prevRide = [...steps.slice(0, i)].reverse().find((st) => st.leg.kind === "ride")?.leg as Extract<Leg, { kind: "ride" }> | undefined;
-        const sim = simulateTarget(schematics, s.leg, nextRide, prevRide);
+        const sim = simulateTarget(schematics, equipment, s.leg, nextRide, prevRide);
         return <li key={i} className="min-w-0">
           <div className="flex items-start gap-1">
             <button type="button" data-testid="trip-step-row" disabled={!onLeg} onClick={() => onLeg?.(s.leg)}
@@ -108,7 +115,7 @@ export function TripRoutes({ trip, onPick, onLeg }: { trip: Trip; onPick?: (t: T
               <button
                 type="button"
                 data-testid="trip-simulate-inside"
-                onClick={() => openStationSchematic(sim)}
+                onClick={() => { unlockAudio(); openStationSchematic(sim); }}
                 className="mt-1.5 inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full border border-sky-400/50 bg-sky-500/15 px-2.5 text-[11px] font-semibold text-sky-100 hover:bg-sky-500/25"
               >
                 <Box size={12} aria-hidden />3D

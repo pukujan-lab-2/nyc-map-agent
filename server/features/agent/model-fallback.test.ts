@@ -137,6 +137,7 @@ describe("speed", () => {
     expect(withoutThinking("cb/deepseek-v4.1-flash", {})).toEqual({ thinking: { type: "disabled" } });
     expect(withoutThinking("ali/qwen3.8-flash", {})).toEqual({ enable_thinking: false });
     expect(withoutThinking("lfm3", {})).toEqual({ chat_template_kwargs: { enable_thinking: false } });
+    expect(withoutThinking("nvidia/nemotron-3.5-super-vl:free", {})).toEqual({ reasoning: { enabled: false } });
     expect(withoutThinking("other/model", { a: 1 })).toEqual({ a: 1 });
     expect(withoutThinking("cb/deepseek-v4.1-flash", {}, "on")).toEqual({});
   });

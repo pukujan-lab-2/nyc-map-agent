@@ -1,6 +1,7 @@
 import { MockLanguageModelV4, convertArrayToReadableStream } from "ai/test";
 import { describe, expect, it, vi } from "vitest";
-import { streamEvent, type StreamEvent } from "../../../src/features/agent/schema";
+import * as planner from "./plan";
+import { streamEvent, trip, type StreamEvent } from "../../../src/features/agent/schema";
 import { createDailyBudget, createLimiter } from "./fair-use";
 import { POST, type FairUse } from "./routes";
 
@@ -200,5 +201,70 @@ describe("POST /api/agent: place read-back before the model", () => {
     expect(sure.said).not.toMatch(/Just to check/);
     const unsure = await ask({ messages: [{ role: "user", content: "how do I get to Bedford Av" }], heard: { confidence: 0.41 } });
     expect(unsure.said).toBe("Just to check: did you mean Bedford Av (L train)?");
+  });
+});
+
+describe("POST /api/agent: empty text after reasoning or tool calls", () => {
+  it("synthesizes a trip summary when transit_plan ran but the model emitted zero text", async ({ onTestFinished }) => {
+    let step = 0;
+    const m = new MockLanguageModelV4({
+      doStream: () => {
+        step += 1;
+        const chunks =
+          step === 1
+            ? [{
+              type: "tool-call",
+              toolCallId: "t1",
+              toolName: "transit_plan",
+              input: JSON.stringify({ from: "here", to: "Union Square (40.735, -73.99)", language: "en" }),
+            }, finish("tool-calls")]
+            : [finish("stop")];
+        return Promise.resolve({ stream: convertArrayToReadableStream(chunks as never[]) });
+      },
+    });
+    const fakeTrip = trip.parse({
+      id: "trip-1",
+      origin: { label: "Elmhurst Av", at: [-73.88, 40.74] },
+      destination: { label: "Union Square", at: [-73.99, 40.735] },
+      routes: ["R"],
+      departIso: "2026-12-25T14:20",
+      arriveIso: "2026-12-25T14:44",
+      legs: [{
+        kind: "ride", mode: "subway", route: "R", label: "R to 14 St-Union Sq",
+        fromStop: "Elmhurst Av", toStop: "14 St-Union Sq", durationS: 1440, numStops: 8,
+        underground: true, geometrySource: "straight-line", coords: [[-73.88, 40.74], [-73.99, 40.735]],
+      }],
+    });
+    const plan = vi.spyOn(planner, "planTrip").mockResolvedValueOnce(fakeTrip);
+    onTestFinished(() => { plan.mockRestore(); });
+    const res = await POST(
+      new Request("http://x/api/agent", {
+        method: "POST",
+        body: JSON.stringify({ messages: [{ role: "user", content: "union square" }], location: { lon: -73.88, lat: 40.74 } }),
+      }),
+      { model: m },
+    );
+    const events = (await res.text()).trim().split("\n").map((l) => streamEvent.parse(JSON.parse(l)));
+    const text = events.filter((e) => e.type === "text").map((e) => (e as { text: string }).text).join("");
+    expect(text).toMatch(/R train/);
+    expect(text).toMatch(/24 min/);
+    expect(events.some((e) => e.type === "done")).toBe(true);
+    expect(events.some((e) => e.type === "error")).toBe(false);
+  });
+
+  it("streams an error event instead of an empty done when the model returns zero text", async () => {
+    const m = new MockLanguageModelV4({
+      doStream: () => Promise.resolve({ stream: convertArrayToReadableStream([finish("stop")] as never[]) }),
+    });
+    const res = await POST(
+      new Request("http://x/api/agent", {
+        method: "POST",
+        body: JSON.stringify({ messages: [{ role: "user", content: "tell me something odd" }] }),
+      }),
+      { model: m },
+    );
+    const events = (await res.text()).trim().split("\n").map((l) => streamEvent.parse(JSON.parse(l)));
+    expect(events.some((e) => e.type === "error")).toBe(true);
+    expect(events.some((e) => e.type === "done")).toBe(false);
   });
 });

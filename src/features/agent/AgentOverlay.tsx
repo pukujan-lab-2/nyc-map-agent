@@ -545,6 +545,10 @@ export default function AgentOverlay() {
       if (abort.current === ctl) { setBusy(false); setWaiting(false); liveReply.current = null; }
     }
     if (ctl.signal.aborted) return;
+    if (!spoken.trim()) {
+      spoken = "I couldn't finish that answer just now. Please try again.";
+      setMessages((m) => m.map((x) => (x.id === reply.id ? { ...x, content: spoken } : x)));
+    }
     // On a wide screen an answer about a line's trouble shows it on the map by itself, beside the answer:
     // the 7's weekend skips were only words until someone found the line (owner, 2026-10-27).
     const lineFirst = replyActions?.[0];

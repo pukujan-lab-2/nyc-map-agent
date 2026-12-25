@@ -126,7 +126,7 @@ export function WalkControls({
             data-testid="street-loading-pill"
             role="status"
             aria-live="polite"
-            className="pointer-events-none flex items-center gap-1.5 rounded-full border border-[#262626] bg-[#0B0B0B]/88 px-3 py-1 text-[12px] font-medium text-[#F7B500] shadow-md backdrop-blur-md"
+            className="pointer-events-none flex items-center gap-1.5 rounded-full border border-[#262626] bg-[#0B0B0B]/90 px-3 py-1 text-[12px] font-medium text-[#F7B500] shadow-md backdrop-blur-md"
           >
             <span
               aria-hidden="true"

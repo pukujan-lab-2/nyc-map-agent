@@ -6,9 +6,13 @@ Older state: [`history/2026-11.md`](history/2026-11.md) and earlier months in `h
 
 ## Current projection
 
-*Updated 2026-12-23. Read this first; it says where the work stands so a new agent does not have to rebuild that from branches and pull requests.*
+*Updated 2026-12-25. Read this first; it says where the work stands so a new agent does not have to rebuild that from branches and pull requests.*
 
 ## Completed recently
+
+Riders had to pick a platform again after choosing a train. The station card now starts a narrated 3D walk from an arrival or accessible route. Planned trip steps also start playback, and riders can switch between north-up and follow camera views.
+
+On light maps, the four home task buttons (Restroom, My train, Plan trip, Find exit), the desktop left dock card, the agent notice banner, and the street loading pill turned invisible with white text on pale backgrounds because Tailwind v3 ignored `/92` and `/88` opacity modifiers. Switched all five spots to valid `/95` and `/90` opacities (`src/features/agent/HomeTasks.tsx`, `src/features/agent/AgentHome.tsx`, `src/components/WalkControls.tsx`) and added a computed-background contrast check to `e2e/responsive.spec.ts`.
 
 Generated and validated the remaining 416 New York City subway station complexes so all **457 NYC station hubs** (`457` v2 graph-routable, `176` elevated or mixed, `2,126` street entrances, `1,147` platform boarding nodes, `6.99 MB` total loaded lazily one station at a time) now live in `public/transit/schematics/` and `core.station_schematics` with zero validation or creator-name failures.
 
@@ -66,6 +70,8 @@ The map was blank at `/app`. The map now opens there and installed shortcuts use
 
 ## In flight
 
+The station preview changes are local. The layout tests cover the camera toggle and station access panel, but browser and audio playback checks remain unverified.
+
 The first subway departure can be hard to observe below ground. [Boarding detection](../docs/PLAN-transit-learning-loop.md#detecting-a-subway-departure-on-the-phone) still needs a real phone trial. The release includes this change.
 
 The M follow banner disappeared twice in the recording. [Trip selection and boarding](https://github.com/pukujan-lab-2/nyc-map-agent/issues/407) and [station arrival visibility](https://github.com/pukujan-lab-2/nyc-map-agent/issues/406) remain open for phone verification. Release checks run on `fix/platform-countdown`.
@@ -98,6 +104,8 @@ The map server forwards the homepage, stories and events to the site over the pr
 
 **After tapping Walk me there on a restroom or walking trip, the camera stayed flat and north-up with a plain blue dot, transient GPS timeouts stopped tracking, and the cartoon street view's sidewalk clipped flat 2D walking lines into wide stripes (#380, #327, #341, #342; branch `fix/street-walk-ribbon-and-gps`).** Walking guidance now frames the whole route briefly before following the rider tilted and turned along their walking heading, hides the flat 2D walking layers while the cartoon street city is visible so a 3D ribbon and forward chevrons draw above the sidewalk plate instead, keeps location watching alive across temporary timeouts with two-fix teleport confirmation and a Weak GPS indicator above 40 metres, and adds a direct Open in Maps walking fallback link. Next: merge PR and test "Walk me there" outdoors on a phone in Midtown and under the elevated train in Elmhurst.
 ## Next
+
+The station controls need a layout check at all four screen sizes and a playback check with a translated route.
 
 Run the 10-minute off-peak MiSensorKit pilot walk at Union Square or Elmhurst Av (paired with a busy-day non-LiDAR check) once a LiDAR iPhone is available, following [`docs/research/2026-12-25-underground-slam-lidar-and-capture-stack.md`](../docs/research/2026-12-25-underground-slam-lidar-and-capture-stack.md).
 

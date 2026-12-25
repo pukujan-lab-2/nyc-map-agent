@@ -26,7 +26,6 @@
 html.theme-ivory .task-panel,
 html.theme-dusk .task-panel,
 html.theme-mta .task-panel {
-  background: rgba(11, 11, 11, .94);
   --card: 0 0% 8%;
   --popover: 0 0% 8%;
   --muted: 0 0% 15%;
@@ -37,6 +36,11 @@ html.theme-mta .task-panel {
   --primary: 44 100% 48%;
   --primary-foreground: 0 0% 4%;
   --ring: 44 100% 48%;
+}
+html.theme-ivory .task-panel:not(.side-card),
+html.theme-dusk .task-panel:not(.side-card),
+html.theme-mta .task-panel:not(.side-card) {
+  background: rgba(11, 11, 11, .94);
 }
 .task-top, .task-bottom {
   position: absolute;
@@ -109,7 +113,7 @@ html.theme-mta .task-panel {
   touch-action: none;
 }
 /* From 640 px: the same view, as the top of the left card (AgentHome draws the card's glass). */
-.side-card {
+.task-panel.side-card {
   display: flex;
   flex-direction: column;
   min-height: 0;

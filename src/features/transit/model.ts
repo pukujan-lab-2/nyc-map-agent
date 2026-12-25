@@ -233,7 +233,7 @@ export const subwayCountdown = (time: number, now: number) =>
 
 type StationCall = { time: number; label: string };
 export function stationRows(system: SystemId, live: LiveSystem | undefined, stationId: string, now: number) {
-  const groups = new Map<string, { route: string; direction: string; calls: StationCall[] }>();
+  const groups = new Map<string, { route: string; direction: string; stopDir?: "N" | "S"; calls: StationCall[] }>();
   for (const trip of live?.trips ?? []) {
     for (const [stop, arrival, departure] of trip.stops) {
       if (stationOf(system, stop) !== stationId) continue;
@@ -255,8 +255,9 @@ export function stationRows(system: SystemId, live: LiveSystem | undefined, stat
       const direction = subway && (trip.route === "7" || trip.route === "7X")
         ? stop.endsWith("N") ? "Flushing" : "Manhattan"
         : directionLabel(system, stop, trip.dir);
+      const stopDir = subway && (stop.endsWith("N") || stop.endsWith("S")) ? (stop.slice(-1) as "N" | "S") : undefined;
       const key = trip.route + "|" + direction;
-      const g = groups.get(key) ?? groups.set(key, { route: trip.route, direction, calls: [] }).get(key)!;
+      const g = groups.get(key) ?? groups.set(key, { route: trip.route, direction, stopDir, calls: [] }).get(key)!;
       g.calls.push({ time, label });
     }
   }

@@ -14,7 +14,7 @@ import { fallbackFetch, modelChain } from "./model-fallback";
 import { pickProfile, routeFor, smartProviders, type Profile } from "./providers";
 import { byHealth, healthReport, startWatcher } from "./health";
 import { clientIp } from "../../lib/clientIp";
-import { answerWithoutModel, fastIntent } from "./noModel";
+import { answerWithoutModel, clock as formatClock, fastIntent } from "./noModel";
 import { budgetConfigFromEnv, createDailyBudget, createLimiter, limitConfigFromEnv, limitedResponse, noModelMessage } from "./fair-use";
 import { ActionCollector } from "./mapActions";
 import { contextLine, requestFacts, stablePrompt } from "./prompt";
@@ -139,7 +139,10 @@ export async function POST(request: Request, opts: { model?: LanguageModel; deps
       const nowLocal = toNyLocal(clock);
       // Data sources and their age, plus the "no guessing" check (#375); one "sources" line before "done".
       const audit = new AnswerAudit([nowLocal, contextLine(context) ?? "", ...messages.filter((m) => m.role === "user").map((m) => m.content)]);
-      const tools = makeTools({ location, now: clock, emit: (command) => { run.command(command); send({ type: "command", command }); }, actions: (a) => actions.add(a), sources: audit.ledger, deps: opts.deps, followedTrain: context?.followedTrain ?? null, stepFree: parsed.data.stepFree === true, replying: isShortReply(messages), answered: questionsAnswered(messages), say: (line, language) => { closing.line = line; closing.lang = riderLanguage(lastAsked, language); }, drive: resolveFlags({ env: process.env.VITE_FLAGS, advancedMode: false }).agentDrive });
+      type TripSummaryOutput = { summary?: string; totalMin?: number; arrive?: string; tripId?: string; affectsThisTrip?: string[]; exitAdvice?: string | null; elevatorOutages?: string[]; needsAnswer?: boolean };
+      let showedTrip = false;
+      let lastTripResult: TripSummaryOutput | null = null;
+      const tools = makeTools({ location, now: clock, emit: (command) => { if (command.type === "showRoute" || command.type === "openPanel") showedTrip = true; run.command(command); send({ type: "command", command }); }, actions: (a) => actions.add(a), sources: audit.ledger, deps: opts.deps, followedTrain: context?.followedTrain ?? null, stepFree: parsed.data.stepFree === true, replying: isShortReply(messages), answered: questionsAnswered(messages), say: (line, language) => { closing.line = line; closing.lang = riderLanguage(lastAsked, language); }, drive: resolveFlags({ env: process.env.VITE_FLAGS, advancedMode: false }).agentDrive });
       // Restrooms and line status still get a real answer with no model (#199).
       const lastAsked = messages.filter((m) => m.role === "user").at(-1)?.content ?? "";
       run.input = lastAsked;
@@ -218,6 +221,9 @@ export async function POST(request: Request, opts: { model?: LanguageModel; deps
             send({ type: "step", id: part.toolCallId.slice(0, 100), name: part.toolName, status: "start" });
             run.stepStart(part.toolCallId, part.toolName, part.input);
           } else if (part.type === "tool-result") {
+            if (part.toolName === "transit_plan" && part.output && typeof part.output === "object") {
+              lastTripResult = part.output as TripSummaryOutput;
+            }
             audit.toolResult(part.toolName, part.output);
             send({ type: "step", id: part.toolCallId.slice(0, 100), name: part.toolName, status: "done" });
             run.stepEnd(part.toolCallId, true, part.output);
@@ -231,21 +237,56 @@ export async function POST(request: Request, opts: { model?: LanguageModel; deps
             else send({ type: "done", model: "none", usage: { inputTokens: 0, outputTokens: 0 } });
           }
           else if (part.type === "finish") {
-            fair.budget.record((part.totalUsage.inputTokens ?? 0) + (part.totalUsage.outputTokens ?? 0));
+            const usage = { inputTokens: part.totalUsage.inputTokens ?? 0, outputTokens: part.totalUsage.outputTokens ?? 0 };
+            fair.budget.record(usage.inputTokens + usage.outputTokens);
             // The model's own "Want to start?" gives way to the app's one follow-up offer, and goes
             // when no trip set one: a line status or restroom answer has no trip to start (#629).
             const line = closing.line;
             // A question the model already worded (a language without phrases) is not said twice.
             const asking = !!line && isQuestion(line) && closing.lang !== null;
+            // If a reasoning model burned its output budget after running tools and emitted zero text,
+            // synthesize the planned trip reply (or fall back to the feed answer) instead of leaving an empty card.
+            if (!answerText.trim() && !asking) {
+              const getTrip = (): TripSummaryOutput | null => lastTripResult;
+              const trip = getTrip();
+              if (trip && !trip.needsAnswer && trip.summary && typeof trip.totalMin === "number" && trip.arrive) {
+                const at = formatClock(trip.arrive);
+                const first = trip.affectsThisTrip?.length ? `${trip.affectsThisTrip[0]} ` : "";
+                const rides = trip.summary === "walk" ? "Walk there" : `Take the ${trip.summary.replace(/ subway\b/g, " train").replace(/ → /g, ", then the ")}`;
+                const exit = trip.exitAdvice ? ` ${trip.exitAdvice}` : "";
+                const lift = trip.elevatorOutages?.length ? ` Elevator out: ${trip.elevatorOutages[0]}.` : "";
+                const fallback = `${first}${rides}: about ${trip.totalMin} min${at ? `, arriving around ${at}` : ""}.${exit}${lift}`;
+                if (!showedTrip && trip.tripId) {
+                  try {
+                    const call = { toolCallId: "fallback-trip", messages: [] };
+                    const showExec = tools.showRoute.execute as unknown as (i: { tripId: string }, o: typeof call) => Promise<unknown>;
+                    const panelExec = tools.openPanel.execute as unknown as (i: { tripId: string }, o: typeof call) => Promise<unknown>;
+                    await showExec({ tripId: trip.tripId }, call);
+                    await panelExec({ tripId: trip.tripId }, call);
+                  } catch { /* best effort */ }
+                }
+                run.text(fallback);
+                audit.text(fallback);
+                answerText = fallback;
+                send({ type: "text", text: fallback });
+              } else {
+                await answerAlone().catch(() => false);
+              }
+            }
             const following = !!line && !isQuestion(line) && !!answerText;
             const own = hold.rest(following || line === null).trimEnd();
             const ours = line && (asking || following) ? (say(line, closing.lang) ?? (following ? say(line, "en") : null)) : null;
             const close = `${own}${ours ? `${answerText || own ? " " : ""}${ours}` : ""}`;
             if (close) { run.text(close); audit.text(close); answerText += close; send({ type: "text", text: close }); }
+            if (!answerText.trim()) {
+              run.finish("error", usage);
+              finished = true;
+              send({ type: "error", message: "I couldn't finish that answer just now. Please try again." });
+              continue;
+            }
             flushActions();
             const sources = audit.event();
             if (sources) send(sources);
-            const usage = { inputTokens: part.totalUsage.inputTokens ?? 0, outputTokens: part.totalUsage.outputTokens ?? 0 };
             run.finish("done", usage);
             finished = true;
             send({ type: "done", model: modelId, usage });

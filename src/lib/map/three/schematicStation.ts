@@ -224,7 +224,7 @@ export function advanceWalk(route: NormalizedRoute, progress: number, seconds: n
       const a = route.points[i], b = route.points[i + 1];
       metres += Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
     }
-    const duration = connector?.kind === "elevator" ? 5 : Math.max(3, metres / (connector ? 1.5 : 3));
+    const duration = connector?.kind === "elevator" ? 5 : connector ? Math.max(3, metres / 1.5) : Math.min(10, Math.max(3, metres / 3));
     const remaining = (step + 1 - cursor) * duration;
     if (seconds < remaining) return (cursor + seconds / duration) / count;
     seconds -= remaining;

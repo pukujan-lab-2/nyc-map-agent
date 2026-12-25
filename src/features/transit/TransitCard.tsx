@@ -7,13 +7,16 @@ import { useT } from "@/lib/i18n/appLang";
 import { formatStreetText } from "@/lib/streetName";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Accessibility, Box, ChevronDown, Crosshair, Footprints, ScanEye, Star } from "lucide-react";
-import { hasWalkInside, openStationWalk } from "./stationWalk/store";
-import { openStationSchematic, useSchematicMatch } from "@/lib/map/schematicStore";
+import { hasWalkInside, openStationWalk, useStationWalk } from "./stationWalk/store";
+import { loadSchematic } from "@/lib/map/schematicRegistry";
+import type { StationSchematic } from "@/lib/map/three/schematicStation";
+import { unlockAudio } from "@/lib/voice/audioUnlock";
+import { openStationSchematic, useSchematicMatch, useStationSchematic } from "@/lib/map/schematicStore";
 import { Button } from "@/components/ui/button";
 import { stationRows, subwayCountdown, directionLabel, estimateTrain, minutesUntil, stationOf, SYSTEM_LABELS, type LiveSystem, type StaticSystem, type SystemId, type Vehicle } from "./model";
 import { useAlerts, useBusRoute, useBusTrip, useNow, useStarred, useTransitData, type Outage, type TransitAlert } from "./hooks";
 import { setFollowed, stopFollowing, useBoardedOnFoot, useFollowed } from "./follow";
-import { useSharedLocation } from "@/lib/geo/sharedLocation";
+import { sharedCoords, useSharedLocation } from "@/lib/geo/sharedLocation";
 import { getXray, setXray, useXray } from "./xray";
 import { AlertRow, presentAlert, StationNotice } from "./AlertCard";
 import { lineOf, setSelectedLine, useSelectedLine } from "@/lib/transit/selectedLine";
@@ -104,11 +107,29 @@ export function StationDetails({ system, id }: { system: SystemId; id: string })
   const at = feature?.geometry.type === "Point" ? (feature.geometry.coordinates as [number, number]) : null;
   const walkInside = system === "subway" && at != null && hasWalkInside(at[0], at[1]);
   const schematicMatch = useSchematicMatch(system === "subway" ? id : null, system === "subway" ? feature?.properties.name : null);
+  const schematicId = schematicMatch?.id;
+  const [schematicData, setSchematicData] = useState<StationSchematic | null>(null);
+  const [accessOpen, setAccessOpen] = useState(false);
+  const walkOpen = useStationWalk();
+  const schematicOpen = useStationSchematic();
+  useEffect(() => {
+    setAccessOpen(false);
+    setSchematicData(null);
+    if (system !== "subway" || !schematicId) return;
+    let cancelled = false;
+    void loadSchematic(schematicId).then((station) => {
+      if (!cancelled) setSchematicData(station);
+    }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [system, id, schematicId]);
   // A line picked here (or on the map) narrows the panel to it; no pick shows every line at the station.
   const picked = useSelectedLine();
   const only = system === "subway" && picked && routes.includes(lineOf(picked.route)) ? lineOf(picked.route) : null;
   const forLine = (rs: readonly string[]) => !only || rs.some((r) => lineOf(r) === only);
   const allRows = stationRows(system, data[system]?.live, id, now);
+  const runningRoutes = new Set(allRows.map((a) => lineOf(a.route)));
+  const displayRoutes = routes.filter((r) => !r.endsWith("X"))
+    .sort((a, b) => Number(runningRoutes.has(b)) - Number(runningRoutes.has(a)));
   const rows = allRows.filter((a) => forLine([a.route]));
   const doors = system === "subway" ? (st?.entrances?.features ?? []).filter((f) => f.properties.id === id) : [];
   const lineAlerts = (alerts?.alerts ?? []).filter((a) => a.kind === "delay" && a.routes.some((r) => routes.includes(r)) && forLine(a.routes));
@@ -122,22 +143,62 @@ export function StationDetails({ system, id }: { system: SystemId; id: string })
   const skipIds = new Set(skips.map((k) => k.alertId));
   const stationNotices = (alerts?.alerts ?? []).filter((a) => (a.kind === "planned" || a.reroute) && !skipIds.has(a.id) && a.stops.some((s) => stationOf(system, s) === id) && forLine(a.routes));
   const outages = system === "subway" ? (alerts?.outages ?? []).filter((o) => o.stops.some((s) => stationOf("subway", s) === id)) : [];
+  const graph = schematicData?.graph;
+  const stationAccessible = schematicData
+    ? Boolean(graph?.edges?.some((e) => e.kind === "elevator") ||
+        graph?.nodes?.some((n) => n.kind === "entrance" && n.accessibility === "ramp"))
+    : doors.some((d) => /elevator|ramp/i.test(String(d.properties.kind ?? "")));
+  const accessLabel = stationAccessible ? "Accessible routes" : "No elevator at this station";
+  const accessGraph = accessOpen && stationAccessible ? graph : undefined;
+  const elevatorNodes = new Set(accessGraph?.edges.filter((e) => e.kind === "elevator").flatMap((e) => [e.from, e.to]));
+  const elevatorRoutes = new Set(accessGraph?.nodes.filter((n) => elevatorNodes.has(n.id)).flatMap((n) => n.routes?.map(lineOf) ?? []));
+  const connectedRoutes = displayRoutes.filter((r) => elevatorRoutes.has(r));
+  const accessibleRoutes = connectedRoutes.length ? connectedRoutes : displayRoutes;
+  const startWalk = (targetRoute: string, direction?: "N" | "S", stepFree = false) => {
+    if (!schematicMatch) return;
+    unlockAudio();
+    const me = sharedCoords();
+    openStationSchematic({
+      schematicId: schematicMatch.id, mode: "board", targetStopId: id, targetRoute, direction,
+      nearGeo: me ? [me.lon, me.lat] : undefined, stepFree, autoPlay: true,
+      outOfServiceEquipment: outages.map((o) => o.id),
+    });
+  };
   // "Stair" ×5 reads better than five identical rows.
   const doorKinds = [...doors.reduce((m, d) => m.set(doorKind(d.properties.kind), (m.get(doorKind(d.properties.kind)) ?? 0) + 1), new Map<string, number>())];
   return (
     <div className="space-y-3 text-sm">
-      {routes.length ? (
+      {routes.length || (system === "subway" && schematicMatch) ? (
         system === "subway" ? (
           // Every line here is highlighted on the map; tap one to show only it and its notices, tap again for all (owner, 2026-10-25).
           <div className="flex flex-wrap items-center gap-1.5" aria-label="Lines at this station">
-            {routes.filter((r) => !r.endsWith("X")).map((r) => (
-              <button key={r} type="button" aria-pressed={only === r} aria-label={only === r ? `Show every line at this station` : `Show only the ${r} line`}
-                onClick={() => setSelectedLine(only === r ? null : lineOf(r))}
-                className={`rounded-full p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${only === r ? "ring-2 ring-white" : only ? "opacity-50" : "hover:ring-2 hover:ring-white/60"}`}>
-                <RouteBullet system={system} route={r} data={data} />
-              </button>
-            ))}
-            <span className="text-xs text-muted-foreground">{only ? `Only the ${only} · tap it again for all lines` : "Tap a line to show only it"}</span>
+            {displayRoutes.map((r) => {
+              const inactive = data[system]?.live && allRows.length > 0 && !runningRoutes.has(r) && only !== r;
+              return (
+                <button key={r} type="button" aria-pressed={only === r} aria-label={only === r ? `Show every line at this station` : `Show only the ${r} line`}
+                  title={inactive ? "Not stopping here right now" : undefined}
+                  onClick={() => setSelectedLine(only === r ? null : lineOf(r))}
+                  className={`min-h-6 min-w-6 rounded-full p-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${only === r ? "ring-2 ring-white" : inactive ? "opacity-40" : only ? "opacity-50" : "hover:ring-2 hover:ring-white/60"}`}>
+                  <RouteBullet system={system} route={r} data={data} />
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              data-testid="station-access-btn"
+              aria-label={accessLabel}
+              title={stationAccessible && outages.length ? "Accessible routes (check outages)" : accessLabel}
+              aria-pressed={accessOpen}
+              onClick={() => setAccessOpen((open) => !open)}
+              className={`relative grid h-8 w-8 shrink-0 place-items-center rounded-full border ${
+                !stationAccessible || outages.length ? "border-amber-400/35 bg-amber-500/15 text-amber-200"
+                  : accessOpen ? "border-emerald-400/50 bg-emerald-500/20 text-emerald-200" : "border-border"
+              }`}
+            >
+              <Accessibility size={18} aria-hidden />
+              {!stationAccessible ? <span className="pointer-events-none absolute h-[2px] w-5 -rotate-45 rounded-full bg-amber-300" aria-hidden /> : null}
+            </button>
+            {displayRoutes.length ? <span className="text-xs text-muted-foreground">{only ? `Only the ${only} · tap it again for all lines` : "Tap a line to show only it"}</span> : null}
           </div>
         ) : (
           <div className="flex flex-wrap gap-1" aria-label="Lines at this station">
@@ -145,6 +206,24 @@ export function StationDetails({ system, id }: { system: SystemId; id: string })
           </div>
         )
       ) : null}
+      {accessOpen && (stationAccessible ? (
+        <div data-testid="station-access-panel" className="space-y-1 rounded-xl border border-border p-2 text-xs">
+          {outages.some((o) => o.equipment?.toLowerCase().includes("elevator") || o.ada === "no") ? (
+            <p className="rounded-lg bg-amber-500/15 px-2 py-1.5 text-amber-100">Elevator outage · Check step-free access before traveling.</p>
+          ) : null}
+          {accessibleRoutes.map((r) => (
+            <button key={r} type="button" disabled={!schematicMatch} onClick={() => startWalk(r, undefined, true)}
+              className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 font-semibold hover:bg-emerald-500/15">
+              <RouteBullet system={system} route={r} data={data} />
+              Step-free route
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div data-testid="station-access-panel" className="rounded-xl border border-amber-400/35 bg-amber-500/15 px-3 py-2 text-xs text-amber-100">
+          No elevator at {feature?.properties.name || "this station"} — stairs only.
+        </div>
+      ))}
       {only && !rows.length && allRows.length > 0 ? (
         <button type="button" className="min-h-9 text-left font-medium underline" onClick={() => setSelectedLine(null)}>
           No live {only} times · Show other lines
@@ -173,11 +252,17 @@ export function StationDetails({ system, id }: { system: SystemId; id: string })
       ))}
       <ul aria-label="Next arrivals" className="space-y-2">
         {rows.map((a) => (
-          <li key={`${a.route}|${a.direction}`} className="flex items-center gap-2">
+          <li key={`${a.route}|${a.direction}`} className="flex flex-wrap items-center gap-2">
             <RouteBullet system={system} route={a.route} data={data} />
             <span className="flex-1 text-muted-foreground">{a.direction}</span>
             <span className="text-right font-semibold tabular-nums">{a.calls.map(c => c.label).join(" · ")}</span>
-            <Button size="icon" variant="ghost" className="h-6 w-6" aria-label={`Star line ${a.route}`}
+            {system === "subway" && schematicMatch && (only !== null || runningRoutes.size === 1) ? (
+              <button type="button" data-testid="walk-to-direction" onClick={() => startWalk(lineOf(a.route), a.stopDir)}
+                className="inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full bg-[#F7B500] px-2 text-xs font-bold text-[#0B0B0B]">
+                <Footprints size={14} aria-hidden />Way there
+              </button>
+            ) : null}
+            <Button size="icon" variant="ghost" className="h-6 w-6 shrink-0" aria-label={`Star line ${a.route}`}
               aria-pressed={isStarred(`${system}:line:${a.route}`)} onClick={() => toggle(`${system}:line:${a.route}`)}>
               <Star className="h-3.5 w-3.5" fill={isStarred(`${system}:line:${a.route}`) ? "currentColor" : "none"} />
             </Button>
@@ -244,27 +329,24 @@ export function StationDetails({ system, id }: { system: SystemId; id: string })
         </details>
       ) : null}
       <div className="flex flex-wrap gap-2">
-        <Button size="sm" variant="outline" aria-pressed={isStarred(starKey)} onClick={() => toggle(starKey)}>
-          <Star className="mr-1.5 h-4 w-4" fill={isStarred(starKey) ? "currentColor" : "none"} />
-          {isStarred(starKey) ? "Starred" : "Star station"}
+        <Button size="icon" className="h-9 w-9" variant="outline" aria-label="Star station" title="Star station" aria-pressed={isStarred(starKey)} onClick={() => toggle(starKey)}>
+          <Star className="h-4 w-4" fill={isStarred(starKey) ? "currentColor" : "none"} />
         </Button>
         {system === "subway" ? (
-          <Button size="sm" variant="outline" aria-pressed={xray === id} onClick={() => setXray(xray === id ? null : id)}>
-            <ScanEye className="mr-1.5 h-4 w-4" />
-            X-ray
+          <Button size="icon" className="h-9 w-9" variant="outline" aria-label="X-ray" title="X-ray" aria-pressed={xray === id} onClick={() => setXray(xray === id ? null : id)}>
+            <ScanEye className="h-4 w-4" />
           </Button>
         ) : null}
         {walkInside ? (
-          <Button size="sm" variant="outline" data-testid="walk-inside" onClick={() => openStationWalk(null)}>
-            <Footprints className="mr-1.5 h-4 w-4" />
-            Walk inside
+          <Button size="icon" className="h-9 w-9" variant="outline" aria-label="Walk inside" title="Walk inside" aria-pressed={Boolean(walkOpen)} data-testid="walk-inside" onClick={() => openStationWalk(null)}>
+            <Footprints className="h-4 w-4" />
           </Button>
         ) : null}
         {schematicMatch ? (
           <Button
-            size="sm"
+            size="icon" className="h-9 w-9"
             variant="outline"
-            data-testid="schematic-inside"
+            aria-label="3D inside" title="3D inside" aria-pressed={schematicOpen?.schematicId === schematicMatch.id} data-testid="schematic-inside"
             onClick={() =>
               openStationSchematic({
                 schematicId: schematicMatch.id,
@@ -275,8 +357,7 @@ export function StationDetails({ system, id }: { system: SystemId; id: string })
               })
             }
           >
-            <Box className="mr-1.5 h-4 w-4" />
-            3D inside
+            <Box className="h-4 w-4" />
           </Button>
         ) : null}
       </div>
