@@ -379,5 +379,165 @@
     "platformCount": 4,
     "schema": "nyc-station-schematic.v2",
     "status": "plan-drafted"
+  },
+  {
+    "id": "jay-st-metrotech",
+    "station": "Jay St–MetroTech",
+    "stopIds": [
+      "A41",
+      "R29"
+    ],
+    "lines": [
+      "A",
+      "C",
+      "F",
+      "FX",
+      "N",
+      "R",
+      "W"
+    ],
+    "hasElevated": false,
+    "entranceCount": 17,
+    "platformCount": 6,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "court-st-borough-hall",
+    "station": "Court St / Borough Hall",
+    "stopIds": [
+      "232",
+      "423",
+      "R28"
+    ],
+    "lines": [
+      "N",
+      "R",
+      "W",
+      "2",
+      "3",
+      "4",
+      "5"
+    ],
+    "hasElevated": false,
+    "entranceCount": 12,
+    "platformCount": 6,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "lexington-53-51-st",
+    "station": "Lexington Av/53 St / 51 St",
+    "stopIds": [
+      "630",
+      "F11"
+    ],
+    "lines": [
+      "E",
+      "F",
+      "FX",
+      "4",
+      "6",
+      "6X"
+    ],
+    "hasElevated": false,
+    "entranceCount": 21,
+    "platformCount": 4,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "lexington-59-st",
+    "station": "Lexington Av/59 St",
+    "stopIds": [
+      "629",
+      "R11"
+    ],
+    "lines": [
+      "N",
+      "R",
+      "W",
+      "4",
+      "5",
+      "6",
+      "6X"
+    ],
+    "hasElevated": false,
+    "entranceCount": 12,
+    "platformCount": 6,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "34-st-hudson-yards",
+    "station": "34 St–Hudson Yards",
+    "stopIds": [
+      "726"
+    ],
+    "lines": [
+      "7",
+      "7X"
+    ],
+    "hasElevated": false,
+    "entranceCount": 3,
+    "platformCount": 2,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "14-st-6-av",
+    "station": "14 St / 6 Av",
+    "stopIds": [
+      "D19",
+      "L02"
+    ],
+    "lines": [
+      "F",
+      "FX",
+      "M",
+      "L"
+    ],
+    "hasElevated": false,
+    "entranceCount": 12,
+    "platformCount": 4,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "14-st-8-av",
+    "station": "14 St / 8 Av",
+    "stopIds": [
+      "A31",
+      "L01"
+    ],
+    "lines": [
+      "A",
+      "C",
+      "E",
+      "L"
+    ],
+    "hasElevated": false,
+    "entranceCount": 11,
+    "platformCount": 4,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "23-st-madison-sq",
+    "station": "23 St (Broadway / N Q R W)",
+    "stopIds": [
+      "R19"
+    ],
+    "lines": [
+      "N",
+      "Q",
+      "R",
+      "W"
+    ],
+    "hasElevated": false,
+    "entranceCount": 8,
+    "platformCount": 2,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
   }
 ]

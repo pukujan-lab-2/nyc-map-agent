@@ -1,0 +1,1218 @@
+{
+  "schema": "nyc-station-schematic.v2",
+  "id": "23-st-madison-sq",
+  "station": "23 St (Broadway / N Q R W)",
+  "stop_id": "R19",
+  "stop_ids": [
+    "R19"
+  ],
+  "origin": [-73.98934, 40.7413],
+  "lines": [
+    [
+      "N",
+      "#F6BC26"
+    ],
+    [
+      "Q",
+      "#F6BC26"
+    ],
+    [
+      "R",
+      "#F6BC26"
+    ],
+    [
+      "W",
+      "#F6BC26"
+    ]
+  ],
+  "provenance": {
+    "layout_reference": "Project Subway NYC (projectsubwaynyc.com)",
+    "exit_reference": "OpenStreetMap contributors",
+    "pathway_reference": "MTA GTFS-Pathways & ENE equipment"
+  },
+  "levels": [
+    {
+      "id": "S0",
+      "name": "Broadway, Fifth Avenue and Madison Square Park",
+      "depth_m": 0,
+      "floors": [
+        {
+          "id": "flatiron-plaza",
+          "kind": "street",
+          "points": [
+            [-34, -61],
+            [14, -80],
+            [40, -22],
+            [47, 10],
+            [34, 37],
+            [-6, 76],
+            [-14, 73],
+            [-34, -5]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B1",
+      "name": "Broadway local platforms and fare controls",
+      "depth_m": -5,
+      "floors": [
+        {
+          "id": "side-S",
+          "kind": "platform",
+          "points": [
+            [-24.21, -76.6],
+            [-20.58, -76.94],
+            [-1.6, 104.24],
+            [-5.31, 104.57]
+          ]
+        },
+        {
+          "id": "control-S22",
+          "kind": "concourse",
+          "points": [
+            [-29.13, -65],
+            [-22.68, -65],
+            [-21.64, -55],
+            [-28.09, -55]
+          ]
+        },
+        {
+          "id": "control-S23",
+          "kind": "concourse",
+          "points": [
+            [-11.4, 43],
+            [-17.85, 43],
+            [-16.8, 53],
+            [-10.35, 53]
+          ]
+        },
+        {
+          "id": "side-N",
+          "kind": "platform",
+          "points": [
+            [-6.16, -78.37],
+            [-2.45, -78.7],
+            [16.45, 102.47],
+            [12.82, 102.8]
+          ]
+        },
+        {
+          "id": "control-N22",
+          "kind": "concourse",
+          "points": [
+            [-2.1, -70],
+            [4.35, -70],
+            [4.97, -64],
+            [-1.48, -64]
+          ]
+        },
+        {
+          "id": "control-N23",
+          "kind": "concourse",
+          "points": [
+            [5.21, 0],
+            [11.66, 0],
+            [12.71, 10],
+            [6.26, 10]
+          ]
+        },
+        {
+          "id": "flatiron-passage",
+          "kind": "concourse",
+          "points": [
+            [-27.91, -15],
+            [-17.91, -15],
+            [-11.85, 43],
+            [-17.35, 43],
+            [-22.68, -8],
+            [-27.18, -8]
+          ]
+        },
+        {
+          "id": "fifth-avenue-landing",
+          "kind": "concourse",
+          "points": [
+            [-16.3, 53],
+            [-10.8, 53],
+            [-9.76, 63],
+            [-15.26, 63]
+          ]
+        },
+        {
+          "id": "park-hall",
+          "kind": "concourse",
+          "points": [
+            [11.66, 0],
+            [25.66, 0],
+            [26.7, 10],
+            [12.71, 10]
+          ]
+        },
+        {
+          "id": "park-north",
+          "kind": "concourse",
+          "points": [
+            [20.7, 10],
+            [29.7, 10],
+            [31.38, 26],
+            [22.38, 26]
+          ]
+        },
+        {
+          "id": "park-east",
+          "kind": "concourse",
+          "points": [
+            [25.66, 0],
+            [35.66, 0],
+            [36.7, 10],
+            [26.7, 10]
+          ]
+        },
+        {
+          "id": "broadway-east",
+          "kind": "concourse",
+          "points": [
+            [15.47, -21],
+            [28.47, -21],
+            [30.66, 0],
+            [17.66, 0]
+          ]
+        },
+        {
+          "id": "east-22-passage",
+          "kind": "concourse",
+          "points": [
+            [4.35, -70],
+            [13.35, -70],
+            [13.97, -64],
+            [4.97, -64]
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "downtown-local",
+          "kind": "track",
+          "from": [-19.1, -80],
+          "to": [0.34, 106]
+        },
+        {
+          "id": "downtown-express",
+          "kind": "track",
+          "from": [-15.5, -80],
+          "to": [3.94, 106]
+        },
+        {
+          "id": "uptown-express",
+          "kind": "track",
+          "from": [-11.9, -80],
+          "to": [7.54, 106]
+        },
+        {
+          "id": "uptown-local",
+          "kind": "track",
+          "from": [-8.3, -80],
+          "to": [11.14, 106]
+        },
+        {
+          "id": "hats-S",
+          "kind": "gallery",
+          "from": [-14, 19],
+          "to": [-12.54, 33]
+        },
+        {
+          "id": "turnstiles-S22",
+          "kind": "fare_gates",
+          "from": [-23.71, -61],
+          "to": [-23.23, -56.4]
+        },
+        {
+          "id": "gate-S22",
+          "kind": "wide_gate",
+          "from": [-23.23, -56.4],
+          "to": [-23.09, -55]
+        },
+        {
+          "id": "turnstiles-S23",
+          "kind": "fare_gates",
+          "from": [-12.85, 43],
+          "to": [-11.95, 51.6]
+        },
+        {
+          "id": "gate-S23",
+          "kind": "wide_gate",
+          "from": [-11.95, 51.6],
+          "to": [-11.8, 53]
+        },
+        {
+          "id": "hats-N",
+          "kind": "gallery",
+          "from": [7.3, 19],
+          "to": [8.76, 33]
+        },
+        {
+          "id": "turnstiles-N22",
+          "kind": "fare_gates",
+          "from": [-0.65, -70],
+          "to": [-0.17, -65.4]
+        },
+        {
+          "id": "gate-N22",
+          "kind": "wide_gate",
+          "from": [-0.17, -65.4],
+          "to": [-0.03, -64]
+        },
+        {
+          "id": "turnstiles-N23",
+          "kind": "fare_gates",
+          "from": [6.66, 0],
+          "to": [7.56, 8.6]
+        },
+        {
+          "id": "gate-N23",
+          "kind": "wide_gate",
+          "from": [7.56, 8.6],
+          "to": [7.71, 10]
+        }
+      ],
+      "points": [
+        {
+          "id": "post-S-0",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-20.81, -72]
+        },
+        {
+          "id": "post-S-8",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-19.98, -64]
+        },
+        {
+          "id": "post-S-16",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-19.14, -56]
+        },
+        {
+          "id": "post-S-24",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-18.31, -48]
+        },
+        {
+          "id": "post-S-32",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-17.47, -40]
+        },
+        {
+          "id": "post-S-40",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-16.63, -32]
+        },
+        {
+          "id": "post-S-48",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-15.8, -24]
+        },
+        {
+          "id": "post-S-56",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-14.96, -16]
+        },
+        {
+          "id": "post-S-64",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-14.13, -8]
+        },
+        {
+          "id": "post-S-72",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-13.29, 0]
+        },
+        {
+          "id": "post-S-80",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-12.45, 8]
+        },
+        {
+          "id": "post-S-88",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-11.62, 16]
+        },
+        {
+          "id": "post-S-96",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-10.78, 24]
+        },
+        {
+          "id": "post-S-104",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-9.95, 32]
+        },
+        {
+          "id": "post-S-112",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-9.11, 40]
+        },
+        {
+          "id": "post-S-120",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-8.27, 48]
+        },
+        {
+          "id": "post-S-128",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-7.44, 56]
+        },
+        {
+          "id": "post-S-136",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-6.6, 64]
+        },
+        {
+          "id": "post-S-144",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-5.77, 72]
+        },
+        {
+          "id": "post-S-152",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-4.93, 80]
+        },
+        {
+          "id": "post-S-160",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-4.09, 88]
+        },
+        {
+          "id": "post-S-168",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-3.26, 96]
+        },
+        {
+          "id": "sign-S-0",
+          "kind": "sign",
+          "at": [-20.56, -48],
+          "text": "Downtown · 14 St–Union Sq and Canal St"
+        },
+        {
+          "id": "sign-S-59",
+          "kind": "sign",
+          "at": [-14.39, 11],
+          "text": "Downtown · 14 St–Union Sq and Canal St"
+        },
+        {
+          "id": "sign-S-126",
+          "kind": "sign",
+          "at": [-7.39, 78],
+          "text": "Downtown · 14 St–Union Sq and Canal St"
+        },
+        {
+          "id": "post-N-0",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-4.91, -72]
+        },
+        {
+          "id": "post-N-8",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-4.08, -64]
+        },
+        {
+          "id": "post-N-16",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-3.24, -56]
+        },
+        {
+          "id": "post-N-24",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-2.41, -48]
+        },
+        {
+          "id": "post-N-32",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-1.57, -40]
+        },
+        {
+          "id": "post-N-40",
+          "kind": "column",
+          "color": "#293336",
+          "at": [-0.73, -32]
+        },
+        {
+          "id": "post-N-48",
+          "kind": "column",
+          "color": "#293336",
+          "at": [0.1, -24]
+        },
+        {
+          "id": "post-N-56",
+          "kind": "column",
+          "color": "#293336",
+          "at": [0.94, -16]
+        },
+        {
+          "id": "post-N-64",
+          "kind": "column",
+          "color": "#293336",
+          "at": [1.77, -8]
+        },
+        {
+          "id": "post-N-72",
+          "kind": "column",
+          "color": "#293336",
+          "at": [2.61, 0]
+        },
+        {
+          "id": "post-N-80",
+          "kind": "column",
+          "color": "#293336",
+          "at": [3.45, 8]
+        },
+        {
+          "id": "post-N-88",
+          "kind": "column",
+          "color": "#293336",
+          "at": [4.28, 16]
+        },
+        {
+          "id": "post-N-96",
+          "kind": "column",
+          "color": "#293336",
+          "at": [5.12, 24]
+        },
+        {
+          "id": "post-N-104",
+          "kind": "column",
+          "color": "#293336",
+          "at": [5.95, 32]
+        },
+        {
+          "id": "post-N-112",
+          "kind": "column",
+          "color": "#293336",
+          "at": [6.79, 40]
+        },
+        {
+          "id": "post-N-120",
+          "kind": "column",
+          "color": "#293336",
+          "at": [7.63, 48]
+        },
+        {
+          "id": "post-N-128",
+          "kind": "column",
+          "color": "#293336",
+          "at": [8.46, 56]
+        },
+        {
+          "id": "post-N-136",
+          "kind": "column",
+          "color": "#293336",
+          "at": [9.3, 64]
+        },
+        {
+          "id": "post-N-144",
+          "kind": "column",
+          "color": "#293336",
+          "at": [10.13, 72]
+        },
+        {
+          "id": "post-N-152",
+          "kind": "column",
+          "color": "#293336",
+          "at": [10.97, 80]
+        },
+        {
+          "id": "post-N-160",
+          "kind": "column",
+          "color": "#293336",
+          "at": [11.81, 88]
+        },
+        {
+          "id": "post-N-168",
+          "kind": "column",
+          "color": "#293336",
+          "at": [12.64, 96]
+        },
+        {
+          "id": "sign-N-0",
+          "kind": "sign",
+          "at": [-0.16, -48],
+          "text": "Uptown · 28 St and 34 St–Herald Sq"
+        },
+        {
+          "id": "sign-N-59",
+          "kind": "sign",
+          "at": [6.01, 11],
+          "text": "Uptown · 28 St and 34 St–Herald Sq"
+        },
+        {
+          "id": "sign-N-126",
+          "kind": "sign",
+          "at": [13.01, 78],
+          "text": "Uptown · 28 St and 34 St–Herald Sq"
+        }
+      ],
+      "edges": [
+        [
+          -20.58,
+          -76.94,
+          -1.6,
+          104.24,
+          -5
+        ],
+        [
+          -6.16,
+          -78.37,
+          12.82,
+          102.8,
+          -5
+        ]
+      ],
+      "track": {
+        "at": [1.42, 13, -5.9],
+        "angle": 1.466674
+      }
+    }
+  ],
+  "connectors": [
+    {
+      "id": "stair-1",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-27.83, -5.53],
+      "to": [-25.59, -12],
+      "width_m": 3.2
+    },
+    {
+      "id": "stair-2",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-26.99, -56.38],
+      "to": [-26.92, -63],
+      "width_m": 2.3
+    },
+    {
+      "id": "stair-3",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-7.59, 68.53],
+      "to": [-11.97, 61],
+      "width_m": 2.3
+    },
+    {
+      "id": "stair-4",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [10.12, -72.96],
+      "to": [10.66, -67],
+      "width_m": 2.3
+    },
+    {
+      "id": "stair-5",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [21.93, -24.32],
+      "to": [22.88, -17],
+      "width_m": 2.3
+    },
+    {
+      "id": "stair-6",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [29.52, 30.95],
+      "to": [28.17, 24],
+      "width_m": 2.3
+    },
+    {
+      "id": "stair-7",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [32.05, -17.69],
+      "to": [26.2, -14],
+      "width_m": 2.3
+    },
+    {
+      "id": "stair-8",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [40.48, 7.74],
+      "to": [33.6, 9],
+      "width_m": 2.3
+    }
+  ],
+  "graph": {
+    "nodes": [
+      {
+        "id": "S",
+        "kind": "platform",
+        "level": "B1",
+        "at": [-13.3, 10],
+        "name": "Downtown local platform",
+        "direction": "S",
+        "toward": "14 St–Union Sq and Canal St",
+        "stop_id": "R19",
+        "routes": [
+          "N",
+          "Q",
+          "R",
+          "W"
+        ]
+      },
+      {
+        "id": "S22",
+        "kind": "gate",
+        "level": "B1",
+        "at": [-25.4, -58],
+        "name": "22 St exit only"
+      },
+      {
+        "id": "paid-S22",
+        "kind": "junction",
+        "level": "B1",
+        "at": [-20.4, -58],
+        "name": "22 St platform access"
+      },
+      {
+        "id": "S23",
+        "kind": "gate",
+        "level": "B1",
+        "at": [-14.32, 48],
+        "name": "23 St · Downtown gates"
+      },
+      {
+        "id": "paid-S23",
+        "kind": "junction",
+        "level": "B1",
+        "at": [-9.32, 48],
+        "name": "23 St platform access"
+      },
+      {
+        "id": "N",
+        "kind": "platform",
+        "level": "B1",
+        "at": [4.71, 10],
+        "name": "Uptown local platform",
+        "direction": "N",
+        "toward": "28 St and 34 St–Herald Sq",
+        "stop_id": "R19",
+        "routes": [
+          "N",
+          "Q",
+          "R",
+          "W"
+        ]
+      },
+      {
+        "id": "N22",
+        "kind": "gate",
+        "level": "B1",
+        "at": [1.66, -67],
+        "name": "22 St · Uptown gates"
+      },
+      {
+        "id": "paid-N22",
+        "kind": "junction",
+        "level": "B1",
+        "at": [-3.34, -67],
+        "name": "22 St platform access"
+      },
+      {
+        "id": "N23",
+        "kind": "gate",
+        "level": "B1",
+        "at": [9.18, 5],
+        "name": "23 St · Uptown gates"
+      },
+      {
+        "id": "paid-N23",
+        "kind": "junction",
+        "level": "B1",
+        "at": [4.18, 5],
+        "name": "23 St platform access"
+      },
+      {
+        "id": "park",
+        "kind": "junction",
+        "level": "B1",
+        "at": [23.18, 5],
+        "name": "Broadway and 23 St passage"
+      },
+      {
+        "id": "south",
+        "kind": "junction",
+        "level": "B1",
+        "at": [21.2, -14],
+        "name": "South side of 23 St"
+      },
+      {
+        "id": "ent-R19-1",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-27.83, -5.53],
+        "name": "23 St & Fifth Ave · Flatiron Building",
+        "geo": [-73.98967, 40.74125],
+        "stop_id": "R19",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "landing-1",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-25.59, -12],
+        "name": "23 St & Fifth Ave · Flatiron Building landing"
+      },
+      {
+        "id": "ent-R19-2",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-26.99, -56.38],
+        "name": "22 St & Broadway · northwest exit only",
+        "geo": [-73.98966, 40.74079],
+        "stop_id": "R19",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "landing-2",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-26.92, -63],
+        "name": "22 St & Broadway · northwest exit only landing"
+      },
+      {
+        "id": "ent-R19-3",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-7.59, 68.53],
+        "name": "Broadway & Fifth Ave · west side near 24 St",
+        "geo": [-73.98943, 40.74192],
+        "stop_id": "R19",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "landing-3",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-11.97, 61],
+        "name": "Broadway & Fifth Ave · west side near 24 St landing"
+      },
+      {
+        "id": "ent-R19-4",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [10.12, -72.96],
+        "name": "22 St & Broadway · northeast corner",
+        "geo": [-73.98922, 40.74064],
+        "stop_id": "R19",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "landing-4",
+        "kind": "landing",
+        "level": "B1",
+        "at": [10.66, -67],
+        "name": "22 St & Broadway · northeast corner landing"
+      },
+      {
+        "id": "ent-R19-5",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [21.93, -24.32],
+        "name": "23 St & Broadway · southeast corner, Broadway stairs",
+        "geo": [-73.98908, 40.74108],
+        "stop_id": "R19",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "landing-5",
+        "kind": "landing",
+        "level": "B1",
+        "at": [22.88, -17],
+        "name": "23 St & Broadway · southeast corner, Broadway stairs landing"
+      },
+      {
+        "id": "ent-R19-6",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [29.52, 30.95],
+        "name": "23 St & Broadway · Madison Square Park, north stairs",
+        "geo": [-73.98899, 40.74158],
+        "stop_id": "R19",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "landing-6",
+        "kind": "landing",
+        "level": "B1",
+        "at": [28.17, 24],
+        "name": "23 St & Broadway · Madison Square Park, north stairs landing"
+      },
+      {
+        "id": "ent-R19-7",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [32.05, -17.69],
+        "name": "23 St & Broadway · southeast corner, 23 St stairs",
+        "geo": [-73.98896, 40.74114],
+        "stop_id": "R19",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "landing-7",
+        "kind": "landing",
+        "level": "B1",
+        "at": [26.2, -14],
+        "name": "23 St & Broadway · southeast corner, 23 St stairs landing"
+      },
+      {
+        "id": "ent-R19-8",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [40.48, 7.74],
+        "name": "23 St & Broadway · Madison Square Park, east stairs",
+        "geo": [-73.98886, 40.74137],
+        "stop_id": "R19",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "landing-8",
+        "kind": "landing",
+        "level": "B1",
+        "at": [33.6, 9],
+        "name": "23 St & Broadway · Madison Square Park, east stairs landing"
+      },
+      {
+        "id": "flatiron-bend",
+        "kind": "junction",
+        "level": "B1",
+        "at": [-20.59, -12],
+        "name": "Fifth Avenue passage"
+      }
+    ],
+    "edges": [
+      {
+        "from": "paid-S22",
+        "to": "S22",
+        "kind": "gate",
+        "step_free": true,
+        "cue": "Exit through the 22 St turnstiles",
+        "reverse_cue": "Use the 23 St entrance for downtown trains",
+        "bidirectional": false
+      },
+      {
+        "from": "paid-S22",
+        "to": "S",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the downtown platform toward the middle of the train",
+        "reverse_cue": "Walk along the platform to the 22 St exit"
+      },
+      {
+        "from": "S23",
+        "to": "paid-S23",
+        "kind": "gate",
+        "step_free": true,
+        "cue": "Go through the downtown turnstiles",
+        "reverse_cue": "Exit through the 23 St turnstiles"
+      },
+      {
+        "from": "paid-S23",
+        "to": "S",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the downtown platform toward the middle of the train",
+        "reverse_cue": "Walk along the platform to the 23 St exit"
+      },
+      {
+        "from": "N22",
+        "to": "paid-N22",
+        "kind": "gate",
+        "step_free": true,
+        "cue": "Go through the uptown turnstiles",
+        "reverse_cue": "Exit through the 22 St turnstiles"
+      },
+      {
+        "from": "paid-N22",
+        "to": "N",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the uptown platform toward the middle of the train",
+        "reverse_cue": "Walk along the platform to the 22 St exit"
+      },
+      {
+        "from": "N23",
+        "to": "paid-N23",
+        "kind": "gate",
+        "step_free": true,
+        "cue": "Go through the uptown turnstiles",
+        "reverse_cue": "Exit through the 23 St turnstiles"
+      },
+      {
+        "from": "paid-N23",
+        "to": "N",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the uptown platform toward the middle of the train",
+        "reverse_cue": "Walk along the platform to the 23 St exit"
+      },
+      {
+        "from": "south",
+        "to": "park",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the passage north to the main hall",
+        "reverse_cue": "Follow the passage to the south side of 23 St"
+      },
+      {
+        "from": "park",
+        "to": "N23",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk west to the uptown gates",
+        "reverse_cue": "Walk east toward the Broadway stairs"
+      },
+      {
+        "from": "ent-R19-1",
+        "to": "landing-1",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Take the stairs down from 23 St & Fifth Ave · Flatiron Building",
+        "reverse_cue": "Climb the stairs to 23 St & Fifth Ave · Flatiron Building",
+        "connector_id": "stair-1"
+      },
+      {
+        "from": "landing-1",
+        "to": "flatiron-bend",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Turn toward the passage along Fifth Avenue",
+        "reverse_cue": "Walk toward the stairs at 23 St & Fifth Ave · Flatiron Building"
+      },
+      {
+        "from": "landing-2",
+        "to": "ent-R19-2",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Climb the stairs to 22 St & Broadway · northwest exit only",
+        "reverse_cue": "Use the street crossing for entry",
+        "connector_id": "stair-2",
+        "bidirectional": false
+      },
+      {
+        "from": "landing-2",
+        "to": "S22",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the passage to 22 St exit only",
+        "reverse_cue": "Walk toward the stairs at 22 St & Broadway · northwest exit only"
+      },
+      {
+        "from": "ent-R19-3",
+        "to": "landing-3",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Take the stairs down from Broadway & Fifth Ave · west side near 24 St",
+        "reverse_cue": "Climb the stairs to Broadway & Fifth Ave · west side near 24 St",
+        "connector_id": "stair-3"
+      },
+      {
+        "from": "landing-3",
+        "to": "S23",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the passage to 23 St · Downtown gates",
+        "reverse_cue": "Walk toward the stairs at Broadway & Fifth Ave · west side near 24 St"
+      },
+      {
+        "from": "ent-R19-4",
+        "to": "landing-4",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Take the stairs down from 22 St & Broadway · northeast corner",
+        "reverse_cue": "Climb the stairs to 22 St & Broadway · northeast corner",
+        "connector_id": "stair-4"
+      },
+      {
+        "from": "landing-4",
+        "to": "N22",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the passage to 22 St · Uptown gates",
+        "reverse_cue": "Walk toward the stairs at 22 St & Broadway · northeast corner"
+      },
+      {
+        "from": "ent-R19-5",
+        "to": "landing-5",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Take the stairs down from 23 St & Broadway · southeast corner, Broadway stairs",
+        "reverse_cue": "Climb the stairs to 23 St & Broadway · southeast corner, Broadway stairs",
+        "connector_id": "stair-5"
+      },
+      {
+        "from": "landing-5",
+        "to": "south",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the passage to South side of 23 St",
+        "reverse_cue": "Walk toward the stairs at 23 St & Broadway · southeast corner, Broadway stairs"
+      },
+      {
+        "from": "ent-R19-6",
+        "to": "landing-6",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Take the stairs down from 23 St & Broadway · Madison Square Park, north stairs",
+        "reverse_cue": "Climb the stairs to 23 St & Broadway · Madison Square Park, north stairs",
+        "connector_id": "stair-6"
+      },
+      {
+        "from": "landing-6",
+        "to": "park",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the passage to Broadway and 23 St passage",
+        "reverse_cue": "Walk toward the stairs at 23 St & Broadway · Madison Square Park, north stairs"
+      },
+      {
+        "from": "ent-R19-7",
+        "to": "landing-7",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Take the stairs down from 23 St & Broadway · southeast corner, 23 St stairs",
+        "reverse_cue": "Climb the stairs to 23 St & Broadway · southeast corner, 23 St stairs",
+        "connector_id": "stair-7"
+      },
+      {
+        "from": "landing-7",
+        "to": "south",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the passage to South side of 23 St",
+        "reverse_cue": "Walk toward the stairs at 23 St & Broadway · southeast corner, 23 St stairs"
+      },
+      {
+        "from": "ent-R19-8",
+        "to": "landing-8",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Take the stairs down from 23 St & Broadway · Madison Square Park, east stairs",
+        "reverse_cue": "Climb the stairs to 23 St & Broadway · Madison Square Park, east stairs",
+        "connector_id": "stair-8"
+      },
+      {
+        "from": "landing-8",
+        "to": "park",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the passage to Broadway and 23 St passage",
+        "reverse_cue": "Walk toward the stairs at 23 St & Broadway · Madison Square Park, east stairs"
+      },
+      {
+        "from": "ent-R19-3",
+        "to": "ent-R19-1",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk south along Fifth Avenue",
+        "reverse_cue": "Walk north along Fifth Avenue"
+      },
+      {
+        "from": "ent-R19-1",
+        "to": "ent-R19-2",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the sidewalk south to 22 St",
+        "reverse_cue": "Walk north to the Flatiron Building entrance at 23 St"
+      },
+      {
+        "from": "ent-R19-2",
+        "to": "ent-R19-4",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Cross Broadway at 22 St for uptown trains",
+        "reverse_cue": "Cross Broadway at 22 St toward Fifth Avenue"
+      },
+      {
+        "from": "ent-R19-4",
+        "to": "ent-R19-5",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk north on Broadway to 23 St",
+        "reverse_cue": "Follow Broadway south to 22 St"
+      },
+      {
+        "from": "ent-R19-5",
+        "to": "ent-R19-7",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Round the corner onto 23 St",
+        "reverse_cue": "Round the corner onto Broadway"
+      },
+      {
+        "from": "ent-R19-7",
+        "to": "ent-R19-8",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Cross 23 St toward Madison Square Park",
+        "reverse_cue": "Cross 23 St toward the Flatiron Building"
+      },
+      {
+        "from": "ent-R19-8",
+        "to": "ent-R19-6",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the park toward Broadway",
+        "reverse_cue": "Follow the park toward 23 St"
+      },
+      {
+        "from": "ent-R19-1",
+        "to": "ent-R19-5",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Cross Broadway at 23 St for uptown trains",
+        "reverse_cue": "Cross Broadway toward the Flatiron Building for downtown trains"
+      },
+      {
+        "from": "flatiron-bend",
+        "to": "S23",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the passage north to the downtown gates",
+        "reverse_cue": "Follow the passage south toward the Flatiron Building"
+      }
+    ]
+  }
+}

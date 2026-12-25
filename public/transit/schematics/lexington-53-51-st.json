@@ -1,0 +1,2284 @@
+{
+  "schema": "nyc-station-schematic.v2",
+  "id": "lexington-53-51-st",
+  "station": "Lexington Av/53 St / 51 St",
+  "stop_id": "F11",
+  "stop_ids": [
+    "F11",
+    "630"
+  ],
+  "origin": [-73.970485,40.75733],
+  "lines": [
+    [
+      "E",
+      "#0062CF"
+    ],
+    [
+      "F",
+      "#EB6800"
+    ],
+    [
+      "FX",
+      "#EB6800"
+    ],
+    [
+      "4",
+      "#009952"
+    ],
+    [
+      "6",
+      "#009952"
+    ],
+    [
+      "6X",
+      "#009952"
+    ]
+  ],
+  "provenance": {
+    "layout_reference": "Project Subway NYC (projectsubwaynyc.com)",
+    "exit_reference": "OpenStreetMap contributors",
+    "pathway_reference": "MTA GTFS-Pathways & ENE equipment"
+  },
+  "levels": [
+    {
+      "id": "S0",
+      "name": "Lexington and Third Avenues",
+      "depth_m": 0,
+      "floors": [
+        {
+          "id": "lex-50",
+          "kind": "street",
+          "points": [
+            [-185.03,-70.35],
+            [-164.02,-81.95],
+            [-151.94,-60.06],
+            [-172.95,-48.46]
+          ]
+        },
+        {
+          "id": "lex-51w",
+          "kind": "street",
+          "points": [
+            [-158.27,-17.73],
+            [-134.63,-30.78],
+            [-116.27,2.49],
+            [-139.91,15.54]
+          ]
+        },
+        {
+          "id": "lex-51e",
+          "kind": "street",
+          "points": [
+            [-118.87,-39.47],
+            [-92.61,-53.97],
+            [-77.63,-26.83],
+            [-103.89,-12.33]
+          ]
+        },
+        {
+          "id": "lex-52",
+          "kind": "street",
+          "points": [
+            [-68.32,47.99],
+            [-49.93,37.84],
+            [-41.72,52.72],
+            [-60.1,62.87]
+          ]
+        },
+        {
+          "id": "lex-53s",
+          "kind": "street",
+          "points": [
+            [-48.02,84.76],
+            [-30.51,75.09],
+            [-21.33,91.73],
+            [-38.84,101.39]
+          ]
+        },
+        {
+          "id": "lex-53n",
+          "kind": "street",
+          "points": [
+            [-21.48,110.08],
+            [-2.22,99.45],
+            [5.51,113.46],
+            [-13.75,124.09]
+          ]
+        },
+        {
+          "id": "third-w",
+          "kind": "street",
+          "points": [
+            [61.29,32.42],
+            [72.68,26.14],
+            [91.04,59.4],
+            [79.66,65.69]
+          ]
+        },
+        {
+          "id": "third-s",
+          "kind": "street",
+          "points": [
+            [80.22,2.55],
+            [101.23,-9.04],
+            [114.76,15.47],
+            [93.75,27.07]
+          ]
+        },
+        {
+          "id": "third-n",
+          "kind": "street",
+          "points": [
+            [103.72,40.99],
+            [124.73,29.39],
+            [135.36,48.65],
+            [114.35,60.25]
+          ]
+        }
+      ],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "B1",
+      "name": "50 St and 51 St fare controls",
+      "depth_m": -3.6,
+      "floors": [
+        {
+          "id": "west-50",
+          "kind": "concourse",
+          "points": [
+            [-180.08,-69.66],
+            [-155.56,-83.19],
+            [-145.41,-64.8],
+            [-169.93,-51.27]
+          ]
+        },
+        {
+          "id": "west-51",
+          "kind": "concourse",
+          "points": [
+            [-154.19,-16.55],
+            [-127.05,-31.53],
+            [-112.56,-5.27],
+            [-139.7,9.71]
+          ]
+        },
+        {
+          "id": "east-51",
+          "kind": "concourse",
+          "points": [
+            [-122.68,-33.95],
+            [-93.78,-49.89],
+            [-80.74,-26.26],
+            [-109.63,-10.31]
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "R242A",
+          "kind": "fare_gates",
+          "from": [-159.09,-70.96],
+          "to": [-158.03,-69.03]
+        },
+        {
+          "id": "R242",
+          "kind": "fare_gates",
+          "from": [-130.58,-19.3],
+          "to": [-129.52,-17.38]
+        },
+        {
+          "id": "R243",
+          "kind": "fare_gates",
+          "from": [-107.55,-25.16],
+          "to": [-108.61,-27.09]
+        }
+      ],
+      "points": [
+        {
+          "id": "sign-R242A",
+          "kind": "sign",
+          "at": [-155.71,-64.83],
+          "text": "Downtown 4/6"
+        },
+        {
+          "id": "sign-R242",
+          "kind": "sign",
+          "at": [-127.2,-13.18],
+          "text": "Downtown 4/6"
+        },
+        {
+          "id": "sign-R243",
+          "kind": "sign",
+          "at": [-107.06,-24.29],
+          "text": "Uptown 4/6"
+        }
+      ]
+    },
+    {
+      "id": "B2",
+      "name": "51 St platforms and 52–53 St transfer passage",
+      "depth_m": -7.2,
+      "floors": [
+        {
+          "id": "downtown",
+          "kind": "platform",
+          "points": [
+            [-163.8,-87.77],
+            [-159.86,-89.95],
+            [-84.49,46.63],
+            [-88.43,48.8]
+          ]
+        },
+        {
+          "id": "uptown",
+          "kind": "platform",
+          "points": [
+            [-154.17,-93.09],
+            [-150.23,-95.26],
+            [-74.86,41.31],
+            [-78.79,43.49]
+          ]
+        },
+        {
+          "id": "west-landing",
+          "kind": "concourse",
+          "points": [
+            [-99.66,36.73],
+            [-96.16,34.8],
+            [-88.43,48.8],
+            [-91.93,50.74]
+          ]
+        },
+        {
+          "id": "east-landing",
+          "kind": "concourse",
+          "points": [
+            [-82.59,27.31],
+            [-76.02,23.68],
+            [-68.29,37.69],
+            [-74.86,41.31]
+          ]
+        },
+        {
+          "id": "lex-52",
+          "kind": "concourse",
+          "points": [
+            [-78.79,43.49],
+            [-56.91,31.41],
+            [-43.86,55.05],
+            [-65.75,67.13]
+          ]
+        },
+        {
+          "id": "lex-link",
+          "kind": "passage",
+          "points": [
+            [-63.12,65.68],
+            [-46.49,56.5],
+            [-32.47,81.89],
+            [-49.11,91.07]
+          ]
+        },
+        {
+          "id": "lex-53",
+          "kind": "concourse",
+          "points": [
+            [-49.11,91.07],
+            [-15.84,72.7],
+            [0.59,102.47],
+            [-32.68,120.83]
+          ]
+        },
+        {
+          "id": "cross-town",
+          "kind": "passage",
+          "points": [
+            [-7.14,88.46],
+            [68.15,46.91],
+            [74.43,58.29],
+            [-0.86,99.85]
+          ]
+        },
+        {
+          "id": "third-west",
+          "kind": "concourse",
+          "points": [
+            [62.35,36.4],
+            [85.11,23.84],
+            [99.13,49.23],
+            [76.36,61.79]
+          ]
+        },
+        {
+          "id": "third-east",
+          "kind": "concourse",
+          "points": [
+            [81.73,17.71],
+            [113.25,0.32],
+            [131.13,32.71],
+            [99.61,50.1]
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "lex-gallery",
+          "kind": "gallery",
+          "from": [-62.73,64.32],
+          "to": [-46.3,94.09]
+        },
+        {
+          "id": "53-gallery",
+          "kind": "gallery",
+          "from": [-0.47,98.49],
+          "to": [73.07,57.9]
+        },
+        {
+          "id": "uptown-track",
+          "kind": "track",
+          "from": [-158.96,-98.45],
+          "to": [-77.3,49.51]
+        },
+        {
+          "id": "downtown-track",
+          "kind": "track",
+          "from": [-161.85,-96.85],
+          "to": [-80.19,51.11]
+        },
+        {
+          "id": "N305A",
+          "kind": "fare_gates",
+          "from": [-58.14,56.08],
+          "to": [-59.2,54.15]
+        },
+        {
+          "id": "N305A-wide",
+          "kind": "wide_gate",
+          "from": [-59.25,54.06],
+          "to": [-59.93,52.84]
+        },
+        {
+          "id": "N305B",
+          "kind": "fare_gates",
+          "from": [-62.01,49.07],
+          "to": [-63.07,47.15]
+        },
+        {
+          "id": "N305",
+          "kind": "fare_gates",
+          "from": [-19.01,93.87],
+          "to": [-20.93,94.93]
+        },
+        {
+          "id": "N305-wide",
+          "kind": "wide_gate",
+          "from": [-21.02,94.98],
+          "to": [-22.25,95.66]
+        },
+        {
+          "id": "N306A",
+          "kind": "fare_gates",
+          "from": [83.52,39.57],
+          "to": [81.59,40.63]
+        },
+        {
+          "id": "N306A-wide",
+          "kind": "wide_gate",
+          "from": [81.5,40.68],
+          "to": [80.28,41.36]
+        },
+        {
+          "id": "N306",
+          "kind": "fare_gates",
+          "from": [109.78,25.07],
+          "to": [107.86,26.14]
+        }
+      ],
+      "points": [
+        {
+          "id": "post--100.5--150",
+          "kind": "column",
+          "at": [-160.47,-82.76],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--86--150",
+          "kind": "column",
+          "at": [-147.77,-89.77],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--100.5--140",
+          "kind": "column",
+          "at": [-155.64,-74.01],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--86--140",
+          "kind": "column",
+          "at": [-142.94,-81.01],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--100.5--130",
+          "kind": "column",
+          "at": [-150.8,-65.25],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--86--130",
+          "kind": "column",
+          "at": [-138.11,-72.26],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--100.5--120",
+          "kind": "column",
+          "at": [-145.97,-56.5],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--86--120",
+          "kind": "column",
+          "at": [-133.28,-63.5],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--100.5--110",
+          "kind": "column",
+          "at": [-141.14,-47.74],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--86--110",
+          "kind": "column",
+          "at": [-128.44,-54.75],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--100.5--100",
+          "kind": "column",
+          "at": [-136.31,-38.99],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--86--100",
+          "kind": "column",
+          "at": [-123.61,-45.99],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--100.5--90",
+          "kind": "column",
+          "at": [-131.48,-30.23],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--86--90",
+          "kind": "column",
+          "at": [-118.78,-37.24],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--100.5--80",
+          "kind": "column",
+          "at": [-126.64,-21.48],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--86--80",
+          "kind": "column",
+          "at": [-113.95,-28.48],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--100.5--70",
+          "kind": "column",
+          "at": [-121.81,-12.72],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--86--70",
+          "kind": "column",
+          "at": [-109.12,-19.73],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--100.5--60",
+          "kind": "column",
+          "at": [-116.98,-3.97],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--86--60",
+          "kind": "column",
+          "at": [-104.28,-10.97],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--100.5--50",
+          "kind": "column",
+          "at": [-112.15,4.79],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--86--50",
+          "kind": "column",
+          "at": [-99.45,-2.22],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--100.5--40",
+          "kind": "column",
+          "at": [-107.32,13.54],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--86--40",
+          "kind": "column",
+          "at": [-94.62,6.54],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--100.5--30",
+          "kind": "column",
+          "at": [-102.48,22.3],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--86--30",
+          "kind": "column",
+          "at": [-89.79,15.29],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--100.5--20",
+          "kind": "column",
+          "at": [-97.65,31.05],
+          "color": "#47665C"
+        },
+        {
+          "id": "post--86--20",
+          "kind": "column",
+          "at": [-84.96,24.05],
+          "color": "#47665C"
+        },
+        {
+          "id": "gallery-post--43",
+          "kind": "column",
+          "at": [3.43,95.2],
+          "color": "#47665C"
+        },
+        {
+          "id": "gallery-post--33",
+          "kind": "column",
+          "at": [12.18,90.36],
+          "color": "#47665C"
+        },
+        {
+          "id": "gallery-post--23",
+          "kind": "column",
+          "at": [20.94,85.53],
+          "color": "#47665C"
+        },
+        {
+          "id": "gallery-post--13",
+          "kind": "column",
+          "at": [29.69,80.7],
+          "color": "#47665C"
+        },
+        {
+          "id": "gallery-post--3",
+          "kind": "column",
+          "at": [38.45,75.87],
+          "color": "#47665C"
+        },
+        {
+          "id": "gallery-post-7",
+          "kind": "column",
+          "at": [47.2,71.04],
+          "color": "#47665C"
+        },
+        {
+          "id": "gallery-post-17",
+          "kind": "column",
+          "at": [55.96,66.2],
+          "color": "#47665C"
+        },
+        {
+          "id": "gallery-post-27",
+          "kind": "column",
+          "at": [64.71,61.37],
+          "color": "#47665C"
+        },
+        {
+          "id": "sign-630N",
+          "kind": "sign",
+          "at": [-110.38,-17.89],
+          "text": "4/6/6X · Uptown and the Bronx"
+        },
+        {
+          "id": "sign-630S",
+          "kind": "sign",
+          "at": [-119.58,-12.81],
+          "text": "4/6/6X · Downtown"
+        },
+        {
+          "id": "transfer",
+          "kind": "sign",
+          "at": [-62.43,60.73],
+          "text": "E/F via 53 St"
+        },
+        {
+          "id": "underpass-sign",
+          "kind": "sign",
+          "at": [-72.27,38.75],
+          "text": "Downtown 4/6 via underpass"
+        },
+        {
+          "id": "lift",
+          "kind": "sign",
+          "at": [88.74,46.97],
+          "text": "EL245 · E/F both directions"
+        },
+        {
+          "id": "street-lift",
+          "kind": "sign",
+          "at": [-52.89,53.18],
+          "text": "EL203X · Street"
+        },
+        {
+          "id": "third-exit",
+          "kind": "sign",
+          "at": [107.46,22.93],
+          "text": "Third Av & 53 St"
+        }
+      ],
+      "track": {
+        "at": [-117.89,-24.03,-8.1],
+        "angle": 1.0664
+      },
+      "edges": [
+        [-154.17,-93.09,-78.79,43.49,-7.2],
+        [-159.86,-89.95,-84.49,46.63,-7.2]
+      ]
+    },
+    {
+      "id": "B3",
+      "name": "52 St underpass",
+      "depth_m": -12,
+      "floors": [
+        {
+          "id": "underpass",
+          "kind": "passage",
+          "points": [
+            [-99.66,36.73],
+            [-76.02,23.68],
+            [-69.74,35.06],
+            [-93.38,48.11]
+          ]
+        }
+      ],
+      "lines": [],
+      "points": [
+        {
+          "id": "crossing",
+          "kind": "sign",
+          "at": [-86.25,36.18],
+          "text": "Downtown 4/6 west · Uptown 4/6 and E/F east"
+        }
+      ]
+    },
+    {
+      "id": "B4",
+      "name": "Lexington Av/53 St island platform",
+      "depth_m": -23,
+      "floors": [
+        {
+          "id": "island",
+          "kind": "platform",
+          "points": [
+            [2.58,85.38],
+            [164.55,-4.01],
+            [168.41,2.99],
+            [6.44,92.39]
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "queens-track",
+          "kind": "track",
+          "from": [-4.37,87.28],
+          "to": [169.85,-8.88]
+        },
+        {
+          "id": "manhattan-track",
+          "kind": "track",
+          "from": [1.14,97.26],
+          "to": [175.36,1.1]
+        }
+      ],
+      "points": [
+        {
+          "id": "island-post--34",
+          "kind": "column",
+          "at": [8.89,86.47],
+          "color": "#47665C"
+        },
+        {
+          "id": "island-post--24",
+          "kind": "column",
+          "at": [17.64,81.64],
+          "color": "#47665C"
+        },
+        {
+          "id": "island-post--14",
+          "kind": "column",
+          "at": [26.4,76.8],
+          "color": "#47665C"
+        },
+        {
+          "id": "island-post--4",
+          "kind": "column",
+          "at": [35.15,71.97],
+          "color": "#47665C"
+        },
+        {
+          "id": "island-post-6",
+          "kind": "column",
+          "at": [43.91,67.14],
+          "color": "#47665C"
+        },
+        {
+          "id": "island-post-16",
+          "kind": "column",
+          "at": [52.66,62.31],
+          "color": "#47665C"
+        },
+        {
+          "id": "island-post-36",
+          "kind": "column",
+          "at": [70.17,52.64],
+          "color": "#47665C"
+        },
+        {
+          "id": "island-post-46",
+          "kind": "column",
+          "at": [78.93,47.81],
+          "color": "#47665C"
+        },
+        {
+          "id": "island-post-66",
+          "kind": "column",
+          "at": [96.44,38.15],
+          "color": "#47665C"
+        },
+        {
+          "id": "island-post-76",
+          "kind": "column",
+          "at": [105.19,33.32],
+          "color": "#47665C"
+        },
+        {
+          "id": "island-post-86",
+          "kind": "column",
+          "at": [113.95,28.48],
+          "color": "#47665C"
+        },
+        {
+          "id": "island-post-96",
+          "kind": "column",
+          "at": [122.7,23.65],
+          "color": "#47665C"
+        },
+        {
+          "id": "island-post-106",
+          "kind": "column",
+          "at": [131.46,18.82],
+          "color": "#47665C"
+        },
+        {
+          "id": "island-post-126",
+          "kind": "column",
+          "at": [148.97,9.16],
+          "color": "#47665C"
+        },
+        {
+          "id": "island-post-136",
+          "kind": "column",
+          "at": [157.72,4.32],
+          "color": "#47665C"
+        },
+        {
+          "id": "sign-F11N",
+          "kind": "sign",
+          "at": [80.3,44.09],
+          "text": "E/F/FX · Queens"
+        },
+        {
+          "id": "sign-F11S",
+          "kind": "sign",
+          "at": [82.81,48.64],
+          "text": "E/F/FX · Manhattan and Brooklyn"
+        }
+      ],
+      "track": {
+        "at": [82.3,39.44,-23.9],
+        "angle": -0.5044
+      },
+      "edges": [
+        [2.58,85.38,164.55,-4.01,-23],
+        [6.44,92.39,168.41,2.99,-23]
+      ]
+    }
+  ],
+  "connectors": [
+    {
+      "id": "401-PM-P3A",
+      "kind": "stairs",
+      "from_level": "B1",
+      "to_level": "B2",
+      "from": [-151.95,-71.47],
+      "to": [-148.57,-65.34],
+      "width_m": 2.2
+    },
+    {
+      "id": "401-PM-P1C",
+      "kind": "stairs",
+      "from_level": "B1",
+      "to_level": "B2",
+      "from": [-123.44,-19.82],
+      "to": [-120.54,-14.57],
+      "width_m": 2.2
+    },
+    {
+      "id": "401-PX-P2C",
+      "kind": "stairs",
+      "from_level": "B1",
+      "to_level": "B2",
+      "from": [-114.25,-24.89],
+      "to": [-111.35,-19.64],
+      "width_m": 2.2
+    },
+    {
+      "id": "EL202",
+      "kind": "elevator",
+      "equipment_id": "EL202",
+      "from_level": "B2",
+      "to_level": "B3",
+      "at": [-96.46,38.39],
+      "width_m": 2.4
+    },
+    {
+      "id": "ES252",
+      "kind": "escalator",
+      "equipment_id": "ES252",
+      "from_level": "B2",
+      "to_level": "B3",
+      "from": [-90.1,45.16],
+      "to": [-94.44,37.28],
+      "width_m": 1.6
+    },
+    {
+      "id": "401-WU1-U1",
+      "kind": "stairs",
+      "from_level": "B2",
+      "to_level": "B3",
+      "from": [-88.08,44.04],
+      "to": [-92.43,36.17],
+      "width_m": 2.2
+    },
+    {
+      "id": "EL201",
+      "kind": "elevator",
+      "equipment_id": "EL201",
+      "from_level": "B2",
+      "to_level": "B3",
+      "at": [-76.32,27.27],
+      "width_m": 2.4
+    },
+    {
+      "id": "ES253X",
+      "kind": "escalator",
+      "equipment_id": "ES253X",
+      "from_level": "B2",
+      "to_level": "B3",
+      "from": [-73.99,36.27],
+      "to": [-78.34,28.39],
+      "width_m": 1.6
+    },
+    {
+      "id": "401-O-O4",
+      "kind": "stairs",
+      "from_level": "B2",
+      "to_level": "B3",
+      "from": [-76,37.38],
+      "to": [-80.35,29.5],
+      "width_m": 2.2
+    },
+    {
+      "id": "ES243",
+      "kind": "escalator",
+      "equipment_id": "ES243",
+      "from_level": "B2",
+      "to_level": "B4",
+      "from": [1.6,87.75],
+      "to": [25.24,74.7],
+      "width_m": 1.6
+    },
+    {
+      "id": "ES244",
+      "kind": "escalator",
+      "equipment_id": "ES244",
+      "from_level": "B2",
+      "to_level": "B4",
+      "from": [2.76,89.85],
+      "to": [26.4,76.8],
+      "width_m": 1.6
+    },
+    {
+      "id": "ES269",
+      "kind": "escalator",
+      "equipment_id": "ES269",
+      "from_level": "B2",
+      "to_level": "B4",
+      "from": [3.92,91.95],
+      "to": [27.56,78.91],
+      "width_m": 1.6
+    },
+    {
+      "id": "275-P-P7",
+      "kind": "stairs",
+      "from_level": "B2",
+      "to_level": "B4",
+      "from": [36.91,71.01],
+      "to": [60.54,57.96],
+      "width_m": 2.2
+    },
+    {
+      "id": "EL245",
+      "kind": "elevator",
+      "equipment_id": "EL245",
+      "from_level": "B2",
+      "to_level": "B4",
+      "at": [86.81,43.46],
+      "width_m": 2.4
+    },
+    {
+      "id": "ES245X",
+      "kind": "escalator",
+      "equipment_id": "ES245X",
+      "from_level": "B2",
+      "to_level": "B4",
+      "from": [72.61,48.79],
+      "to": [96.25,35.74],
+      "width_m": 1.6
+    },
+    {
+      "id": "275-P-P1",
+      "kind": "stairs",
+      "from_level": "B2",
+      "to_level": "B4",
+      "from": [105.28,35.55],
+      "to": [128.92,22.5],
+      "width_m": 2.2
+    },
+    {
+      "id": "ES245",
+      "kind": "escalator",
+      "equipment_id": "ES245",
+      "from_level": "B2",
+      "to_level": "B4",
+      "from": [114.73,25.77],
+      "to": [138.37,12.72],
+      "width_m": 1.6
+    },
+    {
+      "id": "ES246",
+      "kind": "escalator",
+      "equipment_id": "ES246",
+      "from_level": "B2",
+      "to_level": "B4",
+      "from": [115.94,27.96],
+      "to": [139.58,14.91],
+      "width_m": 1.6
+    },
+    {
+      "id": "EL203X",
+      "kind": "elevator",
+      "equipment_id": "EL203X",
+      "from_level": "S0",
+      "to_level": "B2",
+      "at": [-55.23,51.95],
+      "width_m": 2.4
+    },
+    {
+      "id": "ES600X",
+      "kind": "escalator",
+      "equipment_id": "ES600X",
+      "from_level": "S0",
+      "to_level": "B2",
+      "from": [-51.86,49.74],
+      "to": [-56.54,40.34],
+      "width_m": 1.6
+    },
+    {
+      "id": "275-O-O5A",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B2",
+      "from": [-51.86,49.74],
+      "to": [-58.2,43.55],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-3",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B2",
+      "from": [-40.05,87.33],
+      "to": [-33.68,96.26],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-4",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B2",
+      "from": [-7.17,110.54],
+      "to": [-13.39,99.91],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-5",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B2",
+      "from": [88.96,4.42],
+      "to": [95.05,14.93],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-6",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B2",
+      "from": [116.79,50.85],
+      "to": [111.29,40.23],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-7",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B2",
+      "from": [120.16,38.69],
+      "to": [115.31,28.88],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-8",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B2",
+      "from": [80.53,56.38],
+      "to": [74.37,45.76],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-9",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B2",
+      "from": [72.1,35.37],
+      "to": [73.61,38.18],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-10",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B2",
+      "from": [104.14,11.05],
+      "to": [108.15,17.98],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-11",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-174.97,-67.43],
+      "to": [-169.69,-67.39],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-12",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-147.99,-15.48],
+      "to": [-142.63,-18.37],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-13",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-142.08,-1.11],
+      "to": [-137.13,-4.27],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-14",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-139.55,-19.9],
+      "to": [-137.1,-14.56],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-15",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-122.69,-2.21],
+      "to": [-128.01,-0.16],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-16",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-112.57,-35.37],
+      "to": [-107.61,-37.69],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-17",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-104.98,-21],
+      "to": [-99.88,-23.69],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-18",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-101.61,-40.9],
+      "to": [-98.58,-35.82],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-19",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-87.27,-30.95],
+      "to": [-92,-28.04],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-20",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-168.22,-58.59],
+      "to": [-164.07,-61.36],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-21",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-164.85,-68.53],
+      "to": [-161.93,-63.68],
+      "width_m": 2.2
+    }
+  ],
+  "graph": {
+    "nodes": [
+      {
+        "id": "630N",
+        "kind": "platform",
+        "level": "B2",
+        "at": [-110.38,-17.89],
+        "name": "the Uptown and the Bronx platform",
+        "stop_id": "630",
+        "routes": [
+          "4",
+          "6",
+          "6X"
+        ],
+        "direction": "N",
+        "toward": "Uptown and the Bronx"
+      },
+      {
+        "id": "630S",
+        "kind": "platform",
+        "level": "B2",
+        "at": [-119.58,-12.81],
+        "name": "the Downtown platform",
+        "stop_id": "630",
+        "routes": [
+          "4",
+          "6",
+          "6X"
+        ],
+        "direction": "S",
+        "toward": "Downtown"
+      },
+      {
+        "id": "F11N",
+        "kind": "platform",
+        "level": "B4",
+        "at": [80.3,44.09],
+        "name": "the Queens platform",
+        "stop_id": "F11",
+        "routes": [
+          "E",
+          "F",
+          "FX"
+        ],
+        "direction": "N",
+        "toward": "Queens"
+      },
+      {
+        "id": "F11S",
+        "kind": "platform",
+        "level": "B4",
+        "at": [82.81,48.64],
+        "name": "the Manhattan and Brooklyn platform",
+        "stop_id": "F11",
+        "routes": [
+          "E",
+          "F",
+          "FX"
+        ],
+        "direction": "S",
+        "toward": "Manhattan and Brooklyn"
+      },
+      {
+        "id": "R242A-out",
+        "kind": "gate",
+        "level": "B1",
+        "at": [-159.39,-67.37],
+        "name": "the 50 St exit"
+      },
+      {
+        "id": "R242A-in",
+        "kind": "gate",
+        "level": "B1",
+        "at": [-155.89,-69.3],
+        "name": "the 50 St fare gates"
+      },
+      {
+        "id": "R242A-top",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-151.95,-71.47],
+        "name": "the 50 St mezzanine"
+      },
+      {
+        "id": "R242A-base",
+        "kind": "landing",
+        "level": "B2",
+        "at": [-148.57,-65.34],
+        "name": "the Downtown platform"
+      },
+      {
+        "id": "R242-out",
+        "kind": "gate",
+        "level": "B1",
+        "at": [-130.88,-15.71],
+        "name": "the 51 St west exit"
+      },
+      {
+        "id": "R242-in",
+        "kind": "gate",
+        "level": "B1",
+        "at": [-127.38,-17.64],
+        "name": "the 51 St west fare gates"
+      },
+      {
+        "id": "R242-top",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-123.44,-19.82],
+        "name": "the 51 St west mezzanine"
+      },
+      {
+        "id": "R242-base",
+        "kind": "landing",
+        "level": "B2",
+        "at": [-120.54,-14.57],
+        "name": "the Downtown platform"
+      },
+      {
+        "id": "R243-out",
+        "kind": "gate",
+        "level": "B1",
+        "at": [-107.25,-28.76],
+        "name": "the 51 St east exit"
+      },
+      {
+        "id": "R243-in",
+        "kind": "gate",
+        "level": "B1",
+        "at": [-110.75,-26.82],
+        "name": "the 51 St east fare gates"
+      },
+      {
+        "id": "R243-top",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-114.25,-24.89],
+        "name": "the 51 St east mezzanine"
+      },
+      {
+        "id": "R243-base",
+        "kind": "landing",
+        "level": "B2",
+        "at": [-111.35,-19.64],
+        "name": "the Uptown and the Bronx platform"
+      },
+      {
+        "id": "N305A-out",
+        "kind": "gate",
+        "level": "B2",
+        "at": [-57.84,52.48],
+        "name": "the 52 St exit"
+      },
+      {
+        "id": "N305A-in",
+        "kind": "gate",
+        "level": "B2",
+        "at": [-61.34,54.42],
+        "name": "the 52 St fare gates"
+      },
+      {
+        "id": "N305B-out",
+        "kind": "gate",
+        "level": "B2",
+        "at": [-61.71,45.48],
+        "name": "the Lexington Av at 52 St exit"
+      },
+      {
+        "id": "N305B-in",
+        "kind": "gate",
+        "level": "B2",
+        "at": [-65.21,47.41],
+        "name": "the Lexington Av at 52 St fare gates"
+      },
+      {
+        "id": "N305-out",
+        "kind": "gate",
+        "level": "B2",
+        "at": [-22.6,93.57],
+        "name": "the Lexington Av at 53 St exit"
+      },
+      {
+        "id": "N305-in",
+        "kind": "gate",
+        "level": "B2",
+        "at": [-20.67,97.07],
+        "name": "the Lexington Av at 53 St fare gates"
+      },
+      {
+        "id": "N306A-out",
+        "kind": "gate",
+        "level": "B2",
+        "at": [79.92,39.27],
+        "name": "the Third Av west exit"
+      },
+      {
+        "id": "N306A-in",
+        "kind": "gate",
+        "level": "B2",
+        "at": [81.86,42.77],
+        "name": "the Third Av west fare gates"
+      },
+      {
+        "id": "N306-out",
+        "kind": "gate",
+        "level": "B2",
+        "at": [106.19,24.77],
+        "name": "the Third Av east exit"
+      },
+      {
+        "id": "N306-in",
+        "kind": "gate",
+        "level": "B2",
+        "at": [108.12,28.27],
+        "name": "the Third Av east fare gates"
+      },
+      {
+        "id": "north",
+        "kind": "junction",
+        "level": "B2",
+        "at": [-68.71,49.34],
+        "name": "the 52 St transfer junction"
+      },
+      {
+        "id": "bend",
+        "kind": "junction",
+        "level": "B2",
+        "at": [-34.49,109.27],
+        "name": "the turn toward Lexington Av"
+      },
+      {
+        "id": "lex",
+        "kind": "junction",
+        "level": "B2",
+        "at": [-18.25,101.45],
+        "name": "the Lexington Av escalators"
+      },
+      {
+        "id": "third",
+        "kind": "junction",
+        "level": "B2",
+        "at": [83.79,46.27],
+        "name": "the Third Av elevator lobby"
+      },
+      {
+        "id": "east",
+        "kind": "junction",
+        "level": "B2",
+        "at": [110.05,31.78],
+        "name": "the east escalators"
+      },
+      {
+        "id": "free-lex",
+        "kind": "junction",
+        "level": "B2",
+        "at": [-33.47,90.43],
+        "name": "the 53 St passage"
+      },
+      {
+        "id": "free-52",
+        "kind": "junction",
+        "level": "B2",
+        "at": [-55.21,51.03],
+        "name": "the street elevator lobby"
+      },
+      {
+        "id": "free-third",
+        "kind": "junction",
+        "level": "B2",
+        "at": [77.99,35.77],
+        "name": "the Third Av passage"
+      },
+      {
+        "id": "free-east",
+        "kind": "junction",
+        "level": "B2",
+        "at": [104.26,21.27],
+        "name": "the east exit passage"
+      },
+      {
+        "id": "uptown-end",
+        "kind": "junction",
+        "level": "B2",
+        "at": [-79.46,38.14],
+        "name": "the north end of the uptown platform"
+      },
+      {
+        "id": "downtown-end",
+        "kind": "junction",
+        "level": "B2",
+        "at": [-88.65,43.22],
+        "name": "the north end of the downtown platform"
+      },
+      {
+        "id": "west-under",
+        "kind": "junction",
+        "level": "B3",
+        "at": [-95.01,41.01],
+        "name": "the west end of the underpass"
+      },
+      {
+        "id": "EL202-top",
+        "kind": "landing",
+        "level": "B2",
+        "at": [-96.46,38.39],
+        "name": "the downtown platform"
+      },
+      {
+        "id": "EL202-bottom",
+        "kind": "landing",
+        "level": "B3",
+        "at": [-96.46,38.39],
+        "name": "the 52 St underpass"
+      },
+      {
+        "id": "ES252-top",
+        "kind": "landing",
+        "level": "B2",
+        "at": [-90.1,45.16],
+        "name": "the downtown platform"
+      },
+      {
+        "id": "ES252-bottom",
+        "kind": "landing",
+        "level": "B3",
+        "at": [-94.44,37.28],
+        "name": "the 52 St underpass"
+      },
+      {
+        "id": "401-WU1-U1-top",
+        "kind": "landing",
+        "level": "B2",
+        "at": [-88.08,44.04],
+        "name": "the downtown platform"
+      },
+      {
+        "id": "401-WU1-U1-bottom",
+        "kind": "landing",
+        "level": "B3",
+        "at": [-92.43,36.17],
+        "name": "the 52 St underpass"
+      },
+      {
+        "id": "east-under",
+        "kind": "junction",
+        "level": "B3",
+        "at": [-74.87,29.9],
+        "name": "the east end of the underpass"
+      },
+      {
+        "id": "EL201-top",
+        "kind": "landing",
+        "level": "B2",
+        "at": [-76.32,27.27],
+        "name": "the 52 St passage"
+      },
+      {
+        "id": "EL201-bottom",
+        "kind": "landing",
+        "level": "B3",
+        "at": [-76.32,27.27],
+        "name": "the 52 St underpass"
+      },
+      {
+        "id": "ES253X-top",
+        "kind": "landing",
+        "level": "B2",
+        "at": [-73.99,36.27],
+        "name": "the 52 St passage"
+      },
+      {
+        "id": "ES253X-bottom",
+        "kind": "landing",
+        "level": "B3",
+        "at": [-78.34,28.39],
+        "name": "the 52 St underpass"
+      },
+      {
+        "id": "401-O-O4-top",
+        "kind": "landing",
+        "level": "B2",
+        "at": [-76,37.38],
+        "name": "the 52 St passage"
+      },
+      {
+        "id": "401-O-O4-bottom",
+        "kind": "landing",
+        "level": "B3",
+        "at": [-80.35,29.5],
+        "name": "the 52 St underpass"
+      },
+      {
+        "id": "isle-0",
+        "kind": "junction",
+        "level": "B4",
+        "at": [29.9,74.87],
+        "name": "the Lexington Av escalators"
+      },
+      {
+        "id": "isle-1",
+        "kind": "junction",
+        "level": "B4",
+        "at": [63.17,56.51],
+        "name": "the middle stairs"
+      },
+      {
+        "id": "isle-2",
+        "kind": "junction",
+        "level": "B4",
+        "at": [84.18,44.91],
+        "name": "the platform elevator"
+      },
+      {
+        "id": "isle-3",
+        "kind": "junction",
+        "level": "B4",
+        "at": [136.71,15.92],
+        "name": "the Third Av escalators"
+      },
+      {
+        "id": "ES243-top",
+        "kind": "landing",
+        "level": "B2",
+        "at": [1.6,87.75],
+        "name": "the Lexington Av mezzanine"
+      },
+      {
+        "id": "ES243-base",
+        "kind": "landing",
+        "level": "B4",
+        "at": [25.24,74.7],
+        "name": "the E/F platform"
+      },
+      {
+        "id": "ES244-top",
+        "kind": "landing",
+        "level": "B2",
+        "at": [2.76,89.85],
+        "name": "the Lexington Av mezzanine"
+      },
+      {
+        "id": "ES244-base",
+        "kind": "landing",
+        "level": "B4",
+        "at": [26.4,76.8],
+        "name": "the E/F platform"
+      },
+      {
+        "id": "ES269-top",
+        "kind": "landing",
+        "level": "B2",
+        "at": [3.92,91.95],
+        "name": "the Lexington Av mezzanine"
+      },
+      {
+        "id": "ES269-base",
+        "kind": "landing",
+        "level": "B4",
+        "at": [27.56,78.91],
+        "name": "the E/F platform"
+      },
+      {
+        "id": "275-P-P7-top",
+        "kind": "landing",
+        "level": "B2",
+        "at": [36.91,71.01],
+        "name": "the Lexington Av mezzanine"
+      },
+      {
+        "id": "275-P-P7-base",
+        "kind": "landing",
+        "level": "B4",
+        "at": [60.54,57.96],
+        "name": "the E/F platform"
+      },
+      {
+        "id": "EL245-top",
+        "kind": "landing",
+        "level": "B2",
+        "at": [86.81,43.46],
+        "name": "the Third Av mezzanine"
+      },
+      {
+        "id": "EL245-base",
+        "kind": "landing",
+        "level": "B4",
+        "at": [86.81,43.46],
+        "name": "the E/F platform"
+      },
+      {
+        "id": "ES245X-top",
+        "kind": "landing",
+        "level": "B2",
+        "at": [72.61,48.79],
+        "name": "the Third Av mezzanine"
+      },
+      {
+        "id": "ES245X-base",
+        "kind": "landing",
+        "level": "B4",
+        "at": [96.25,35.74],
+        "name": "the E/F platform"
+      },
+      {
+        "id": "275-P-P1-top",
+        "kind": "landing",
+        "level": "B2",
+        "at": [105.28,35.55],
+        "name": "the Third Av mezzanine"
+      },
+      {
+        "id": "275-P-P1-base",
+        "kind": "landing",
+        "level": "B4",
+        "at": [128.92,22.5],
+        "name": "the E/F platform"
+      },
+      {
+        "id": "ES245-top",
+        "kind": "landing",
+        "level": "B2",
+        "at": [114.73,25.77],
+        "name": "the Third Av mezzanine"
+      },
+      {
+        "id": "ES245-base",
+        "kind": "landing",
+        "level": "B4",
+        "at": [138.37,12.72],
+        "name": "the E/F platform"
+      },
+      {
+        "id": "ES246-top",
+        "kind": "landing",
+        "level": "B2",
+        "at": [115.94,27.96],
+        "name": "the Third Av mezzanine"
+      },
+      {
+        "id": "ES246-base",
+        "kind": "landing",
+        "level": "B4",
+        "at": [139.58,14.91],
+        "name": "the E/F platform"
+      },
+      {
+        "id": "west-north",
+        "kind": "junction",
+        "level": "B2",
+        "at": [70.99,39.63],
+        "name": "the west stair lobby"
+      },
+      {
+        "id": "east-north",
+        "kind": "junction",
+        "level": "B2",
+        "at": [120.56,25.98],
+        "name": "the east arcade"
+      },
+      {
+        "id": "east-turn",
+        "kind": "junction",
+        "level": "B2",
+        "at": [114.76,15.47],
+        "name": "the turn toward Third Av"
+      },
+      {
+        "id": "lex-north",
+        "kind": "junction",
+        "level": "B2",
+        "at": [-14.81,86.99],
+        "name": "the Lexington Av north stair lobby"
+      },
+      {
+        "id": "ent-F11-1",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-55.23,51.95],
+        "name": "Lexington Av & East 52 St (NE) elevator",
+        "geo": [-73.97114,40.7578],
+        "stop_id": "F11",
+        "accessibility": "elevator"
+      },
+      {
+        "id": "street-1",
+        "kind": "landing",
+        "level": "B2",
+        "at": [-55.23,51.95],
+        "name": "the 52–53 St concourse"
+      },
+      {
+        "id": "ent-F11-2",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-51.86,49.74],
+        "name": "Lexington Av & East 52 St (NE) escalator",
+        "geo": [-73.9711,40.75778],
+        "stop_id": "F11",
+        "accessibility": "escalator"
+      },
+      {
+        "id": "street-2",
+        "kind": "landing",
+        "level": "B2",
+        "at": [-56.54,40.34],
+        "name": "the 52–53 St concourse"
+      },
+      {
+        "id": "52-stairs",
+        "kind": "landing",
+        "level": "B2",
+        "at": [-58.2,43.55],
+        "name": "the 52 St fare lobby"
+      },
+      {
+        "id": "ent-F11-3",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-40.05,87.33],
+        "name": "Lexington Av & East 53 St (SE)",
+        "geo": [-73.97096,40.75812],
+        "stop_id": "F11",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "street-3",
+        "kind": "landing",
+        "level": "B2",
+        "at": [-33.68,96.26],
+        "name": "the 52–53 St concourse"
+      },
+      {
+        "id": "ent-F11-4",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-7.17,110.54],
+        "name": "Lexington Av & East 53 St (NE)",
+        "geo": [-73.97057,40.75833],
+        "stop_id": "F11",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "street-4",
+        "kind": "landing",
+        "level": "B2",
+        "at": [-13.39,99.91],
+        "name": "the 52–53 St concourse"
+      },
+      {
+        "id": "ent-F11-5",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [88.96,4.42],
+        "name": "Third Av & East 53 St (SE) plaza",
+        "geo": [-73.96943,40.75737],
+        "stop_id": "F11",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "street-5",
+        "kind": "landing",
+        "level": "B2",
+        "at": [95.05,14.93],
+        "name": "the 52–53 St concourse"
+      },
+      {
+        "id": "ent-F11-6",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [116.79,50.85],
+        "name": "Third Av & East 53 St (NE) arcade",
+        "geo": [-73.9691,40.75779],
+        "stop_id": "F11",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "street-6",
+        "kind": "landing",
+        "level": "B2",
+        "at": [111.29,40.23],
+        "name": "the 52–53 St concourse"
+      },
+      {
+        "id": "ent-F11-7",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [120.16,38.69],
+        "name": "Third Av & East 53 St (NE)",
+        "geo": [-73.96906,40.75768],
+        "stop_id": "F11",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "street-7",
+        "kind": "landing",
+        "level": "B2",
+        "at": [115.31,28.88],
+        "name": "the 52–53 St concourse"
+      },
+      {
+        "id": "ent-F11-8",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [80.53,56.38],
+        "name": "3 Av & East 53 St (NW)",
+        "geo": [-73.96953,40.75784],
+        "stop_id": "F11",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "street-8",
+        "kind": "landing",
+        "level": "B2",
+        "at": [74.37,45.76],
+        "name": "the 52–53 St concourse"
+      },
+      {
+        "id": "ent-F11-9",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [72.1,35.37],
+        "name": "3 Av & East 53 St (SW)",
+        "geo": [-73.96963,40.75765],
+        "stop_id": "F11",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "street-9",
+        "kind": "landing",
+        "level": "B2",
+        "at": [73.61,38.18],
+        "name": "the 52–53 St concourse"
+      },
+      {
+        "id": "ent-F11-10",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [104.14,11.05],
+        "name": "Third Av & East 53 St (SE) passage",
+        "geo": [-73.96925,40.75743],
+        "stop_id": "F11",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "street-10",
+        "kind": "landing",
+        "level": "B2",
+        "at": [108.15,17.98],
+        "name": "the 52–53 St concourse"
+      },
+      {
+        "id": "ent-630-11",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-174.97,-67.43],
+        "name": "Lexington Av & East 50 St (SW) arcade",
+        "geo": [-73.97256,40.75672],
+        "stop_id": "630",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "street-11",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-169.69,-67.39],
+        "name": "the 50 St mezzanine"
+      },
+      {
+        "id": "ent-630-12",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-147.99,-15.48],
+        "name": "Lexington Av & East 51 St (SW)",
+        "geo": [-73.97224,40.75719],
+        "stop_id": "630",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "street-12",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-142.63,-18.37],
+        "name": "the 51 St mezzanine"
+      },
+      {
+        "id": "ent-630-13",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-142.08,-1.11],
+        "name": "Lexington Av & East 51 St (NW)",
+        "geo": [-73.97217,40.75732],
+        "stop_id": "630",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "street-13",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-137.13,-4.27],
+        "name": "the 51 St mezzanine"
+      },
+      {
+        "id": "ent-630-14",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-139.55,-19.9],
+        "name": "Lexington Av & East 51 St (SW)",
+        "geo": [-73.97214,40.75715],
+        "stop_id": "630",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "street-14",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-137.1,-14.56],
+        "name": "the 51 St mezzanine"
+      },
+      {
+        "id": "ent-630-15",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-122.69,-2.21],
+        "name": "Lexington Av & East 51 St (NW)",
+        "geo": [-73.97194,40.75731],
+        "stop_id": "630",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "street-15",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-128.01,-0.16],
+        "name": "the 51 St mezzanine"
+      },
+      {
+        "id": "ent-630-16",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-112.57,-35.37],
+        "name": "Lexington Av & East 51 St (SE)",
+        "geo": [-73.97182,40.75701],
+        "stop_id": "630",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "street-16",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-107.61,-37.69],
+        "name": "the 51 St mezzanine"
+      },
+      {
+        "id": "ent-630-17",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-104.98,-21],
+        "name": "Lexington Av & East 51 St (NE)",
+        "geo": [-73.97173,40.75714],
+        "stop_id": "630",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "street-17",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-99.88,-23.69],
+        "name": "the 51 St mezzanine"
+      },
+      {
+        "id": "ent-630-18",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-101.61,-40.9],
+        "name": "Lexington Av & East 51 St (SE)",
+        "geo": [-73.97169,40.75696],
+        "stop_id": "630",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "street-18",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-98.58,-35.82],
+        "name": "the 51 St mezzanine"
+      },
+      {
+        "id": "ent-630-19",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-87.27,-30.95],
+        "name": "Lexington Av & East 51 St (NE)",
+        "geo": [-73.97152,40.75705],
+        "stop_id": "630",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "street-19",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-92,-28.04],
+        "name": "the 51 St mezzanine"
+      },
+      {
+        "id": "ent-630-20",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-168.22,-58.59],
+        "name": "Lexington Av & East 50 St west passage",
+        "geo": [-73.97248,40.7568],
+        "stop_id": "630",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "street-20",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-164.07,-61.36],
+        "name": "the 50 St mezzanine"
+      },
+      {
+        "id": "ent-630-21",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-164.85,-68.53],
+        "name": "Lexington Av & East 50 St (SW) passage",
+        "geo": [-73.97244,40.75671],
+        "stop_id": "630",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "street-21",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-161.93,-63.68],
+        "name": "the 50 St mezzanine"
+      }
+    ],
+    "edges": [
+      { "from": "R242A-out", "to": "R242A-in", "kind": "gate", "step_free": true, "cue": "Go through the 50 St turnstiles", "reverse_cue": "Exit through the 50 St turnstiles"},
+      { "from": "R242A-in", "to": "R242A-top", "kind": "walk", "step_free": true, "cue": "Walk to the 50 St mezzanine", "reverse_cue": "Walk to the 50 St fare gates"},
+      { "from": "R242A-top", "to": "R242A-base", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the Downtown platform", "reverse_cue": "Take the stairs up to the 50 St mezzanine", "connector_id": "401-PM-P3A"},
+      { "from": "R242A-base", "to": "630S", "kind": "walk", "step_free": true, "cue": "Walk to the Downtown platform", "reverse_cue": "Walk to the Downtown platform"},
+      { "from": "R242-out", "to": "R242-in", "kind": "gate", "step_free": true, "cue": "Go through the 51 St west turnstiles", "reverse_cue": "Exit through the 51 St west turnstiles"},
+      { "from": "R242-in", "to": "R242-top", "kind": "walk", "step_free": true, "cue": "Walk to the 51 St west mezzanine", "reverse_cue": "Walk to the 51 St west fare gates"},
+      { "from": "R242-top", "to": "R242-base", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the Downtown platform", "reverse_cue": "Take the stairs up to the 51 St west mezzanine", "connector_id": "401-PM-P1C"},
+      { "from": "R242-base", "to": "630S", "kind": "walk", "step_free": true, "cue": "Walk to the Downtown platform", "reverse_cue": "Walk to the Downtown platform"},
+      { "from": "R243-out", "to": "R243-in", "kind": "gate", "step_free": true, "cue": "Go through the 51 St east turnstiles", "reverse_cue": "Exit through the 51 St east turnstiles"},
+      { "from": "R243-in", "to": "R243-top", "kind": "walk", "step_free": true, "cue": "Walk to the 51 St east mezzanine", "reverse_cue": "Walk to the 51 St east fare gates"},
+      { "from": "R243-top", "to": "R243-base", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the Uptown and the Bronx platform", "reverse_cue": "Take the stairs up to the 51 St east mezzanine", "connector_id": "401-PX-P2C"},
+      { "from": "R243-base", "to": "630N", "kind": "walk", "step_free": true, "cue": "Walk to the Uptown and the Bronx platform", "reverse_cue": "Walk to the Uptown and the Bronx platform"},
+      { "from": "N305A-out", "to": "N305A-in", "kind": "wide_gate", "step_free": true, "cue": "Enter through the wide gate at 52 St", "reverse_cue": "Exit through the 52 St wide gate"},
+      { "from": "N305B-out", "to": "N305B-in", "kind": "gate", "step_free": true, "cue": "Go through the Lexington Av at 52 St turnstiles", "reverse_cue": "Exit through the Lexington Av at 52 St turnstiles"},
+      { "from": "N305-out", "to": "N305-in", "kind": "wide_gate", "step_free": true, "cue": "Enter through the wide gate at Lexington Av at 53 St", "reverse_cue": "Exit through the Lexington Av at 53 St wide gate"},
+      { "from": "N306A-out", "to": "N306A-in", "kind": "wide_gate", "step_free": true, "cue": "Enter through the wide gate at Third Av west", "reverse_cue": "Exit through the Third Av west wide gate"},
+      { "from": "N306-out", "to": "N306-in", "kind": "gate", "step_free": true, "cue": "Go through the Third Av east turnstiles", "reverse_cue": "Exit through the Third Av east turnstiles"},
+      { "from": "N305A-in", "to": "north", "kind": "walk", "step_free": true, "cue": "Walk to the 52 St transfer junction", "reverse_cue": "Walk to the 52 St fare gates"},
+      { "from": "north", "to": "N305B-in", "kind": "walk", "step_free": true, "cue": "Walk to the Lexington Av at 52 St fare gates", "reverse_cue": "Walk to the 52 St transfer junction"},
+      { "from": "north", "to": "bend", "kind": "walk", "step_free": true, "cue": "Walk to the turn toward Lexington Av", "reverse_cue": "Walk to the 52 St transfer junction"},
+      { "from": "bend", "to": "lex", "kind": "walk", "step_free": true, "cue": "Walk to the Lexington Av escalators", "reverse_cue": "Walk to the turn toward Lexington Av"},
+      { "from": "lex", "to": "third", "kind": "walk", "step_free": true, "cue": "Walk to the Third Av elevator lobby", "reverse_cue": "Walk to the Lexington Av escalators"},
+      { "from": "N305-in", "to": "lex", "kind": "walk", "step_free": true, "cue": "Walk to the Lexington Av escalators", "reverse_cue": "Walk to the Lexington Av at 53 St fare gates"},
+      { "from": "N306A-in", "to": "third", "kind": "walk", "step_free": true, "cue": "Walk to the Third Av elevator lobby", "reverse_cue": "Walk to the Third Av west fare gates"},
+      { "from": "N306-in", "to": "east", "kind": "walk", "step_free": true, "cue": "Walk to the east escalators", "reverse_cue": "Walk to the Third Av east fare gates"},
+      { "from": "N305B-out", "to": "free-52", "kind": "walk", "step_free": true, "cue": "Walk to the street elevator lobby", "reverse_cue": "Walk to the Lexington Av at 52 St exit"},
+      { "from": "free-52", "to": "N305A-out", "kind": "walk", "step_free": true, "cue": "Walk to the 52 St exit", "reverse_cue": "Walk to the street elevator lobby"},
+      { "from": "free-52", "to": "free-lex", "kind": "walk", "step_free": true, "cue": "Walk to the 53 St passage", "reverse_cue": "Walk to the street elevator lobby"},
+      { "from": "free-lex", "to": "N305-out", "kind": "walk", "step_free": true, "cue": "Walk to the Lexington Av at 53 St exit", "reverse_cue": "Walk to the 53 St passage"},
+      { "from": "N306A-out", "to": "free-third", "kind": "walk", "step_free": true, "cue": "Walk to the Third Av passage", "reverse_cue": "Walk to the Third Av west exit"},
+      { "from": "free-third", "to": "free-east", "kind": "walk", "step_free": true, "cue": "Walk to the east exit passage", "reverse_cue": "Walk to the Third Av passage"},
+      { "from": "free-east", "to": "N306-out", "kind": "walk", "step_free": true, "cue": "Walk to the Third Av east exit", "reverse_cue": "Walk to the east exit passage"},
+      { "from": "north", "to": "uptown-end", "kind": "walk", "step_free": true, "cue": "Walk to the north end of the uptown platform", "reverse_cue": "Walk to the 52 St transfer junction"},
+      { "from": "uptown-end", "to": "630N", "kind": "walk", "step_free": true, "cue": "Walk to the Uptown and the Bronx platform", "reverse_cue": "Walk to the north end of the uptown platform"},
+      { "from": "downtown-end", "to": "630S", "kind": "walk", "step_free": true, "cue": "Walk to the Downtown platform", "reverse_cue": "Walk to the north end of the downtown platform"},
+      { "from": "downtown-end", "to": "EL202-top", "kind": "walk", "step_free": true, "cue": "Walk to the downtown platform", "reverse_cue": "Walk to the north end of the downtown platform"},
+      { "from": "EL202-top", "to": "EL202-bottom", "kind": "elevator", "step_free": true, "cue": "Take elevator EL202 down to the 52 St underpass", "reverse_cue": "Take elevator EL202 up to the downtown platform", "connector_id": "EL202", "equipment_id": "EL202"},
+      { "from": "EL202-bottom", "to": "west-under", "kind": "walk", "step_free": true, "cue": "Walk to the west end of the underpass", "reverse_cue": "Walk to the 52 St underpass"},
+      { "from": "downtown-end", "to": "ES252-top", "kind": "walk", "step_free": true, "cue": "Walk to the downtown platform", "reverse_cue": "Walk to the north end of the downtown platform"},
+      { "from": "ES252-bottom", "to": "ES252-top", "kind": "escalator", "step_free": false, "cue": "Take escalator ES252 up to the downtown platform", "reverse_cue": "Take escalator ES252 down to the 52 St underpass", "connector_id": "ES252", "equipment_id": "ES252", "bidirectional": false},
+      { "from": "ES252-bottom", "to": "west-under", "kind": "walk", "step_free": true, "cue": "Walk to the west end of the underpass", "reverse_cue": "Walk to the 52 St underpass"},
+      { "from": "downtown-end", "to": "401-WU1-U1-top", "kind": "walk", "step_free": true, "cue": "Walk to the downtown platform", "reverse_cue": "Walk to the north end of the downtown platform"},
+      { "from": "401-WU1-U1-top", "to": "401-WU1-U1-bottom", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the 52 St underpass", "reverse_cue": "Take the stairs up to the downtown platform", "connector_id": "401-WU1-U1"},
+      { "from": "401-WU1-U1-bottom", "to": "west-under", "kind": "walk", "step_free": true, "cue": "Walk to the west end of the underpass", "reverse_cue": "Walk to the 52 St underpass"},
+      { "from": "north", "to": "EL201-top", "kind": "walk", "step_free": true, "cue": "Walk to the 52 St passage", "reverse_cue": "Walk to the 52 St transfer junction"},
+      { "from": "EL201-top", "to": "EL201-bottom", "kind": "elevator", "step_free": true, "cue": "Take elevator EL201 down to the 52 St underpass", "reverse_cue": "Take elevator EL201 up to the 52 St passage", "connector_id": "EL201", "equipment_id": "EL201"},
+      { "from": "EL201-bottom", "to": "east-under", "kind": "walk", "step_free": true, "cue": "Walk to the east end of the underpass", "reverse_cue": "Walk to the 52 St underpass"},
+      { "from": "north", "to": "ES253X-top", "kind": "walk", "step_free": true, "cue": "Walk to the 52 St passage", "reverse_cue": "Walk to the 52 St transfer junction"},
+      { "from": "ES253X-bottom", "to": "ES253X-top", "kind": "escalator", "step_free": false, "cue": "Take escalator ES253X up to the 52 St passage", "reverse_cue": "Take escalator ES253X down to the 52 St underpass", "connector_id": "ES253X", "equipment_id": "ES253X", "bidirectional": false},
+      { "from": "ES253X-bottom", "to": "east-under", "kind": "walk", "step_free": true, "cue": "Walk to the east end of the underpass", "reverse_cue": "Walk to the 52 St underpass"},
+      { "from": "north", "to": "401-O-O4-top", "kind": "walk", "step_free": true, "cue": "Walk to the 52 St passage", "reverse_cue": "Walk to the 52 St transfer junction"},
+      { "from": "401-O-O4-top", "to": "401-O-O4-bottom", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the 52 St underpass", "reverse_cue": "Take the stairs up to the 52 St passage", "connector_id": "401-O-O4"},
+      { "from": "401-O-O4-bottom", "to": "east-under", "kind": "walk", "step_free": true, "cue": "Walk to the east end of the underpass", "reverse_cue": "Walk to the 52 St underpass"},
+      { "from": "west-under", "to": "east-under", "kind": "walk", "step_free": true, "cue": "Walk to the east end of the underpass", "reverse_cue": "Walk to the west end of the underpass"},
+      { "from": "isle-0", "to": "isle-1", "kind": "walk", "step_free": true, "cue": "Walk to the middle stairs", "reverse_cue": "Walk to the Lexington Av escalators"},
+      { "from": "isle-1", "to": "isle-2", "kind": "walk", "step_free": true, "cue": "Walk to the platform elevator", "reverse_cue": "Walk to the middle stairs"},
+      { "from": "isle-2", "to": "F11N", "kind": "walk", "step_free": true, "cue": "Walk to the Queens platform", "reverse_cue": "Walk to the platform elevator"},
+      { "from": "isle-2", "to": "F11S", "kind": "walk", "step_free": true, "cue": "Walk to the Manhattan and Brooklyn platform", "reverse_cue": "Walk to the platform elevator"},
+      { "from": "isle-2", "to": "isle-3", "kind": "walk", "step_free": true, "cue": "Walk to the Third Av escalators", "reverse_cue": "Walk to the platform elevator"},
+      { "from": "lex", "to": "ES243-top", "kind": "walk", "step_free": true, "cue": "Walk to the Lexington Av mezzanine", "reverse_cue": "Walk to the Lexington Av escalators"},
+      { "from": "ES243-base", "to": "ES243-top", "kind": "escalator", "step_free": false, "cue": "Take escalator ES243 up to the Lexington Av mezzanine", "reverse_cue": "Take escalator ES243 down to the E/F platform", "connector_id": "ES243", "equipment_id": "ES243", "bidirectional": false},
+      { "from": "ES243-base", "to": "isle-0", "kind": "walk", "step_free": true, "cue": "Continue along the E/F island platform", "reverse_cue": "Follow the signs for escalator ES243"},
+      { "from": "lex", "to": "ES244-top", "kind": "walk", "step_free": true, "cue": "Walk to the Lexington Av mezzanine", "reverse_cue": "Walk to the Lexington Av escalators"},
+      { "from": "ES244-base", "to": "ES244-top", "kind": "escalator", "step_free": false, "cue": "Take escalator ES244 up to the Lexington Av mezzanine", "reverse_cue": "Take escalator ES244 down to the E/F platform", "connector_id": "ES244", "equipment_id": "ES244", "bidirectional": false},
+      { "from": "ES244-base", "to": "isle-0", "kind": "walk", "step_free": true, "cue": "Continue along the E/F island platform", "reverse_cue": "Follow the signs for escalator ES244"},
+      { "from": "lex", "to": "ES269-top", "kind": "walk", "step_free": true, "cue": "Walk to the Lexington Av mezzanine", "reverse_cue": "Walk to the Lexington Av escalators"},
+      { "from": "ES269-top", "to": "ES269-base", "kind": "escalator", "step_free": false, "cue": "Take escalator ES269 down to the E/F platform", "reverse_cue": "Take escalator ES269 up to the Lexington Av mezzanine", "connector_id": "ES269", "equipment_id": "ES269", "bidirectional": false},
+      { "from": "ES269-base", "to": "isle-0", "kind": "walk", "step_free": true, "cue": "Continue along the E/F island platform", "reverse_cue": "Follow the signs for escalator ES269"},
+      { "from": "lex", "to": "275-P-P7-top", "kind": "walk", "step_free": true, "cue": "Walk to the Lexington Av mezzanine", "reverse_cue": "Walk to the Lexington Av escalators"},
+      { "from": "275-P-P7-top", "to": "275-P-P7-base", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the E/F platform", "reverse_cue": "Take the stairs up to the Lexington Av mezzanine", "connector_id": "275-P-P7"},
+      { "from": "275-P-P7-base", "to": "isle-1", "kind": "walk", "step_free": true, "cue": "Continue along the E/F island platform", "reverse_cue": "Follow the signs for the Lexington Av stairs"},
+      { "from": "third", "to": "EL245-top", "kind": "walk", "step_free": true, "cue": "Walk to the Third Av mezzanine", "reverse_cue": "Walk to the Third Av elevator lobby"},
+      { "from": "EL245-top", "to": "EL245-base", "kind": "elevator", "step_free": true, "cue": "Take elevator EL245 down to the E/F platform", "reverse_cue": "Take elevator EL245 up to the Third Av mezzanine", "connector_id": "EL245", "equipment_id": "EL245"},
+      { "from": "EL245-base", "to": "isle-2", "kind": "walk", "step_free": true, "cue": "Continue along the E/F island platform", "reverse_cue": "Follow the signs for elevator EL245"},
+      { "from": "third", "to": "ES245X-top", "kind": "walk", "step_free": true, "cue": "Walk to the Third Av mezzanine", "reverse_cue": "Walk to the Third Av elevator lobby"},
+      { "from": "ES245X-base", "to": "ES245X-top", "kind": "escalator", "step_free": false, "cue": "Take escalator ES245X up to the Third Av mezzanine", "reverse_cue": "Take escalator ES245X down to the E/F platform", "connector_id": "ES245X", "equipment_id": "ES245X", "bidirectional": false},
+      { "from": "ES245X-base", "to": "isle-2", "kind": "walk", "step_free": true, "cue": "Continue along the E/F island platform", "reverse_cue": "Follow the signs for escalator ES245X"},
+      { "from": "east", "to": "275-P-P1-top", "kind": "walk", "step_free": true, "cue": "Walk to the Third Av mezzanine", "reverse_cue": "Walk to the east escalators"},
+      { "from": "275-P-P1-top", "to": "275-P-P1-base", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the E/F platform", "reverse_cue": "Take the stairs up to the Third Av mezzanine", "connector_id": "275-P-P1"},
+      { "from": "275-P-P1-base", "to": "isle-3", "kind": "walk", "step_free": true, "cue": "Continue along the E/F island platform", "reverse_cue": "Follow the signs for the Third Av stairs"},
+      { "from": "east", "to": "ES245-top", "kind": "walk", "step_free": true, "cue": "Walk to the Third Av mezzanine", "reverse_cue": "Walk to the east escalators"},
+      { "from": "ES245-base", "to": "ES245-top", "kind": "escalator", "step_free": false, "cue": "Take escalator ES245 up to the Third Av mezzanine", "reverse_cue": "Take escalator ES245 down to the E/F platform", "connector_id": "ES245", "equipment_id": "ES245", "bidirectional": false},
+      { "from": "ES245-base", "to": "isle-3", "kind": "walk", "step_free": true, "cue": "Continue along the E/F island platform", "reverse_cue": "Follow the signs for escalator ES245"},
+      { "from": "east", "to": "ES246-top", "kind": "walk", "step_free": true, "cue": "Walk to the Third Av mezzanine", "reverse_cue": "Walk to the east escalators"},
+      { "from": "ES246-base", "to": "ES246-top", "kind": "escalator", "step_free": false, "cue": "Take escalator ES246 up to the Third Av mezzanine", "reverse_cue": "Take escalator ES246 down to the E/F platform", "connector_id": "ES246", "equipment_id": "ES246", "bidirectional": false},
+      { "from": "ES246-base", "to": "isle-3", "kind": "walk", "step_free": true, "cue": "Continue along the E/F island platform", "reverse_cue": "Follow the signs for escalator ES246"},
+      { "from": "west-north", "to": "free-third", "kind": "walk", "step_free": true, "cue": "Walk to the Third Av passage", "reverse_cue": "Walk to the west stair lobby"},
+      { "from": "east-north", "to": "east-turn", "kind": "walk", "step_free": true, "cue": "Walk to the turn toward Third Av", "reverse_cue": "Walk to the east arcade"},
+      { "from": "east-turn", "to": "free-east", "kind": "walk", "step_free": true, "cue": "Walk to the east exit passage", "reverse_cue": "Walk to the turn toward Third Av"},
+      { "from": "lex-north", "to": "N305-out", "kind": "walk", "step_free": true, "cue": "Walk to the Lexington Av at 53 St exit", "reverse_cue": "Walk to the Lexington Av north stair lobby"},
+      { "from": "ent-F11-1", "to": "street-1", "kind": "elevator", "step_free": true, "cue": "Take elevator EL203X down to the 52–53 St concourse", "reverse_cue": "Take elevator EL203X up to Lexington Av & East 52 St (NE) elevator", "connector_id": "EL203X", "equipment_id": "EL203X"},
+      { "from": "street-1", "to": "free-52", "kind": "walk", "step_free": true, "cue": "Follow the passage to the street elevator lobby", "reverse_cue": "Follow the signs for Lexington Av & East 52 St (NE) elevator"},
+      { "from": "street-2", "to": "ent-F11-2", "kind": "escalator", "step_free": false, "cue": "Take escalator ES600X up to Lexington Av & East 52 St (NE) escalator", "reverse_cue": "Take escalator ES600X down to the 52–53 St concourse", "connector_id": "ES600X", "equipment_id": "ES600X", "bidirectional": false},
+      { "from": "street-2", "to": "N305B-out", "kind": "walk", "step_free": true, "cue": "Walk to the Lexington Av at 52 St turnstiles", "reverse_cue": "Follow the signs for Lexington Av & East 52 St (NE) escalator"},
+      { "from": "ent-F11-2", "to": "52-stairs", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the 52 St fare lobby", "reverse_cue": "Take the stairs up to Lexington Av & East 52 St (NE) escalator", "connector_id": "275-O-O5A"},
+      { "from": "52-stairs", "to": "N305B-out", "kind": "walk", "step_free": true, "cue": "Walk to the Lexington Av at 52 St exit", "reverse_cue": "Walk to the 52 St fare lobby"},
+      { "from": "ent-F11-3", "to": "street-3", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the 52–53 St concourse", "reverse_cue": "Take the stairs up to Lexington Av & East 53 St (SE)", "connector_id": "stairs-3"},
+      { "from": "street-3", "to": "free-lex", "kind": "walk", "step_free": true, "cue": "Follow the passage to the 53 St passage", "reverse_cue": "Follow the signs for Lexington Av & East 53 St (SE)"},
+      { "from": "ent-F11-4", "to": "street-4", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the 52–53 St concourse", "reverse_cue": "Take the stairs up to Lexington Av & East 53 St (NE)", "connector_id": "stairs-4"},
+      { "from": "street-4", "to": "lex-north", "kind": "walk", "step_free": true, "cue": "Follow the passage to the Lexington Av north stair lobby", "reverse_cue": "Follow the signs for Lexington Av & East 53 St (NE)"},
+      { "from": "ent-F11-5", "to": "street-5", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the 52–53 St concourse", "reverse_cue": "Take the stairs up to Third Av & East 53 St (SE) plaza", "connector_id": "stairs-5"},
+      { "from": "street-5", "to": "free-east", "kind": "walk", "step_free": true, "cue": "Follow the passage to the east exit passage", "reverse_cue": "Follow the signs for Third Av & East 53 St (SE) plaza"},
+      { "from": "ent-F11-6", "to": "street-6", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the 52–53 St concourse", "reverse_cue": "Take the stairs up to Third Av & East 53 St (NE) arcade", "connector_id": "stairs-6"},
+      { "from": "street-6", "to": "east-north", "kind": "walk", "step_free": true, "cue": "Follow the passage to the east arcade", "reverse_cue": "Follow the signs for Third Av & East 53 St (NE) arcade"},
+      { "from": "ent-F11-7", "to": "street-7", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the 52–53 St concourse", "reverse_cue": "Take the stairs up to Third Av & East 53 St (NE)", "connector_id": "stairs-7"},
+      { "from": "street-7", "to": "east-north", "kind": "walk", "step_free": true, "cue": "Follow the passage to the east arcade", "reverse_cue": "Follow the signs for Third Av & East 53 St (NE)"},
+      { "from": "ent-F11-8", "to": "street-8", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the 52–53 St concourse", "reverse_cue": "Take the stairs up to 3 Av & East 53 St (NW)", "connector_id": "stairs-8"},
+      { "from": "street-8", "to": "west-north", "kind": "walk", "step_free": true, "cue": "Follow the passage to the west stair lobby", "reverse_cue": "Follow the signs for 3 Av & East 53 St (NW)"},
+      { "from": "ent-F11-9", "to": "street-9", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the 52–53 St concourse", "reverse_cue": "Take the stairs up to 3 Av & East 53 St (SW)", "connector_id": "stairs-9"},
+      { "from": "street-9", "to": "free-third", "kind": "walk", "step_free": true, "cue": "Follow the passage to the Third Av passage", "reverse_cue": "Follow the signs for 3 Av & East 53 St (SW)"},
+      { "from": "ent-F11-10", "to": "street-10", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the 52–53 St concourse", "reverse_cue": "Take the stairs up to Third Av & East 53 St (SE) passage", "connector_id": "stairs-10"},
+      { "from": "street-10", "to": "free-east", "kind": "walk", "step_free": true, "cue": "Follow the passage to the east exit passage", "reverse_cue": "Follow the signs for Third Av & East 53 St (SE) passage"},
+      { "from": "ent-630-11", "to": "street-11", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the 50 St mezzanine", "reverse_cue": "Take the stairs up to Lexington Av & East 50 St (SW) arcade", "connector_id": "stairs-11"},
+      { "from": "street-11", "to": "R242A-out", "kind": "walk", "step_free": true, "cue": "Walk to the 50 St turnstiles", "reverse_cue": "Follow the signs for Lexington Av & East 50 St (SW) arcade"},
+      { "from": "ent-630-12", "to": "street-12", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the 51 St mezzanine", "reverse_cue": "Take the stairs up to Lexington Av & East 51 St (SW)", "connector_id": "stairs-12"},
+      { "from": "street-12", "to": "R242-out", "kind": "walk", "step_free": true, "cue": "Walk to the 51 St west turnstiles", "reverse_cue": "Follow the signs for Lexington Av & East 51 St (SW)"},
+      { "from": "ent-630-13", "to": "street-13", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the 51 St mezzanine", "reverse_cue": "Take the stairs up to Lexington Av & East 51 St (NW)", "connector_id": "stairs-13"},
+      { "from": "street-13", "to": "R242-out", "kind": "walk", "step_free": true, "cue": "Walk to the 51 St west turnstiles", "reverse_cue": "Follow the signs for Lexington Av & East 51 St (NW)"},
+      { "from": "ent-630-14", "to": "street-14", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the 51 St mezzanine", "reverse_cue": "Take the stairs up to Lexington Av & East 51 St (SW)", "connector_id": "stairs-14"},
+      { "from": "street-14", "to": "R242-out", "kind": "walk", "step_free": true, "cue": "Walk to the 51 St west turnstiles", "reverse_cue": "Follow the signs for Lexington Av & East 51 St (SW)"},
+      { "from": "ent-630-15", "to": "street-15", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the 51 St mezzanine", "reverse_cue": "Take the stairs up to Lexington Av & East 51 St (NW)", "connector_id": "stairs-15"},
+      { "from": "street-15", "to": "R242-out", "kind": "walk", "step_free": true, "cue": "Walk to the 51 St west turnstiles", "reverse_cue": "Follow the signs for Lexington Av & East 51 St (NW)"},
+      { "from": "ent-630-16", "to": "street-16", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the 51 St mezzanine", "reverse_cue": "Take the stairs up to Lexington Av & East 51 St (SE)", "connector_id": "stairs-16"},
+      { "from": "street-16", "to": "R243-out", "kind": "walk", "step_free": true, "cue": "Walk to the 51 St east turnstiles", "reverse_cue": "Follow the signs for Lexington Av & East 51 St (SE)"},
+      { "from": "ent-630-17", "to": "street-17", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the 51 St mezzanine", "reverse_cue": "Take the stairs up to Lexington Av & East 51 St (NE)", "connector_id": "stairs-17"},
+      { "from": "street-17", "to": "R243-out", "kind": "walk", "step_free": true, "cue": "Walk to the 51 St east turnstiles", "reverse_cue": "Follow the signs for Lexington Av & East 51 St (NE)"},
+      { "from": "ent-630-18", "to": "street-18", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the 51 St mezzanine", "reverse_cue": "Take the stairs up to Lexington Av & East 51 St (SE)", "connector_id": "stairs-18"},
+      { "from": "street-18", "to": "R243-out", "kind": "walk", "step_free": true, "cue": "Walk to the 51 St east turnstiles", "reverse_cue": "Follow the signs for Lexington Av & East 51 St (SE)"},
+      { "from": "ent-630-19", "to": "street-19", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the 51 St mezzanine", "reverse_cue": "Take the stairs up to Lexington Av & East 51 St (NE)", "connector_id": "stairs-19"},
+      { "from": "street-19", "to": "R243-out", "kind": "walk", "step_free": true, "cue": "Walk to the 51 St east turnstiles", "reverse_cue": "Follow the signs for Lexington Av & East 51 St (NE)"},
+      { "from": "ent-630-20", "to": "street-20", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the 50 St mezzanine", "reverse_cue": "Take the stairs up to Lexington Av & East 50 St west passage", "connector_id": "stairs-20"},
+      { "from": "street-20", "to": "R242A-out", "kind": "walk", "step_free": true, "cue": "Walk to the 50 St turnstiles", "reverse_cue": "Follow the signs for Lexington Av & East 50 St west passage"},
+      { "from": "ent-630-21", "to": "street-21", "kind": "stairs", "step_free": false, "cue": "Take the stairs down to the 50 St mezzanine", "reverse_cue": "Take the stairs up to Lexington Av & East 50 St (SW) passage", "connector_id": "stairs-21"},
+      { "from": "street-21", "to": "R242A-out", "kind": "walk", "step_free": true, "cue": "Walk to the 50 St turnstiles", "reverse_cue": "Follow the signs for Lexington Av & East 50 St (SW) passage"}
+    ]
+  }
+}
