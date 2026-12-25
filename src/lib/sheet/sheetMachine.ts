@@ -24,7 +24,7 @@ import type { SheetLevel } from "@/components/sheetSwipe";
 
 export type ScreenSize = "small" | "phone" | "wide";
 export type OpenMenu = "layers" | "view" | null;
-export type NavBanner = "walk" | "follow";
+export type NavBanner = "walk" | "follow" | "schematic";
 type SheetHeight = "peek" | "half" | "full";
 
 interface SheetView {

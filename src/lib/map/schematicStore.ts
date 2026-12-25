@@ -24,6 +24,8 @@ export type StationSchematicOpen = {
   fromStopId?: string;
   stepFree?: boolean;
   outOfServiceEquipment?: string[];
+  /** Show the station switcher dropdown inside the top banner (used on `/station-map`). */
+  showStationPicker?: boolean;
 } | null;
 
 let state: StationSchematicOpen = null;

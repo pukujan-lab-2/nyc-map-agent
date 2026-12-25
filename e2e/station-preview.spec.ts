@@ -3,19 +3,24 @@ import { SIZES, expectLayout } from "./layout";
 import { mockNetwork } from "./mocks";
 
 for (const { name, width, height } of SIZES) {
-  test(`Shared 3D station simulator fits cleanly on ${name}`, async ({ page }) => {
+  test(`Shared 3D station simulator fits cleanly inside live map on ${name}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.emulateMedia({ reducedMotion: "reduce" });
     await mockNetwork(page);
     await page.goto("/station-map?station=union-sq");
-    const canvas = page.getByLabel("Schematic station preview");
-    await expect(canvas).toBeVisible({ timeout: 15000 });
+
+    const mapCanvas = page.locator(".maplibregl-canvas");
+    await expect(mapCanvas).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("map-chrome")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("schematic-banner")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("station-schematic-sheet")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByPlaceholder("Ask anything…")).toBeVisible({ timeout: 15000 });
     await expect(page.getByRole("button", { name: "Back to map" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Explore" })).toBeVisible();
     await expectLayout(page);
 
     await page.getByRole("button", { name: "Explore" }).click();
-    await expect(canvas).toHaveAttribute("data-view", "overview");
+    await expect(mapCanvas).toHaveAttribute("data-schematic-view", "overview", { timeout: 15000 });
     await expectLayout(page);
 
     await page.getByRole("button", { name: "Back to route" }).click();
@@ -23,7 +28,7 @@ for (const { name, width, height } of SIZES) {
   });
 }
 
-test("Station card opens 3D inside overlay for indexed hub", async ({ page }) => {
+test("Station card opens 3D inside layer on the live map for indexed hub", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await mockNetwork(page);
@@ -37,8 +42,10 @@ test("Station card opens 3D inside overlay for indexed hub", async ({ page }) =>
   await expect(btn).toBeVisible({ timeout: 10000 });
   await expectLayout(page);
   await btn.click();
-  await expect(page.getByLabel("Schematic station preview")).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId("schematic-banner")).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId("station-schematic-sheet")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator(".maplibregl-canvas")).toBeVisible();
   await expectLayout(page);
   await page.getByRole("button", { name: "Back to map" }).click();
-  await expect(page.getByLabel("Schematic station preview")).toHaveCount(0);
+  await expect(page.getByTestId("schematic-banner")).toHaveCount(0);
 });

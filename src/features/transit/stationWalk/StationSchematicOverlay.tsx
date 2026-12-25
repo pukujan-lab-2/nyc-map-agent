@@ -1,18 +1,26 @@
 /**
- * Shared interactive 3D station cutaway simulator (used both as the lazy overlay
- * from a station card / planned trip step AND as the full `/station-map` page).
- * Styled in NYC Map Agent brand tokens (#0B0B0B dark glass, #262626 rules,
- * #F7B500 brand yellow, #006B3F accessible green) with a live SVG minimap
- * and GIS-style vertical level stack.
+ * Shared interactive 3D station cutaway simulator rendered natively inside the live
+ * MapLibre NYC map (using `mountSchematicOnMap`), controlled through the app's native
+ * dark-glass banner, `PullSheet` (left dock on wide screens / bottom sheet above the
+ * chat bar on phones), GIS floor stack below `MapChrome`, and `.corner-mini` minimap.
  */
+import "@/components/task-screens.css";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Accessibility, AlertTriangle, ArrowLeft, Compass, Layers, Pause, Play, RotateCcw, SkipBack, SkipForward } from "lucide-react";
+import { Accessibility, AlertTriangle, ArrowLeft, Layers, Pause, Play, RotateCcw, SkipBack, SkipForward } from "lucide-react";
+import type { Map as MapLibreMap } from "maplibre-gl";
 import { PullSheet } from "@/components/PullSheet";
 import type { SheetLevel } from "@/components/sheetSwipe";
 import { useMediaQuery } from "@/lib/useMediaQuery";
+import { useCssHeight } from "@/lib/useCssHeight";
+import { onMapInstance } from "@/lib/map/mapInstance";
 import { loadSchematic, type SchematicIndexEntry } from "@/lib/map/schematicRegistry";
 import type { StationSchematicOpen } from "@/lib/map/schematicStore";
-import { mountSchematicCanvas, type SchematicCameraMode, type SchematicCanvasController } from "@/lib/map/three/schematicCanvas";
+import { useColumnWide, useLeftColumn, useNavBanner } from "@/lib/sheet/sheet";
+import {
+  mountSchematicOnMap,
+  type SchematicCameraMode,
+  type SchematicMapController,
+} from "@/lib/map/three/schematicMapLayer";
 import {
   extractRoutes,
   sampleRouteAt,
@@ -54,8 +62,14 @@ export function StationSchematicOverlay({
   stations?: SchematicIndexEntry[];
   onSelectStation?: (id: string) => void;
 }) {
-  const isDesktop = useMediaQuery("(min-width: 1024px)");
   const isCompact = !useMediaQuery("(min-width: 640px)");
+  const wide = useColumnWide();
+  const leftSlot = useLeftColumn((s) => s.slot);
+  const bannerUp = useNavBanner("schematic");
+  const bannerRef = useCssHeight("--task-top-h", 12);
+
+  const [map, setMap] = useState<MapLibreMap | null>(null);
+  useEffect(() => onMapInstance(setMap), []);
 
   const [schematic, setSchematic] = useState<StationSchematic | null>(null);
   const [failed, setFailed] = useState(false);
@@ -72,14 +86,12 @@ export function StationSchematicOverlay({
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [cameraMode, setCameraMode] = useState<SchematicCameraMode>("follow");
-  const [north, setNorth] = useState(true);
   const [expanded, setExpanded] = useState(true);
   const [manual, setManual] = useState(false);
   const [sheetLevel, setSheetLevel] = useState<SheetLevel>(0);
 
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const labelsRef = useRef<HTMLDivElement | null>(null);
-  const ctrlRef = useRef<SchematicCanvasController | null>(null);
+  const ctrlRef = useRef<SchematicMapController | null>(null);
 
   useEffect(() => {
     setMode(request.mode ?? "board");
@@ -93,7 +105,6 @@ export function StationSchematicOverlay({
     setPlaying(false);
     setProgress(0);
     setCameraMode("follow");
-    setNorth(true);
     setManual(false);
   }, [request.schematicId, request.entranceId, request.mode, request.targetRoute, request.direction, request.fromDirection, request.fromRoute, request.stepFree]);
 
@@ -178,9 +189,8 @@ export function StationSchematicOverlay({
     : (legacyRoutes[legacyRouteIdx] ?? legacyRoutes[0] ?? null);
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || !schematic) return;
-    const ctrl = mountSchematicCanvas(canvas, schematic, {
+    if (!map || !schematic) return;
+    const ctrl = mountSchematicOnMap(map, schematic, {
       isCompact,
       initialRoute: activeRoute,
       labelsEl: labelsRef.current,
@@ -189,18 +199,18 @@ export function StationSchematicOverlay({
         if (done) setPlaying(false);
       },
       onCameraModeChange: setCameraMode,
-      onNorthChange: setNorth,
+      onNorthChange: () => {},
       onManualChange: setManual,
       onWebglError: () => setFailed(true),
     });
     ctrlRef.current = ctrl;
     return () => {
-      ctrl?.dispose();
+      ctrl.dispose();
       ctrlRef.current = null;
     };
-    // Mount once per loaded station & viewport class; route changes update via ctrl.setRoute
+    // Mount once per live map, loaded station, and viewport class; route changes update via ctrl.setRoute
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [schematic, isCompact]);
+  }, [map, schematic, isCompact]);
 
   useEffect(() => {
     ctrlRef.current?.setRoute(activeRoute);
@@ -241,8 +251,7 @@ export function StationSchematicOverlay({
     [activeRoute],
   );
 
-  // Unified NYC Map Agent dark-glass UI tokens
-  const navBtn = "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-40";
+  const navBtn = "inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-full px-2.5 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500]";
   const ctrlBtn = "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-[#262626] bg-[#1a1a1a] px-2.5 text-xs font-semibold text-white hover:bg-[#262626] disabled:opacity-40";
   const labelCls = "mb-1 block text-[11px] font-semibold text-neutral-300";
   const selectCls = "h-10 w-full rounded-xl border border-[#303030] bg-[#171717] px-2.5 text-xs font-medium text-white focus:outline-none focus:ring-2 focus:ring-[#F7B500]";
@@ -438,7 +447,6 @@ export function StationSchematicOverlay({
               onClick={() => {
                 if (done) {
                   setCameraMode("follow");
-                  setNorth(true);
                   setManual(false);
                   setProgress(0);
                   setPlaying(true);
@@ -461,80 +469,69 @@ export function StationSchematicOverlay({
   );
 
   return (
-    <main className="fixed inset-0 z-50 overflow-hidden bg-[#f5f4ef] text-white animate-in fade-in duration-200">
-      <canvas
-        ref={canvasRef}
-        aria-label="Schematic station preview"
-        className="block h-full w-full touch-none cursor-grab active:cursor-grabbing"
-      />
-      <div ref={labelsRef} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" />
+    <>
+      {/* Floating 3D-to-2D projected connector/entrance/line labels above the live MapLibre canvas */}
+      <div ref={labelsRef} aria-hidden className="pointer-events-none fixed inset-0 z-20 overflow-hidden" />
 
-      {/* Top brand bar */}
-      <nav
-        data-map-cover
-        className="absolute inset-x-2 top-2 mx-auto flex max-w-xl items-center justify-between gap-1 rounded-2xl border border-[#262626] bg-[#0B0B0B]/95 p-1 shadow-lg backdrop-blur"
-      >
-        <button type="button" aria-label="Back to map" className={navBtn} onClick={onClose}>
-          <ArrowLeft size={16} />
-          Map
-        </button>
-        {stations && stations.length > 1 && onSelectStation ? (
-          <select
-            aria-label="Station"
-            value={request.schematicId}
-            onChange={(e) => onSelectStation(e.target.value)}
-            className="h-10 min-w-0 flex-1 truncate bg-transparent text-center text-xs font-bold text-white"
-          >
-            {stations.map((s) => (
-              <option key={s.id} value={s.id} className="bg-[#0B0B0B] text-white">
-                {s.station}{s.hasElevated ? " (Elev.)" : ""}
-              </option>
-            ))}
-          </select>
-        ) : (
-          <span className="min-w-0 flex-1 truncate text-center text-xs font-bold text-white">
-            {schematic?.station ?? "Loading station…"}
-          </span>
-        )}
-        <button
-          type="button"
-          className={exploring ? "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-[#F7B500] px-2.5 text-xs font-bold text-[#0B0B0B]" : navBtn}
-          disabled={!schematic || failed}
-          aria-pressed={exploring}
-          onClick={() => setView(exploring ? "follow" : "north")}
+      {/* Native top-left banner (matches FollowSheet / Walk banner) */}
+      {bannerUp ? (
+        <nav
+          ref={bannerRef}
+          data-map-cover
+          data-testid="schematic-banner"
+          aria-label="3D station navigation"
+          className="task-panel task-top flex items-center gap-1.5 px-2 py-1.5"
         >
-          <Layers size={16} />
-          {exploring ? "Route" : "Explore"}
-        </button>
-      </nav>
-
-      {/* Right rail: camera controls + GIS-style vertical level stack */}
-      {schematic && !failed ? (
-        <div className="absolute right-2 top-[68px] flex flex-col items-end gap-1.5">
+          <button type="button" aria-label="Back to map" className={navBtn} onClick={onClose}>
+            <ArrowLeft size={16} />
+            <span className="max-[374px]:sr-only">Map</span>
+          </button>
+          {stations && stations.length > 1 && onSelectStation ? (
+            <select
+              aria-label="Station"
+              value={request.schematicId}
+              onChange={(e) => onSelectStation(e.target.value)}
+              className="h-9 min-w-0 flex-1 truncate rounded-lg bg-transparent px-1 text-center text-xs font-bold text-white focus:outline-none focus:ring-2 focus:ring-[#F7B500]"
+            >
+              {stations.map((s) => (
+                <option key={s.id} value={s.id} className="bg-[#0B0B0B] text-white">
+                  {s.station}{s.hasElevated ? " (Elev.)" : ""}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <span className="min-w-0 flex-1 truncate text-center text-xs font-bold text-white">
+              {schematic?.station ?? (failed ? "Station unavailable" : "Loading station…")}
+            </span>
+          )}
           <button
             type="button"
-            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-[#262626] bg-[#0B0B0B]/95 px-2.5 text-xs font-semibold text-white shadow-lg backdrop-blur hover:bg-[#1a1a1a]"
-            aria-label="North up"
-            aria-pressed={exploring ? cameraMode === "north" : north}
-            onClick={() => {
-              if (exploring) {
-                setView("north");
-                return;
-              }
-              const next = !north;
-              ctrlRef.current?.setNorth(next);
-              setNorth(next);
-              setView("follow");
-            }}
+            className={exploring
+              ? "inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-full bg-[#F7B500] px-2.5 text-xs font-bold text-[#0B0B0B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500]"
+              : navBtn}
+            disabled={!schematic || failed}
+            aria-pressed={exploring}
+            onClick={() => setView(exploring ? "follow" : "north")}
           >
-            <Compass size={16} />
-            {(exploring ? cameraMode === "north" : north) ? "North" : "Follow"}
+            <Layers size={15} />
+            {exploring ? "Route" : "Explore"}
           </button>
+        </nav>
+      ) : null}
 
+      {/* Right-rail GIS vertical floor stack sitting cleanly between MapChrome and PullSheet */}
+      {schematic && !failed ? (
+        <div
+          className="pointer-events-auto fixed right-4 z-30 flex flex-col items-end gap-1.5"
+          style={{
+            top: "calc(var(--map-chrome-bottom, 128px) + 10px)",
+            maxHeight: "max(0px, calc(100dvh - var(--map-chrome-bottom, 128px) - var(--chat-bar-h, 96px) - var(--pull-sheet-h, 200px) - 22px))",
+          }}
+        >
           {exploring ? (
             <button
               type="button"
-              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-[#262626] bg-[#0B0B0B]/95 px-2.5 text-xs font-semibold text-white shadow-lg backdrop-blur hover:bg-[#1a1a1a]"
+              className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-xl border border-[#262626] bg-[#0B0B0B]/95 px-2.5 text-[11px] font-semibold text-white shadow-lg backdrop-blur hover:bg-[#1a1a1a]"
               aria-pressed={expanded}
               onClick={() => {
                 const next = !expanded;
@@ -549,7 +546,7 @@ export function StationSchematicOverlay({
           {manual && !exploring ? (
             <button
               type="button"
-              className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl bg-[#F7B500] px-2.5 text-xs font-bold text-[#0B0B0B] shadow-lg"
+              className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-xl bg-[#F7B500] px-2.5 text-[11px] font-bold text-[#0B0B0B] shadow-lg"
               onClick={() => setView("follow")}
             >
               Recenter
@@ -560,7 +557,7 @@ export function StationSchematicOverlay({
             <div
               aria-label="Station levels"
               data-map-cover
-              className="flex max-h-[118px] flex-col gap-1 overflow-y-auto rounded-2xl border border-[#262626] bg-[#0B0B0B]/95 p-1 shadow-lg backdrop-blur sm:max-h-[55vh]"
+              className="flex min-h-0 flex-col gap-1 overflow-y-auto rounded-2xl border border-[#262626] bg-[#0B0B0B]/95 p-1 shadow-lg backdrop-blur sm:max-h-[44vh]"
             >
               {sortedLevels.map((lv) => {
                 const active = rider?.level === lv.id;
@@ -573,7 +570,6 @@ export function StationSchematicOverlay({
                     onClick={() => {
                       setPlaying(false);
                       setCameraMode("north");
-                      setNorth(true);
                       ctrlRef.current?.focusLevel(lv.id);
                     }}
                     className={`relative flex h-6 min-w-10 shrink-0 items-center justify-center rounded-lg px-2 text-[11px] font-bold transition sm:h-7 ${
@@ -592,44 +588,43 @@ export function StationSchematicOverlay({
         </div>
       ) : null}
 
-      {/* Underground live minimap (desktop bottom-right, phone top-left clear of controls) */}
+      {/* Underground live minimap in the app's standard .corner-mini slot */}
       {schematic && !failed ? (
-        <div className={isDesktop ? "absolute bottom-3 right-3" : "absolute left-2 top-[68px]"}>
+        <div className="corner-mini pointer-events-none fixed z-30">
           <StationMiniMap schematic={schematic} route={activeRoute} rider={rider} />
         </div>
       ) : null}
 
       {failed ? (
-        <div role="status" className="absolute inset-x-4 top-1/2 -translate-y-1/2 rounded-2xl border border-[#262626] bg-[#0B0B0B]/95 p-4 text-center text-sm font-medium text-white shadow">
+        <div role="status" className="task-panel fixed inset-x-4 top-1/2 z-40 mx-auto max-w-sm -translate-y-1/2 text-center text-sm font-medium text-white shadow">
           Couldn’t load this 3D station blueprint.
         </div>
-      ) : !schematic ? (
-        <div role="status" className="absolute inset-x-4 top-1/2 -translate-y-1/2 text-center text-sm font-medium text-slate-900">
-          Loading 3D station…
-        </div>
-      ) : isDesktop ? (
-        <aside
-          data-map-cover
-          aria-label="Station route controls"
-          className="absolute bottom-3 left-3 max-h-[75vh] w-80 space-y-3 overflow-y-auto rounded-2xl border border-[#262626] bg-[#0B0B0B]/95 p-3.5 text-white shadow-xl backdrop-blur"
-        >
-          {playbackHead}
-          <hr className="border-[#262626]" />
-          {controlsBody}
-        </aside>
-      ) : (
-        <PullSheet
-          level={sheetLevel}
-          onLevel={setSheetLevel}
-          testId="station-schematic-sheet"
-          label="Station route controls"
-          header={playbackHead}
-          onClose={onClose}
-          ownBack
-        >
-          <div className="pull-sheet-body pt-2">{controlsBody}</div>
-        </PullSheet>
-      )}
-    </main>
+      ) : schematic ? (
+        wide && !leftSlot ? (
+          <aside
+            data-map-cover
+            data-testid="station-schematic-sheet"
+            aria-label="Station route controls"
+            className="task-panel fixed bottom-3 left-3 z-40 max-h-[70vh] w-80 space-y-3 overflow-y-auto"
+          >
+            {playbackHead}
+            <hr className="border-[#262626]" />
+            {controlsBody}
+          </aside>
+        ) : (
+          <PullSheet
+            level={sheetLevel}
+            onLevel={setSheetLevel}
+            testId="station-schematic-sheet"
+            label="Station route controls"
+            header={playbackHead}
+            onClose={onClose}
+            ownBack
+          >
+            <div className="pull-sheet-body pt-2">{controlsBody}</div>
+          </PullSheet>
+        )
+      ) : null}
+    </>
   );
 }
