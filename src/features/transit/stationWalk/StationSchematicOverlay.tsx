@@ -95,7 +95,7 @@ export function StationSchematicOverlay({
     setCameraMode("follow");
     setNorth(true);
     setManual(false);
-  }, [request.schematicId, request.entranceId, request.mode, request.targetRoute, request.direction]);
+  }, [request.schematicId, request.entranceId, request.mode, request.targetRoute, request.direction, request.fromDirection, request.fromRoute, request.stepFree]);
 
   useEffect(() => {
     let alive = true;
@@ -560,7 +560,7 @@ export function StationSchematicOverlay({
             <div
               aria-label="Station levels"
               data-map-cover
-              className="flex flex-col gap-1 rounded-2xl border border-[#262626] bg-[#0B0B0B]/95 p-1 shadow-lg backdrop-blur"
+              className="flex max-h-[118px] flex-col gap-1 overflow-y-auto rounded-2xl border border-[#262626] bg-[#0B0B0B]/95 p-1 shadow-lg backdrop-blur sm:max-h-[55vh]"
             >
               {sortedLevels.map((lv) => {
                 const active = rider?.level === lv.id;
@@ -576,7 +576,7 @@ export function StationSchematicOverlay({
                       setNorth(true);
                       ctrlRef.current?.focusLevel(lv.id);
                     }}
-                    className={`relative flex h-7 min-w-10 items-center justify-center rounded-lg px-2 text-[11px] font-bold transition ${
+                    className={`relative flex h-6 min-w-10 shrink-0 items-center justify-center rounded-lg px-2 text-[11px] font-bold transition sm:h-7 ${
                       active ? "bg-[#F7B500] text-[#0B0B0B]" : "text-neutral-200 hover:bg-white/10"
                     }`}
                   >
