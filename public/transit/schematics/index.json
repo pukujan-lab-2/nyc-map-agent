@@ -58,5 +58,104 @@
     "platformCount": 12,
     "schema": "nyc-station-schematic.v2",
     "status": "walk-verified"
+  },
+  {
+    "id": "times-sq-42-st",
+    "station": "Times Sq–42 St",
+    "stopIds": [
+      "127",
+      "725",
+      "902",
+      "R16"
+    ],
+    "lines": [
+      "1",
+      "2",
+      "3",
+      "7",
+      "7X",
+      "GS",
+      "N",
+      "Q",
+      "R",
+      "W"
+    ],
+    "hasElevated": false,
+    "entranceCount": 17,
+    "platformCount": 8,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "grand-central-42-st",
+    "station": "Grand Central–42 St",
+    "stopIds": [
+      "631",
+      "723",
+      "901"
+    ],
+    "lines": [
+      "4",
+      "5",
+      "6",
+      "6X",
+      "7",
+      "7X",
+      "GS"
+    ],
+    "hasElevated": false,
+    "entranceCount": 22,
+    "platformCount": 6,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "34-st-herald-sq",
+    "station": "34 St–Herald Sq",
+    "stopIds": [
+      "D17",
+      "R17"
+    ],
+    "lines": [
+      "B",
+      "D",
+      "F",
+      "FX",
+      "M",
+      "N",
+      "Q",
+      "R",
+      "W"
+    ],
+    "hasElevated": false,
+    "entranceCount": 16,
+    "platformCount": 4,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "fulton-st",
+    "station": "Fulton St",
+    "stopIds": [
+      "229",
+      "418",
+      "A38",
+      "M22"
+    ],
+    "lines": [
+      "2",
+      "3",
+      "4",
+      "5",
+      "A",
+      "C",
+      "J",
+      "Z"
+    ],
+    "hasElevated": false,
+    "entranceCount": 28,
+    "platformCount": 8,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
   }
 ]
