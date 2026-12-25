@@ -17,6 +17,11 @@ for (const { name, width, height } of SIZES) {
     await expect(page.getByPlaceholder("Ask anything…")).toBeVisible({ timeout: 15000 });
     await expect(page.getByRole("button", { name: "Back to map" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Explore" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Step-free route" })).toBeVisible();
+    await expectLayout(page);
+
+    await page.getByRole("button", { name: "Step-free route" }).click();
+    await expect(page.getByRole("button", { name: "Step-free route" })).toHaveAttribute("aria-pressed", "true");
     await expectLayout(page);
 
     await page.getByRole("button", { name: "Explore" }).click();

@@ -22,7 +22,11 @@
     "entranceCount": 13,
     "platformCount": 6,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.990417,
+      40.735067
+    ]
   },
   {
     "id": "cortlandt",
@@ -39,7 +43,11 @@
     "entranceCount": 15,
     "platformCount": 2,
     "schema": "nyc-station-schematic.v2",
-    "status": "walk-verified"
+    "status": "walk-verified",
+    "origin": [
+      -74.01103,
+      40.71067
+    ]
   },
   {
     "id": "67-av",
@@ -57,7 +65,11 @@
     "entranceCount": 4,
     "platformCount": 12,
     "schema": "nyc-station-schematic.v2",
-    "status": "walk-verified"
+    "status": "walk-verified",
+    "origin": [
+      -73.85272,
+      40.72652
+    ]
   },
   {
     "id": "times-sq-42-st",
@@ -84,7 +96,11 @@
     "entranceCount": 17,
     "platformCount": 8,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.98704,
+      40.755355
+    ]
   },
   {
     "id": "grand-central-42-st",
@@ -107,7 +123,11 @@
     "entranceCount": 22,
     "platformCount": 6,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.97736,
+      40.751993
+    ]
   },
   {
     "id": "34-st-herald-sq",
@@ -131,7 +151,11 @@
     "entranceCount": 16,
     "platformCount": 4,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.987885,
+      40.749645
+    ]
   },
   {
     "id": "fulton-st",
@@ -156,7 +180,11 @@
     "entranceCount": 28,
     "platformCount": 8,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -74.007837,
+      40.71009
+    ]
   },
   {
     "id": "atlantic-av-barclays",
@@ -182,7 +210,11 @@
     "entranceCount": 9,
     "platformCount": 10,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.97779,
+      40.684163
+    ]
   },
   {
     "id": "59-st-columbus-circle",
@@ -203,7 +235,11 @@
     "entranceCount": 18,
     "platformCount": 6,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.981835,
+      40.768275
+    ]
   },
   {
     "id": "canal-st",
@@ -229,7 +265,11 @@
     "entranceCount": 15,
     "platformCount": 8,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -74.000577,
+      40.7187
+    ]
   },
   {
     "id": "w-4-st-wash-sq",
@@ -252,7 +292,11 @@
     "entranceCount": 6,
     "platformCount": 12,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -74.00049,
+      40.73234
+    ]
   },
   {
     "id": "42-st-bryant-pk",
@@ -274,7 +318,11 @@
     "entranceCount": 15,
     "platformCount": 4,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.983265,
+      40.75402
+    ]
   },
   {
     "id": "rockefeller-ctr",
@@ -293,7 +341,11 @@
     "entranceCount": 23,
     "platformCount": 4,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.98133,
+      40.75866
+    ]
   },
   {
     "id": "chambers-st-wtc",
@@ -314,7 +366,11 @@
     "entranceCount": 22,
     "platformCount": 6,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -74.009057,
+      40.713247
+    ]
   },
   {
     "id": "brooklyn-bridge-city-hall",
@@ -335,7 +391,11 @@
     "entranceCount": 10,
     "platformCount": 4,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -74.003765,
+      40.713155
+    ]
   },
   {
     "id": "broadway-lafayette",
@@ -358,7 +418,11 @@
     "entranceCount": 13,
     "platformCount": 4,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.99543,
+      40.72561
+    ]
   },
   {
     "id": "delancey-essex",
@@ -378,7 +442,11 @@
     "entranceCount": 8,
     "platformCount": 4,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.987775,
+      40.71846
+    ]
   },
   {
     "id": "jay-st-metrotech",
@@ -400,7 +468,11 @@
     "entranceCount": 17,
     "platformCount": 6,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.98664,
+      40.69226
+    ]
   },
   {
     "id": "court-st-borough-hall",
@@ -423,7 +495,11 @@
     "entranceCount": 12,
     "platformCount": 6,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.990643,
+      40.69324
+    ]
   },
   {
     "id": "lexington-53-51-st",
@@ -444,7 +520,11 @@
     "entranceCount": 21,
     "platformCount": 4,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.970485,
+      40.75733
+    ]
   },
   {
     "id": "lexington-59-st",
@@ -466,7 +546,11 @@
     "entranceCount": 12,
     "platformCount": 6,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.967615,
+      40.762595
+    ]
   },
   {
     "id": "34-st-hudson-yards",
@@ -482,7 +566,11 @@
     "entranceCount": 3,
     "platformCount": 2,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -74.00191,
+      40.75588
+    ]
   },
   {
     "id": "14-st-6-av",
@@ -501,7 +589,11 @@
     "entranceCount": 12,
     "platformCount": 4,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.9965,
+      40.737785
+    ]
   },
   {
     "id": "14-st-8-av",
@@ -520,7 +612,11 @@
     "entranceCount": 11,
     "platformCount": 4,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -74.002135,
+      40.740335
+    ]
   },
   {
     "id": "23-st-madison-sq",
@@ -538,7 +634,11 @@
     "entranceCount": 8,
     "platformCount": 2,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.98934,
+      40.7413
+    ]
   },
   {
     "id": "23-st-6-av",
@@ -555,7 +655,11 @@
     "entranceCount": 8,
     "platformCount": 2,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.99282,
+      40.74288
+    ]
   },
   {
     "id": "5-av-53-st",
@@ -572,7 +676,11 @@
     "entranceCount": 5,
     "platformCount": 2,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.97522,
+      40.76017
+    ]
   },
   {
     "id": "7-av-53-st",
@@ -589,7 +697,11 @@
     "entranceCount": 4,
     "platformCount": 8,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.98164,
+      40.76286
+    ]
   },
   {
     "id": "dekalb-av",
@@ -609,7 +721,11 @@
     "entranceCount": 6,
     "platformCount": 2,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.98182,
+      40.69064
+    ]
   },
   {
     "id": "hoyt-schermerhorn",
@@ -626,7 +742,11 @@
     "entranceCount": 2,
     "platformCount": 4,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.985,
+      40.68848
+    ]
   },
   {
     "id": "hoyt-st",
@@ -642,7 +762,11 @@
     "entranceCount": 6,
     "platformCount": 2,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.98507,
+      40.69055
+    ]
   },
   {
     "id": "lafayette-av",
@@ -658,7 +782,11 @@
     "entranceCount": 9,
     "platformCount": 2,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.97395,
+      40.68611
+    ]
   },
   {
     "id": "nevins-st",
@@ -676,7 +804,11 @@
     "entranceCount": 4,
     "platformCount": 4,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.98049,
+      40.68825
+    ]
   },
   {
     "id": "jackson-hts-roosevelt-av",
@@ -698,7 +830,11 @@
     "entranceCount": 9,
     "platformCount": 4,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.891365,
+      40.746745
+    ]
   },
   {
     "id": "queensboro-plaza",
@@ -717,7 +853,11 @@
     "entranceCount": 2,
     "platformCount": 4,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.9402,
+      40.75058
+    ]
   },
   {
     "id": "coney-island-stillwell-av",
@@ -736,7 +876,11 @@
     "entranceCount": 3,
     "platformCount": 8,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.98123,
+      40.57742
+    ]
   },
   {
     "id": "flushing-main-st",
@@ -752,7 +896,11 @@
     "entranceCount": 14,
     "platformCount": 4,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.83003,
+      40.7596
+    ]
   },
   {
     "id": "broadway-junction",
@@ -773,7 +921,11 @@
     "entranceCount": 1,
     "platformCount": 6,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.904357,
+      40.678897
+    ]
   },
   {
     "id": "125-st-broadway",
@@ -788,7 +940,11 @@
     "entranceCount": 4,
     "platformCount": 2,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.95837,
+      40.81558
+    ]
   },
   {
     "id": "jamaica-center",
@@ -805,7 +961,11 @@
     "entranceCount": 7,
     "platformCount": 4,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.80111,
+      40.70215
+    ]
   },
   {
     "id": "mets-willets-point",
@@ -821,6 +981,10 @@
     "entranceCount": 6,
     "platformCount": 5,
     "schema": "nyc-station-schematic.v2",
-    "status": "plan-drafted"
+    "status": "plan-drafted",
+    "origin": [
+      -73.84562,
+      40.75462
+    ]
   }
 ]

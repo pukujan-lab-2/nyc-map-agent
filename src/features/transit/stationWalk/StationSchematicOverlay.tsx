@@ -1,8 +1,8 @@
 /**
  * Shared interactive 3D station cutaway simulator rendered natively inside the live
- * MapLibre NYC map (using `mountSchematicOnMap`), controlled through the app's native
- * dark-glass banner, `PullSheet` (left dock on wide screens / bottom sheet above the
- * chat bar on phones), GIS floor stack below `MapChrome`, and `.corner-mini` minimap.
+ * MapLibre NYC map (using `mountSchematicOnMap`), keeping only the essentials:
+ * active train line chips (or trip line), one accessibility (♿) toggle that auto-routes
+ * through the nearest elevator entrance, the current step, and playback controls.
  */
 import "@/components/task-screens.css";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -10,6 +10,7 @@ import { Accessibility, AlertTriangle, ArrowLeft, Layers, Pause, Play, RotateCcw
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { PullSheet } from "@/components/PullSheet";
 import type { SheetLevel } from "@/components/sheetSwipe";
+import { useSharedLocation } from "@/lib/geo/sharedLocation";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { useCssHeight } from "@/lib/useCssHeight";
 import { onMapInstance } from "@/lib/map/mapInstance";
@@ -33,7 +34,6 @@ import {
   listEntrances,
   listPlatforms,
   nearestEntrance,
-  type StationRouteMode,
   type StationRouteQuery,
 } from "@/lib/map/three/stationGraphRouter";
 import { StationMiniMap } from "./StationMiniMap";
@@ -74,14 +74,11 @@ export function StationSchematicOverlay({
   const [schematic, setSchematic] = useState<StationSchematic | null>(null);
   const [failed, setFailed] = useState(false);
 
-  const [mode, setMode] = useState<StationRouteMode>(request.mode ?? "board");
+  const mode = request.mode ?? "board";
   const [entranceId, setEntranceId] = useState<string>(request.entranceId ?? "");
   const [targetRoute, setTargetRoute] = useState<string>(request.targetRoute ?? "");
   const [direction, setDirection] = useState<"N" | "S" | "">(request.direction ?? "");
-  const [fromRoute, setFromRoute] = useState<string>(request.fromRoute ?? "");
-  const [fromDirection, setFromDirection] = useState<"N" | "S" | "">(request.fromDirection ?? "");
   const [stepFree, setStepFree] = useState<boolean>(Boolean(request.stepFree));
-  const [legacyRouteIdx, setLegacyRouteIdx] = useState(0);
 
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -93,20 +90,24 @@ export function StationSchematicOverlay({
   const labelsRef = useRef<HTMLDivElement | null>(null);
   const ctrlRef = useRef<SchematicMapController | null>(null);
 
+  // User location fallback when no planned trip coordinates or explicit entrance were supplied.
+  const shared = useSharedLocation();
+  const userGeo = useMemo<[number, number] | undefined>(
+    () => (shared.status === "on" && shared.coords ? [shared.coords.lon, shared.coords.lat] : undefined),
+    [shared.status, shared.coords],
+  );
+  const effectiveGeo = request.nearGeo ?? userGeo;
+
   useEffect(() => {
-    setMode(request.mode ?? "board");
     setEntranceId(request.entranceId ?? "");
     setTargetRoute(request.targetRoute ?? "");
     setDirection(request.direction ?? "");
-    setFromRoute(request.fromRoute ?? "");
-    setFromDirection(request.fromDirection ?? "");
     setStepFree(Boolean(request.stepFree));
-    setLegacyRouteIdx(0);
     setPlaying(false);
     setProgress(0);
     setCameraMode("follow");
     setManual(false);
-  }, [request.schematicId, request.entranceId, request.mode, request.targetRoute, request.direction, request.fromDirection, request.fromRoute, request.stepFree]);
+  }, [request.schematicId, request.entranceId, request.mode, request.targetRoute, request.direction, request.stepFree]);
 
   useEffect(() => {
     let alive = true;
@@ -122,18 +123,13 @@ export function StationSchematicOverlay({
         setSchematic(data);
         if (data.graph?.nodes?.length) {
           const entrances = listEntrances(data);
-          const near = request.nearGeo ? nearestEntrance(data, request.nearGeo, { stepFree: request.stepFree }) : null;
+          const near = effectiveGeo ? nearestEntrance(data, effectiveGeo, { stepFree: request.stepFree }) : null;
           const explicit = request.entranceId && entrances.find((e) => e.id === request.entranceId);
           setEntranceId(explicit ? explicit.id : near?.id ?? entrances[0]?.id ?? "");
 
           const platforms = listPlatforms(data);
           if (!request.targetRoute && platforms[0]?.routes?.[0]) setTargetRoute(platforms[0].routes[0]);
           if (!request.direction && platforms[0]?.direction) setDirection(platforms[0].direction);
-          if (request.mode === "transfer" && !request.fromRoute) {
-            const alt = platforms.find((p) => p.routes?.[0] !== request.targetRoute) ?? platforms[0];
-            if (alt?.routes?.[0]) setFromRoute(alt.routes[0]);
-            if (alt?.direction) setFromDirection(alt.direction);
-          }
         }
       })
       .catch(() => {
@@ -142,17 +138,27 @@ export function StationSchematicOverlay({
     return () => {
       alive = false;
     };
-  }, [request.schematicId, request.nearGeo, request.entranceId, request.stepFree, request.targetRoute, request.direction, request.mode, request.fromRoute]);
+  }, [request.schematicId, request.entranceId, request.stepFree, request.targetRoute, request.direction, effectiveGeo]);
 
   const outages = useMemo(() => new Set(request.outOfServiceEquipment ?? []), [request.outOfServiceEquipment]);
   const hasGraph = Boolean(schematic?.graph?.nodes?.length && schematic?.graph?.edges?.length);
   const entrances = useMemo(() => (schematic && hasGraph ? listEntrances(schematic) : []), [schematic, hasGraph]);
   const platforms = useMemo(() => (schematic && hasGraph ? listPlatforms(schematic) : []), [schematic, hasGraph]);
 
-  const availableLines = useMemo(() => {
-    const set = new Set<string>();
-    for (const p of platforms) for (const r of p.routes ?? []) set.add(r);
-    return [...set];
+  // Deduplicated line bullets (strip trailing X express suffix so F and FX don't repeat).
+  const lineChips = useMemo(() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const p of platforms) {
+      for (const r of p.routes ?? []) {
+        const clean = r.replace(/X$/, "");
+        if (!seen.has(clean)) {
+          seen.add(clean);
+          out.push(clean);
+        }
+      }
+    }
+    return out.slice(0, 7);
   }, [platforms]);
 
   const legacyRoutes = useMemo(() => (schematic && !hasGraph ? extractRoutes(schematic) : []), [schematic, hasGraph]);
@@ -161,17 +167,17 @@ export function StationSchematicOverlay({
     () => ({
       mode,
       entranceId: entranceId || undefined,
-      nearGeo: entranceId ? undefined : request.nearGeo,
+      nearGeo: entranceId ? undefined : effectiveGeo,
       targetRoute: mode === "exit" ? undefined : targetRoute || undefined,
       direction: mode === "exit" ? undefined : (direction || undefined),
       targetStopId: mode === "exit" ? undefined : request.targetStopId,
-      fromRoute: mode === "board" ? undefined : (mode === "exit" ? targetRoute || undefined : fromRoute || undefined),
-      fromDirection: mode === "board" ? undefined : (mode === "exit" ? (direction || undefined) : (fromDirection || undefined)),
+      fromRoute: mode === "board" ? undefined : (mode === "exit" ? targetRoute || undefined : request.fromRoute),
+      fromDirection: mode === "board" ? undefined : (mode === "exit" ? (direction || undefined) : request.fromDirection),
       fromStopId: mode === "transfer" ? request.fromStopId : undefined,
       stepFree,
       outOfServiceEquipment: outages.size ? outages : undefined,
     }),
-    [mode, entranceId, request.nearGeo, request.targetStopId, request.fromStopId, targetRoute, direction, fromRoute, fromDirection, stepFree, outages],
+    [mode, entranceId, effectiveGeo, request.targetStopId, request.fromStopId, request.fromRoute, request.fromDirection, targetRoute, direction, stepFree, outages],
   );
 
   const graphResult = useMemo(
@@ -186,7 +192,7 @@ export function StationSchematicOverlay({
 
   const activeRoute: NormalizedRoute | null = hasGraph
     ? (graphResult?.route ?? null)
-    : (legacyRoutes[legacyRouteIdx] ?? legacyRoutes[0] ?? null);
+    : (legacyRoutes[0] ?? null);
 
   useEffect(() => {
     if (!map || !schematic) return;
@@ -235,13 +241,33 @@ export function StationSchematicOverlay({
     setPlaying(false);
   };
 
+  const toggleStepFree = () => {
+    const next = !stepFree;
+    setStepFree(next);
+    // Clear any stair-only entrance so routing auto-selects the nearest elevator entrance.
+    if (next && schematic && hasGraph) {
+      const near = effectiveGeo
+        ? nearestEntrance(schematic, effectiveGeo, { stepFree: true })
+        : entrances.find((e) => e.accessibility === "elevator" || e.accessibility === "ramp") ?? null;
+      setEntranceId(near?.id ?? "");
+    } else if (!next && request.entranceId) {
+      setEntranceId(request.entranceId);
+    }
+  };
+
+  const pickLine = (line: string) => {
+    setTargetRoute(line);
+    setCameraMode("follow");
+    setManual(false);
+    setPlaying(false);
+    setProgress(0);
+  };
+
   const rider = activeRoute ? sampleRouteAt(activeRoute, progress) : null;
   const step = rider?.step ?? 0;
   const steps = activeRoute?.steps ?? [];
   const done = progress >= 1;
   const exploring = cameraMode !== "follow";
-  const levelName = schematic?.levels.find((l) => l.id === rider?.level)?.name ?? rider?.level ?? "";
-  const isElevatedLevel = (schematic?.levels.find((l) => l.id === rider?.level)?.depth_m ?? 0) > 0;
   const sortedLevels = useMemo(
     () => [...(schematic?.levels ?? [])].sort((a, b) => b.depth_m - a.depth_m),
     [schematic],
@@ -251,173 +277,101 @@ export function StationSchematicOverlay({
     [activeRoute],
   );
 
+  const lockedByTrip = Boolean(request.targetRoute && !request.showStationPicker);
+  const activeLine = (targetRoute || "").replace(/X$/, "");
+  const dirLabel = mode === "exit" ? "To street" : mode === "transfer" ? "Transfer" : direction === "N" ? "Uptown" : direction === "S" ? "Downtown" : "";
+  const activeEntranceName = entrances.find((e) => e.id === entranceId)?.name;
+
   const navBtn = "inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-full px-2.5 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500]";
   const ctrlBtn = "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-[#262626] bg-[#1a1a1a] px-2.5 text-xs font-semibold text-white hover:bg-[#262626] disabled:opacity-40";
-  const labelCls = "mb-1 block text-[11px] font-semibold text-neutral-300";
-  const selectCls = "h-10 w-full rounded-xl border border-[#303030] bg-[#171717] px-2.5 text-xs font-medium text-white focus:outline-none focus:ring-2 focus:ring-[#F7B500]";
 
-  const controlsBody = (
-    <div className="space-y-2.5 text-xs text-white">
-      {hasGraph ? (
-        <>
-          <div role="tablist" aria-label="Trip direction" className="grid grid-cols-3 gap-1 rounded-xl bg-[#171717] p-1">
-            {(["board", "exit", "transfer"] as const).map((m) => (
-              <button
-                key={m}
-                role="tab"
-                type="button"
-                aria-selected={mode === m}
-                onClick={() => setMode(m)}
-                className={`min-h-8 rounded-lg px-2 font-bold capitalize ${
-                  mode === m ? "bg-[#F7B500] text-[#0B0B0B] shadow-sm" : "text-neutral-300 hover:text-white"
-                }`}
-              >
-                {m === "board" ? "To train" : m === "exit" ? "To street" : "Transfer"}
-              </button>
-            ))}
-          </div>
-
-          {mode !== "transfer" && entrances.length > 0 ? (
-            <label className="block">
-              <span className={labelCls}>{mode === "board" ? "Start entrance" : "Street exit"}</span>
-              <select
-                aria-label={mode === "board" ? "Entrance" : "Exit"}
-                value={entranceId}
-                onChange={(e) => setEntranceId(e.target.value)}
-                className={selectCls}
-              >
-                {entrances.map((ent) => (
-                  <option key={ent.id} value={ent.id}>
-                    {ent.name ?? ent.id}{ent.accessibility === "elevator" ? " (Elevator)" : ent.accessibility === "ramp" ? " (Ramp)" : ""}
-                  </option>
-                ))}
-              </select>
-            </label>
-          ) : null}
-
-          {mode === "transfer" ? (
-            <div className="grid grid-cols-2 gap-2">
-              <label className="block">
-                <span className={labelCls}>From line</span>
-                <select aria-label="From line" value={fromRoute} onChange={(e) => setFromRoute(e.target.value)} className={selectCls}>
-                  {availableLines.map((l) => <option key={l} value={l}>{l} train</option>)}
-                </select>
-              </label>
-              <label className="block">
-                <span className={labelCls}>To line</span>
-                <select aria-label="To line" value={targetRoute} onChange={(e) => setTargetRoute(e.target.value)} className={selectCls}>
-                  {availableLines.map((l) => <option key={l} value={l}>{l} train</option>)}
-                </select>
-              </label>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 gap-2">
-              <label className="block">
-                <span className={labelCls}>Train line</span>
-                <select aria-label="Train line" value={targetRoute} onChange={(e) => setTargetRoute(e.target.value)} className={selectCls}>
-                  {availableLines.map((l) => <option key={l} value={l}>{l} train</option>)}
-                </select>
-              </label>
-              <label className="block">
-                <span className={labelCls}>Direction</span>
-                <select aria-label="Direction" value={direction} onChange={(e) => setDirection(e.target.value as "N" | "S" | "")} className={selectCls}>
-                  <option value="">Any direction</option>
-                  <option value="N">Uptown / North</option>
-                  <option value="S">Downtown / South</option>
-                </select>
-              </label>
-            </div>
-          )}
-
-          <button
-            type="button"
-            aria-pressed={stepFree}
-            onClick={() => setStepFree((v) => !v)}
-            className={`flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border px-3 font-bold ${
-              stepFree
-                ? "border-[#006B3F] bg-[#006B3F] text-white"
-                : "border-[#303030] bg-[#171717] text-neutral-100 hover:bg-[#222222]"
-            }`}
-          >
-            <Accessibility size={15} />
-            {stepFree ? "Step-free route active" : "Prefer step-free (elevators)"}
-          </button>
-
-          {blockedByOutage ? (
-            <div role="alert" className="flex items-start gap-2 rounded-xl border border-amber-400/50 bg-amber-500/15 p-2.5 text-amber-100">
-              <AlertTriangle size={15} className="mt-0.5 shrink-0" />
-              <span>An elevator outage blocks this step-free path right now. Turn off step-free to preview stairs, or pick another entrance.</span>
-            </div>
-          ) : !activeRoute ? (
-            <div role="status" className="rounded-xl border border-[#303030] bg-[#171717] p-2.5 text-neutral-300">
-              No matching route for this combination. Try another direction or entrance.
-            </div>
-          ) : null}
-        </>
-      ) : legacyRoutes.length > 1 ? (
-        <label className="block">
-          <span className={labelCls}>Route</span>
-          <select aria-label="Route" value={legacyRouteIdx} onChange={(e) => setLegacyRouteIdx(Number(e.target.value))} className={selectCls}>
-            {legacyRoutes.map((r, i) => <option key={r.id} value={i}>{r.label}</option>)}
-          </select>
-        </label>
-      ) : null}
-
-      <p className="text-[11px] text-neutral-400">
-        {request.schematicId === "67-av" || request.schematicId === "cortlandt"
-          ? "Walk-verified sequence · schematic dimensions"
-          : "Drafted from architectural floor plans & MTA pathways · approximate dimensions"}
-      </p>
-    </div>
-  );
-
-  const playbackHead = (
-    <div className="space-y-2 text-white">
+  const cardContent = (
+    <div className="space-y-2.5 text-white">
+      {/* Row 1: active line / compact 1-tap line picker + single accessibility toggle */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-1">
-          {availableLines.slice(0, 6).map((l) => (
-            <span
-              key={l}
-              style={{ backgroundColor: ROUTE_COLORS[l] ?? "#475569", color: DARK_TEXT_LINES.has(l) ? "#000" : "#fff" }}
-              className="grid h-5 min-w-5 place-items-center rounded-full px-1 text-[10px] font-bold"
-            >
-              {l}
-            </span>
-          ))}
-          <span className="truncate text-xs font-semibold text-neutral-200">
-            {exploring ? "All floors" : `${levelName}${isElevatedLevel ? " · Elevated" : ""}`}
-          </span>
-        </div>
-        {graphResult ? (
-          <span className="shrink-0 text-[11px] font-semibold tabular-nums text-neutral-300">
-            ~{Math.round(graphResult.distanceM)} m
-          </span>
-        ) : null}
-      </div>
-
-      {graphResult ? (
-        <div className="flex items-center gap-1.5">
-          {graphResult.stepFree ? (
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#006B3F] px-2 py-0.5 text-[10px] font-bold text-white">
-              <Accessibility size={11} aria-hidden />Step-free
-            </span>
+          {lockedByTrip || mode !== "board" || lineChips.length <= 1 ? (
+            <>
+              {activeLine ? (
+                <span
+                  style={{ backgroundColor: ROUTE_COLORS[activeLine] ?? "#475569", color: DARK_TEXT_LINES.has(activeLine) ? "#000" : "#fff" }}
+                  className="grid h-7 min-w-7 place-items-center rounded-full px-1.5 text-xs font-bold"
+                >
+                  {activeLine}
+                </span>
+              ) : null}
+              <span className="truncate text-xs font-semibold text-neutral-100">
+                {exploring ? "All floors" : dirLabel || "Route"}
+              </span>
+            </>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full border border-amber-400/50 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-200">
-              Stairs · Not step-free
-            </span>
+            lineChips.map((l) => {
+              const selected = activeLine === l;
+              return (
+                <button
+                  key={l}
+                  type="button"
+                  aria-label={`${l} train`}
+                  aria-pressed={selected}
+                  onClick={() => pickLine(l)}
+                  style={{ backgroundColor: ROUTE_COLORS[l] ?? "#475569", color: DARK_TEXT_LINES.has(l) ? "#000" : "#fff" }}
+                  className={`grid h-7 min-w-7 shrink-0 place-items-center rounded-full px-1.5 text-xs font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500] ${
+                    selected ? "ring-2 ring-[#F7B500] ring-offset-2 ring-offset-[#0B0B0B]" : "opacity-65 hover:opacity-100"
+                  }`}
+                >
+                  {l}
+                </button>
+              );
+            })
           )}
         </div>
-      ) : null}
 
-      {rider ? (
+        <div className="flex shrink-0 items-center gap-1.5">
+          {graphResult ? (
+            <span className="text-[11px] font-semibold tabular-nums text-neutral-300">
+              ~{Math.round(graphResult.distanceM)} m
+            </span>
+          ) : null}
+          {hasGraph ? (
+            <button
+              type="button"
+              aria-label="Step-free route"
+              aria-pressed={stepFree}
+              onClick={toggleStepFree}
+              className={`grid h-10 w-10 shrink-0 place-items-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500] ${
+                stepFree
+                  ? "border-[#006B3F] bg-[#006B3F] text-white"
+                  : "border-[#303030] bg-[#1a1a1a] text-neutral-200 hover:bg-[#262626]"
+              }`}
+            >
+              <Accessibility size={18} aria-hidden />
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Row 2: current step or outage notice */}
+      {blockedByOutage ? (
+        <div role="alert" className="flex items-start gap-2 rounded-xl border border-amber-400/50 bg-amber-500/15 p-2.5 text-xs text-amber-100">
+          <AlertTriangle size={15} className="mt-0.5 shrink-0" />
+          <span>An elevator outage blocks this step-free path. Tap the accessibility button to preview stairs.</span>
+        </div>
+      ) : rider ? (
         <div role="status" aria-live="polite">
-          <h2 className="text-sm font-bold leading-snug text-white">{exploring ? "Drag to orbit · pinch to zoom" : rider.stepLabel}</h2>
-          <p className="text-[11px] text-neutral-300">
-            {exploring ? "Simulation paused" : done ? "Arrived" : `Step ${step + 1} of ${Math.max(1, steps.length - 1)}`}
+          <h2 className="text-sm font-bold leading-snug text-white">
+            {exploring ? "Drag to orbit · pinch to zoom" : rider.stepLabel}
+          </h2>
+          <p className="truncate text-[11px] text-neutral-300">
+            {exploring
+              ? "Simulation paused"
+              : done
+                ? "Arrived"
+                : `${graphResult?.stepFree ? "Step-free · " : ""}Step ${step + 1} of ${Math.max(1, steps.length - 1)}${activeEntranceName && mode === "board" ? ` · ${activeEntranceName}` : ""}`}
           </p>
         </div>
       ) : null}
 
+      {/* Row 3: single playback bar */}
       {exploring ? (
         <button
           type="button"
@@ -459,7 +413,7 @@ export function StationSchematicOverlay({
               {done ? <RotateCcw size={15} /> : playing ? <Pause size={15} /> : <Play size={15} />}
               {done ? "Replay" : playing ? "Pause" : progress ? "Resume" : "Simulate"}
             </button>
-            <button type="button" disabled={done || !steps[step + 1]} className={ctrlBtn} onClick={() => seek(steps[step + 1].progress)}>
+            <button type="button" aria-label="Next step" disabled={done || !steps[step + 1]} className={ctrlBtn} onClick={() => seek(steps[step + 1].progress)}>
               <SkipForward size={16} />
             </button>
           </div>
@@ -470,10 +424,8 @@ export function StationSchematicOverlay({
 
   return (
     <>
-      {/* Floating 3D-to-2D projected connector/entrance/line labels above the live MapLibre canvas */}
       <div ref={labelsRef} aria-hidden className="pointer-events-none fixed inset-0 z-20 overflow-hidden" />
 
-      {/* Native top-left banner (matches FollowSheet / Walk banner) */}
       {bannerUp ? (
         <nav
           ref={bannerRef}
@@ -519,7 +471,6 @@ export function StationSchematicOverlay({
         </nav>
       ) : null}
 
-      {/* Right-rail GIS vertical floor stack sitting cleanly between MapChrome and PullSheet */}
       {schematic && !failed ? (
         <div
           className="pointer-events-auto fixed right-4 z-30 flex flex-col items-end gap-1.5"
@@ -588,7 +539,6 @@ export function StationSchematicOverlay({
         </div>
       ) : null}
 
-      {/* Underground live minimap in the app's standard .corner-mini slot */}
       {schematic && !failed ? (
         <div className="corner-mini pointer-events-none fixed z-30">
           <StationMiniMap schematic={schematic} route={activeRoute} rider={rider} />
@@ -605,11 +555,9 @@ export function StationSchematicOverlay({
             data-map-cover
             data-testid="station-schematic-sheet"
             aria-label="Station route controls"
-            className="task-panel fixed bottom-3 left-3 z-40 max-h-[70vh] w-80 space-y-3 overflow-y-auto"
+            className="task-panel fixed bottom-3 left-3 z-40 w-80"
           >
-            {playbackHead}
-            <hr className="border-[#262626]" />
-            {controlsBody}
+            {cardContent}
           </aside>
         ) : (
           <PullSheet
@@ -617,12 +565,10 @@ export function StationSchematicOverlay({
             onLevel={setSheetLevel}
             testId="station-schematic-sheet"
             label="Station route controls"
-            header={playbackHead}
+            header={cardContent}
             onClose={onClose}
             ownBack
-          >
-            <div className="pull-sheet-body pt-2">{controlsBody}</div>
-          </PullSheet>
+          />
         )
       ) : null}
     </>

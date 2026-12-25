@@ -160,6 +160,8 @@
       ".size-build/assets/*.js",
       "!.size-build/assets/StationWalkScene-*.js",
       "!.size-build/assets/StationSchematicOverlay-*.js",
+      "!.size-build/assets/StationZoomPeek-*.js",
+      "!.size-build/assets/schematicMapLayer-*.js",
       "!.size-build/assets/SchematicStationPage-*.js",
       "!.size-build/assets/livekit-client.esm-*.js",
       "!.size-build/assets/capacitor-*.js",
