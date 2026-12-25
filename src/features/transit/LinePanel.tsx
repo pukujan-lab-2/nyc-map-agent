@@ -208,17 +208,17 @@ export function LinePanel({ map, route, onFollow, trains = () => [] }: { map: Ma
   );
 
   const boardEl = board ? (
-          <div data-testid="line-board" className="flex items-start gap-3 rounded-[14px] border border-[rgba(148,163,184,0.16)] bg-[rgba(15,23,42,0.35)] px-3 py-2.5 text-[14px]">
+          <div data-testid="line-board" className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.06] px-3.5 py-2.5 text-[14px]">
             <div className="min-w-0 flex-1">
               <div className="font-semibold">Next {route} at {board.name}</div>
-              {board.toward ? <div className="truncate text-[13px] text-[#cbd5e1]">Toward {board.toward}</div> : null}
-              {board.times.length ? null : <div className="mt-1 text-[13px] text-[#cbd5e1]">No live times for this stop right now.</div>}
+              {board.toward ? <div className="truncate text-[13px] text-neutral-300">Toward {board.toward}</div> : null}
+              {board.times.length ? null : <div className="mt-1 text-[13px] text-neutral-300">No live times for this stop right now.</div>}
             </div>
             {/* The next trains stack at the right, soonest on top. */}
             {board.times.length ? (
               <div data-testid="line-times" className="flex shrink-0 flex-col items-end gap-1" aria-live="polite">
                 {board.times.map((t) => {
-                  return <span key={t} className="rounded-full bg-[rgba(37,99,235,0.28)] px-2.5 py-0.5 text-[13px] font-semibold">{subwayCountdown(t, now)}</span>;
+                  return <span key={t} className="rounded-full bg-[#F7B500]/20 px-2.5 py-0.5 text-[13px] font-semibold text-[#F7B500]">{subwayCountdown(t, now)}</span>;
                 })}
               </div>
             ) : null}
@@ -251,7 +251,7 @@ export function LinePanel({ map, route, onFollow, trains = () => [] }: { map: Ma
     </PullSheet>
   ) : null;
   const noticesEl = (inSheet: boolean) => count ? (
-          <ul className={`line-notices flex ${inSheet ? "" : picked ? "max-h-[min(380px,45dvh)]" : "max-h-[150px]"} min-h-0 flex-col gap-2 ${inSheet ? "" : "overflow-y-auto overscroll-contain"} pr-1.5`} aria-label={`${route} line notices`}>
+          <ul className={`line-notices flex ${inSheet ? "" : picked ? "max-h-[min(380px,45dvh)]" : "max-h-[150px]"} min-h-0 flex-col gap-2 ${inSheet ? "" : "overflow-y-auto overscroll-contain pr-1.5"}`} aria-label={`${route} line notices`}>
             {notices.map((n) => {
               const open = n.id === picked;
               const tone = TONE[n.tone];
@@ -268,19 +268,18 @@ export function LinePanel({ map, route, onFollow, trains = () => [] }: { map: Ma
                       const row = e.currentTarget.parentElement;
                       if (!open && walks) requestAnimationFrame(() => row?.scrollIntoView({ block: "start", behavior: "smooth" }));
                     }}
-                    className="flex w-full items-start gap-2.5 rounded-[14px] border px-3 py-2.5 text-left text-[14px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60a5fa]"
-                    style={{ borderColor: open ? "rgba(96,165,250,0.6)" : "rgba(148,163,184,0.16)", background: open ? "rgba(37,99,235,0.22)" : "rgba(15,23,42,0.35)" }}>
+                    className={`flex w-full items-start gap-2.5 rounded-2xl border px-3.5 py-2.5 text-left text-[14px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500] ${open ? "border-[#F7B500]/55 bg-[#F7B500]/15" : "border-white/10 bg-white/[0.06] hover:bg-white/[0.10]"}`}>
                     <NoticeIcon kind={noticeKind(`${n.title} ${n.body}`, { kind: n.alert?.kind ?? (n.tone === "delay" ? "delay" : undefined), reroute: n.alert?.reroute })} color={tone.dot} className="mt-[2px] h-4 w-4 shrink-0" />
                     <span className="flex min-w-0 flex-1 flex-col gap-[3px]">
                       {/* Closed: one line each; the full text opens on tap. An open alert keeps its one-line label: its card says it all, the dates too (#198). */}
                       <span className={`font-semibold ${open && !n.alert ? "" : "truncate"}`}>{n.title}</span>
-                      {n.meta && !(open && n.alert?.period) ? <span className={`text-[13px] text-[#cbd5e1] ${open ? "" : "truncate"}`}>{n.meta}</span> : null}
-                      {open && !walks && n.body !== n.title ? <span className="mt-1 whitespace-pre-line text-[13px] leading-[1.45] text-[#e2e8f0]">{n.body}</span> : null}
+                      {n.meta && !(open && n.alert?.period) ? <span className={`text-[13px] text-neutral-300 ${open ? "" : "truncate"}`}>{n.meta}</span> : null}
+                      {open && !walks && n.body !== n.title ? <span className="mt-1 whitespace-pre-line text-[13px] leading-[1.45] text-neutral-200">{n.body}</span> : null}
                     </span>
-                    <span aria-hidden className="mt-0.5 text-[#a5b4cb] transition-transform" style={{ transform: `rotate(${open ? 180 : 0}deg)` }}>⌄</span>
+                    <span aria-hidden className="mt-0.5 text-neutral-400 transition-transform" style={{ transform: `rotate(${open ? 180 : 0}deg)` }}>⌄</span>
                   </button>
                   {/* In the sheet a walk opens as its own smaller view over the line (noticeSheet); the old card opens it here. */}
-                  {open && walks && !inSheet ? <div className="rounded-[14px] border border-[rgba(148,163,184,0.16)] bg-[rgba(15,23,42,0.35)] p-3">{walkEl(n)}</div> : null}
+                  {open && walks && !inSheet ? <div className="rounded-2xl border border-white/10 bg-white/[0.06] p-3">{walkEl(n)}</div> : null}
                 </li>
               );
             })}
@@ -293,19 +292,19 @@ export function LinePanel({ map, route, onFollow, trains = () => [] }: { map: Ma
         {PERIODS.map(([k, name]) => (
           <button key={k} type="button" aria-pressed={k === period} data-period={k}
             onClick={() => { setChosen(k === current ? null : k); setLineDay(null); setPicked(null); setTapped(null); }}
-            className={`min-h-7 rounded-lg border px-2 text-[12px] font-semibold leading-tight focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60a5fa] ${k === period ? "border-transparent bg-slate-50 text-slate-900" : "border-[rgba(148,163,184,0.3)] text-[#f1f5f9]"}`}>
+            className={`min-h-8 whitespace-nowrap rounded-full border px-2 text-[11px] font-semibold leading-tight transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500] sm:px-2.5 sm:text-[12px] ${k === period ? "border-transparent bg-white text-[#0B0B0B]" : "border-white/15 bg-white/[0.06] text-neutral-200 hover:bg-white/[0.12]"}`}>
             {k === current ? <span aria-hidden className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-green-500 align-[1px]" /> : null}
             {name}
           </button>
         ))}
       </div>
-      <p data-testid="line-period" className="text-[12px] text-[#cbd5e1]">
+      <p data-testid="line-period" className="text-[12px] text-neutral-400">
         {occ.label}{!isNow && ahead.isLoading ? <span aria-live="polite"> · Checking…</span> : null}
       </p>
     </div>
   );
   const noneEl = !isNow && !ahead.isLoading && !count
-    ? <p className="text-[13px] text-[#cbd5e1]" data-testid="line-day-none">No changes on the {route} then. Trains run as scheduled.</p> : null;
+    ? <p className="text-[13px] text-neutral-300" data-testid="line-day-none">No changes on the {route} then. Trains run as scheduled.</p> : null;
   // No "Other ways" here: trips are asked in the chat (owner, 2026-11-07).
   const [boardError, setBoardError] = useState(false);
   const actionsEl = (
@@ -315,7 +314,7 @@ export function LinePanel({ map, route, onFollow, trains = () => [] }: { map: Ma
       else setBoardError(true);
     }}>I’m on the {route}</button>}
     <button type="button" disabled={!!ride && !board?.nextKey} onClick={() => onFollow(board?.nextKey ?? undefined)}
-      className="h-9 flex-1 whitespace-nowrap rounded-[18px] disabled:opacity-50 border border-[rgba(148,163,184,0.3)] bg-transparent text-[13px] font-semibold text-[#f1f5f9] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#60a5fa]">
+      className="h-10 flex-1 whitespace-nowrap rounded-full disabled:opacity-50 border border-white/15 bg-white/[0.08] text-[13px] font-semibold text-white transition hover:bg-white/[0.14] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500]">
       {ride ? "Follow next train" : "Follow a train"}
     </button>
     {ride && boardError && <span role="status" className="w-full text-xs">Trip stops unavailable. Try again.</span>}

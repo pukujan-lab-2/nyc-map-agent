@@ -23,6 +23,8 @@ export type StationSchematicOpen = {
   fromDirection?: "N" | "S";
   fromStopId?: string;
   stepFree?: boolean;
+  autoPlay?: boolean;
+  approachLabel?: string;
   outOfServiceEquipment?: string[];
   /** Show the station switcher dropdown inside the top banner (used on `/station-map`). */
   showStationPicker?: boolean;

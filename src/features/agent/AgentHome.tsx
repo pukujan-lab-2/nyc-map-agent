@@ -470,7 +470,7 @@ export function AgentHome(p: AgentHomeProps) {
         p.idle
       )}
       {p.notice ? (
-        <p role="alert" data-testid="agent-notice" className="pointer-events-auto shrink-0 rounded-xl border border-[#262626] bg-[#0B0B0B]/92 px-3 py-2 text-sm text-white backdrop-blur-md">
+        <p role="alert" data-testid="agent-notice" className="pointer-events-auto shrink-0 rounded-xl border border-[#262626] bg-[#0B0B0B]/95 px-3 py-2 text-sm text-white backdrop-blur-md">
           {p.notice}
         </p>
       ) : null}
@@ -504,14 +504,14 @@ export function AgentHome(p: AgentHomeProps) {
         className={cn(
           "dark pointer-events-none flex w-full flex-col",
           column
-            ? "pointer-events-auto mt-auto min-h-0 gap-3 rounded-[24px] border border-[#262626] bg-[#0B0B0B]/88 p-3 shadow-2xl backdrop-blur-xl"
+            ? "pointer-events-auto mt-auto min-h-0 gap-3 rounded-[24px] border border-[#262626] bg-[#0B0B0B]/90 p-3 shadow-2xl backdrop-blur-xl"
             : cn(
               "sm:mb-4 sm:max-w-[480px]",
               shown && sheet && "max-h-[calc(100dvh-5rem)] rounded-t-[24px] border-t px-4 pt-4",
               !(shown && sheet) && "px-4",
               viewUp && "pointer-events-auto bg-[rgba(11,11,11,.78)] pt-2 backdrop-blur-[14px]",
               p.lift ? "pb-[calc(env(safe-area-inset-bottom)+4.25rem)]" : "pb-[calc(env(safe-area-inset-bottom)+1.5rem)]",
-              shown && sheet ? "pointer-events-auto gap-3.5 border-[#262626] bg-[#0B0B0B]/88 shadow-2xl backdrop-blur-xl" : "gap-3",
+              shown && sheet ? "pointer-events-auto gap-3.5 border-[#262626] bg-[#0B0B0B]/90 shadow-2xl backdrop-blur-xl" : "gap-3",
             ),
         )}
       >

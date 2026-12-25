@@ -20,6 +20,11 @@ for (const { name, width, height } of SIZES) {
     await expect(page.getByRole("button", { name: "Step-free route" })).toBeVisible();
     await expectLayout(page);
 
+    const follow = page.getByTestId("follow-cam-toggle");
+    await follow.click();
+    await expect(follow).toHaveAttribute("aria-pressed", "true");
+    await expectLayout(page);
+
     await page.getByRole("button", { name: "Step-free route" }).click();
     await expect(page.getByRole("button", { name: "Step-free route" })).toHaveAttribute("aria-pressed", "true");
     await expectLayout(page);
@@ -46,6 +51,9 @@ test("Station card opens 3D inside layer on the live map for indexed hub", async
   const btn = page.getByTestId("schematic-inside");
   await expect(btn).toBeVisible({ timeout: 10000 });
   await expectLayout(page);
+  await page.getByTestId("station-access-btn").click();
+  await expect(page.getByTestId("station-access-panel")).toBeVisible();
+  await expectLayout(page);
   await btn.click();
   await expect(page.getByTestId("schematic-banner")).toBeVisible({ timeout: 15000 });
   await expect(page.getByTestId("station-schematic-sheet")).toBeVisible({ timeout: 15000 });
@@ -53,4 +61,22 @@ test("Station card opens 3D inside layer on the live map for indexed hub", async
   await expectLayout(page);
   await page.getByRole("button", { name: "Back to map" }).click();
   await expect(page.getByTestId("schematic-banner")).toHaveCount(0);
+});
+
+test("Stairs-only station shows no-elevator badge and lets riders switch starting entrance", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await mockNetwork(page);
+  await page.goto("/station-map?station=elmhurst-av");
+
+  await expect(page.getByTestId("station-schematic-sheet")).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId("no-elevator-badge")).toHaveText("No elevator");
+  await expect(page.getByRole("button", { name: "Step-free route" })).toHaveCount(0);
+  const entrance = page.getByTestId("active-entrance");
+  await expect(entrance).toBeVisible();
+  const before = (await entrance.innerText()).trim();
+  await expect(page.getByRole("button", { name: "Use my location" })).toBeVisible();
+  await page.getByRole("button", { name: "Switch entrance" }).click();
+  await expect(entrance).not.toHaveText(before);
+  await expectLayout(page);
 });

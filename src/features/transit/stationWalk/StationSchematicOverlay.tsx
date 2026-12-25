@@ -6,11 +6,15 @@
  */
 import "@/components/task-screens.css";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Accessibility, AlertTriangle, ArrowLeft, Layers, Pause, Play, RotateCcw, SkipBack, SkipForward } from "lucide-react";
+import { Accessibility, AlertTriangle, ArrowLeft, Compass, Layers, Pause, Play, RotateCcw, SkipBack, SkipForward } from "lucide-react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { PullSheet } from "@/components/PullSheet";
 import type { SheetLevel } from "@/components/sheetSwipe";
-import { useSharedLocation } from "@/lib/geo/sharedLocation";
+import { startSharing, useSharedLocation } from "@/lib/geo/sharedLocation";
+import { useAppLang } from "@/lib/i18n/appLang";
+import { unlockAudio } from "@/lib/voice/audioUnlock";
+import { say } from "@/lib/voice/say";
+import { useVoicePrefs } from "@/lib/voice/voicePrefs";
 import { useMediaQuery } from "@/lib/useMediaQuery";
 import { useCssHeight } from "@/lib/useCssHeight";
 import { onMapInstance } from "@/lib/map/mapInstance";
@@ -30,6 +34,7 @@ import {
 } from "@/lib/map/three/schematicStation";
 import {
   computeStationRoute,
+  haversineM,
   isRouteBlockedByOutage,
   listEntrances,
   listPlatforms,
@@ -80,6 +85,10 @@ export function StationSchematicOverlay({
   const [direction, setDirection] = useState<"N" | "S" | "">(request.direction ?? "");
   const [stepFree, setStepFree] = useState<boolean>(Boolean(request.stepFree));
 
+  const appLang = useAppLang();
+  const { speak: voiceOn } = useVoicePrefs();
+  const [northUp, setNorthUp] = useState(true);
+  const autoPlayedRef = useRef(false);
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [cameraMode, setCameraMode] = useState<SchematicCameraMode>("follow");
@@ -89,6 +98,7 @@ export function StationSchematicOverlay({
 
   const labelsRef = useRef<HTMLDivElement | null>(null);
   const ctrlRef = useRef<SchematicMapController | null>(null);
+  const manualEntranceRef = useRef(false);
 
   // User location fallback when no planned trip coordinates or explicit entrance were supplied.
   const shared = useSharedLocation();
@@ -96,9 +106,16 @@ export function StationSchematicOverlay({
     () => (shared.status === "on" && shared.coords ? [shared.coords.lon, shared.coords.lat] : undefined),
     [shared.status, shared.coords],
   );
-  const effectiveGeo = request.nearGeo ?? userGeo;
+  // Keep the simulated starting point fixed while playing or paused mid-walk.
+  const [startGeo, setStartGeo] = useState(userGeo);
+  useEffect(() => {
+    if (!playing && progress === 0) setStartGeo(userGeo);
+  }, [userGeo, playing, progress]);
+  const effectiveGeo = request.nearGeo ?? startGeo;
 
   useEffect(() => {
+    autoPlayedRef.current = false;
+    manualEntranceRef.current = false;
     setEntranceId(request.entranceId ?? "");
     setTargetRoute(request.targetRoute ?? "");
     setDirection(request.direction ?? "");
@@ -122,14 +139,12 @@ export function StationSchematicOverlay({
         }
         setSchematic(data);
         if (data.graph?.nodes?.length) {
-          const entrances = listEntrances(data);
-          const near = effectiveGeo ? nearestEntrance(data, effectiveGeo, { stepFree: request.stepFree }) : null;
-          const explicit = request.entranceId && entrances.find((e) => e.id === request.entranceId);
-          setEntranceId(explicit ? explicit.id : near?.id ?? entrances[0]?.id ?? "");
-
-          const platforms = listPlatforms(data);
-          if (!request.targetRoute && platforms[0]?.routes?.[0]) setTargetRoute(platforms[0].routes[0]);
-          if (!request.direction && platforms[0]?.direction) setDirection(platforms[0].direction);
+          const platform = listPlatforms(data).find((node) =>
+            (!request.targetStopId || node.stop_id === request.targetStopId) &&
+            (!request.targetRoute || node.routes?.includes(request.targetRoute)) &&
+            (!request.direction || node.direction === request.direction));
+          if (!request.targetRoute && platform?.routes?.[0]) setTargetRoute(platform.routes[0]);
+          if (!request.direction && !request.autoPlay && platform?.direction) setDirection(platform.direction);
         }
       })
       .catch(() => {
@@ -138,12 +153,34 @@ export function StationSchematicOverlay({
     return () => {
       alive = false;
     };
-  }, [request.schematicId, request.entranceId, request.stepFree, request.targetRoute, request.direction, effectiveGeo]);
+  }, [request.schematicId, request.targetStopId, request.targetRoute, request.direction, request.autoPlay]);
 
   const outages = useMemo(() => new Set(request.outOfServiceEquipment ?? []), [request.outOfServiceEquipment]);
   const hasGraph = Boolean(schematic?.graph?.nodes?.length && schematic?.graph?.edges?.length);
   const entrances = useMemo(() => (schematic && hasGraph ? listEntrances(schematic) : []), [schematic, hasGraph]);
   const platforms = useMemo(() => (schematic && hasGraph ? listPlatforms(schematic) : []), [schematic, hasGraph]);
+  const stationHasElevator = useMemo(
+    () => Boolean(
+      schematic?.graph?.edges?.some((e) => e.kind === "elevator") ||
+      schematic?.graph?.nodes?.some((n) => n.kind === "entrance" && n.accessibility === "ramp"),
+    ),
+    [schematic],
+  );
+
+  // Pick the nearest (or requested) entrance without remounting the 3D scene when GPS updates.
+  useEffect(() => {
+    if (!schematic || !hasGraph) return;
+    if (stepFree && !stationHasElevator) {
+      setStepFree(false);
+      return;
+    }
+    if (manualEntranceRef.current) return;
+    const explicit = request.entranceId && entrances.find((e) => e.id === request.entranceId);
+    const near = effectiveGeo ? nearestEntrance(schematic, effectiveGeo, { stepFree }) : null;
+    const fallback = entrances.find((e) => !stepFree || (e.accessibility !== "stairs" && e.accessibility !== "escalator")) ?? entrances[0];
+    const nextId = explicit ? explicit.id : near?.id ?? fallback?.id ?? "";
+    setEntranceId((prev) => (prev === nextId ? prev : nextId));
+  }, [schematic, hasGraph, entrances, stationHasElevator, request.entranceId, effectiveGeo, stepFree]);
 
   // Deduplicated line bullets (strip trailing X express suffix so F and FX don't repeat).
   const lineChips = useMemo(() => {
@@ -190,33 +227,60 @@ export function StationSchematicOverlay({
     [schematic, hasGraph, graphResult, routeQuery],
   );
 
-  const activeRoute: NormalizedRoute | null = hasGraph
-    ? (graphResult?.route ?? null)
-    : (legacyRoutes[0] ?? null);
+  const resolvedEntranceId = graphResult?.entranceId ?? entranceId;
+  const activeEntrance = entrances.find((e) => e.id === resolvedEntranceId);
+  const entranceLabel = activeEntrance?.name || (activeEntrance ? "Street entrance" : undefined);
+
+  const dist = effectiveGeo && activeEntrance?.geo ? haversineM(effectiveGeo, activeEntrance.geo) : 0;
+  const activeRoute = useMemo<NormalizedRoute | null>(() => {
+    const route = hasGraph ? graphResult?.route ?? null : legacyRoutes[0] ?? null;
+    if (!route || mode !== "board" || !effectiveGeo || !schematic?.origin || dist < 20 || dist > 1200) return route;
+    const [oLon, oLat] = schematic.origin;
+    const start = {
+      x: (effectiveGeo[0] - oLon) * 111320 * Math.cos(oLat * Math.PI / 180),
+      y: (effectiveGeo[1] - oLat) * 111320,
+      z: 0,
+      level: route.points[0].level,
+      label: `Walk from ${request.approachLabel || "your location"} to ${entranceLabel || "the entrance"}`,
+    };
+    // Playback uses equal progress intervals and includes a final arrival cue.
+    return {
+      ...route,
+      points: [start, ...route.points],
+      steps: [
+        { start: 0, end: 1, progress: 0 },
+        ...route.steps.map((cue, i) => ({
+          ...cue, start: cue.start + 1, end: cue.end + 1, progress: (i + 1) / route.steps.length,
+        })),
+      ],
+    };
+  }, [hasGraph, graphResult, legacyRoutes, mode, effectiveGeo, schematic, dist, request.approachLabel, entranceLabel]);
 
   useEffect(() => {
     if (!map || !schematic) return;
     const ctrl = mountSchematicOnMap(map, schematic, {
       isCompact,
       initialRoute: activeRoute,
+      approachLabel: request.approachLabel,
       labelsEl: labelsRef.current,
       onProgress: (p, done) => {
         setProgress(p);
         if (done) setPlaying(false);
       },
       onCameraModeChange: setCameraMode,
-      onNorthChange: () => {},
+      onNorthChange: setNorthUp,
       onManualChange: setManual,
       onWebglError: () => setFailed(true),
     });
     ctrlRef.current = ctrl;
+    setNorthUp(true);
     return () => {
       ctrl.dispose();
       ctrlRef.current = null;
     };
     // Mount once per live map, loaded station, and viewport class; route changes update via ctrl.setRoute
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [map, schematic, isCompact]);
+  }, [map, schematic, isCompact, request.approachLabel]);
 
   useEffect(() => {
     ctrlRef.current?.setRoute(activeRoute);
@@ -224,8 +288,16 @@ export function StationSchematicOverlay({
   }, [activeRoute]);
 
   useEffect(() => {
+    if (!request.autoPlay || !activeRoute || autoPlayedRef.current || !ctrlRef.current) return;
+    autoPlayedRef.current = true;
+    ctrlRef.current.setCameraMode("follow");
+    setCameraMode("follow");
+    setPlaying(true);
+  }, [request.autoPlay, activeRoute, map]);
+
+  useEffect(() => {
     ctrlRef.current?.setPlaying(playing);
-  }, [playing]);
+  }, [playing, map, schematic, isCompact]);
 
   const setView = (next: SchematicCameraMode) => {
     ctrlRef.current?.setCameraMode(next);
@@ -244,15 +316,29 @@ export function StationSchematicOverlay({
   const toggleStepFree = () => {
     const next = !stepFree;
     setStepFree(next);
-    // Clear any stair-only entrance so routing auto-selects the nearest elevator entrance.
-    if (next && schematic && hasGraph) {
-      const near = effectiveGeo
-        ? nearestEntrance(schematic, effectiveGeo, { stepFree: true })
-        : entrances.find((e) => e.accessibility === "elevator" || e.accessibility === "ramp") ?? null;
-      setEntranceId(near?.id ?? "");
-    } else if (!next && request.entranceId) {
-      setEntranceId(request.entranceId);
+    manualEntranceRef.current = false;
+    if (schematic && hasGraph) {
+      const explicit = !next && request.entranceId ? entrances.find((e) => e.id === request.entranceId) : null;
+      const near = effectiveGeo ? nearestEntrance(schematic, effectiveGeo, { stepFree: next }) : null;
+      const fallback = next
+        ? entrances.find((e) => e.accessibility === "elevator" || e.accessibility === "ramp") ?? entrances[0]
+        : entrances[0];
+      setEntranceId(explicit ? explicit.id : near?.id ?? fallback?.id ?? "");
     }
+  };
+
+  const switchEntrance = () => {
+    if (entrances.length < 2) return;
+    const currentId = graphResult?.entranceId ?? entranceId;
+    const idx = entrances.findIndex((e) => e.id === currentId);
+    const next = entrances[(idx + 1) % entrances.length];
+    if (!next) return;
+    manualEntranceRef.current = true;
+    setEntranceId(next.id);
+    setPlaying(false);
+    setProgress(0);
+    setCameraMode("follow");
+    setManual(false);
   };
 
   const pickLine = (line: string) => {
@@ -268,6 +354,28 @@ export function StationSchematicOverlay({
   const steps = activeRoute?.steps ?? [];
   const done = progress >= 1;
   const exploring = cameraMode !== "follow";
+  const [translation, setTranslation] = useState<{ lang: typeof appLang; lines: Map<string, string> }>();
+  const translated = translation?.lang === appLang ? translation.lines : undefined;
+  useEffect(() => {
+    setTranslation(undefined);
+    if (!activeRoute || appLang === "en") return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    void import("@/lib/i18n/translateLines")
+      .then(({ translateLines }) => translateLines(activeRoute.points.map((point) => point.label), appLang, signal))
+      .catch(() => new Map<string, string>())
+      .then((lines) => { if (!signal.aborted) setTranslation({ lang: appLang, lines }); });
+    return () => controller.abort();
+  }, [activeRoute, appLang]);
+  const localize = (label: string) => translated?.get(label.trim()) ?? label;
+  const line = rider && playing && !exploring && voiceOn && (appLang === "en" || translated)
+    ? localize(rider.stepLabel)
+    : undefined;
+  const speechKey = line ? `${activeRoute?.id}|${step}|${appLang}|${line}` : null;
+  useEffect(() => {
+    if (line) return say(line, appLang, () => undefined, true);
+  }, [speechKey, line, appLang]);
+
   const sortedLevels = useMemo(
     () => [...(schematic?.levels ?? [])].sort((a, b) => b.depth_m - a.depth_m),
     [schematic],
@@ -279,9 +387,8 @@ export function StationSchematicOverlay({
 
   const lockedByTrip = Boolean(request.targetRoute && !request.showStationPicker);
   const activeLine = (targetRoute || "").replace(/X$/, "");
-  const dirLabel = mode === "exit" ? "To street" : mode === "transfer" ? "Transfer" : direction === "N" ? "Uptown" : direction === "S" ? "Downtown" : "";
-  const activeEntranceName = entrances.find((e) => e.id === entranceId)?.name;
-
+  const platformDir = direction || platforms.find((node) => node.id === graphResult?.platformNodeId)?.direction;
+  const dirLabel = mode === "exit" ? "To street" : mode === "transfer" ? "Transfer" : platformDir === "N" ? "Uptown" : platformDir === "S" ? "Downtown" : "";
   const navBtn = "inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-full px-2.5 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500]";
   const ctrlBtn = "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-[#262626] bg-[#1a1a1a] px-2.5 text-xs font-semibold text-white hover:bg-[#262626] disabled:opacity-40";
 
@@ -332,20 +439,50 @@ export function StationSchematicOverlay({
               ~{Math.round(graphResult.distanceM)} m
             </span>
           ) : null}
-          {hasGraph ? (
+          {!exploring ? (
             <button
               type="button"
-              aria-label="Step-free route"
-              aria-pressed={stepFree}
-              onClick={toggleStepFree}
-              className={`grid h-10 w-10 shrink-0 place-items-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500] ${
-                stepFree
-                  ? "border-[#006B3F] bg-[#006B3F] text-white"
+              data-testid="follow-cam-toggle"
+              aria-label="Follow camera"
+              aria-pressed={!northUp}
+              title={northUp ? "Switch to Follow camera" : "Switch to North-up camera"}
+              onClick={() => {
+                const next = !northUp;
+                setNorthUp(next);
+                ctrlRef.current?.setNorth(next);
+              }}
+              className={`grid h-9 w-9 shrink-0 place-items-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500] ${
+                !northUp
+                  ? "border-[#F7B500] bg-[#F7B500] text-[#0B0B0B]"
                   : "border-[#303030] bg-[#1a1a1a] text-neutral-200 hover:bg-[#262626]"
               }`}
             >
-              <Accessibility size={18} aria-hidden />
+              <Compass size={16} aria-hidden />
             </button>
+          ) : null}
+          {hasGraph ? (
+            stationHasElevator ? (
+              <button
+                type="button"
+                aria-label="Step-free route"
+                aria-pressed={stepFree}
+                onClick={toggleStepFree}
+                className={`grid h-10 w-10 shrink-0 place-items-center rounded-full border transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500] ${
+                  stepFree
+                    ? "border-[#006B3F] bg-[#006B3F] text-white"
+                    : "border-[#303030] bg-[#1a1a1a] text-neutral-200 hover:bg-[#262626]"
+                }`}
+              >
+                <Accessibility size={18} aria-hidden />
+              </button>
+            ) : (
+              <span
+                data-testid="no-elevator-badge"
+                className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full border border-amber-400/35 bg-amber-500/15 px-2.5 text-[11px] font-semibold text-amber-200"
+              >
+                No elevator
+              </span>
+            )
           ) : null}
         </div>
       </div>
@@ -359,15 +496,44 @@ export function StationSchematicOverlay({
       ) : rider ? (
         <div role="status" aria-live="polite">
           <h2 className="text-sm font-bold leading-snug text-white">
-            {exploring ? "Drag to orbit · pinch to zoom" : rider.stepLabel}
+            {exploring ? "Drag to orbit · pinch to zoom" : localize(rider.stepLabel)}
           </h2>
           <p className="truncate text-[11px] text-neutral-300">
             {exploring
               ? "Simulation paused"
               : done
                 ? "Arrived"
-                : `${graphResult?.stepFree ? "Step-free · " : ""}Step ${step + 1} of ${Math.max(1, steps.length - 1)}${activeEntranceName && mode === "board" ? ` · ${activeEntranceName}` : ""}`}
+                : `${graphResult?.stepFree ? "Step-free · " : ""}Step ${step + 1} of ${Math.max(1, steps.length - 1)}`}
           </p>
+          {!exploring && mode === "board" && entranceLabel ? (
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-neutral-300">
+              <span data-testid="active-entrance" className="min-w-0 truncate">
+                From {entranceLabel}
+                {effectiveGeo && !manualEntranceRef.current ? " (nearest)" : ""}
+              </span>
+              {dist >= 30 && dist <= 3000 ? (
+                <span>(~{Math.max(1, Math.round((dist * 1.25) / 80))} min walk)</span>
+              ) : null}
+              {!effectiveGeo && shared.status !== "asking" ? (
+                <button
+                  type="button"
+                  onClick={() => void startSharing()}
+                  className="inline-flex min-h-6 shrink-0 items-center font-semibold text-[#F7B500] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500]"
+                >
+                  Use my location
+                </button>
+              ) : null}
+              {entrances.length > 1 ? (
+                <button
+                  type="button"
+                  onClick={switchEntrance}
+                  className="inline-flex min-h-6 shrink-0 items-center font-semibold text-[#F7B500] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500]"
+                >
+                  Switch entrance
+                </button>
+              ) : null}
+            </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -399,6 +565,7 @@ export function StationSchematicOverlay({
               type="button"
               className="flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#F7B500] px-3 text-xs font-bold text-[#0B0B0B] hover:brightness-105"
               onClick={() => {
+                if (!playing || done) unlockAudio();
                 if (done) {
                   setCameraMode("follow");
                   setManual(false);
@@ -476,13 +643,12 @@ export function StationSchematicOverlay({
           className="pointer-events-auto fixed right-4 z-30 flex flex-col items-end gap-1.5"
           style={{
             top: "calc(var(--map-chrome-bottom, 128px) + 10px)",
-            maxHeight: "max(0px, calc(100dvh - var(--map-chrome-bottom, 128px) - var(--chat-bar-h, 96px) - var(--pull-sheet-h, 200px) - 22px))",
           }}
         >
           {exploring ? (
             <button
               type="button"
-              className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-xl border border-[#262626] bg-[#0B0B0B]/95 px-2.5 text-[11px] font-semibold text-white shadow-lg backdrop-blur hover:bg-[#1a1a1a]"
+              className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-xl border border-[#262626] bg-[#0B0B0B]/95 px-2.5 text-[11px] font-semibold text-white shadow-lg backdrop-blur hover:bg-[#1a1a1a] sm:min-h-9"
               aria-pressed={expanded}
               onClick={() => {
                 const next = !expanded;
@@ -497,7 +663,7 @@ export function StationSchematicOverlay({
           {manual && !exploring ? (
             <button
               type="button"
-              className="inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-xl bg-[#F7B500] px-2.5 text-[11px] font-bold text-[#0B0B0B] shadow-lg"
+              className="inline-flex h-8 shrink-0 items-center justify-center gap-1 rounded-xl bg-[#F7B500] px-2.5 text-[11px] font-bold text-[#0B0B0B] shadow-lg sm:min-h-9"
               onClick={() => setView("follow")}
             >
               Recenter
@@ -508,7 +674,12 @@ export function StationSchematicOverlay({
             <div
               aria-label="Station levels"
               data-map-cover
-              className="flex min-h-0 flex-col gap-1 overflow-y-auto rounded-2xl border border-[#262626] bg-[#0B0B0B]/95 p-1 shadow-lg backdrop-blur sm:max-h-[44vh]"
+              style={{
+                maxHeight: isCompact
+                  ? `max(0px, calc(100dvh - var(--map-chrome-bottom, 128px) - var(--chat-bar-h, 96px) - var(--pull-sheet-h, 240px) - ${exploring ? 78 : manual ? 72 : 34}px))`
+                  : "min(44vh, max(0px, calc(100dvh - var(--map-chrome-bottom, 128px) - var(--chat-bar-h, 96px) - 108px)))",
+              }}
+              className="flex min-h-0 flex-col gap-1 overflow-y-auto overscroll-contain rounded-2xl border border-[#262626] bg-[#0B0B0B]/95 p-1 shadow-lg backdrop-blur"
             >
               {sortedLevels.map((lv) => {
                 const active = rider?.level === lv.id;

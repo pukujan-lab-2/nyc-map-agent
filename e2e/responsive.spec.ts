@@ -246,7 +246,25 @@ for (const size of SIZES) {
     test("the idle map shows only getting-around controls", async ({ page }) => {
       await open(page);
       await expect(page.getByTestId("me-button")).toBeVisible();
-      await expect(page.getByTestId("home-tasks").getByRole("button")).toHaveCount(4);
+      const tasks = page.getByTestId("home-tasks").getByRole("button");
+      await expect(tasks).toHaveCount(4);
+      // Tailwind v3 silently drops non-5% arbitrary opacities (/92, /88), turning dark-glass buttons transparent over light maps.
+      const taskBg = await tasks.first().evaluate((el) => getComputedStyle(el).backgroundColor);
+      const parseRgba = (c: string) => {
+        const m = c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+        return m ? { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a: m[4] === undefined ? 1 : Number(m[4]) } : null;
+      };
+      const parsedTask = parseRgba(taskBg);
+      expect(parsedTask, `task button background ${taskBg}`).not.toBeNull();
+      expect(parsedTask!.a).toBeGreaterThanOrEqual(0.85);
+      expect(parsedTask!.r).toBeLessThan(40);
+      if ((page.viewportSize()?.width ?? 0) >= 640) {
+        const cardBg = await page.getByTestId("agent-card").evaluate((el) => getComputedStyle(el).backgroundColor);
+        const parsedCard = parseRgba(cardBg);
+        expect(parsedCard, `desktop agent card background ${cardBg}`).not.toBeNull();
+        expect(parsedCard!.a).toBeGreaterThanOrEqual(0.85);
+        expect(parsedCard!.r).toBeLessThan(40);
+      }
       for (const gone of ["menu-row", "lang-chip", "open-recorder", "qr-button", "settings-chip", "right-now"]) await expect(page.getByTestId(gone)).toHaveCount(0);
       await expectLayout(page);
     });
@@ -1310,6 +1328,11 @@ for (const size of ONE_PLACE_SIZES) {
       await page.getByRole("button", { name: "See the 7 trains live" }).click();
       const days = page.getByTestId("line-day");
       await expect(days.getByRole("button")).toHaveCount(4);
+      // On wide screens the line panel renders inside agent-card as a transparent .side-card (no nested hard-edged black box on light themes).
+      if ((page.viewportSize()?.width ?? 0) >= 640) {
+        const bg = await page.getByTestId("line-panel").evaluate((el) => getComputedStyle(el).backgroundColor);
+        expect(bg, `side-card background ${bg}`).toMatch(/rgba\(\s*\d+,\s*\d+,\s*\d+,\s*0\s*\)/);
+      }
       // One row: every button shares the first one's top edge.
       const tops = await days.getByRole("button").evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().top)));
       expect(new Set(tops).size).toBe(1);

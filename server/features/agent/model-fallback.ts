@@ -69,6 +69,8 @@ export function withoutThinking(model: string, body: Record<string, unknown>, en
   if (/qwen/i.test(model)) return { ...body, enable_thinking: false };
   // LFM3 on llama.cpp: the chat template's switch. Thinking ran out the output budget before any answer.
   if (/lfm/i.test(model)) return { ...body, chat_template_kwargs: { enable_thinking: false } };
+  // Nemotron on OpenRouter: reasoning can consume the whole token budget after tool calls, leaving zero visible text.
+  if (/nemotron/i.test(model)) return { ...body, reasoning: { enabled: false } };
   return body;
 }
 

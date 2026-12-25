@@ -92,6 +92,7 @@ export function mountSchematicOnMap(
   opts: {
     isCompact: boolean;
     initialRoute: NormalizedRoute | null;
+    approachLabel?: string;
     labelsEl?: HTMLDivElement | null;
     onProgress: (progress: number, done: boolean) => void;
     onCameraModeChange: (mode: SchematicCameraMode) => void;
@@ -373,7 +374,9 @@ export function mountSchematicOnMap(
       const last = st.route.points[st.route.points.length - 1];
       const startEnt = findGraphNode(first.x, first.y, first.level, "entrance");
       const startPlat = findGraphNode(first.x, first.y, first.level, "platform");
-      if (startEnt?.name) {
+      if (first.label.startsWith("Walk from ")) {
+        place("route-start", first.x, first.y, first.z * spread + 2.8, () => makePill(clip(opts.approachLabel || "You", 42), "#1463cc"), true);
+      } else if (startEnt?.name) {
         const accessible = startEnt.accessibility === "elevator" || startEnt.accessibility === "ramp";
         const startLabel = `${clip(startEnt.name, 42)}${accessible ? " ♿" : ""}`;
         place("route-start", first.x, first.y, first.z * spread + 2.8, () => makePill(startLabel, "#006B3F", "#fff", ENTRANCE_SVG), true);
@@ -645,7 +648,6 @@ export function mountSchematicOnMap(
     replay() {
       st.progress = 0;
       st.cameraMode = "follow";
-      st.north = true;
       st.manual = false;
       st.spread = 1.75;
       built.setSpread(st.spread);
@@ -662,6 +664,7 @@ export function mountSchematicOnMap(
       st.playing = false;
       st.manual = false;
       st.north = true;
+      opts.onNorthChange(true);
       st.spread = st.expanded ? 2.6 : 1;
       built.setSpread(st.spread);
       frameStation(1.9, 56, true);
@@ -700,6 +703,12 @@ export function mountSchematicOnMap(
     setNorth(north) {
       st.north = north;
       if (north) map.easeTo({ bearing: 0, duration: 350 });
+      else if (st.route) {
+        const { heading } = sampleRouteAt(st.route, st.progress, st.spread);
+        map.easeTo({ bearing: (heading * 180) / Math.PI, duration: 350 });
+      }
+      camSeeded = false;
+      opts.onNorthChange(north);
       map.triggerRepaint();
     },
     setExpanded(expanded) {

@@ -6,6 +6,7 @@
  * State is in memory: one Node process serves the deployment.
  */
 import { isWorkingKey, octoOrigin } from "../../../api/_lib/octo";
+import { withoutThinking } from "./model-fallback";
 import { routeFor, smartProviders, type Provider } from "./providers";
 
 export interface Health {
@@ -49,7 +50,7 @@ export async function probe(p: Provider, f: typeof fetch = fetch, timeoutMs = 20
     const res = await f(url, {
       method: "POST",
       headers: { ...headers, "content-type": "application/json" },
-      body: JSON.stringify({ model: p.model, messages: PROBE_MESSAGES, tools: PROBE_TOOL, max_tokens: 200, stream: true }),
+      body: JSON.stringify(withoutThinking(p.model, { model: p.model, messages: PROBE_MESSAGES, tools: PROBE_TOOL, max_tokens: 200, stream: true })),
       signal: AbortSignal.timeout(timeoutMs),
     });
     if (!res.ok || !res.body) return fail(`HTTP ${res.status}`);

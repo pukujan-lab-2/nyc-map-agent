@@ -12,7 +12,7 @@ export interface TaskHandlers {
 }
 
 // Small pills in one row everywhere: on a phone the tasks are suggestions over the chat, not tiles that cover the map (owner, 2026-10-25).
-const TASK = "h-10 shrink-0 gap-2 rounded-full border border-[#262626] bg-[#0B0B0B]/92 px-3.5 text-[13px] font-semibold text-white shadow-lg backdrop-blur-md hover:border-[#F7B500] hover:bg-[#151515] hover:text-white [&_svg]:!h-[18px] [&_svg]:!w-[18px]";
+const TASK = "h-10 shrink-0 gap-2 rounded-full border border-[#262626] bg-[#0B0B0B]/95 px-3.5 text-[13px] font-semibold text-white shadow-lg backdrop-blur-md hover:border-[#F7B500] hover:bg-[#151515] hover:text-white [&_svg]:!h-[18px] [&_svg]:!w-[18px]";
 
 /** The four task buttons above the chat bar on the idle home (#370). */
 export function TaskButtons({ on }: { on: TaskHandlers }) {
