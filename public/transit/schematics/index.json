@@ -8,19 +8,20 @@
       "R20"
     ],
     "lines": [
-      "N",
-      "Q",
-      "R",
-      "W",
       "4",
       "5",
       "6",
-      "L"
+      "6X",
+      "L",
+      "N",
+      "Q",
+      "R",
+      "W"
     ],
     "hasElevated": false,
-    "entranceCount": 0,
-    "platformCount": 0,
-    "schema": "nyc-station-schematic.v1",
+    "entranceCount": 13,
+    "platformCount": 6,
+    "schema": "nyc-station-schematic.v2",
     "status": "plan-drafted"
   },
   {
@@ -30,13 +31,14 @@
       "R25"
     ],
     "lines": [
+      "N",
       "R",
       "W"
     ],
     "hasElevated": false,
-    "entranceCount": 0,
-    "platformCount": 0,
-    "schema": "nyc-station-schematic.v1",
+    "entranceCount": 15,
+    "platformCount": 2,
+    "schema": "nyc-station-schematic.v2",
     "status": "walk-verified"
   },
   {
@@ -46,13 +48,15 @@
       "G09"
     ],
     "lines": [
+      "E",
+      "F",
       "M",
       "R"
     ],
     "hasElevated": false,
-    "entranceCount": 0,
-    "platformCount": 0,
-    "schema": "nyc-station-schematic.v1",
+    "entranceCount": 4,
+    "platformCount": 12,
+    "schema": "nyc-station-schematic.v2",
     "status": "walk-verified"
   }
 ]

@@ -225,13 +225,21 @@ export function StationSchematicOverlay({
   const exploring = cameraMode !== "follow";
   const levelName = schematic?.levels.find((l) => l.id === rider?.level)?.name ?? rider?.level ?? "";
   const isElevatedLevel = (schematic?.levels.find((l) => l.id === rider?.level)?.depth_m ?? 0) > 0;
+  const darkSheet = !isDesktop;
   const btn = "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl px-2.5 text-xs font-semibold hover:bg-slate-100 disabled:opacity-40";
+  const sheetBtn = darkSheet
+    ? "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-600 bg-slate-800 px-2.5 text-xs font-semibold text-white hover:bg-slate-700 disabled:opacity-40"
+    : btn + " border border-slate-200";
+  const labelCls = darkSheet ? "mb-1 block font-semibold text-slate-300" : "mb-1 block font-semibold text-slate-600";
+  const selectCls = darkSheet
+    ? "h-10 w-full rounded-xl border border-slate-600 bg-slate-800 px-2.5 text-xs font-medium text-white"
+    : "h-10 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium text-slate-900";
 
   const controlsBody = (
-    <div className="space-y-2.5 text-xs text-slate-800">
+    <div className={`space-y-2.5 text-xs ${darkSheet ? "text-slate-100" : "text-slate-800"}`}>
       {hasGraph ? (
         <>
-          <div role="tablist" aria-label="Trip direction" className="grid grid-cols-3 gap-1 rounded-xl bg-slate-100 p-1">
+          <div role="tablist" aria-label="Trip direction" className={`grid grid-cols-3 gap-1 rounded-xl p-1 ${darkSheet ? "bg-slate-800" : "bg-slate-100"}`}>
             {(["board", "exit", "transfer"] as const).map((m) => (
               <button
                 key={m}
@@ -239,7 +247,11 @@ export function StationSchematicOverlay({
                 type="button"
                 aria-selected={mode === m}
                 onClick={() => setMode(m)}
-                className={`min-h-8 rounded-lg px-2 font-semibold capitalize ${mode === m ? "bg-white text-slate-900 shadow-sm" : "text-slate-600"}`}
+                className={`min-h-8 rounded-lg px-2 font-semibold capitalize ${
+                  mode === m
+                    ? darkSheet ? "bg-white text-slate-900 shadow-sm" : "bg-white text-slate-900 shadow-sm"
+                    : darkSheet ? "text-slate-300" : "text-slate-600"
+                }`}
               >
                 {m === "board" ? "To train" : m === "exit" ? "To street" : "Transfer"}
               </button>
@@ -248,12 +260,12 @@ export function StationSchematicOverlay({
 
           {mode !== "transfer" && entrances.length > 0 ? (
             <label className="block">
-              <span className="mb-1 block font-semibold text-slate-600">{mode === "board" ? "Start entrance" : "Street exit"}</span>
+              <span className={labelCls}>{mode === "board" ? "Start entrance" : "Street exit"}</span>
               <select
                 aria-label={mode === "board" ? "Entrance" : "Exit"}
                 value={entranceId}
                 onChange={(e) => setEntranceId(e.target.value)}
-                className="h-10 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-medium"
+                className={selectCls}
               >
                 {entrances.map((ent) => (
                   <option key={ent.id} value={ent.id}>
@@ -267,23 +279,23 @@ export function StationSchematicOverlay({
           {mode === "transfer" ? (
             <div className="grid grid-cols-2 gap-2">
               <label className="block">
-                <span className="mb-1 block font-semibold text-slate-600">From line</span>
+                <span className={labelCls}>From line</span>
                 <select
                   aria-label="From line"
                   value={fromRoute}
                   onChange={(e) => setFromRoute(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-2 text-xs font-semibold"
+                  className={selectCls}
                 >
                   {availableLines.map((l) => <option key={l} value={l}>{l} train</option>)}
                 </select>
               </label>
               <label className="block">
-                <span className="mb-1 block font-semibold text-slate-600">To line</span>
+                <span className={labelCls}>To line</span>
                 <select
                   aria-label="To line"
                   value={targetRoute}
                   onChange={(e) => setTargetRoute(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-2 text-xs font-semibold"
+                  className={selectCls}
                 >
                   {availableLines.map((l) => <option key={l} value={l}>{l} train</option>)}
                 </select>
@@ -292,23 +304,23 @@ export function StationSchematicOverlay({
           ) : (
             <div className="grid grid-cols-2 gap-2">
               <label className="block">
-                <span className="mb-1 block font-semibold text-slate-600">Train line</span>
+                <span className={labelCls}>Train line</span>
                 <select
                   aria-label="Train line"
                   value={targetRoute}
                   onChange={(e) => setTargetRoute(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-2 text-xs font-semibold"
+                  className={selectCls}
                 >
                   {availableLines.map((l) => <option key={l} value={l}>{l} train</option>)}
                 </select>
               </label>
               <label className="block">
-                <span className="mb-1 block font-semibold text-slate-600">Direction</span>
+                <span className={labelCls}>Direction</span>
                 <select
                   aria-label="Direction"
                   value={direction}
                   onChange={(e) => setDirection(e.target.value as "N" | "S" | "")}
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-white px-2 text-xs font-semibold"
+                  className={selectCls}
                 >
                   <option value="">Any direction</option>
                   <option value="N">Uptown / North</option>
@@ -323,7 +335,9 @@ export function StationSchematicOverlay({
             aria-pressed={stepFree}
             onClick={() => setStepFree((v) => !v)}
             className={`flex min-h-10 w-full items-center justify-center gap-1.5 rounded-xl border px-3 font-semibold ${
-              stepFree ? "border-emerald-600 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-white text-slate-700"
+              stepFree
+                ? darkSheet ? "border-emerald-400 bg-emerald-950/70 text-emerald-200" : "border-emerald-600 bg-emerald-50 text-emerald-800"
+                : darkSheet ? "border-slate-600 bg-slate-800 text-slate-100" : "border-slate-200 bg-white text-slate-700"
             }`}
           >
             <Accessibility size={15} />
@@ -336,26 +350,26 @@ export function StationSchematicOverlay({
               <span>An elevator outage blocks this step-free path right now. Turn off step-free to preview stairs, or pick another entrance.</span>
             </div>
           ) : !activeRoute ? (
-            <div role="status" className="rounded-xl border border-slate-200 bg-slate-50 p-2.5 text-slate-600">
+            <div role="status" className={`rounded-xl border p-2.5 ${darkSheet ? "border-slate-600 bg-slate-800 text-slate-200" : "border-slate-200 bg-slate-50 text-slate-600"}`}>
               No matching route for this combination. Try another direction or entrance.
             </div>
           ) : null}
         </>
       ) : legacyRoutes.length > 1 ? (
         <label className="block">
-          <span className="mb-1 block font-semibold text-slate-600">Route</span>
+          <span className={labelCls}>Route</span>
           <select
             aria-label="Route"
             value={legacyRouteIdx}
             onChange={(e) => setLegacyRouteIdx(Number(e.target.value))}
-            className="h-10 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs font-semibold"
+            className={selectCls}
           >
             {legacyRoutes.map((r, i) => <option key={r.id} value={i}>{r.label}</option>)}
           </select>
         </label>
       ) : null}
 
-      <p className="text-[11px] text-slate-500">
+      <p className={`text-[11px] ${darkSheet ? "text-slate-400" : "text-slate-500"}`}>
         {request.schematicId === "67-av" || request.schematicId === "cortlandt"
           ? "Walk-verified sequence · schematic dimensions"
           : "Drafted from architectural floor plans & MTA pathways · approximate dimensions"}
@@ -376,12 +390,12 @@ export function StationSchematicOverlay({
               {l}
             </span>
           ))}
-          <span className="truncate text-xs font-semibold text-slate-600">
+          <span className={`truncate text-xs font-semibold ${darkSheet ? "text-slate-200" : "text-slate-600"}`}>
             {exploring ? "All floors" : `${levelName}${isElevatedLevel ? " · Elevated" : ""}`}
           </span>
         </div>
         {graphResult ? (
-          <span className="shrink-0 text-[11px] font-semibold tabular-nums text-slate-600">
+          <span className={`shrink-0 text-[11px] font-semibold tabular-nums ${darkSheet ? "text-slate-300" : "text-slate-600"}`}>
             ~{Math.round(graphResult.distanceM)} m{graphResult.stepFree ? " · Step-free" : ""}
           </span>
         ) : null}
@@ -389,15 +403,15 @@ export function StationSchematicOverlay({
 
       {rider ? (
         <div role="status" aria-live="polite">
-          <h2 className="text-sm font-bold leading-snug text-slate-900">{exploring ? "Drag to orbit · pinch to zoom" : rider.stepLabel}</h2>
-          <p className="text-[11px] text-slate-600">
+          <h2 className={`text-sm font-bold leading-snug ${darkSheet ? "text-white" : "text-slate-900"}`}>{exploring ? "Drag to orbit · pinch to zoom" : rider.stepLabel}</h2>
+          <p className={`text-[11px] ${darkSheet ? "text-slate-300" : "text-slate-600"}`}>
             {exploring ? "Simulation paused" : done ? "Arrived" : `Step ${step + 1} of ${Math.max(1, steps.length - 1)}`}
           </p>
         </div>
       ) : null}
 
       {exploring ? (
-        <button type="button" className="flex min-h-10 w-full items-center justify-center rounded-xl bg-slate-900 text-xs font-semibold text-white" onClick={() => setView("follow")}>
+        <button type="button" className={`flex min-h-10 w-full items-center justify-center rounded-xl text-xs font-semibold ${darkSheet ? "bg-white text-slate-900" : "bg-slate-900 text-white"}`} onClick={() => setView("follow")}>
           Back to route
         </button>
       ) : rider ? (
@@ -408,16 +422,16 @@ export function StationSchematicOverlay({
             max={1000}
             value={Math.round(progress * 1000)}
             aria-label="Preview progress"
-            className="block h-6 w-full accent-pink-700"
+            className="block h-6 w-full accent-pink-500"
             onChange={(e) => seek(Number(e.target.value) / 1000)}
           />
           <div className="flex items-center gap-1">
-            <button type="button" aria-label="Previous step" disabled={!step} className={btn + " border border-slate-200"} onClick={() => seek(steps[step - 1].progress)}>
+            <button type="button" aria-label="Previous step" disabled={!step} className={sheetBtn} onClick={() => seek(steps[step - 1].progress)}>
               <SkipBack size={16} />
             </button>
             <button
               type="button"
-              className="flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 text-xs font-semibold text-white"
+              className={`flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl px-3 text-xs font-semibold ${darkSheet ? "bg-white text-slate-900" : "bg-slate-900 text-white"}`}
               onClick={() => {
                 if (done) seek(0);
                 setPlaying((p) => !p);
@@ -426,7 +440,7 @@ export function StationSchematicOverlay({
               {done ? <RotateCcw size={15} /> : playing ? <Pause size={15} /> : <Play size={15} />}
               {done ? "Replay" : playing ? "Pause" : progress ? "Resume" : "Simulate"}
             </button>
-            <button type="button" disabled={done || !steps[step + 1]} className={btn + " border border-slate-200"} onClick={() => seek(steps[step + 1].progress)}>
+            <button type="button" disabled={done || !steps[step + 1]} className={sheetBtn} onClick={() => seek(steps[step + 1].progress)}>
               <SkipForward size={16} />
             </button>
           </div>
