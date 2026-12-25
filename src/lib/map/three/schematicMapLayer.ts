@@ -43,12 +43,13 @@ const ROUTE_COLORS: Record<string, string> = {
 };
 const DARK_TEXT_LINES = new Set(["N", "Q", "R", "W"]);
 
+const ENTRANCE_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v15"/><path d="M3 20h18"/><path d="M12 10v6"/><path d="m9 13 3 3 3-3"/></svg>`;
 const STAIRS_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h4v-4h4v-4h4V7h4"/></svg>`;
 const ESC_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18h4l8-10h4"/><path d="M13 8h7v7"/></svg>`;
 const ELEV_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="m9 10 3-3 3 3"/><path d="m9 14 3 3 3-3"/></svg>`;
 const GATE_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="5" height="12" rx="1"/><rect x="16" y="6" width="5" height="12" rx="1"/><path d="M8 12h8"/></svg>`;
 
-function clip(s: string, max = 32): string {
+function clip(s: string, max = 42): string {
   return s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s;
 }
 
@@ -97,6 +98,8 @@ export function mountSchematicOnMap(
     onNorthChange: (north: boolean) => void;
     onManualChange: (manual: boolean) => void;
     onWebglError: () => void;
+    /** Passive zoom-in peek: never hijacks camera zoom/pitch/center or changes maxZoom. */
+    passive?: boolean;
   },
 ): SchematicMapController {
   const anchor = schematic.origin ?? [-73.99057, 40.73574];
@@ -152,7 +155,7 @@ export function mountSchematicOnMap(
   let disposed = false;
 
   const prevMaxZoom = map.getMaxZoom();
-  map.setMaxZoom(22);
+  if (!opts.passive) map.setMaxZoom(22);
 
   // Temporarily hide extruded 3D street buildings so the underground station stays unobstructed.
   let hiddenBuildings: Array<[string, "visible" | "none"]> | null = null;
@@ -236,14 +239,6 @@ export function mountSchematicOnMap(
     el.appendChild(span);
     return el;
   };
-  const makeIconChip = (bg: string, svg: string, title: string) => {
-    const el = document.createElement("div");
-    el.className = "grid h-6 w-6 place-items-center rounded-full border border-white/90 text-white shadow-md";
-    el.style.background = bg;
-    el.title = title;
-    el.innerHTML = svg;
-    return el;
-  };
   const makeLinesPill = (routes: string[], suffix?: string) => {
     const el = document.createElement("div");
     el.className = "flex items-center gap-1 whitespace-nowrap rounded-full border border-white/90 bg-[#0B0B0B]/95 px-2 py-0.5 text-[11px] font-bold text-white shadow-md";
@@ -271,15 +266,15 @@ export function mountSchematicOnMap(
     playing: false,
     manual: false,
     progress: 0,
-    spread: opts.initialRoute ? 1.75 : 2.6,
+    spread: opts.passive || !opts.initialRoute ? 2.6 : 1.75,
     north: true,
     expanded: true,
-    cameraMode: (opts.initialRoute ? "follow" : "north") as SchematicCameraMode,
+    cameraMode: (opts.passive || !opts.initialRoute ? "north" : "follow") as SchematicCameraMode,
     route: opts.initialRoute,
   };
 
   built.setSpread(st.spread);
-  if (st.route) {
+  if (st.route && !opts.passive) {
     built.setRoute(st.route, st.spread);
   } else {
     opts.onCameraModeChange("north");
@@ -318,9 +313,11 @@ export function mountSchematicOnMap(
     else map.jumpTo(target);
   };
 
-  // Frame initial station or route cleanly without blocking on WebGL readiness.
-  if (st.route) frameRoute(st.route, true);
-  else frameStation(2.1, 58, true);
+  // Frame initial station or route cleanly without blocking on WebGL readiness (never in passive zoom-peek mode).
+  if (!opts.passive) {
+    if (st.route) frameRoute(st.route, true);
+    else frameStation(2.1, 58, true);
+  }
 
   const projVec = new THREE.Vector4();
   const renderLabels = (mvp: THREE.Matrix4, overview: boolean, spread: number) => {
@@ -371,20 +368,20 @@ export function mountSchematicOnMap(
       el.style.visibility = "visible";
     };
 
-    const activeConnectorIds = new Set<string>();
     if (st.route && st.route.points.length >= 2) {
       const first = st.route.points[0];
       const last = st.route.points[st.route.points.length - 1];
       const startEnt = findGraphNode(first.x, first.y, first.level, "entrance");
       const startPlat = findGraphNode(first.x, first.y, first.level, "platform");
       if (startEnt?.name) {
-        const startLabel = `Start · ${clip(startEnt.name, 28)}`;
-        place("route-start", first.x, first.y, first.z * spread + 2.8, () => makePill(startLabel, "#059669"), true);
+        const accessible = startEnt.accessibility === "elevator" || startEnt.accessibility === "ramp";
+        const startLabel = `${clip(startEnt.name, 42)}${accessible ? " ♿" : ""}`;
+        place("route-start", first.x, first.y, first.z * spread + 2.8, () => makePill(startLabel, "#006B3F", "#fff", ENTRANCE_SVG), true);
       } else if (startPlat?.routes?.length) {
         const sl = [...new Set(startPlat.routes.map((r) => r.replace(/X$/, "")))].slice(0, 4);
         place("route-start", first.x, first.y, first.z * spread + 2.8, () => makeLinesPill(sl, "Start"), true);
       } else {
-        place("route-start", first.x, first.y, first.z * spread + 2.8, () => makePill("Start", "#059669"), true);
+        place("route-start", first.x, first.y, first.z * spread + 2.8, () => makePill("Entrance", "#006B3F", "#fff", ENTRANCE_SVG), true);
       }
 
       const endPlat = findGraphNode(last.x, last.y, last.level, "platform");
@@ -394,16 +391,16 @@ export function mountSchematicOnMap(
       if (destLines.length) {
         place("route-end", last.x, last.y, last.z * spread + 2.9, () => makeLinesPill(destLines, dirTxt), true);
       } else if (endEnt?.name) {
-        const exitLabel = `Exit · ${clip(endEnt.name, 28)}`;
-        place("route-end", last.x, last.y, last.z * spread + 2.9, () => makePill(exitLabel, "#e11d74"), true);
+        const exitLabel = `Exit · ${clip(endEnt.name, 42)}`;
+        place("route-end", last.x, last.y, last.z * spread + 2.9, () => makePill(exitLabel, "#e11d74", "#fff", ENTRANCE_SVG), true);
       } else {
         place("route-end", last.x, last.y, last.z * spread + 2.8, () => makePill("Finish", "#e11d74"), true);
       }
 
+      // Show floating badges ONLY for stairs, escalators, and elevators on the rider's active route.
       for (const step of st.route.steps) {
         const conn = step.connector;
         if (!conn) continue;
-        activeConnectorIds.add(conn.id);
         const p = st.route.points[step.start];
         const p2 = st.route.points[step.end];
         const arrow = p2.z > p.z ? " ↑" : p2.z < p.z ? " ↓" : "";
@@ -412,11 +409,11 @@ export function mountSchematicOnMap(
         const mz = Math.max(p.z, p2.z) * spread + 1.5;
         if (conn.kind === "elevator") {
           const text = `${conn.equipment_id ?? "Elevator"}${arrow}`;
-          place(`act-c-${conn.id}`, mx, my, mz, () => makePill(text, "#006B3F", "#fff", ELEV_SVG), true);
+          place(`act-c-${conn.id}`, mx, my, mz, () => makePill(text, "#2563eb", "#fff", ELEV_SVG), true);
         } else if (conn.kind === "escalator") {
           place(`act-c-${conn.id}`, mx, my, mz, () => makePill(`Escalator${arrow}`, "#7c3aed", "#fff", ESC_SVG), true);
         } else {
-          place(`act-c-${conn.id}`, mx, my, mz, () => makePill(`Stairs${arrow}`, "#0284c7", "#fff", STAIRS_SVG), true);
+          place(`act-c-${conn.id}`, mx, my, mz, () => makePill(`Stairs${arrow}`, "#059669", "#fff", STAIRS_SVG), true);
         }
       }
 
@@ -438,25 +435,27 @@ export function mountSchematicOnMap(
           mx,
           my,
           z,
-          () => makePill(isWide ? "Wide gate ♿" : "Turnstile", isWide ? "#006B3F" : "#0B0B0B", "#fff", GATE_SVG),
+          () => makePill(isWide ? "Wide gate ♿" : "Turnstile", isWide ? "#2563eb" : "#0B0B0B", "#fff", GATE_SVG),
           true,
         );
       }
     }
 
-    for (const c of schematic.connectors ?? []) {
-      if (activeConnectorIds.has(c.id)) continue;
-      const z1 = (depthOf.get(c.from_level) ?? 0) * spread;
-      const z2 = (depthOf.get(c.to_level) ?? 0) * spread;
-      const pt = c.at ?? (c.from && c.to ? [(c.from[0] + c.to[0]) / 2, (c.from[1] + c.to[1]) / 2] : null);
-      if (!pt) continue;
-      const bg = c.kind === "elevator" ? "#059669" : c.kind === "escalator" ? "#7c3aed" : "#0284c7";
-      const svg = c.kind === "elevator" ? ELEV_SVG : c.kind === "escalator" ? ESC_SVG : STAIRS_SVG;
-      const title = c.kind === "elevator" ? (c.equipment_id ?? "Elevator") : c.kind === "escalator" ? "Escalator" : "Stairs";
-      place(`chip-${c.id}`, pt[0], pt[1], Math.max(z1, z2) + 1.1, () => makeIconChip(bg, svg, title), false);
-    }
-
     if (overview) {
+      // In Explore mode, surface main street entrance signs (prioritizing elevator/accessible entrances) without clutter.
+      const streetEntrances = (schematic.graph?.nodes ?? [])
+        .filter((n) => n.kind === "entrance" && n.name)
+        .sort((a, b) => {
+          const ae = a.accessibility === "elevator" || a.accessibility === "ramp" ? 0 : 1;
+          const be = b.accessibility === "elevator" || b.accessibility === "ramp" ? 0 : 1;
+          return ae - be;
+        });
+      for (const ent of streetEntrances) {
+        const accessible = ent.accessibility === "elevator" || ent.accessibility === "ramp";
+        const z = (depthOf.get(ent.level) ?? 0) * spread + 2.4;
+        const label = `${clip(ent.name ?? "Entrance", 36)}${accessible ? " ♿" : ""}`;
+        place(`ent-${ent.id}`, ent.at[0], ent.at[1], z, () => makePill(label, "#006B3F", "#fff", ENTRANCE_SVG), false);
+      }
       for (const wing of wingBadges) {
         if (!wing.routes.length) continue;
         place(wing.key, wing.at[0], wing.at[1], wing.at[2] * spread + 1.5, () => makeLinesPill(wing.routes));
@@ -467,7 +466,7 @@ export function mountSchematicOnMap(
   const clearDynamicTags = () => {
     if (!labelLayer) return;
     for (const [k, el] of tagNodes) {
-      if (k.startsWith("route-") || k.startsWith("eq-") || k.startsWith("act-c-") || k.startsWith("act-g-") || k.startsWith("chip-")) {
+      if (k.startsWith("route-") || k.startsWith("eq-") || k.startsWith("act-c-") || k.startsWith("act-g-") || k.startsWith("ent-")) {
         el.remove();
         tagNodes.delete(k);
       }
@@ -567,21 +566,44 @@ export function mountSchematicOnMap(
   let raf = 0;
   let lastTick = performance.now();
   let hudTick = 0;
+  // Smoothed camera state so pressing Simulate glides cleanly onto the rider instead of snapping.
+  let camLng = 0;
+  let camLat = 0;
+  let camZoom = 19;
+  let camBearing = 0;
+  let camSeeded = false;
+  const seedCamera = () => {
+    const c = map.getCenter();
+    camLng = c.lng;
+    camLat = c.lat;
+    camZoom = map.getZoom();
+    camBearing = map.getBearing();
+    camSeeded = true;
+  };
   const tick = (now: number) => {
     if (disposed) return;
-    const dt = Math.min(0.25, (now - lastTick) / 1000);
+    const dt = Math.min(0.1, (now - lastTick) / 1000);
     lastTick = now;
 
     if (st.playing && st.route && st.cameraMode === "follow") {
       st.progress = advanceWalk(st.route, st.progress, dt);
       const rider = sampleRouteAt(st.route, st.progress, st.spread);
       if (!st.manual) {
-        const headingDeg = st.north ? 0 : (rider.heading * 180) / Math.PI;
+        if (!camSeeded) seedCamera();
+        const [targetLng, targetLat] = toLngLat(rider.x, rider.y);
+        const targetZoom = 19.0;
+        const targetBearing = st.north ? 0 : (rider.heading * 180) / Math.PI;
+        const alpha = 1 - Math.exp(-4.5 * dt);
+        camLng += (targetLng - camLng) * alpha;
+        camLat += (targetLat - camLat) * alpha;
+        camZoom += (targetZoom - camZoom) * alpha;
+        const dBearing = ((targetBearing - camBearing + 540) % 360) - 180;
+        camBearing += dBearing * alpha;
         map.jumpTo({
-          center: toLngLat(rider.x, rider.y),
-          bearing: headingDeg,
+          center: [camLng, camLat],
+          bearing: camBearing,
           pitch: 58,
-          zoom: 19.1,
+          zoom: camZoom,
           padding: cameraPadding(),
         });
       }
@@ -611,6 +633,7 @@ export function mountSchematicOnMap(
     },
     setPlaying(playing) {
       st.playing = playing;
+      if (playing) seedCamera();
       lastTick = performance.now();
       map.triggerRepaint();
     },
@@ -626,17 +649,7 @@ export function mountSchematicOnMap(
       st.manual = false;
       st.spread = 1.75;
       built.setSpread(st.spread);
-      if (st.route) {
-        const start = sampleRouteAt(st.route, 0, st.spread);
-        map.easeTo({
-          center: toLngLat(start.x, start.y),
-          bearing: 0,
-          pitch: 58,
-          zoom: 19.2,
-          padding: cameraPadding(),
-          duration: 450,
-        });
-      }
+      seedCamera();
       lastTick = performance.now();
       st.playing = true;
       map.triggerRepaint();
@@ -714,7 +727,7 @@ export function mountSchematicOnMap(
       }
       setBuildingsVisible(true);
       try {
-        map.setMaxZoom(prevMaxZoom);
+        if (!opts.passive) map.setMaxZoom(prevMaxZoom);
         delete map.getCanvas().dataset.schematicView;
       } catch {
         // Ignore if map was already torn down.

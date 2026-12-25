@@ -489,26 +489,57 @@ export function buildSchematicScene(s: StationSchematic): BuiltSchematicScene {
 
   const edgeLineMat = track(new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.7 }));
   const yellowMat = track(new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 }));
-  const stairTreadMat = track(new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4, metalness: 0.08, transparent: true, opacity: 0.48 }));
-  const stairNosingMat = track(new THREE.MeshStandardMaterial({ color: 0x0c4a6e, roughness: 0.5 }));
-  const stairWallMat = track(new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.45, transparent: true, opacity: 0.34 }));
-  const stairEdgeMat = track(new THREE.LineBasicMaterial({ color: 0x0369a1 }));
-  const escTreadMat = track(new THREE.MeshStandardMaterial({ color: 0x7c3aed, roughness: 0.4, metalness: 0.08, transparent: true, opacity: 0.5 }));
+  const stairTreadMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0x10b981,
+      emissive: 0x047857,
+      emissiveIntensity: 0.25,
+      roughness: 0.35,
+      metalness: 0.05,
+      transparent: true,
+      opacity: 0.78,
+    }),
+  );
+  const stairNosingMat = track(new THREE.MeshStandardMaterial({ color: 0x064e3b, roughness: 0.45 }));
+  const stairWallMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0x34d399,
+      emissive: 0x059669,
+      emissiveIntensity: 0.18,
+      roughness: 0.4,
+      transparent: true,
+      opacity: 0.6,
+    }),
+  );
+  const stairEdgeMat = track(new THREE.LineBasicMaterial({ color: 0x047857 }));
+  const escTreadMat = track(
+    new THREE.MeshStandardMaterial({
+      color: 0x7c3aed,
+      emissive: 0x5b21b6,
+      emissiveIntensity: 0.22,
+      roughness: 0.4,
+      metalness: 0.08,
+      transparent: true,
+      opacity: 0.78,
+    }),
+  );
   const escNosingMat = track(new THREE.MeshStandardMaterial({ color: 0x4c1d95, roughness: 0.5 }));
-  const escWallMat = track(new THREE.MeshStandardMaterial({ color: 0xa78bfa, roughness: 0.45, transparent: true, opacity: 0.34 }));
+  const escWallMat = track(new THREE.MeshStandardMaterial({ color: 0xa78bfa, roughness: 0.45, transparent: true, opacity: 0.55 }));
   const escEdgeMat = track(new THREE.LineBasicMaterial({ color: 0x6d28d9 }));
   const handrailMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.6 }));
   const elevMat = track(
     new THREE.MeshStandardMaterial({
-      color: 0x16a34a,
+      color: 0x2563eb,
+      emissive: 0x1d4ed8,
+      emissiveIntensity: 0.25,
       roughness: 0.35,
       metalness: 0.08,
       transparent: true,
-      opacity: 0.52,
+      opacity: 0.65,
     }),
   );
-  const elevEdgeMat = track(new THREE.LineBasicMaterial({ color: 0x15803d }));
-  const trim = track(new THREE.MeshStandardMaterial({ color: 0x119460, roughness: 0.4 }));
+  const elevEdgeMat = track(new THREE.LineBasicMaterial({ color: 0x60a5fa }));
+  const trim = track(new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.4 }));
   const gateMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.35 }));
   const gateTopMat = track(new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.5 }));
   const trackBedMat = track(new THREE.MeshStandardMaterial({ color: 0x262b35, roughness: 0.95 }));

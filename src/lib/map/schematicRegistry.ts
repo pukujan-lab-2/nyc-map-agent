@@ -15,6 +15,7 @@ export type SchematicIndexEntry = {
   platformCount: number;
   schema: string;
   status: "walk-verified" | "plan-drafted";
+  origin?: [number, number];
 };
 
 const INDEX_URL = "/transit/schematics/index.json";
