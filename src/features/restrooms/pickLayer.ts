@@ -21,7 +21,7 @@ function collection(options: RestroomOption[], picked: string | null): GeoJSON.F
       type: "Feature",
       id: o.id,
       geometry: { type: "Point", coordinates: [o.lon, o.lat] },
-      properties: { id: o.id, kind: o.kind, brand: o.brandWikidata, picked: o.id === picked, closed: o.open.status === "closed" },
+      properties: { id: o.id, kind: o.kind, brand: o.brandWikidata, picked: o.id === picked, closed: o.open.status === "closed", unknown: o.open.status === "unknown" },
     })),
   };
 }

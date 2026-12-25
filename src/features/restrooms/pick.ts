@@ -138,10 +138,10 @@ export function accessLine(o: RestroomOption): string {
 
 /**
  * The hours line on a list row: "Open now · until 7 PM", "Closed · opens 8 AM",
- * "Hours unclear", "Hours may have changed", or nothing when no hours are listed at all, which the
- * heading already says once for the whole list (owner, 2026-11-29).
+ * "Hours unclear", "Hours may have changed", or "Hours unknown · Check Google"
+ * when no hours are saved so unverified spots never look open (owner, 2026-12-25).
  */
 export function rowHoursLine(o: Pick<RestroomOption, "open">, now: Date): string | null {
-  if (o.open.status === "unknown" && o.open.reason === "missing") return null;
+  if (o.open.status === "unknown" && o.open.reason === "missing") return "Hours unknown · Check Google";
   return hoursLabel(o.open, now);
 }

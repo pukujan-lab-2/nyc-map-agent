@@ -5,10 +5,13 @@ import { RESTROOM_PICTOGRAM } from "./restroomPictogram";
  * Restroom icons, the same on the map and in lists (#249): a public restroom
  * is a green disc with the restroom figures; a business shows its kind (a
  * café cup, a knife and fork, a glass, a bag) or its brand logo, with a small
- * green restroom badge. Never "WC". Glyphs are lucide's (ISC), drawn as paths
- * so the map canvas and React draw the same shapes.
+ * green restroom badge. Places with unverified hours use an amber "?" badge so
+ * they never look confirmed open. Never "WC". Glyphs are lucide's (ISC), drawn
+ * as paths so the map canvas and React draw the same shapes.
  */
 export const RESTROOM_GREEN = "#006B3F";
+export const RESTROOM_AMBER = "#FFB000";
+const UNKNOWN_DISC = "#241C08";
 export const BUSINESS_INK = "#0B0B0B";
 
 export type BusinessKind = "cafe" | "food" | "bar" | "shop";
@@ -30,8 +33,11 @@ export function businessKind(kind: string): BusinessKind {
 
 /** Map image ids. */
 export const PUBLIC_ICON = "restroom-public";
+export const PUBLIC_UNKNOWN_ICON = "restroom-public-unknown";
 export const businessIconId = (k: BusinessKind) => `restroom-biz-${k}`;
+export const businessUnknownIconId = (k: BusinessKind) => `restroom-biz-${k}-unknown`;
 export const brandIconId = (qid: string) => `restroom-brand-${qid}`;
+export const brandUnknownIconId = (qid: string) => `restroom-brand-${qid}-unknown`;
 
 const SIZE = 64;
 
@@ -51,22 +57,42 @@ function pictogram(ctx: CanvasRenderingContext2D, cx: number, cy: number, size: 
   ctx.restore();
 }
 
-/** The public restroom: a green disc, a white ring and white figures. */
-export function publicRestroomIcon(): ImageData {
+function drawBadge(ctx: CanvasRenderingContext2D, unverified: boolean): void {
+  ctx.beginPath();
+  ctx.arc(50, 14, 12, 0, Math.PI * 2);
+  ctx.fillStyle = unverified ? RESTROOM_AMBER : RESTROOM_GREEN;
+  ctx.fill();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = "#ffffff";
+  ctx.stroke();
+  if (unverified) {
+    ctx.fillStyle = BUSINESS_INK;
+    ctx.font = "800 17px system-ui, -apple-system, sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("?", 50, 15);
+  } else {
+    pictogram(ctx, 50, 14, 15, "#ffffff");
+  }
+}
+
+/** The public restroom: a green disc, a white ring and white figures (or dark/amber with "?" when hours are unknown). */
+export function publicRestroomIcon(unverified = false): ImageData {
   const ctx = canvas();
   ctx.beginPath();
   ctx.arc(SIZE / 2, SIZE / 2, SIZE / 2 - 3, 0, Math.PI * 2);
-  ctx.fillStyle = RESTROOM_GREEN;
+  ctx.fillStyle = unverified ? UNKNOWN_DISC : RESTROOM_GREEN;
   ctx.fill();
   ctx.lineWidth = 4;
-  ctx.strokeStyle = "#ffffff";
+  ctx.strokeStyle = unverified ? RESTROOM_AMBER : "#ffffff";
   ctx.stroke();
   pictogram(ctx, SIZE / 2, SIZE / 2, 34, "#ffffff");
+  if (unverified) drawBadge(ctx, true);
   return ctx.getImageData(0, 0, SIZE, SIZE);
 }
 
-/** A white rounded tile (the business), with the green restroom badge top right. */
-function businessTile(ctx: CanvasRenderingContext2D, inner: (ctx: CanvasRenderingContext2D, x: number, y: number, s: number) => void): ImageData {
+/** A white rounded tile (the business), with the green restroom (or amber "?") badge top right. */
+function businessTile(ctx: CanvasRenderingContext2D, inner: (ctx: CanvasRenderingContext2D, x: number, y: number, s: number) => void, unverified = false): ImageData {
   const x = 4;
   const y = 12;
   const s = 46;
@@ -78,20 +104,12 @@ function businessTile(ctx: CanvasRenderingContext2D, inner: (ctx: CanvasRenderin
   ctx.strokeStyle = "rgba(17,24,39,0.35)";
   ctx.stroke();
   inner(ctx, x, y, s);
-  // Badge.
-  ctx.beginPath();
-  ctx.arc(50, 14, 12, 0, Math.PI * 2);
-  ctx.fillStyle = RESTROOM_GREEN;
-  ctx.fill();
-  ctx.lineWidth = 2.5;
-  ctx.strokeStyle = "#ffffff";
-  ctx.stroke();
-  pictogram(ctx, 50, 14, 15, "#ffffff");
+  drawBadge(ctx, unverified);
   return ctx.getImageData(0, 0, SIZE, SIZE);
 }
 
 /** A business restroom by its kind. */
-export function businessRestroomIcon(kind: BusinessKind): ImageData {
+export function businessRestroomIcon(kind: BusinessKind, unverified = false): ImageData {
   return businessTile(canvas(), (ctx, x, y, s) => {
     const g = 28;
     ctx.save();
@@ -103,11 +121,11 @@ export function businessRestroomIcon(kind: BusinessKind): ImageData {
     ctx.lineJoin = "round";
     for (const d of KIND_GLYPH[kind]) ctx.stroke(new Path2D(d));
     ctx.restore();
-  });
+  }, unverified);
 }
 
 /** A business restroom with its brand logo in the tile. */
-export function brandRestroomIcon(logo: CanvasImageSource & { width: number; height: number }): ImageData {
+export function brandRestroomIcon(logo: CanvasImageSource & { width: number; height: number }, unverified = false): ImageData {
   return businessTile(canvas(), (ctx, x, y, s) => {
     const pad = 6;
     const box = s - pad * 2;
@@ -115,7 +133,7 @@ export function brandRestroomIcon(logo: CanvasImageSource & { width: number; hei
     const w = logo.width * k;
     const h = logo.height * k;
     ctx.drawImage(logo, x + pad + (box - w) / 2, y + pad + (box - h) / 2, w, h);
-  });
+  }, unverified);
 }
 
 /** Loads a brand logo the storefronts route serves (same origin, cached a day). Null on any failure. */
@@ -130,25 +148,29 @@ export async function loadBrandLogo(qid: string): Promise<HTMLImageElement | nul
   });
 }
 
-/** Adds the public and the four business icons to a map style once. */
+/** Adds the public and the four business icons (verified and unverified) to a map style once. */
 export function ensureRestroomIcons(map: MapLibreMap): void {
   if (!map.hasImage(PUBLIC_ICON)) map.addImage(PUBLIC_ICON, publicRestroomIcon(), { pixelRatio: 2 });
+  if (!map.hasImage(PUBLIC_UNKNOWN_ICON)) map.addImage(PUBLIC_UNKNOWN_ICON, publicRestroomIcon(true), { pixelRatio: 2 });
   for (const k of Object.keys(KIND_GLYPH) as BusinessKind[]) {
     if (!map.hasImage(businessIconId(k))) map.addImage(businessIconId(k), businessRestroomIcon(k), { pixelRatio: 2 });
+    if (!map.hasImage(businessUnknownIconId(k))) map.addImage(businessUnknownIconId(k), businessRestroomIcon(k, true), { pixelRatio: 2 });
   }
 }
 
 const brandTried = new Set<string>();
-/** Loads and adds a brand's logo icon once per page; resolves true when the map has it. */
+/** Loads and adds a brand's logo icon (verified and unverified) once per page; resolves true when the map has it. */
 export async function ensureBrandIcon(map: MapLibreMap, qid: string): Promise<boolean> {
   const id = brandIconId(qid);
-  if (map.hasImage(id)) return true;
+  const uid = brandUnknownIconId(qid);
+  if (map.hasImage(id) && map.hasImage(uid)) return true;
   if (brandTried.has(qid)) return false;
   brandTried.add(qid);
   const logo = await loadBrandLogo(qid);
   if (!logo) return false;
   try {
     if (!map.hasImage(id)) map.addImage(id, brandRestroomIcon(logo), { pixelRatio: 2 });
+    if (!map.hasImage(uid)) map.addImage(uid, brandRestroomIcon(logo, true), { pixelRatio: 2 });
     return true;
   } catch {
     return false; // a tainted canvas or a style that went away
@@ -157,11 +179,22 @@ export async function ensureBrandIcon(map: MapLibreMap, qid: string): Promise<bo
 
 /**
  * The icon-image expression for a feature with `kind` ("public" or a
- * business kind) and an optional `brand` (a brand:wikidata id with a loaded logo).
+ * business kind), optional `brand` (a brand:wikidata id with a loaded logo),
+ * and optional `unknown` (true when opening hours are unverified).
  */
 export const ICON_IMAGE = [
   "case",
-  ["==", ["get", "kind"], "public"],
-  PUBLIC_ICON,
-  ["coalesce", ["image", ["concat", "restroom-brand-", ["coalesce", ["get", "brand"], "none"]]], ["image", ["concat", "restroom-biz-", ["get", "kind"]]]],
+  ["boolean", ["get", "unknown"], false],
+  [
+    "case",
+    ["==", ["get", "kind"], "public"],
+    PUBLIC_UNKNOWN_ICON,
+    ["coalesce", ["image", ["concat", "restroom-brand-", ["coalesce", ["get", "brand"], "none"], "-unknown"]], ["image", ["concat", "restroom-biz-", ["get", "kind"], "-unknown"]]],
+  ],
+  [
+    "case",
+    ["==", ["get", "kind"], "public"],
+    PUBLIC_ICON,
+    ["coalesce", ["image", ["concat", "restroom-brand-", ["coalesce", ["get", "brand"], "none"]]], ["image", ["concat", "restroom-biz-", ["get", "kind"]]]],
+  ],
 ] as unknown as string;
