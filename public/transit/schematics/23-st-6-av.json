@@ -1,0 +1,1154 @@
+{
+  "schema": "nyc-station-schematic.v2",
+  "id": "23-st-6-av",
+  "station": "23 St (6 Av / F M)",
+  "stop_id": "D18",
+  "stop_ids": [
+    "D18"
+  ],
+  "origin": [-73.99282,40.74288],
+  "lines": [
+    [
+      "F",
+      "#EB6800"
+    ],
+    [
+      "FX",
+      "#EB6800"
+    ],
+    [
+      "M",
+      "#EB6800"
+    ]
+  ],
+  "street": "West 23 St & Sixth Avenue",
+  "provenance": {
+    "layout_reference": "Project Subway NYC (projectsubwaynyc.com)",
+    "exit_reference": "OpenStreetMap contributors",
+    "pathway_reference": "MTA GTFS-Pathways & ENE equipment",
+    "alignment": "The supplied drawing shows Broadway R/W. Sixth Avenue uses the two outer platform footprints and separate fare controls. Depth, stair runs and hall dimensions are approximate. Opposite directions connect at street level."
+  },
+  "levels": [
+    {
+      "id": "S0",
+      "name": "West 23 St & Sixth Avenue",
+      "depth_m": 0,
+      "floors": [
+        {
+          "id": "23-st",
+          "kind": "street",
+          "points": [
+            [-38.66,16.9],
+            [34.77,-23.89],
+            [41.57,-11.66],
+            [-31.86,29.14]
+          ]
+        },
+        {
+          "id": "south-sidewalk",
+          "kind": "street",
+          "points": [
+            [-41.57,11.66],
+            [31.86,-29.14],
+            [34.77,-23.89],
+            [-38.66,16.9]
+          ]
+        },
+        {
+          "id": "south-avenue",
+          "kind": "street",
+          "points": [
+            [-25.16,-12.34],
+            [2.82,-27.88],
+            [9.13,-16.51],
+            [-18.84,-0.97]
+          ]
+        },
+        {
+          "id": "north-sidewalk",
+          "kind": "street",
+          "points": [
+            [-31.86,29.14],
+            [41.57,-11.66],
+            [44.48,-6.41],
+            [-28.94,34.38]
+          ]
+        },
+        {
+          "id": "north-avenue",
+          "kind": "street",
+          "points": [
+            [-6.22,21.76],
+            [21.76,6.22],
+            [28.07,17.58],
+            [0.1,33.12]
+          ]
+        }
+      ],
+      "points": []
+    },
+    {
+      "id": "B1",
+      "name": "Sixth Avenue local platforms and fare gates",
+      "depth_m": -5.2,
+      "floors": [
+        {
+          "id": "platform-S",
+          "kind": "platform",
+          "points": [
+            [-55.75,-70.41],
+            [-52.63,-72.07],
+            [35.93,87.33],
+            [32.98,88.98]
+          ]
+        },
+        {
+          "id": "S-control",
+          "kind": "mezzanine",
+          "points": [
+            [-29.24,7.09],
+            [-16.47,0],
+            [-5.3,20.11],
+            [-18.07,27.2]
+          ]
+        },
+        {
+          "id": "platform-N",
+          "kind": "platform",
+          "points": [
+            [-33.23,-82.68],
+            [-30.19,-84.23],
+            [58.62,75.61],
+            [55.75,77.05]
+          ]
+        },
+        {
+          "id": "N-control",
+          "kind": "mezzanine",
+          "points": [
+            [8.7,-13.99],
+            [21.47,-21.08],
+            [32.64,-0.97],
+            [19.87,6.12]
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "S-local",
+          "kind": "track",
+          "from": [-53.03,-76.93],
+          "to": [40.21,90.91]
+        },
+        {
+          "id": "S-turnstiles",
+          "kind": "fare_gates",
+          "from": [-14.47,6.9],
+          "to": [-11.07,13.02]
+        },
+        {
+          "id": "S-wide",
+          "kind": "wide_gate",
+          "from": [-11.07,13.02],
+          "to": [-10.34,14.33]
+        },
+        {
+          "id": "S-passage",
+          "kind": "gallery",
+          "from": [-26.52,7.87],
+          "to": [-17.29,24.48]
+        },
+        {
+          "id": "N-local",
+          "kind": "track",
+          "from": [-37.3,-85.67],
+          "to": [55.95,82.17]
+        },
+        {
+          "id": "N-turnstiles",
+          "kind": "fare_gates",
+          "from": [13.5,-8.64],
+          "to": [16.9,-2.53]
+        },
+        {
+          "id": "N-wide",
+          "kind": "wide_gate",
+          "from": [16.9,-2.53],
+          "to": [17.63,-1.21]
+        },
+        {
+          "id": "N-passage",
+          "kind": "gallery",
+          "from": [20.69,-18.36],
+          "to": [29.92,-1.75]
+        }
+      ],
+      "points": [
+        {
+          "id": "S-col--81",
+          "kind": "column",
+          "at": [-51.49,-64.06],
+          "color": "#385564"
+        },
+        {
+          "id": "S-col--72",
+          "kind": "column",
+          "at": [-47.12,-56.19],
+          "color": "#385564"
+        },
+        {
+          "id": "S-col--63",
+          "kind": "column",
+          "at": [-42.75,-48.32],
+          "color": "#385564"
+        },
+        {
+          "id": "S-col--54",
+          "kind": "column",
+          "at": [-38.38,-40.45],
+          "color": "#385564"
+        },
+        {
+          "id": "S-col--45",
+          "kind": "column",
+          "at": [-34,-32.59],
+          "color": "#385564"
+        },
+        {
+          "id": "S-col--36",
+          "kind": "column",
+          "at": [-29.63,-24.72],
+          "color": "#385564"
+        },
+        {
+          "id": "S-col--27",
+          "kind": "column",
+          "at": [-25.26,-16.85],
+          "color": "#385564"
+        },
+        {
+          "id": "S-col--18",
+          "kind": "column",
+          "at": [-20.89,-8.98],
+          "color": "#385564"
+        },
+        {
+          "id": "S-col--9",
+          "kind": "column",
+          "at": [-16.52,-1.12],
+          "color": "#385564"
+        },
+        {
+          "id": "S-col-18",
+          "kind": "column",
+          "at": [-3.41,22.49],
+          "color": "#385564"
+        },
+        {
+          "id": "S-col-27",
+          "kind": "column",
+          "at": [0.96,30.35],
+          "color": "#385564"
+        },
+        {
+          "id": "S-col-36",
+          "kind": "column",
+          "at": [5.33,38.22],
+          "color": "#385564"
+        },
+        {
+          "id": "S-col-45",
+          "kind": "column",
+          "at": [9.7,46.09],
+          "color": "#385564"
+        },
+        {
+          "id": "S-col-54",
+          "kind": "column",
+          "at": [14.07,53.95],
+          "color": "#385564"
+        },
+        {
+          "id": "S-col-63",
+          "kind": "column",
+          "at": [18.44,61.82],
+          "color": "#385564"
+        },
+        {
+          "id": "S-col-72",
+          "kind": "column",
+          "at": [22.82,69.69],
+          "color": "#385564"
+        },
+        {
+          "id": "S-col-81",
+          "kind": "column",
+          "at": [27.19,77.56],
+          "color": "#385564"
+        },
+        {
+          "id": "S-col-90",
+          "kind": "column",
+          "at": [31.56,85.42],
+          "color": "#385564"
+        },
+        {
+          "id": "S-sign",
+          "kind": "sign",
+          "at": [-13.4,10.88],
+          "text": "F M · Downtown & Brooklyn"
+        },
+        {
+          "id": "S-exit",
+          "kind": "sign",
+          "at": [-8.84,12.92],
+          "text": "Exit · 23 St & 6 Av"
+        },
+        {
+          "id": "N-col--81",
+          "kind": "column",
+          "at": [-27.19,-77.56],
+          "color": "#385564"
+        },
+        {
+          "id": "N-col--72",
+          "kind": "column",
+          "at": [-22.82,-69.69],
+          "color": "#385564"
+        },
+        {
+          "id": "N-col--63",
+          "kind": "column",
+          "at": [-18.44,-61.82],
+          "color": "#385564"
+        },
+        {
+          "id": "N-col--54",
+          "kind": "column",
+          "at": [-14.07,-53.95],
+          "color": "#385564"
+        },
+        {
+          "id": "N-col--45",
+          "kind": "column",
+          "at": [-9.7,-46.09],
+          "color": "#385564"
+        },
+        {
+          "id": "N-col--36",
+          "kind": "column",
+          "at": [-5.33,-38.22],
+          "color": "#385564"
+        },
+        {
+          "id": "N-col--27",
+          "kind": "column",
+          "at": [-0.96,-30.35],
+          "color": "#385564"
+        },
+        {
+          "id": "N-col--18",
+          "kind": "column",
+          "at": [3.41,-22.49],
+          "color": "#385564"
+        },
+        {
+          "id": "N-col--9",
+          "kind": "column",
+          "at": [7.78,-14.62],
+          "color": "#385564"
+        },
+        {
+          "id": "N-col-18",
+          "kind": "column",
+          "at": [20.89,8.98],
+          "color": "#385564"
+        },
+        {
+          "id": "N-col-27",
+          "kind": "column",
+          "at": [25.26,16.85],
+          "color": "#385564"
+        },
+        {
+          "id": "N-col-36",
+          "kind": "column",
+          "at": [29.63,24.72],
+          "color": "#385564"
+        },
+        {
+          "id": "N-col-45",
+          "kind": "column",
+          "at": [34,32.59],
+          "color": "#385564"
+        },
+        {
+          "id": "N-col-54",
+          "kind": "column",
+          "at": [38.38,40.45],
+          "color": "#385564"
+        },
+        {
+          "id": "N-col-63",
+          "kind": "column",
+          "at": [42.75,48.32],
+          "color": "#385564"
+        },
+        {
+          "id": "N-col-72",
+          "kind": "column",
+          "at": [47.12,56.19],
+          "color": "#385564"
+        },
+        {
+          "id": "N-col-81",
+          "kind": "column",
+          "at": [51.49,64.06],
+          "color": "#385564"
+        },
+        {
+          "id": "N-col-90",
+          "kind": "column",
+          "at": [55.86,71.92],
+          "color": "#385564"
+        },
+        {
+          "id": "N-sign",
+          "kind": "sign",
+          "at": [16.32,-5.63],
+          "text": "F M · Uptown & Queens"
+        },
+        {
+          "id": "N-exit",
+          "kind": "sign",
+          "at": [15.64,-0.68],
+          "text": "Exit · 23 St & 6 Av"
+        }
+      ],
+      "edges": [
+        [
+          -52.63,
+          -72.07,
+          35.93,
+          87.33,
+          -5.2
+        ],
+        [
+          -33.23,
+          -82.68,
+          55.75,
+          77.05,
+          -5.2
+        ]
+      ],
+      "track": {
+        "at": [
+          9.32,
+          -1.75,
+          -6.1
+        ],
+        "angle": 1.063698
+      }
+    }
+  ],
+  "connectors": [
+    {
+      "id": "stairs-SW-inner",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-18.56,3.32],
+      "to": [-23.89,6.41],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-SW-outer",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-34.58,12.16],
+      "to": [-27.39,8.35],
+      "width_m": 2.2
+    },
+    {
+      "id": "228-O-S2",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-9.28,19.9],
+      "to": [-14.86,22.67],
+      "width_m": 2.2
+    },
+    {
+      "id": "228-O-S1",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-25.3,27.64],
+      "to": [-18.36,24.61],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-SE-inner",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [11.81,-13.26],
+      "to": [18.07,-16.9],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-SE-outer",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [29.52,-23.21],
+      "to": [21.56,-18.84],
+      "width_m": 2.2
+    },
+    {
+      "id": "228-O-S3",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [20.24,3.32],
+      "to": [27.1,-0.64],
+      "width_m": 2.2
+    },
+    {
+      "id": "228-O-S4",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [38.8,-6.63],
+      "to": [30.6,-2.58],
+      "width_m": 2.2
+    }
+  ],
+  "graph": {
+    "nodes": [
+      {
+        "id": "MR228-MEZZANINE-002",
+        "kind": "junction",
+        "level": "B1",
+        "at": [-21.27,15.25],
+        "name": "Downtown & Brooklyn fare hall"
+      },
+      {
+        "id": "N508",
+        "kind": "gate",
+        "level": "B1",
+        "at": [-14.28,11.36],
+        "name": "Downtown & Brooklyn turnstiles"
+      },
+      {
+        "id": "paid-S",
+        "kind": "junction",
+        "level": "B1",
+        "at": [-10.78,9.42],
+        "name": "downtown platform access"
+      },
+      {
+        "id": "D18S",
+        "kind": "platform",
+        "level": "B1",
+        "at": [-6.07,14.81],
+        "name": "23 St · Downtown & Brooklyn",
+        "stop_id": "D18",
+        "routes": [
+          "F",
+          "FX",
+          "M"
+        ],
+        "direction": "S",
+        "toward": "Downtown & Brooklyn"
+      },
+      {
+        "id": "hall-SW",
+        "kind": "junction",
+        "level": "B1",
+        "at": [-25.64,7.38],
+        "name": "SW stair junction"
+      },
+      {
+        "id": "curb-SW",
+        "kind": "junction",
+        "level": "S0",
+        "at": [-14.91,3.02],
+        "name": "SW corner of 23 St and Sixth Avenue"
+      },
+      {
+        "id": "sidewalk-SW",
+        "kind": "junction",
+        "level": "S0",
+        "at": [-24.96,8.61],
+        "name": "SW sidewalk"
+      },
+      {
+        "id": "ent-D18-3",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-18.56,3.32],
+        "name": "23 St & 6 Av · SW corner · stairs by Sixth Avenue",
+        "geo": [-73.99304,40.74291],
+        "accessibility": "stairs",
+        "stop_id": "D18"
+      },
+      {
+        "id": "landing-3",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-23.89,6.41],
+        "name": "23 St & 6 Av · SW corner · stairs by Sixth Avenue"
+      },
+      {
+        "id": "ent-D18-1",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-34.58,12.16],
+        "name": "23 St & 6 Av · SW corner · outer stairs",
+        "geo": [-73.99323,40.74299],
+        "accessibility": "stairs",
+        "stop_id": "D18"
+      },
+      {
+        "id": "landing-1",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-27.39,8.35],
+        "name": "23 St & 6 Av · SW corner · outer stairs"
+      },
+      {
+        "id": "hall-NW",
+        "kind": "junction",
+        "level": "B1",
+        "at": [-16.61,23.64],
+        "name": "NW stair junction"
+      },
+      {
+        "id": "curb-NW",
+        "kind": "junction",
+        "level": "S0",
+        "at": [-7.53,16.31],
+        "name": "NW corner of 23 St and Sixth Avenue"
+      },
+      {
+        "id": "sidewalk-NW",
+        "kind": "junction",
+        "level": "S0",
+        "at": [-17.58,21.89],
+        "name": "NW sidewalk"
+      },
+      {
+        "id": "ent-D18-4",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-9.28,19.9],
+        "name": "23 St & 6 Av · NW corner · stairs by Sixth Avenue",
+        "geo": [-73.99293,40.74306],
+        "accessibility": "stairs",
+        "stop_id": "D18"
+      },
+      {
+        "id": "landing-4",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-14.86,22.67],
+        "name": "23 St & 6 Av · NW corner · stairs by Sixth Avenue"
+      },
+      {
+        "id": "ent-D18-2",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-25.3,27.64],
+        "name": "23 St & 6 Av · NW corner · outer stairs",
+        "geo": [-73.99312,40.74313],
+        "accessibility": "stairs",
+        "stop_id": "D18"
+      },
+      {
+        "id": "landing-2",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-18.36,24.61],
+        "name": "23 St & 6 Av · NW corner · outer stairs"
+      },
+      {
+        "id": "MR228-MEZZANINE-001",
+        "kind": "junction",
+        "level": "B1",
+        "at": [24.19,-10],
+        "name": "Uptown & Queens fare hall"
+      },
+      {
+        "id": "N509",
+        "kind": "gate",
+        "level": "B1",
+        "at": [17.19,-6.12],
+        "name": "Uptown & Queens turnstiles"
+      },
+      {
+        "id": "paid-N",
+        "kind": "junction",
+        "level": "B1",
+        "at": [13.7,-4.18],
+        "name": "uptown platform access"
+      },
+      {
+        "id": "D18N",
+        "kind": "platform",
+        "level": "B1",
+        "at": [15.78,2.67],
+        "name": "23 St · Uptown & Queens",
+        "stop_id": "D18",
+        "routes": [
+          "F",
+          "FX",
+          "M"
+        ],
+        "direction": "N",
+        "toward": "Uptown & Queens"
+      },
+      {
+        "id": "hall-SE",
+        "kind": "junction",
+        "level": "B1",
+        "at": [19.81,-17.87],
+        "name": "SE stair junction"
+      },
+      {
+        "id": "curb-SE",
+        "kind": "junction",
+        "level": "S0",
+        "at": [10.44,-11.06],
+        "name": "SE corner of 23 St and Sixth Avenue"
+      },
+      {
+        "id": "sidewalk-SE",
+        "kind": "junction",
+        "level": "S0",
+        "at": [20.49,-16.65],
+        "name": "SE sidewalk"
+      },
+      {
+        "id": "ent-D18-5",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [11.81,-13.26],
+        "name": "23 St & 6 Av · SE corner · stairs by Sixth Avenue",
+        "geo": [-73.99268,40.74276],
+        "accessibility": "stairs",
+        "stop_id": "D18"
+      },
+      {
+        "id": "landing-5",
+        "kind": "landing",
+        "level": "B1",
+        "at": [18.07,-16.9],
+        "name": "23 St & 6 Av · SE corner · stairs by Sixth Avenue"
+      },
+      {
+        "id": "ent-D18-7",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [29.52,-23.21],
+        "name": "23 St & 6 Av · SE corner · outer stairs",
+        "geo": [-73.99247,40.74267],
+        "accessibility": "stairs",
+        "stop_id": "D18"
+      },
+      {
+        "id": "landing-7",
+        "kind": "landing",
+        "level": "B1",
+        "at": [21.56,-18.84],
+        "name": "23 St & 6 Av · SE corner · outer stairs"
+      },
+      {
+        "id": "hall-NE",
+        "kind": "junction",
+        "level": "B1",
+        "at": [28.85,-1.61],
+        "name": "NE stair junction"
+      },
+      {
+        "id": "curb-NE",
+        "kind": "junction",
+        "level": "S0",
+        "at": [17.82,2.22],
+        "name": "NE corner of 23 St and Sixth Avenue"
+      },
+      {
+        "id": "sidewalk-NE",
+        "kind": "junction",
+        "level": "S0",
+        "at": [27.88,-3.36],
+        "name": "NE sidewalk"
+      },
+      {
+        "id": "ent-D18-6",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [20.24,3.32],
+        "name": "23 St & 6 Av · NE corner · stairs by Sixth Avenue",
+        "geo": [-73.99258,40.74291],
+        "accessibility": "stairs",
+        "stop_id": "D18"
+      },
+      {
+        "id": "landing-6",
+        "kind": "landing",
+        "level": "B1",
+        "at": [27.1,-0.64],
+        "name": "23 St & 6 Av · NE corner · stairs by Sixth Avenue"
+      },
+      {
+        "id": "ent-D18-8",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [38.8,-6.63],
+        "name": "23 St & 6 Av · NE corner · outer stairs",
+        "geo": [-73.99236,40.74282],
+        "accessibility": "stairs",
+        "stop_id": "D18"
+      },
+      {
+        "id": "landing-8",
+        "kind": "landing",
+        "level": "B1",
+        "at": [30.6,-2.58],
+        "name": "23 St & 6 Av · NE corner · outer stairs"
+      }
+    ],
+    "edges": [
+      {
+        "from": "MR228-MEZZANINE-002",
+        "to": "N508",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow signs for Downtown & Brooklyn",
+        "reverse_cue": "Walk toward the 23 St stairs"
+      },
+      {
+        "from": "N508",
+        "to": "paid-S",
+        "kind": "gate",
+        "step_free": true,
+        "cue": "Go through the downtown turnstiles",
+        "reverse_cue": "Exit through the turnstiles toward 23 St"
+      },
+      {
+        "from": "paid-S",
+        "to": "D18S",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Board the downtown F or M train",
+        "reverse_cue": "Follow the 23 St exit sign"
+      },
+      {
+        "from": "hall-SW",
+        "to": "MR228-MEZZANINE-002",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk toward the downtown fare gates",
+        "reverse_cue": "Follow signs to the SW corner of 23 St and Sixth Avenue"
+      },
+      {
+        "from": "sidewalk-SW",
+        "to": "curb-SW",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the Sixth Avenue crosswalk",
+        "reverse_cue": "Continue along 23 St to the outer stairs"
+      },
+      {
+        "from": "ent-D18-3",
+        "to": "landing-3",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Go down the stairs for Downtown & Brooklyn",
+        "reverse_cue": "Climb the stairs to 23 St & 6 Av · SW corner · stairs by Sixth Avenue",
+        "connector_id": "stairs-SW-inner"
+      },
+      {
+        "from": "landing-3",
+        "to": "hall-SW",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the passage for the downtown trains",
+        "reverse_cue": "Head to the stairs closest to Sixth Avenue"
+      },
+      {
+        "from": "ent-D18-3",
+        "to": "curb-SW",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Stay at street level and walk toward the Sixth Avenue crossing",
+        "reverse_cue": "Walk to the downtown stairs at the SW corner"
+      },
+      {
+        "from": "ent-D18-1",
+        "to": "landing-1",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Go down the stairs for Downtown & Brooklyn",
+        "reverse_cue": "Climb the stairs to 23 St & 6 Av · SW corner · outer stairs",
+        "connector_id": "stairs-SW-outer"
+      },
+      {
+        "from": "landing-1",
+        "to": "hall-SW",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the passage for the downtown trains",
+        "reverse_cue": "Head to the outer stairs"
+      },
+      {
+        "from": "ent-D18-1",
+        "to": "sidewalk-SW",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Stay at street level and walk toward the Sixth Avenue crossing",
+        "reverse_cue": "Walk to the downtown stairs at the SW corner"
+      },
+      {
+        "from": "hall-NW",
+        "to": "MR228-MEZZANINE-002",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk toward the downtown fare gates",
+        "reverse_cue": "Follow signs to the NW corner of 23 St and Sixth Avenue"
+      },
+      {
+        "from": "sidewalk-NW",
+        "to": "curb-NW",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the Sixth Avenue crosswalk",
+        "reverse_cue": "Continue along 23 St to the outer stairs"
+      },
+      {
+        "from": "ent-D18-4",
+        "to": "landing-4",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Go down the stairs for Downtown & Brooklyn",
+        "reverse_cue": "Climb the stairs to 23 St & 6 Av · NW corner · stairs by Sixth Avenue",
+        "connector_id": "228-O-S2"
+      },
+      {
+        "from": "landing-4",
+        "to": "hall-NW",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the passage for the downtown trains",
+        "reverse_cue": "Head to the stairs closest to Sixth Avenue"
+      },
+      {
+        "from": "ent-D18-4",
+        "to": "curb-NW",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Stay at street level and walk toward the Sixth Avenue crossing",
+        "reverse_cue": "Walk to the downtown stairs at the NW corner"
+      },
+      {
+        "from": "ent-D18-2",
+        "to": "landing-2",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Go down the stairs for Downtown & Brooklyn",
+        "reverse_cue": "Climb the stairs to 23 St & 6 Av · NW corner · outer stairs",
+        "connector_id": "228-O-S1"
+      },
+      {
+        "from": "landing-2",
+        "to": "hall-NW",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the passage for the downtown trains",
+        "reverse_cue": "Head to the outer stairs"
+      },
+      {
+        "from": "ent-D18-2",
+        "to": "sidewalk-NW",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Stay at street level and walk toward the Sixth Avenue crossing",
+        "reverse_cue": "Walk to the downtown stairs at the NW corner"
+      },
+      {
+        "from": "MR228-MEZZANINE-001",
+        "to": "N509",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow signs for Uptown & Queens",
+        "reverse_cue": "Walk toward the 23 St stairs"
+      },
+      {
+        "from": "N509",
+        "to": "paid-N",
+        "kind": "gate",
+        "step_free": true,
+        "cue": "Go through the uptown turnstiles",
+        "reverse_cue": "Exit through the turnstiles toward 23 St"
+      },
+      {
+        "from": "paid-N",
+        "to": "D18N",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Board the uptown F or M train",
+        "reverse_cue": "Follow the 23 St exit sign"
+      },
+      {
+        "from": "hall-SE",
+        "to": "MR228-MEZZANINE-001",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk toward the uptown fare gates",
+        "reverse_cue": "Follow signs to the SE corner of 23 St and Sixth Avenue"
+      },
+      {
+        "from": "sidewalk-SE",
+        "to": "curb-SE",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the Sixth Avenue crosswalk",
+        "reverse_cue": "Continue along 23 St to the outer stairs"
+      },
+      {
+        "from": "ent-D18-5",
+        "to": "landing-5",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Go down the stairs for Uptown & Queens",
+        "reverse_cue": "Climb the stairs to 23 St & 6 Av · SE corner · stairs by Sixth Avenue",
+        "connector_id": "stairs-SE-inner"
+      },
+      {
+        "from": "landing-5",
+        "to": "hall-SE",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the passage for the uptown trains",
+        "reverse_cue": "Head to the stairs closest to Sixth Avenue"
+      },
+      {
+        "from": "ent-D18-5",
+        "to": "curb-SE",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Stay at street level and walk toward the Sixth Avenue crossing",
+        "reverse_cue": "Walk to the uptown stairs at the SE corner"
+      },
+      {
+        "from": "ent-D18-7",
+        "to": "landing-7",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Go down the stairs for Uptown & Queens",
+        "reverse_cue": "Climb the stairs to 23 St & 6 Av · SE corner · outer stairs",
+        "connector_id": "stairs-SE-outer"
+      },
+      {
+        "from": "landing-7",
+        "to": "hall-SE",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the passage for the uptown trains",
+        "reverse_cue": "Head to the outer stairs"
+      },
+      {
+        "from": "ent-D18-7",
+        "to": "sidewalk-SE",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Stay at street level and walk toward the Sixth Avenue crossing",
+        "reverse_cue": "Walk to the uptown stairs at the SE corner"
+      },
+      {
+        "from": "hall-NE",
+        "to": "MR228-MEZZANINE-001",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk toward the uptown fare gates",
+        "reverse_cue": "Follow signs to the NE corner of 23 St and Sixth Avenue"
+      },
+      {
+        "from": "sidewalk-NE",
+        "to": "curb-NE",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the Sixth Avenue crosswalk",
+        "reverse_cue": "Continue along 23 St to the outer stairs"
+      },
+      {
+        "from": "ent-D18-6",
+        "to": "landing-6",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Go down the stairs for Uptown & Queens",
+        "reverse_cue": "Climb the stairs to 23 St & 6 Av · NE corner · stairs by Sixth Avenue",
+        "connector_id": "228-O-S3"
+      },
+      {
+        "from": "landing-6",
+        "to": "hall-NE",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the passage for the uptown trains",
+        "reverse_cue": "Head to the stairs closest to Sixth Avenue"
+      },
+      {
+        "from": "ent-D18-6",
+        "to": "curb-NE",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Stay at street level and walk toward the Sixth Avenue crossing",
+        "reverse_cue": "Walk to the uptown stairs at the NE corner"
+      },
+      {
+        "from": "ent-D18-8",
+        "to": "landing-8",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Go down the stairs for Uptown & Queens",
+        "reverse_cue": "Climb the stairs to 23 St & 6 Av · NE corner · outer stairs",
+        "connector_id": "228-O-S4"
+      },
+      {
+        "from": "landing-8",
+        "to": "hall-NE",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the passage for the uptown trains",
+        "reverse_cue": "Head to the outer stairs"
+      },
+      {
+        "from": "ent-D18-8",
+        "to": "sidewalk-NE",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Stay at street level and walk toward the Sixth Avenue crossing",
+        "reverse_cue": "Walk to the uptown stairs at the NE corner"
+      },
+      {
+        "from": "curb-NW",
+        "to": "curb-NE",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Cross Sixth Avenue at the light for uptown trains",
+        "reverse_cue": "Cross Sixth Avenue at the light for downtown trains"
+      },
+      {
+        "from": "curb-SW",
+        "to": "curb-SE",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Cross Sixth Avenue at the light for uptown trains",
+        "reverse_cue": "Cross Sixth Avenue at the light for downtown trains"
+      }
+    ]
+  }
+}

@@ -539,5 +539,143 @@
     "platformCount": 2,
     "schema": "nyc-station-schematic.v2",
     "status": "plan-drafted"
+  },
+  {
+    "id": "23-st-6-av",
+    "station": "23 St (6 Av / F M)",
+    "stopIds": [
+      "D18"
+    ],
+    "lines": [
+      "F",
+      "FX",
+      "M"
+    ],
+    "hasElevated": false,
+    "entranceCount": 8,
+    "platformCount": 2,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "5-av-53-st",
+    "station": "5 Av/53 St",
+    "stopIds": [
+      "F12"
+    ],
+    "lines": [
+      "E",
+      "F",
+      "FX"
+    ],
+    "hasElevated": false,
+    "entranceCount": 5,
+    "platformCount": 2,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "7-av-53-st",
+    "station": "7 Av (B D E)",
+    "stopIds": [
+      "D14"
+    ],
+    "lines": [
+      "B",
+      "D",
+      "E"
+    ],
+    "hasElevated": false,
+    "entranceCount": 4,
+    "platformCount": 8,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "dekalb-av",
+    "station": "DeKalb Av",
+    "stopIds": [
+      "R30"
+    ],
+    "lines": [
+      "B",
+      "D",
+      "N",
+      "Q",
+      "R",
+      "W"
+    ],
+    "hasElevated": false,
+    "entranceCount": 6,
+    "platformCount": 2,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "hoyt-schermerhorn",
+    "station": "Hoyt–Schermerhorn Sts",
+    "stopIds": [
+      "A42"
+    ],
+    "lines": [
+      "A",
+      "C",
+      "G"
+    ],
+    "hasElevated": false,
+    "entranceCount": 2,
+    "platformCount": 4,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "hoyt-st",
+    "station": "Hoyt St",
+    "stopIds": [
+      "233"
+    ],
+    "lines": [
+      "2",
+      "3"
+    ],
+    "hasElevated": false,
+    "entranceCount": 6,
+    "platformCount": 2,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "lafayette-av",
+    "station": "Lafayette Av",
+    "stopIds": [
+      "A43"
+    ],
+    "lines": [
+      "A",
+      "C"
+    ],
+    "hasElevated": false,
+    "entranceCount": 9,
+    "platformCount": 2,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "nevins-st",
+    "station": "Nevins St",
+    "stopIds": [
+      "234"
+    ],
+    "lines": [
+      "2",
+      "3",
+      "4",
+      "5"
+    ],
+    "hasElevated": false,
+    "entranceCount": 4,
+    "platformCount": 4,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
   }
 ]

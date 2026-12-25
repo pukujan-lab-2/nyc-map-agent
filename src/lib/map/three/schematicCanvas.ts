@@ -368,14 +368,16 @@ export function mountSchematicCanvas(
         occupied.some((o) => o.l < l + w + 6 && o.r + 6 > l && o.t < top + h + 4 && o.b + 4 > top);
       if (overlaps(t)) {
         if (!priority) return;
-        // Nudge important pills gently up or down so every active label stays readable with zero overlap
-        for (const delta of [-26, 26, -52, 52]) {
+        let placed = false;
+        for (const delta of [-30, 30, -60, 60, -90, 90, -120, 120]) {
           const cand = Math.max(66, Math.min(maxT, t + delta));
           if (!overlaps(cand)) {
             t = cand;
+            placed = true;
             break;
           }
         }
+        if (!placed && !key.startsWith("route-")) return;
       }
       occupied.push({ l, r: l + w, t, b: t + h });
       el.style.transform = `translate(${Math.round(l)}px,${Math.round(t)}px)`;
