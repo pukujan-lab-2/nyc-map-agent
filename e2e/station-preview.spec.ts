@@ -21,6 +21,12 @@ for (const { name, width, height } of SIZES) {
     await expect(page.getByTestId("schematic-rider-marker")).toBeVisible({ timeout: 15000 });
     await expectLayout(page);
 
+    const nextStep = page.getByRole("button", { name: "Next step" });
+    if (await nextStep.isEnabled().catch(() => false)) {
+      await nextStep.click();
+      await expectLayout(page);
+    }
+
     const follow = page.getByTestId("follow-cam-toggle");
     await follow.click();
     await expect(follow).toHaveAttribute("aria-pressed", "true");

@@ -48,6 +48,9 @@ const ENTRANCE_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none
 const STAIRS_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h4v-4h4v-4h4V7h4"/></svg>`;
 const ESC_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18h4l8-10h4"/><path d="M13 8h7v7"/></svg>`;
 const ELEV_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="m9 10 3-3 3 3"/><path d="m9 14 3 3 3-3"/></svg>`;
+const ACCESS_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="4.5" r="1.8" fill="currentColor" stroke="none"/><path d="M10.5 8.5v5h5l2 4.5"/><path d="M10.5 11h4"/><path d="M14.5 15.5a4.5 4.5 0 1 1-6.2-4.1"/></svg>`;
+const ARROW_UP_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="m6 11 6-6 6 6"/></svg>`;
+const ARROW_DOWN_SVG = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="m6 13 6 6 6-6"/></svg>`;
 const GATE_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="5" height="12" rx="1"/><rect x="16" y="6" width="5" height="12" rx="1"/><path d="M8 12h8"/></svg>`;
 
 function clip(s: string, max = 42): string {
@@ -257,7 +260,7 @@ export function mountSchematicOnMap(
     el.style.color = color;
     if (svg) {
       const icon = document.createElement("span");
-      icon.className = "inline-flex shrink-0 items-center";
+      icon.className = "inline-flex shrink-0 items-center gap-0.5";
       icon.innerHTML = svg;
       el.appendChild(icon);
     }
@@ -293,6 +296,7 @@ export function mountSchematicOnMap(
     inner.className = "flex flex-col items-center gap-0.5";
     inner.style.transform = "translate(-50%, calc(-100% + 7px))";
     const pill = document.createElement("div");
+    pill.dataset.riderPill = "1";
     pill.className = "whitespace-nowrap rounded-full border border-white/95 bg-[#1d4ed8] px-2 py-0.5 text-[11px] font-bold leading-tight text-white shadow-lg";
     pill.textContent = "You";
     const dot = document.createElement("div");
@@ -365,6 +369,18 @@ export function mountSchematicOnMap(
     else frameStation(2.1, 58, true);
   }
 
+  const levelDestination = (levelId: string, z: number): string => {
+    const lv = schematic.levels.find((l) => l.id === levelId);
+    const name = lv?.name ?? "";
+    if (z === 0 || /street/i.test(name)) return "street";
+    if (/mezzanine|concourse|passage/i.test(name)) return "mezzanine";
+    if (/platform/i.test(name)) return "platform";
+    if (/upper/i.test(name)) return "upper level";
+    if (/lower/i.test(name)) return "lower level";
+    const trimmed = name.trim().toLowerCase();
+    return trimmed && trimmed.length <= 18 ? trimmed : "next level";
+  };
+
   const projVec = new THREE.Vector4();
   const renderLabels = (mvp: THREE.Matrix4, overview: boolean, spread: number, rider: SampledRider | null, streetApproach = false) => {
     if (!labelLayer) return;
@@ -375,6 +391,7 @@ export function mountSchematicOnMap(
     const occupied: Array<{ l: number; r: number; t: number; b: number }> = [];
 
     // Place the live "You" marker FIRST so no station or connector sign can ever cover the rider.
+    // On elevators, stairs, or escalators, swap the compact "You" pill for an animated green box.
     // Note: rider.z from sampleRouteAt() is already multiplied by spread.
     if (rider) {
       const youEl = ensureTag("rider-you", makeRiderMarker);
@@ -384,14 +401,48 @@ export function mountSchematicOnMap(
           const rx = ((projVec.x / projVec.w) + 1) * (width / 2);
           const ry = (1 - (projVec.y / projVec.w)) * (height / 2);
           if (rx >= 0 && rx <= width && ry >= 0 && ry <= height) {
+            const pill = youEl.querySelector<HTMLDivElement>("[data-rider-pill]");
+            const activeStep = !overview && st.route ? st.route.steps[rider.step] : undefined;
+            const activeConn = activeStep?.connector;
+            if (pill) {
+              if (activeConn && activeStep && st.route) {
+                const startPt = st.route.points[activeStep.start];
+                const endPt = st.route.points[activeStep.end];
+                const goingUp = endPt.z > startPt.z;
+                const dirWord = goingUp ? "up" : "down";
+                const dest = levelDestination(endPt.level, endPt.z);
+                const kindWord = activeConn.kind === "elevator" ? "elevator" : activeConn.kind === "escalator" ? "escalator" : "stairs";
+                const badgeKey = `${activeConn.kind}:${dirWord}:${dest}`;
+                if (youEl.dataset.badgeKey !== badgeKey) {
+                  youEl.dataset.badgeKey = badgeKey;
+                  const icons = activeConn.kind === "elevator" ? `${ELEV_SVG}${ACCESS_SVG}` : activeConn.kind === "escalator" ? ESC_SVG : STAIRS_SVG;
+                  const arrowCls = goingUp ? "schematic-arrow-up" : "schematic-arrow-down";
+                  const arrowSvg = goingUp ? ARROW_UP_SVG : ARROW_DOWN_SVG;
+                  pill.dataset.testid = "schematic-vertical-callout";
+                  pill.className = "flex items-center gap-1.5 whitespace-nowrap rounded-xl border border-white/95 bg-[#006B3F] px-2.5 py-1 text-[11px] font-bold leading-tight text-white shadow-lg";
+                  pill.innerHTML = `<span class="inline-flex shrink-0 items-center gap-0.5">${icons}</span><span>Taking ${kindWord} ${dirWord} to ${dest}</span><span class="${arrowCls}">${arrowSvg}</span>`;
+                }
+              } else if (youEl.dataset.badgeKey !== "you") {
+                youEl.dataset.badgeKey = "you";
+                delete pill.dataset.testid;
+                pill.className = "whitespace-nowrap rounded-full border border-white/95 bg-[#1d4ed8] px-2 py-0.5 text-[11px] font-bold leading-tight text-white shadow-lg";
+                pill.textContent = "You";
+              }
+            }
             youEl.style.transform = `translate(${Math.round(rx)}px,${Math.round(ry)}px)`;
             youEl.style.visibility = "visible";
-            const rw = youEl.offsetWidth || 44;
+            const pillW = pill?.offsetWidth || (activeConn ? 190 : 44);
+            const idealLeft = rx - pillW / 2;
+            const clampedLeft = Math.max(8, Math.min(width - 8 - pillW, idealLeft));
+            if (pill) {
+              const shiftX = Math.round(clampedLeft - idealLeft);
+              pill.style.transform = shiftX ? `translateX(${shiftX}px)` : "";
+            }
             const rh = youEl.offsetHeight || 42;
             const pad = 10;
             occupied.push({
-              l: rx - rw / 2 - pad,
-              r: rx + rw / 2 + pad,
+              l: clampedLeft - pad,
+              r: clampedLeft + pillW + pad,
               t: ry - rh + 7 - pad,
               b: ry + 7 + pad,
             });
@@ -494,7 +545,7 @@ export function mountSchematicOnMap(
           const mz = Math.max(p.z, p2.z) * spread + 1.5;
           if (conn.kind === "elevator") {
             const text = `${conn.equipment_id ?? "Elevator"}${arrow}`;
-            place(`act-c-${conn.id}`, mx, my, mz, () => makePill(text, "#2563eb", "#fff", ELEV_SVG), true);
+            place(`act-c-${conn.id}`, mx, my, mz, () => makePill(text, "#2563eb", "#fff", `${ELEV_SVG}${ACCESS_SVG}`), true);
           } else if (conn.kind === "escalator") {
             place(`act-c-${conn.id}`, mx, my, mz, () => makePill(`Escalator${arrow}`, "#7c3aed", "#fff", ESC_SVG), true);
           } else {
