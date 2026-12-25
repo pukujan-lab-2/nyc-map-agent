@@ -25,6 +25,8 @@ export type SchematicCanvasController = {
   setRoute: (route: NormalizedRoute | null) => void;
   setPlaying: (playing: boolean) => void;
   setProgress: (progress: number) => void;
+  replay: () => void;
+  focusLevel: (levelId: string | null) => void;
   setCameraMode: (mode: SchematicCameraMode) => void;
   setNorth: (north: boolean) => void;
   setExpanded: (expanded: boolean) => void;
@@ -154,14 +156,39 @@ export function mountSchematicCanvas(
     }
     return el;
   };
-  const makePill = (text: string, bg: string, color = "#fff") => {
+  const makePill = (text: string, bg: string, color = "#fff", svg?: string) => {
     const el = document.createElement("div");
-    el.className = "whitespace-nowrap rounded-full border border-white/80 px-2 py-0.5 text-[11px] font-bold shadow-md";
+    el.className = "flex items-center gap-1 whitespace-nowrap rounded-full border border-white/85 px-2 py-0.5 text-[11px] font-bold shadow-md";
     el.style.background = bg;
     el.style.color = color;
-    el.textContent = text;
+    if (svg) {
+      const icon = document.createElement("span");
+      icon.className = "inline-flex shrink-0 items-center";
+      icon.innerHTML = svg;
+      el.appendChild(icon);
+    }
+    const span = document.createElement("span");
+    span.textContent = text;
+    el.appendChild(span);
     return el;
   };
+  const makeIconChip = (bg: string, svg: string, title: string) => {
+    const el = document.createElement("div");
+    el.className = "grid h-6 w-6 place-items-center rounded-full border border-white/90 text-white shadow-md";
+    el.style.background = bg;
+    el.title = title;
+    el.innerHTML = svg;
+    return el;
+  };
+  const STAIRS_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h4v-4h4v-4h4V7h4"/></svg>`;
+  const ESC_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18h4l8-10h4"/><path d="M13 8h7v7"/></svg>`;
+  const ELEV_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="m9 10 3-3 3 3"/><path d="m9 14 3 3 3-3"/></svg>`;
+  const GATE_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="5" height="12" rx="1"/><rect x="16" y="6" width="5" height="12" rx="1"/><path d="M8 12h8"/></svg>`;
+  const clip = (s: string, max = 32) => (s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s);
+  const findGraphNode = (x: number, y: number, level: string, kind?: string) =>
+    (schematic.graph?.nodes ?? []).find(
+      (n) => n.level === level && (!kind || n.kind === kind) && Math.hypot(n.at[0] - x, n.at[1] - y) < 1.2,
+    );
   const makeLinesPill = (routes: string[], suffix?: string) => {
     const el = document.createElement("div");
     el.className = "flex items-center gap-1 whitespace-nowrap rounded-full border border-white/90 bg-slate-900/95 px-2 py-0.5 text-[11px] font-bold text-white shadow-md";
@@ -335,39 +362,109 @@ export function mountSchematicCanvas(
       const w = el.offsetWidth || 64;
       const h = el.offsetHeight || 22;
       const l = Math.max(8, Math.min(width - w - 8, x - w / 2));
-      const t = Math.max(66, Math.min(height - (opts.isCompact ? 176 : 24) - h, y - h - 10));
-      const box = { l, r: l + w, t, b: t + h };
-      if (!priority && occupied.some((o) => o.l < box.r + 6 && o.r + 6 > box.l && o.t < box.b + 4 && o.b + 4 > box.t)) return;
-      occupied.push(box);
+      const maxT = height - (opts.isCompact ? 176 : 24) - h;
+      let t = Math.max(66, Math.min(maxT, y - h - 10));
+      const overlaps = (top: number) =>
+        occupied.some((o) => o.l < l + w + 6 && o.r + 6 > l && o.t < top + h + 4 && o.b + 4 > top);
+      if (overlaps(t)) {
+        if (!priority) return;
+        // Nudge important pills gently up or down so every active label stays readable with zero overlap
+        for (const delta of [-26, 26, -52, 52]) {
+          const cand = Math.max(66, Math.min(maxT, t + delta));
+          if (!overlaps(cand)) {
+            t = cand;
+            break;
+          }
+        }
+      }
+      occupied.push({ l, r: l + w, t, b: t + h });
       el.style.transform = `translate(${Math.round(l)}px,${Math.round(t)}px)`;
       el.style.visibility = "visible";
     };
 
+    const activeConnectorIds = new Set<string>();
     if (st.route && st.route.points.length >= 2) {
       const first = st.route.points[0];
       const last = st.route.points[st.route.points.length - 1];
-      place("route-start", toThree(first.x, first.y, first.z * spread + 2.6), () => makePill("Start", "#059669"), true);
+      const startEnt = findGraphNode(first.x, first.y, first.level, "entrance");
+      const startPlat = findGraphNode(first.x, first.y, first.level, "platform");
+      if (startEnt?.name) {
+        const startLabel = `Start · ${clip(startEnt.name, 28)}`;
+        place("route-start", toThree(first.x, first.y, first.z * spread + 2.8), () => makePill(startLabel, "#059669"), true);
+      } else if (startPlat?.routes?.length) {
+        const sl = startPlat.routes.map((r) => r.replace(/X$/, "")).slice(0, 4);
+        place("route-start", toThree(first.x, first.y, first.z * spread + 2.8), () => makeLinesPill(sl, "Start"), true);
+      } else {
+        place("route-start", toThree(first.x, first.y, first.z * spread + 2.8), () => makePill("Start", "#059669"), true);
+      }
 
-      // Extract destination line bullets if available
-      const endMatch = [...(schematic.graph?.nodes ?? [])].find((n) => n.kind === "platform" && Math.hypot(n.at[0] - last.x, n.at[1] - last.y) < 1 && n.level === last.level);
-      const destLines = endMatch?.routes?.map((r) => r.replace(/X$/, "")).slice(0, 4) ?? [];
-      const dirTxt = endMatch?.direction === "N" ? "Uptown" : endMatch?.direction === "S" ? "Downtown" : "Train";
+      const endPlat = findGraphNode(last.x, last.y, last.level, "platform");
+      const endEnt = findGraphNode(last.x, last.y, last.level, "entrance");
+      const destLines = endPlat?.routes?.map((r) => r.replace(/X$/, "")).slice(0, 4) ?? [];
+      const dirTxt = endPlat?.direction === "N" ? "Uptown" : endPlat?.direction === "S" ? "Downtown" : "Train";
       if (destLines.length) {
         place("route-end", toThree(last.x, last.y, last.z * spread + 2.9), () => makeLinesPill(destLines, dirTxt), true);
+      } else if (endEnt?.name) {
+        const exitLabel = `Exit · ${clip(endEnt.name, 28)}`;
+        place("route-end", toThree(last.x, last.y, last.z * spread + 2.9), () => makePill(exitLabel, "#e11d74"), true);
       } else {
-        const endEnt = nodeById.get(last.label);
-        place("route-end", toThree(last.x, last.y, last.z * spread + 2.8), () => makePill(endEnt?.name ? "Exit" : "Finish", "#e11d74"), true);
+        place("route-end", toThree(last.x, last.y, last.z * spread + 2.8), () => makePill("Finish", "#e11d74"), true);
       }
 
-      // Label elevators along the active route
+      // Always-visible icon badges for every stair, escalator, and elevator on the active route
       for (const s of st.route.steps) {
-        const eq = s.connector?.equipment_id;
-        if (!eq) continue;
+        const conn = s.connector;
+        if (!conn) continue;
+        activeConnectorIds.add(conn.id);
         const p = st.route.points[s.start];
         const p2 = st.route.points[s.end];
-        const topZ = Math.max(p.z, p2.z) * spread + 1.8;
-        place(`eq-${eq}`, toThree(p.x, p.y, topZ), () => makePill(eq, "#047857"));
+        const arrow = p2.z > p.z ? " ↑" : p2.z < p.z ? " ↓" : "";
+        const mx = (p.x + p2.x) / 2;
+        const my = (p.y + p2.y) / 2;
+        const mz = Math.max(p.z, p2.z) * spread + 1.5;
+        if (conn.kind === "elevator") {
+          const text = `${conn.equipment_id ?? "Elevator"}${arrow}`;
+          place(`act-c-${conn.id}`, toThree(mx, my, mz), () => makePill(text, "#006B3F", "#fff", ELEV_SVG), true);
+        } else if (conn.kind === "escalator") {
+          place(`act-c-${conn.id}`, toThree(mx, my, mz), () => makePill(`Escalator${arrow}`, "#7c3aed", "#fff", ESC_SVG), true);
+        } else {
+          place(`act-c-${conn.id}`, toThree(mx, my, mz), () => makePill(`Stairs${arrow}`, "#0284c7", "#fff", STAIRS_SVG), true);
+        }
       }
+
+      // Always-visible turnstile / wide-gate accessibility icons along the active route
+      for (const edge of schematic.graph?.edges ?? []) {
+        if (edge.kind !== "gate" && edge.kind !== "wide_gate") continue;
+        const na = nodeById.get(edge.from);
+        const nb = nodeById.get(edge.to);
+        if (!na || !nb) continue;
+        const touchesRoute = st.route.points.some((p) => Math.hypot(p.x - na.at[0], p.y - na.at[1]) < 1.2 && p.level === na.level)
+          && st.route.points.some((p) => Math.hypot(p.x - nb.at[0], p.y - nb.at[1]) < 1.2 && p.level === nb.level);
+        if (!touchesRoute) continue;
+        const z = (depthOf.get(na.level) ?? 0) * spread + 1.4;
+        const mx = (na.at[0] + nb.at[0]) / 2;
+        const my = (na.at[1] + nb.at[1]) / 2;
+        const isWide = edge.kind === "wide_gate" || edge.step_free;
+        place(
+          `act-g-${edge.from}-${edge.to}`,
+          toThree(mx, my, z),
+          () => makePill(isWide ? "Wide gate ♿" : "Turnstile", isWide ? "#006B3F" : "#0B0B0B", "#fff", GATE_SVG),
+          true,
+        );
+      }
+    }
+
+    // Compact icon markers on OTHER station stairs/escalators/elevators so every vertical link is discoverable from anywhere
+    for (const c of schematic.connectors ?? []) {
+      if (activeConnectorIds.has(c.id)) continue;
+      const z1 = (depthOf.get(c.from_level) ?? 0) * spread;
+      const z2 = (depthOf.get(c.to_level) ?? 0) * spread;
+      const pt = c.at ?? (c.from && c.to ? [(c.from[0] + c.to[0]) / 2, (c.from[1] + c.to[1]) / 2] : null);
+      if (!pt) continue;
+      const bg = c.kind === "elevator" ? "#059669" : c.kind === "escalator" ? "#7c3aed" : "#0284c7";
+      const svg = c.kind === "elevator" ? ELEV_SVG : c.kind === "escalator" ? ESC_SVG : STAIRS_SVG;
+      const title = c.kind === "elevator" ? (c.equipment_id ?? "Elevator") : c.kind === "escalator" ? "Escalator" : "Stairs";
+      place(`chip-${c.id}`, toThree(pt[0], pt[1], Math.max(z1, z2) + 1.1), () => makeIconChip(bg, svg, title), false);
     }
 
     if (overview) {
@@ -495,10 +592,10 @@ export function mountSchematicCanvas(
       st.route = route;
       st.progress = 0;
       st.dirty = true;
-      // Clear cached route labels so new Start/End/Elevator names update immediately
+      // Clear cached route labels so new Start/End/Elevator/Gate names update immediately
       if (labelLayer) {
         for (const [k, el] of tagNodes) {
-          if (k.startsWith("route-") || k.startsWith("eq-")) {
+          if (k.startsWith("route-") || k.startsWith("eq-") || k.startsWith("act-c-") || k.startsWith("act-g-") || k.startsWith("chip-")) {
             el.remove();
             tagNodes.delete(k);
           }
@@ -521,6 +618,36 @@ export function mountSchematicCanvas(
     setProgress(progress) {
       st.progress = Math.max(0, Math.min(1, progress));
       st.playing = false;
+      st.dirty = true;
+    },
+    replay() {
+      st.progress = 0;
+      st.cameraMode = "follow";
+      st.north = true;
+      st.manual = false;
+      st.zoom = 1;
+      st.desiredYaw = 0;
+      st.desiredPitch = 0.78;
+      if (st.route) {
+        const start = sampleRouteAt(st.route, 0, st.spread);
+        st.desiredTarget.copy(toThree(start.x, start.y, start.z));
+        st.desiredDist = (opts.isCompact ? 48 : 40) / Math.max(0.55, Math.min(1, camera.aspect * 1.1));
+      }
+      st.playing = true;
+      st.dirty = true;
+    },
+    focusLevel(levelId) {
+      if (!levelId) return;
+      const lv = schematic.levels.find((l) => l.id === levelId);
+      if (!lv) return;
+      st.cameraMode = "north";
+      st.playing = false;
+      st.manual = false;
+      st.north = true;
+      st.desiredYaw = 0;
+      st.desiredPitch = 0.78;
+      st.desiredTarget.copy(toThree(built.bounds.center[0], built.bounds.center[1], lv.depth_m * st.spread));
+      st.desiredDist = (built.bounds.radius * 2.25 * st.zoom) / Math.min(1, camera.aspect * 1.25);
       st.dirty = true;
     },
     setCameraMode(mode) {

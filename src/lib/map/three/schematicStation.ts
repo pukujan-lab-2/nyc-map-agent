@@ -489,10 +489,15 @@ export function buildSchematicScene(s: StationSchematic): BuiltSchematicScene {
 
   const edgeLineMat = track(new THREE.LineBasicMaterial({ color: 0x94a3b8, transparent: true, opacity: 0.7 }));
   const yellowMat = track(new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 }));
-  const stairTreadMat = track(new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.72 }));
-  const stairNosingMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55 }));
-  const stairWallMat = track(new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.82 }));
-  const handrailMat = track(new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.35, metalness: 0.55 }));
+  const stairTreadMat = track(new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4, metalness: 0.08, transparent: true, opacity: 0.48 }));
+  const stairNosingMat = track(new THREE.MeshStandardMaterial({ color: 0x0c4a6e, roughness: 0.5 }));
+  const stairWallMat = track(new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.45, transparent: true, opacity: 0.34 }));
+  const stairEdgeMat = track(new THREE.LineBasicMaterial({ color: 0x0369a1 }));
+  const escTreadMat = track(new THREE.MeshStandardMaterial({ color: 0x7c3aed, roughness: 0.4, metalness: 0.08, transparent: true, opacity: 0.5 }));
+  const escNosingMat = track(new THREE.MeshStandardMaterial({ color: 0x4c1d95, roughness: 0.5 }));
+  const escWallMat = track(new THREE.MeshStandardMaterial({ color: 0xa78bfa, roughness: 0.45, transparent: true, opacity: 0.34 }));
+  const escEdgeMat = track(new THREE.LineBasicMaterial({ color: 0x6d28d9 }));
+  const handrailMat = track(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.6 }));
   const elevMat = track(
     new THREE.MeshStandardMaterial({
       color: 0x16a34a,
@@ -510,17 +515,17 @@ export function buildSchematicScene(s: StationSchematic): BuiltSchematicScene {
   const railMat = track(new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.7 }));
   const pinkMat = track(
     new THREE.MeshBasicMaterial({
-      color: 0xe11d74,
+      color: 0xf7b500, // NYC Map Agent brand yellow
       side: THREE.DoubleSide,
       depthTest: false,
     }),
   );
   const pinkGlowMat = track(
     new THREE.MeshBasicMaterial({
-      color: 0xf472b6,
+      color: 0xf59e0b,
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.35,
+      opacity: 0.42,
       depthTest: false,
     }),
   );
@@ -760,15 +765,27 @@ export function buildSchematicScene(s: StationSchematic): BuiltSchematicScene {
         const yawAng = Math.atan2(dy, dx);
         const pitchAng = Math.atan2(dz, run);
 
-        // Smooth sloped architectural stair carriage
-        const carriage = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.26, w), stairTreadMat);
+        const isEsc = c.kind === "escalator";
+        const cTread = isEsc ? escTreadMat : stairTreadMat;
+        const cNosing = isEsc ? escNosingMat : stairNosingMat;
+        const cWall = isEsc ? escWallMat : stairWallMat;
+        const cEdge = isEsc ? escEdgeMat : stairEdgeMat;
+
+        // Translucent color-coded stair / escalator carriage so vertical connections pop clearly from floors
+        const carriageGeo = new THREE.BoxGeometry(slopeLen, 0.28, w);
+        const carriage = new THREE.Mesh(carriageGeo, cTread);
         carriage.position.set((x1 + x2) / 2, (z1 + z2) / 2 - 0.14, -(y1 + y2) / 2);
         carriage.rotation.order = "YXZ";
         carriage.rotation.y = yawAng;
         carriage.rotation.z = pitchAng;
-        carriage.castShadow = true;
+        carriage.castShadow = false;
         carriage.receiveShadow = true;
         connectorGroup.add(carriage);
+
+        const carriageEdges = new THREE.LineSegments(new THREE.EdgesGeometry(carriageGeo), cEdge);
+        carriageEdges.position.copy(carriage.position);
+        carriageEdges.rotation.copy(carriage.rotation);
+        connectorGroup.add(carriageEdges);
 
         // Crisp step nosing lines along the slope
         const steps = 16;
@@ -777,25 +794,24 @@ export function buildSchematicScene(s: StationSchematic): BuiltSchematicScene {
           const sx = x1 + dx * f;
           const sy = y1 + dy * f;
           const sz = z1 + dz * f;
-          const nosing = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.04, w - 0.16), stairNosingMat);
-          nosing.position.set(sx, sz + 0.01, -sy);
+          const nosing = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.05, w - 0.14), cNosing);
+          nosing.position.set(sx, sz + 0.02, -sy);
           nosing.rotation.y = yawAng;
           connectorGroup.add(nosing);
         }
 
-        // Sleek architectural side parapet walls + metallic handrails
+        // Translucent side parapet walls + metallic handrails
         const nx = (-dy / run) * (w / 2 + 0.06);
         const ny = (dx / run) * (w / 2 + 0.06);
         for (const side of [-1, 1]) {
-          const wall = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.85, 0.12), stairWallMat);
+          const wall = new THREE.Mesh(new THREE.BoxGeometry(slopeLen, 0.85, 0.12), cWall);
           wall.position.set((x1 + x2) / 2 + nx * side, (z1 + z2) / 2 + 0.35, -((y1 + y2) / 2 + ny * side));
           wall.rotation.order = "YXZ";
           wall.rotation.y = yawAng;
           wall.rotation.z = pitchAng;
-          wall.castShadow = true;
           connectorGroup.add(wall);
 
-          const rail = new THREE.Mesh(new THREE.BoxGeometry(slopeLen + 0.1, 0.06, 0.08), handrailMat);
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(slopeLen + 0.1, 0.07, 0.09), handrailMat);
           rail.position.set((x1 + x2) / 2 + nx * side, (z1 + z2) / 2 + 0.82, -((y1 + y2) / 2 + ny * side));
           rail.rotation.order = "YXZ";
           rail.rotation.y = yawAng;
@@ -899,30 +915,24 @@ export function buildSchematicScene(s: StationSchematic): BuiltSchematicScene {
   }
 
   function addBeacon(pos: THREE.Vector3, color: number, radius: number) {
+    // Clean concentric ground ring + glow disc (no overlapping vertical cylinder colliding with entrance pins)
+    const glow = new THREE.Mesh(
+      new THREE.CircleGeometry(radius * 1.15, 28),
+      track(new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, depthTest: false, transparent: true, opacity: 0.22 })),
+    );
+    glow.rotation.x = -Math.PI / 2;
+    glow.position.set(pos.x, pos.y + 0.13, pos.z);
+    glow.renderOrder = 13;
+    routeGroup.add(glow);
+
     const outer = new THREE.Mesh(
-      new THREE.RingGeometry(radius * 0.75, radius * 1.15, 28),
-      track(new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, depthTest: false, transparent: true, opacity: 0.95 })),
+      new THREE.RingGeometry(radius * 0.72, radius * 1.05, 28),
+      track(new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, depthTest: false, transparent: true, opacity: 0.96 })),
     );
     outer.rotation.x = -Math.PI / 2;
-    outer.position.set(pos.x, pos.y + 0.14, pos.z);
+    outer.position.set(pos.x, pos.y + 0.16, pos.z);
     outer.renderOrder = 14;
     routeGroup.add(outer);
-
-    const post = new THREE.Mesh(
-      new THREE.CylinderGeometry(radius * 0.12, radius * 0.12, 2.6, 10),
-      track(new THREE.MeshBasicMaterial({ color, depthTest: false, transparent: true, opacity: 0.85 })),
-    );
-    post.position.set(pos.x, pos.y + 1.35, pos.z);
-    post.renderOrder = 14;
-    routeGroup.add(post);
-
-    const top = new THREE.Mesh(
-      new THREE.SphereGeometry(radius * 0.38, 16, 12),
-      track(new THREE.MeshBasicMaterial({ color, depthTest: false })),
-    );
-    top.position.set(pos.x, pos.y + 2.75, pos.z);
-    top.renderOrder = 15;
-    routeGroup.add(top);
   }
 
   function drawPath(_step: number, spread: number) {
@@ -980,8 +990,8 @@ export function buildSchematicScene(s: StationSchematic): BuiltSchematicScene {
     flushRun();
 
     const pinR = Math.max(0.85, Math.min(1.5, bounds.radius / 60));
-    addBeacon(fullPts[0], 0x059669, pinR);
-    addBeacon(fullPts[fullPts.length - 1], 0xe11d74, pinR);
+    addBeacon(fullPts[0], 0x006b3f, pinR);
+    addBeacon(fullPts[fullPts.length - 1], 0xf7b500, pinR);
   }
 
   function setSpread(spread: number) {
