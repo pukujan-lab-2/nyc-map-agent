@@ -1,0 +1,191 @@
+{
+  "schema": "nyc-station-schematic.v1",
+  "id": "union-sq",
+  "station": "14 St–Union Sq",
+  "stop_id": "R20",
+  "origin": [-73.99053, 40.73573],
+  "lines": [
+    ["N", "#fccc0a"],
+    ["Q", "#fccc0a"],
+    ["R", "#fccc0a"],
+    ["W", "#fccc0a"]
+  ],
+  "transfers": [
+    ["4", "#00933c"],
+    ["5", "#00933c"],
+    ["6", "#00933c"],
+    ["L", "#a7a9ac"]
+  ],
+  "toward": "Uptown & Queens",
+  "street": "14th Street & Broadway",
+  "provenance": {
+    "layout_reference": "raw.project_subway_assets (14th Street Union Square X-Ray area map & floor plans, 2026-12-13)",
+    "walk_recordings": [
+      "station-walk-starter-pack/sensor-recordings/leg2-union-sq-to-nyu.json",
+      "station-walk-starter-pack/sensor-recordings/evening-14-st-union-sq.json"
+    ],
+    "exit_reference": "OpenStreetMap contributors, subway elevator node 7668123469, and MTA R20 Broadway stairs",
+    "sign_reference": "public/walks/trip.mp4 00:55–01:48 and trip.vtt. Frame IDs match src/features/walkguide/walks.ts. Order and sign text observed, positions approximate.",
+    "mta_elevators": ["EL219", "EL217"]
+  },
+  "levels": [
+    {
+      "id": "S0",
+      "name": "Street (14 St & Broadway / 4 Av)",
+      "depth_m": 0.0,
+      "floors": [
+        { "id": "street-bway-14", "kind": "street", "points": [[-10, -4], [12, -4], [12, 6], [-10, 6]] },
+        { "id": "street-4av-14", "kind": "street", "points": [[52, -4], [34, -4], [34, 6], [52, 6]] }
+      ]
+    },
+    {
+      "id": "B1",
+      "name": "Mezzanine & Transfer Concourse",
+      "depth_m": -3.8,
+      "points": [
+        {"id": "column-16--2", "kind": "column", "at": [16, -2], "color": "#ffc328"},
+        {"id": "column-16-2", "kind": "column", "at": [16, 2], "color": "#ffc328"},
+        {"id": "column-20--2", "kind": "column", "at": [20, -2], "color": "#ffc328"},
+        {"id": "column-20-2", "kind": "column", "at": [20, 2], "color": "#ffc328"},
+        {"id": "column-25--2", "kind": "column", "at": [25, -2], "color": "#2076bc"},
+        {"id": "column-25-2", "kind": "column", "at": [25, 2], "color": "#2076bc"},
+        {"id": "column-29--2", "kind": "column", "at": [29, -2], "color": "#2076bc"},
+        {"id": "column-29-2", "kind": "column", "at": [29, 2], "color": "#2076bc"},
+        {"id": "us-to-l", "kind": "sign", "at": [-3.5, 1], "text": "Elevator to L"},
+        {"id": "us-yellow", "kind": "sign", "at": [16, 0], "text": "14 St & 4 Av"},
+        {"id": "us-sw-turnstiles", "kind": "sign", "at": [22, -2], "text": "14 St & 4 Av · SW corner"},
+        {"id": "us-downtown-sign", "kind": "sign", "at": [27, 1], "text": "14 Street · Downtown"},
+        {"id": "us-exit-arrow", "kind": "sign", "at": [33, 0], "text": "14 Street & 4 Avenue →"},
+        {"id": "us-mural-elevator", "kind": "sign", "at": [38, 1], "text": "14 St & 4 Av · NE corner"}
+      ],
+      "lines": [
+        { "id": "corridor", "kind": "gallery", "from": [1, -3], "to": [20, -3] },
+        { "id": "sw-gates", "kind": "fare_gates", "from": [20, -3], "to": [24, -3] },
+        { "id": "orange-mural", "kind": "mural", "from": [39.3, -0.2], "to": [39.3, -3.6] },
+        { "id": "exit-gates-north", "kind": "fare_gates", "from": [32, 1], "to": [32, 4] },
+        { "id": "exit-gates-south", "kind": "fare_gates", "from": [32, -5], "to": [32, -1] }
+      ],
+      "floors": [
+        { "id": "mezz-bway", "kind": "concourse", "points": [[-12, -10], [12, -10], [12, 16], [-1, 16], [-1, 24], [-6, 24], [-6, 16], [-12, 16]] },
+        { "id": "mezz-connector", "kind": "passage", "points": [[40, -6], [12, -6], [12, 4], [40, 4]] },
+        { "id": "mezz-lex", "kind": "concourse", "points": [[54, -14], [34, -14], [34, 14], [54, 14]] }
+      ]
+    },
+    {
+      "id": "B2",
+      "name": "Broadway (N/Q/R/W) & Lexington (4/5/6) Platforms",
+      "depth_m": -7.6,
+      "floors": [
+        { "id": "plat-nqrw-uptown", "kind": "platform", "points": [[-6, -12], [4, -12], [4, 72], [-6, 72]] },
+        { "id": "plat-nqrw-downtown", "kind": "platform", "points": [[12, -12], [20, -12], [20, 72], [12, 72]] },
+        { "id": "plat-456-uptown", "kind": "platform", "points": [[50, -18], [42, -18], [42, 42], [50, 42]] },
+        { "id": "plat-456-downtown", "kind": "platform", "points": [[62, -18], [54, -18], [54, 42], [62, 42]] }
+      ],
+      "edges": [
+        [-6, -12, -6, 72, -7.6],
+        [4, -12, 4, 72, -7.6],
+        [42, -18, 42, 42, -7.6]
+      ],
+      "lines": [
+        { "id": "broadway-uptown", "kind": "track", "from": [6.5, -12], "to": [6.5, 72] },
+        { "id": "broadway-downtown", "kind": "track", "from": [9.5, -12], "to": [9.5, 72] }
+      ],
+      "points": [
+        { "id": "us-to-mezzanine", "kind": "sign", "at": [-3.5, 22], "text": "To Mezzanine" },
+        { "id": "col-1", "kind": "column", "color": "#14797c", "at": [1, 12] },
+        { "id": "col-2", "kind": "column", "color": "#14797c", "at": [1, 18] },
+        { "id": "col-3", "kind": "column", "color": "#14797c", "at": [1, 24] },
+        { "id": "col-4", "kind": "column", "color": "#14797c", "at": [1, 30] },
+        { "id": "col-5", "kind": "column", "color": "#14797c", "at": [1, 36] }
+      ],
+      "track": { "at": [6.5, 30, -8.5], "angle": 1.5708 }
+    },
+    {
+      "id": "B3",
+      "name": "14 St Canarsie (L) Platform",
+      "depth_m": -11.2,
+      "floors": [
+        { "id": "plat-l", "kind": "platform", "points": [[-26, -8], [58, -8], [58, 2], [-26, 2]] }
+      ]
+    }
+  ],
+  "connectors": [
+    { "id": "stair-nqrw-to-mezz", "kind": "stairs", "from_level": "B2", "to_level": "B1", "from": [-1, 14], "to": [-1, 6], "width_m": 3.0 },
+    { "id": "elev-el219", "kind": "elevator", "equipment_id": "EL219", "from_level": "B2", "to_level": "B1", "at": [-3.5, 22], "width_m": 2.4 },
+    { "id": "stair-lex-to-mezz", "kind": "stairs", "from_level": "B2", "to_level": "B1", "from": [46, 12], "to": [46, 4], "width_m": 3.0 },
+    { "id": "stair-l-to-mezz", "kind": "stairs", "from_level": "B3", "to_level": "B1", "from": [22, -3], "to": [14, -3], "width_m": 3.0 },
+    { "id": "stair-mezz-to-bway", "kind": "stairs", "from_level": "B1", "to_level": "S0", "from": [4, 2], "to": [4, -4], "width_m": 3.0 },
+    { "id": "stair-mezz-to-4av", "kind": "stairs", "from_level": "B1", "to_level": "S0", "from": [42, 2], "to": [42, -4], "width_m": 3.0 },
+    { "id": "elev-el217", "kind": "elevator", "equipment_id": "EL217", "from_level": "B1", "to_level": "S0", "at": [38, 1], "width_m": 2.4 }
+  ],
+  "walks": [
+    {
+      "id": "nqrw-to-14-4av-stepfree",
+      "label": "Step-free",
+      "exitName": "14 St & 4 Av · NE corner · EL217",
+      "exit": [-73.9896505, 40.7344846],
+      "cues": [
+        "Walk to the mezzanine elevator",
+        "Ride up to the mezzanine",
+        "Turn left under “Elevator to L”",
+        "Follow the white corridor",
+        "Pass the yellow columns",
+        "Pass the SW corner gates. Stay inside.",
+        "Follow the blue columns to the wide gate",
+        "Go through the wide gate",
+        "Find the elevator by the orange mural",
+        "Enter the street elevator",
+        "Ride up to street level",
+        "Exit at 14 St & 4 Av · NE corner"
+      ],
+      "photos": [
+        "us-platform",
+        "us-to-mezzanine",
+        "us-to-l",
+        "us-corridor",
+        "us-yellow",
+        "us-sw-turnstiles",
+        "us-downtown-sign",
+        "us-exit-arrow",
+        "us-mural-elevator",
+        "us-mural-elevator",
+        "us-mural-elevator",
+        "us-climate-clock"
+      ],
+      "path": [
+        [-1, 30, -7.6],
+        [-3.5, 22, -7.6],
+        [-3.5, 22, -3.8],
+        [-3.5, 0, -3.8],
+        [11, 0, -3.8],
+        [19, 0, -3.8],
+        [24, 0, -3.8],
+        [30, 0, -3.8],
+        [34, 0, -3.8],
+        [38, 0, -3.8],
+        [38, 1, -3.8],
+        [38, 1, 0]
+      ]
+    },
+    {
+      "id": "nqrw-to-14-bway",
+      "label": "Stairs",
+      "cues": [
+        "Walk to the stairs",
+        "Go upstairs to the mezzanine",
+        "Follow signs for Broadway",
+        "Go up to street level",
+        "Exit at 14 St & Broadway"
+      ],
+      "exitName": "14 St & Broadway · Stairs",
+      "exit": [-73.99132, 40.73489],
+      "path": [
+        [-1, 30, -7.6],
+        [-1, 14, -7.6],
+        [-1, 6, -3.8],
+        [4, 2, -3.8],
+        [4, -4, 0.0]
+      ]
+    }
+  ]
+}

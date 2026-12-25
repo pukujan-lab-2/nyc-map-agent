@@ -1,0 +1,212 @@
+{
+  "schema": "nyc-station-schematic.v1",
+  "id": "cortlandt",
+  "station": "Cortlandt St",
+  "stop_id": "R25",
+  "origin": [-74.0096753, 40.7103824],
+  "lines": [["R", "#fccc0a"], ["W", "#fccc0a"]],
+  "toward": "Uptown & Queens",
+  "provenance": {
+    "recording": "public/walks/trip.mp4 and trip.vtt, 00:09–00:55. Signs and sequence from the filmed walk. Floor depths and distances are schematic.",
+    "equipment": "docs/PLAN-underground-guidance.md, Broadway and Dey Street to the uptown R/W platform",
+    "geometry": "OpenStreetMap contributors, entrance 3150333300, elevator 5008036124, Dey Street Passageway 1126410076, R25N 907577404 and R25S 907577403. Approximate local fit. Interior turns, gate and lift offsets are illustrative."
+  },
+  "levels": [
+    {
+      "id": "S0",
+      "name": "Broadway & Dey St",
+      "depth_m": 0,
+      "floors": [
+        {"kind": "street", "id": "sidewalk", "points": [[-4.99, -7.55], [4.8, -12.57], [13.0, 3.45], [3.21, 8.47]]},
+        {"kind": "concourse", "id": "lobby", "points": [[-11.61, 1.46], [-2.71, -3.1], [1.85, 5.8], [-7.05, 10.36]]}
+      ],
+      "points": [
+        {"kind": "sign", "id": "fulton-entrance", "at": [-0.89, 0.46], "text": "Fulton Street Station", "badge": "MTA"},
+        {"kind": "sign", "id": "el728x", "at": [-5.32, 4.97], "text": "Concourse · PATH / WTC", "badge": "♿"}
+      ],
+      "lines": [
+        {"kind": "glass", "id": "a", "from": [-2.71, -3.1], "to": [-1.57, -0.88]},
+        {"kind": "glass", "id": "b", "from": [-0.21, 1.79], "to": [1.85, 5.8]},
+        {"kind": "glass", "id": "c", "from": [1.85, 5.8], "to": [-7.05, 10.36]},
+        {"kind": "glass", "id": "d", "from": [-11.61, 1.46], "to": [-7.05, 10.36]},
+        {"kind": "display", "id": "purple", "from": [-3.15, -1.76], "to": [-9.38, 1.43]}
+      ]
+    },
+    {
+      "id": "B2",
+      "name": "Dey Street Passageway",
+      "depth_m": -9,
+      "floors": [
+        {"kind": "concourse", "id": "landing", "points": [[-13.37, 4.6], [-2.69, -0.87], [2.32, 8.92], [-8.36, 14.39]]},
+        {
+          "kind": "passage",
+          "id": "dey",
+          "points": [[-12.46, 6.38], [-22.21, 15.87], [-77.73, 54.43], [-73.63, 62.44], [-18.56, 22.99], [-8.36, 14.39]]
+        },
+        {"kind": "concourse", "id": "gates", "points": [[-111.57, 69.52], [-78.64, 52.65], [-68.15, 73.12], [-101.08, 89.99]]}
+      ],
+      "lines": [
+        {"kind": "gallery", "id": "south", "from": [-77.73, 54.43], "to": [-22.21, 15.87]},
+        {"kind": "gallery", "id": "north", "from": [-18.56, 22.99], "to": [-73.63, 62.44]},
+        {"kind": "wide_gate", "id": "reader", "from": [-102.11, 77.03], "to": [-100.33, 76.12]},
+        {"kind": "fare_gates", "id": "left", "from": [-106.56, 79.31], "to": [-102.11, 77.03]},
+        {"kind": "fare_gates", "id": "right", "from": [-100.33, 76.12], "to": [-80.75, 66.09]},
+        {"kind": "mosaic", "id": "mosaic", "from": [-100.22, 87.3], "to": [-80.64, 77.27]},
+        {"kind": "lighting", "id": "lights-0", "from": [-25.89, 19.64], "to": [-23.12, 25.05]},
+        {"kind": "lighting", "id": "lights-1", "from": [-33.35, 24.82], "to": [-30.52, 30.35]},
+        {"kind": "lighting", "id": "lights-2", "from": [-40.81, 30.0], "to": [-37.92, 35.64]},
+        {"kind": "lighting", "id": "lights-3", "from": [-48.27, 35.18], "to": [-45.32, 40.94]},
+        {"kind": "lighting", "id": "lights-4", "from": [-55.73, 40.36], "to": [-52.71, 46.24]},
+        {"kind": "lighting", "id": "lights-5", "from": [-63.19, 45.54], "to": [-60.11, 51.54]},
+        {"kind": "lighting", "id": "lights-6", "from": [-70.64, 50.72], "to": [-67.51, 56.84]}
+      ],
+      "points": [
+        {"kind": "sign", "id": "dey-passage", "at": [-11.96, 11.75], "text": "R W E 1 · WTC / PATH", "badge": "↑"},
+        {"kind": "sign", "id": "to-rwe", "at": [-67.6, 52.28], "text": "Elevator to R W E ↗", "badge": "♿"},
+        {"kind": "sign", "id": "wide-gate", "at": [-101.22, 76.58], "text": "Entry · R W", "badge": "↑"},
+        {"kind": "sign", "id": "uptown-queens", "at": [-84.67, 75.97], "text": "Uptown & Queens · R W", "badge": "♿"},
+        {"kind": "sign", "id": "downtown-brooklyn", "at": [-94.46, 80.98], "text": "Downtown & Brooklyn · R W", "badge": "♿"}
+      ]
+    },
+    {
+      "id": "B1",
+      "name": "Uptown platform",
+      "depth_m": -4.5,
+      "floors": [
+        {"kind": "platform", "id": "uptown", "points": [[-168.08, -82.43], [-164.52, -84.25], [-80.61, 79.51], [-84.17, 81.33]]},
+        {"kind": "platform", "id": "downtown", "points": [[-178.76, -76.95], [-175.2, -78.78], [-91.29, 84.98], [-94.85, 86.8]]}
+      ],
+      "edges": [[-168.08, -82.43, -84.17, 81.33, -4.5], [-175.2, -78.78, -91.29, 84.98, -4.5]],
+      "lines": [
+        {"kind": "track", "id": "uptown", "from": [-169.86, -81.51], "to": [-85.95, 82.24]},
+        {"kind": "track", "id": "downtown", "from": [-173.42, -79.69], "to": [-89.51, 84.07]}
+      ],
+      "points": [
+        {"kind": "column", "id": "column--123--146", "at": [-176.04, -73.85], "color": "#9b2430"},
+        {"kind": "column", "id": "column--123--139", "at": [-172.85, -67.62], "color": "#9b2430"},
+        {"kind": "column", "id": "column--123--132", "at": [-169.66, -61.39], "color": "#9b2430"},
+        {"kind": "column", "id": "column--123--125", "at": [-166.47, -55.16], "color": "#9b2430"},
+        {"kind": "column", "id": "column--123--118", "at": [-163.28, -48.93], "color": "#9b2430"},
+        {"kind": "column", "id": "column--123--111", "at": [-160.08, -42.7], "color": "#9b2430"},
+        {"kind": "column", "id": "column--123--104", "at": [-156.89, -36.47], "color": "#9b2430"},
+        {"kind": "column", "id": "column--123--97", "at": [-153.7, -30.24], "color": "#9b2430"},
+        {"kind": "column", "id": "column--123--90", "at": [-150.51, -24.01], "color": "#9b2430"},
+        {"kind": "column", "id": "column--123--83", "at": [-147.32, -17.78], "color": "#9b2430"},
+        {"kind": "column", "id": "column--123--76", "at": [-144.12, -11.55], "color": "#9b2430"},
+        {"kind": "column", "id": "column--123--69", "at": [-140.93, -5.32], "color": "#9b2430"},
+        {"kind": "column", "id": "column--123--62", "at": [-137.74, 0.91], "color": "#9b2430"},
+        {"kind": "column", "id": "column--123--55", "at": [-134.55, 7.14], "color": "#9b2430"},
+        {"kind": "column", "id": "column--123--48", "at": [-131.36, 13.37], "color": "#9b2430"},
+        {"kind": "column", "id": "column--123--41", "at": [-128.16, 19.6], "color": "#9b2430"},
+        {"kind": "column", "id": "column--123--34", "at": [-124.97, 25.83], "color": "#9b2430"},
+        {"kind": "column", "id": "column--123--27", "at": [-121.78, 32.06], "color": "#9b2430"},
+        {"kind": "column", "id": "column--123--20", "at": [-118.59, 38.29], "color": "#9b2430"},
+        {"kind": "column", "id": "column--123--13", "at": [-115.4, 44.52], "color": "#9b2430"},
+        {"kind": "column", "id": "column--123--6", "at": [-112.2, 50.75], "color": "#9b2430"},
+        {"kind": "column", "id": "column--123-1", "at": [-109.01, 56.98], "color": "#9b2430"},
+        {"kind": "column", "id": "column--123-8", "at": [-105.82, 63.21], "color": "#9b2430"},
+        {"kind": "column", "id": "column--123-15", "at": [-102.63, 69.44], "color": "#9b2430"},
+        {"kind": "column", "id": "column--123-22", "at": [-99.44, 75.67], "color": "#9b2430"},
+        {"kind": "column", "id": "column--123-29", "at": [-96.24, 81.9], "color": "#9b2430"},
+        {"kind": "column", "id": "column--108.5--146", "at": [-163.14, -80.46], "color": "#9b2430"},
+        {"kind": "column", "id": "column--108.5--139", "at": [-159.95, -74.23], "color": "#9b2430"},
+        {"kind": "column", "id": "column--108.5--132", "at": [-156.75, -68.0], "color": "#9b2430"},
+        {"kind": "column", "id": "column--108.5--125", "at": [-153.56, -61.77], "color": "#9b2430"},
+        {"kind": "column", "id": "column--108.5--118", "at": [-150.37, -55.54], "color": "#9b2430"},
+        {"kind": "column", "id": "column--108.5--111", "at": [-147.18, -49.31], "color": "#9b2430"},
+        {"kind": "column", "id": "column--108.5--104", "at": [-143.99, -43.08], "color": "#9b2430"},
+        {"kind": "column", "id": "column--108.5--97", "at": [-140.79, -36.85], "color": "#9b2430"},
+        {"kind": "column", "id": "column--108.5--90", "at": [-137.6, -30.62], "color": "#9b2430"},
+        {"kind": "column", "id": "column--108.5--83", "at": [-134.41, -24.39], "color": "#9b2430"},
+        {"kind": "column", "id": "column--108.5--76", "at": [-131.22, -18.16], "color": "#9b2430"},
+        {"kind": "column", "id": "column--108.5--69", "at": [-128.03, -11.93], "color": "#9b2430"},
+        {"kind": "column", "id": "column--108.5--62", "at": [-124.83, -5.7], "color": "#9b2430"},
+        {"kind": "column", "id": "column--108.5--55", "at": [-121.64, 0.53], "color": "#9b2430"},
+        {"kind": "column", "id": "column--108.5--48", "at": [-118.45, 6.76], "color": "#9b2430"},
+        {"kind": "column", "id": "column--108.5--41", "at": [-115.26, 12.99], "color": "#9b2430"},
+        {"kind": "column", "id": "column--108.5--34", "at": [-112.07, 19.22], "color": "#9b2430"},
+        {"kind": "column", "id": "column--108.5--27", "at": [-108.88, 25.45], "color": "#9b2430"},
+        {"kind": "column", "id": "column--108.5--20", "at": [-105.68, 31.68], "color": "#9b2430"},
+        {"kind": "column", "id": "column--108.5--13", "at": [-102.49, 37.91], "color": "#9b2430"},
+        {"kind": "column", "id": "column--108.5--6", "at": [-99.3, 44.14], "color": "#9b2430"},
+        {"kind": "column", "id": "column--108.5-1", "at": [-96.11, 50.37], "color": "#9b2430"},
+        {"kind": "column", "id": "column--108.5-8", "at": [-92.92, 56.59], "color": "#9b2430"},
+        {"kind": "column", "id": "column--108.5-15", "at": [-89.72, 62.82], "color": "#9b2430"},
+        {"kind": "column", "id": "column--108.5-22", "at": [-86.53, 69.05], "color": "#9b2430"},
+        {"kind": "column", "id": "column--108.5-29", "at": [-83.34, 75.28], "color": "#9b2430"}
+      ],
+      "track": {"at": [-95.94, 62.75, -5.35], "angle": 1.09731}
+    }
+  ],
+  "connectors": [
+    {"id": "entry", "kind": "elevator", "equipment_id": "EL728X", "from_level": "S0", "to_level": "B2", "at": [-5.32, 4.97], "width_m": 2.6},
+    {"id": "uptown", "kind": "elevator", "equipment_id": "EL727X", "from_level": "B2", "to_level": "B1", "at": [-84.67, 75.97], "width_m": 2.6},
+    {"id": "downtown", "kind": "elevator", "equipment_id": "EL726X", "from_level": "B2", "to_level": "B1", "at": [-94.46, 80.98], "width_m": 2.6}
+  ],
+  "walks": [
+    {
+      "id": "dey-to-uptown",
+      "label": "Step-free",
+      "cues": [
+        "Enter Fulton Street Station at Dey St",
+        "Turn right to the elevator",
+        "Enter the elevator",
+        "Press Concourse to go down",
+        "Follow the R W E 1 signs toward PATH",
+        "Follow the bend in the passage",
+        "Continue through Dey Street Passageway",
+        "Pass the elevator sign and continue ahead",
+        "Turn right for the wide gate",
+        "Go through the wide gate",
+        "Turn right at the mosaic",
+        "Pass the Downtown & Brooklyn elevator",
+        "Take the Uptown & Queens elevator",
+        "Enter the glass elevator",
+        "Ride up to the uptown platform",
+        "Walk along the uptown platform",
+        "Wait behind the yellow edge",
+        "Board the R to Union Square"
+      ],
+      "photos": [
+        "fulton-entrance",
+        "el728x",
+        "el728x",
+        "el728x",
+        "dey-passage",
+        "dey-passage",
+        "dey-passage",
+        "to-rwe",
+        "cortlandt-turnstiles",
+        "cortlandt-turnstiles",
+        "cortlandt-turnstiles",
+        "downtown-brooklyn-rw",
+        "uptown-queens",
+        "uptown-queens",
+        "uptown-queens",
+        "cortlandt-platform",
+        "cortlandt-platform",
+        "cortlandt-platform"
+      ],
+      "path": [
+        [0.0, 0.0, 0],
+        [-4.45, 2.28, 0],
+        [-6.23, 3.19, 0],
+        [-5.32, 4.97, 0],
+        [-5.32, 4.97, -9],
+        [-9.31, 8.14, -9],
+        [-20.38, 19.43, -9],
+        [-65.96, 51.1, -9],
+        [-97.7, 70.28, -9],
+        [-103.04, 73.02, -9],
+        [-100.76, 77.47, -9],
+        [-99.39, 80.14, -9],
+        [-93.16, 76.95, -9],
+        [-86.04, 73.3, -9],
+        [-84.67, 75.97, -9],
+        [-84.67, 75.97, -4.5],
+        [-90.83, 63.95, -4.5],
+        [-91.72, 64.41, -4.5]
+      ]
+    }
+  ]
+}

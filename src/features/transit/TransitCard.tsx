@@ -6,8 +6,9 @@ import { noteTrain, openLostHelper } from "@/lib/underground/lostHelper";
 import { useT } from "@/lib/i18n/appLang";
 import { formatStreetText } from "@/lib/streetName";
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { Accessibility, ChevronDown, Crosshair, Footprints, ScanEye, Star } from "lucide-react";
+import { Accessibility, Box, ChevronDown, Crosshair, Footprints, ScanEye, Star } from "lucide-react";
 import { hasWalkInside, openStationWalk } from "./stationWalk/store";
+import { openStationSchematic, useSchematicMatch } from "@/lib/map/schematicStore";
 import { Button } from "@/components/ui/button";
 import { stationRows, subwayCountdown, directionLabel, estimateTrain, minutesUntil, stationOf, SYSTEM_LABELS, type LiveSystem, type StaticSystem, type SystemId, type Vehicle } from "./model";
 import { useAlerts, useBusRoute, useBusTrip, useNow, useStarred, useTransitData, type Outage, type TransitAlert } from "./hooks";
@@ -102,6 +103,7 @@ export function StationDetails({ system, id }: { system: SystemId; id: string })
   // Fulton St has a model of its insides to walk through (#126).
   const at = feature?.geometry.type === "Point" ? (feature.geometry.coordinates as [number, number]) : null;
   const walkInside = system === "subway" && at != null && hasWalkInside(at[0], at[1]);
+  const schematicMatch = useSchematicMatch(system === "subway" ? id : null, system === "subway" ? feature?.properties.name : null);
   // A line picked here (or on the map) narrows the panel to it; no pick shows every line at the station.
   const picked = useSelectedLine();
   const only = system === "subway" && picked && routes.includes(lineOf(picked.route)) ? lineOf(picked.route) : null;
@@ -221,6 +223,25 @@ export function StationDetails({ system, id }: { system: SystemId; id: string })
           <Button size="sm" variant="outline" data-testid="walk-inside" onClick={() => openStationWalk(null)}>
             <Footprints className="mr-1.5 h-4 w-4" />
             Walk inside
+          </Button>
+        ) : null}
+        {schematicMatch ? (
+          <Button
+            size="sm"
+            variant="outline"
+            data-testid="schematic-inside"
+            onClick={() =>
+              openStationSchematic({
+                schematicId: schematicMatch.id,
+                mode: "board",
+                targetStopId: id,
+                targetRoute: only ?? undefined,
+                outOfServiceEquipment: outages.map((o) => o.id),
+              })
+            }
+          >
+            <Box className="mr-1.5 h-4 w-4" />
+            3D inside
           </Button>
         ) : null}
       </div>

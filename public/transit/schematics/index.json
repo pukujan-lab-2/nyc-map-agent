@@ -1,0 +1,58 @@
+[
+  {
+    "id": "union-sq",
+    "station": "14 St–Union Sq",
+    "stopIds": [
+      "635",
+      "L03",
+      "R20"
+    ],
+    "lines": [
+      "N",
+      "Q",
+      "R",
+      "W",
+      "4",
+      "5",
+      "6",
+      "L"
+    ],
+    "hasElevated": false,
+    "entranceCount": 0,
+    "platformCount": 0,
+    "schema": "nyc-station-schematic.v1",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "cortlandt",
+    "station": "Cortlandt St",
+    "stopIds": [
+      "R25"
+    ],
+    "lines": [
+      "R",
+      "W"
+    ],
+    "hasElevated": false,
+    "entranceCount": 0,
+    "platformCount": 0,
+    "schema": "nyc-station-schematic.v1",
+    "status": "walk-verified"
+  },
+  {
+    "id": "67-av",
+    "station": "67 Av",
+    "stopIds": [
+      "G09"
+    ],
+    "lines": [
+      "M",
+      "R"
+    ],
+    "hasElevated": false,
+    "entranceCount": 0,
+    "platformCount": 0,
+    "schema": "nyc-station-schematic.v1",
+    "status": "walk-verified"
+  }
+]
