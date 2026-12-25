@@ -1,0 +1,42 @@
+{
+  "schema":"nyc-station-schematic.v2","id":"rockaway-park-beach-116-st","station":"Rockaway Park-Beach 116 St","stop_id":"H15","stop_ids":["H15"],"origin":[-73.83559,40.5809],"lines":[["A","#0062CF"],["H","#7C858C"]],
+  "street":"Beach 116 St","toward":"Broad Channel",
+  "provenance":{"sources":["Project Subway NYC (projectsubwaynyc.com)","OpenStreetMap contributors","MTA GTFS-Pathways & ENE equipment"],"geometry":"The station house and island platform share one elevation. The entrance and stop locate the station axis. No footprints, pathways or equipment were supplied. Dimensions, gate positions, columns and ramp access are schematic. The packet does not confirm accessible entry."},
+  "levels":[
+    {"id":"S0","name":"Beach 116 St station house","depth_m":0,
+      "floors":[
+        {"id":"front","kind":"sidewalk","points":[[-159,-48],[-151,-46],[-155,-30],[-163,-32]]},
+        {"id":"hall","kind":"concourse","points":[[-151,-46],[-111,-36],[-115,-20],[-155,-30]]}
+      ],
+      "lines":[
+        {"id":"bank-a","kind":"fare_gates","from":[-129,-40.5],"to":[-130.7,-33.7]},
+        {"id":"accessible","kind":"wide_gate","from":[-130.7,-33.7],"to":[-131.3,-31.3]},
+        {"id":"bank-b","kind":"fare_gates","from":[-131.3,-31.3],"to":[-133,-24.5]}
+      ],
+      "points":[{"id":"entry","kind":"sign","at":[-153.87,-38.69],"text":"Rockaway Park-Beach 116 St"},{"id":"exit","kind":"sign","at":[-124,-27],"text":"Exit to Beach 116 St"}]},
+    {"id":"P0","name":"Island platform","depth_m":0,
+      "floors":[{"id":"island","kind":"platform","points":[[-112,-32], [96,20],[94,28],[-114,-24]]}],
+      "edges":[[-112,-32,96,20,0.02],[-114,-24,94,28,0.02]],
+      "lines":[{"id":"north-track","kind":"track","from":[-114.5,-22],"to":[112,34.625]},{"id":"south-track","kind":"track","from":[-111.5,-34],"to":[115,22.625]}],
+      "track":{"at":[-1.5,6.25,-0.78],"angle":0.244979},
+      "points":[{"id":"c1","kind":"column","at":[-96,-23.75]},{"id":"c2","kind":"column","at":[-72,-17.75]},{"id":"c3","kind":"column","at":[-48,-11.75]},{"id":"c4","kind":"column","at":[-24,-5.75]},{"id":"c5","kind":"column","at":[0,0.25]},{"id":"c6","kind":"column","at":[24,6.25]},{"id":"c7","kind":"column","at":[48,12.25]},{"id":"c8","kind":"column","at":[72,18.25]},{"id":"terminal","kind":"sign","at":[-103,-25.5],"text":"A · Rockaway Park Shuttle"}]}
+  ],
+  "connectors":[],
+  "graph":{
+    "nodes":[
+      {"id":"ent-H15-1","kind":"entrance","level":"S0","at":[-153.87,-38.69],"geo":[-73.83741,40.58055],"name":"Rockaway Park-Beach 116 St","stop_id":"H15","accessibility":"ramp"},
+      {"id":"lobby","kind":"junction","level":"S0","at":[-135,-33.5]},
+      {"id":"fare","kind":"gate","level":"S0","at":[-127,-31.5]},
+      {"id":"head","kind":"landing","level":"P0","at":[-111,-27.5]},
+      {"id":"depart","kind":"platform","level":"P0","at":[-100,-24.75],"stop_id":"H15","routes":["A","H"],"direction":"N","toward":"Broad Channel and Manhattan (A) or Broad Channel (H)"},
+      {"id":"arrive","kind":"platform","level":"P0","at":[-80,-19.75],"stop_id":"H15","routes":["A","H"],"direction":"S","toward":"Rockaway Park-Beach 116 St (last stop)"}
+    ],
+    "edges":[
+      {"from":"ent-H15-1","to":"lobby","kind":"walk","step_free":true,"cue":"Enter the station house and walk straight to the fare gates.","reverse_cue":"Walk straight out to Beach 116 St."},
+      {"from":"lobby","to":"fare","kind":"wide_gate","step_free":true,"cue":"Pass through the wide gate.","reverse_cue":"Leave the paid area through the wide gate."},
+      {"from":"fare","to":"head","kind":"walk","step_free":true,"cue":"Continue straight onto the island platform.","reverse_cue":"Walk into the station house toward the exit gates."},
+      {"from":"head","to":"depart","kind":"walk","step_free":true,"cue":"Check the destination on the train before boarding on either side.","reverse_cue":"Follow the platform to the station house at the end of the tracks."},
+      {"from":"depart","to":"arrive","kind":"walk","step_free":true,"cue":"Continue along the same platform to meet arriving riders. All trains end here.","reverse_cue":"Walk toward the end of the tracks for the Beach 116 St exit."}
+    ]
+  }
+}
