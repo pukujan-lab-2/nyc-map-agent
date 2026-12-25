@@ -1,0 +1,714 @@
+{
+  "schema": "nyc-station-schematic.v2",
+  "id": "cypress-hills",
+  "station": "Cypress Hills",
+  "stop_id": "J19",
+  "stop_ids": [
+    "J19"
+  ],
+  "origin": [-73.87255,40.68994],
+  "lines": [
+    [
+      "J",
+      "#8E5C33"
+    ]
+  ],
+  "provenance": {
+    "sources": [
+      "Project Subway NYC (projectsubwaynyc.com)",
+      "OpenStreetMap contributors",
+      "MTA GTFS-Pathways & ENE equipment"
+    ],
+    "geometry": "Entrance coordinates and elevated platform outlines follow the supplied data. Heights, mezzanines, stairs, fare controls and interior routes are approximate."
+  },
+  "levels": [
+    {
+      "id": "S0",
+      "name": "Fulton Street",
+      "depth_m": 0,
+      "floors": [
+        {
+          "id": "walk-0",
+          "kind": "sidewalk",
+          "points": [
+            [-87.79,-41.77],
+            [-79.07,-36.88],
+            [-81.02,-33.39],
+            [-89.75,-38.28]
+          ]
+        },
+        {
+          "id": "walk-1",
+          "kind": "sidewalk",
+          "points": [
+            [-79.35,-56.14],
+            [-70.63,-51.25],
+            [-72.58,-47.76],
+            [-81.31,-52.65]
+          ]
+        },
+        {
+          "id": "walk-2",
+          "kind": "sidewalk",
+          "points": [
+            [74.27,17.92],
+            [83,22.81],
+            [81.04,26.3],
+            [72.32,21.41]
+          ]
+        }
+      ],
+      "points": [
+        {
+          "id": "sign-0",
+          "kind": "sign",
+          "at": [-84.41,-37.58],
+          "text": "Cypress Hills",
+          "badge": "J",
+          "color": "#8E5C33"
+        },
+        {
+          "id": "sign-1",
+          "kind": "sign",
+          "at": [-75.97,-51.95],
+          "text": "Cypress Hills",
+          "badge": "J",
+          "color": "#8E5C33"
+        },
+        {
+          "id": "sign-2",
+          "kind": "sign",
+          "at": [77.66,22.11],
+          "text": "Cypress Hills",
+          "badge": "J",
+          "color": "#8E5C33"
+        }
+      ]
+    },
+    {
+      "id": "M1",
+      "name": "Fare control",
+      "depth_m": 5,
+      "floors": [
+        {
+          "id": "west",
+          "kind": "concourse",
+          "points": [
+            [-70.15,-50.74],
+            [-42.23,-35.11],
+            [-52,-17.66],
+            [-79.92,-33.29]
+          ]
+        },
+        {
+          "id": "east",
+          "kind": "concourse",
+          "points": [
+            [56.89,8.93],
+            [74.34,18.71],
+            [59.68,44.88],
+            [42.23,35.11]
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "west-bank",
+          "kind": "fare_gates",
+          "from": [-64.84,-39.75],
+          "to": [-67.78,-34.52]
+        },
+        {
+          "id": "west-wide",
+          "kind": "wide_gate",
+          "from": [-67.78,-34.52],
+          "to": [-68.56,-33.12]
+        },
+        {
+          "id": "east-bank",
+          "kind": "fare_gates",
+          "from": [59.92,30.12],
+          "to": [56.99,35.35]
+        },
+        {
+          "id": "east-wide",
+          "kind": "wide_gate",
+          "from": [56.99,35.35],
+          "to": [56.21,36.75]
+        }
+      ],
+      "points": [
+        {
+          "id": "west-sign",
+          "kind": "sign",
+          "at": [-52.45,-27.08],
+          "text": "J · Jamaica Center / Broad St",
+          "badge": "J",
+          "color": "#8E5C33"
+        },
+        {
+          "id": "east-sign",
+          "kind": "sign",
+          "at": [50.5,30.57],
+          "text": "J · Jamaica Center / Broad St",
+          "badge": "J",
+          "color": "#8E5C33"
+        }
+      ]
+    },
+    {
+      "id": "P2",
+      "name": "J side platforms",
+      "depth_m": 10,
+      "floors": [
+        {
+          "id": "side-N",
+          "kind": "platform",
+          "points": [
+            [59.68,27.08],
+            [48.79,21.67],
+            [-54.27,-36.04],
+            [-53.09,-38.14],
+            [49.97,19.57],
+            [60.77,24.98]
+          ]
+        },
+        {
+          "id": "side-S",
+          "kind": "platform",
+          "points": [
+            [53.85,39.9],
+            [46.26,36.04],
+            [-60.94,-24.1],
+            [-59.76,-26.2],
+            [47.35,33.94],
+            [54.95,37.8]
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "track-N0",
+          "kind": "track",
+          "from": [-55.15,-34.47],
+          "to": [47.91,23.24]
+        },
+        {
+          "id": "track-N1",
+          "kind": "track",
+          "from": [47.91,23.24],
+          "to": [58.8,28.65]
+        },
+        {
+          "id": "track-S0",
+          "kind": "track",
+          "from": [-58.88,-27.77],
+          "to": [48.23,32.37]
+        },
+        {
+          "id": "track-S1",
+          "kind": "track",
+          "from": [48.23,32.37],
+          "to": [55.83,36.23]
+        }
+      ],
+      "points": [
+        {
+          "id": "post-N-36",
+          "kind": "column",
+          "at": [-27.58,-24.43]
+        },
+        {
+          "id": "post-N-12",
+          "kind": "column",
+          "at": [-6.64,-12.7]
+        },
+        {
+          "id": "post-N12",
+          "kind": "column",
+          "at": [14.3,-0.98]
+        },
+        {
+          "id": "post-N36",
+          "kind": "column",
+          "at": [35.24,10.75]
+        },
+        {
+          "id": "destination-N",
+          "kind": "sign",
+          "at": [3.76,-6.72],
+          "text": "J toward Jamaica Center",
+          "badge": "J",
+          "color": "#8E5C33"
+        },
+        {
+          "id": "post-S-36",
+          "kind": "column",
+          "at": [-35.24,-10.75]
+        },
+        {
+          "id": "post-S-12",
+          "kind": "column",
+          "at": [-14.3,0.98]
+        },
+        {
+          "id": "post-S12",
+          "kind": "column",
+          "at": [6.64,12.7]
+        },
+        {
+          "id": "post-S36",
+          "kind": "column",
+          "at": [27.58,24.43]
+        },
+        {
+          "id": "destination-S",
+          "kind": "sign",
+          "at": [-3.76,6.72],
+          "text": "J toward Broad Street",
+          "badge": "J",
+          "color": "#8E5C33"
+        }
+      ],
+      "edges": [
+        [-54.27,-36.04,48.79,21.67,10.02],
+        [48.79,21.67,59.68,27.08,10.02],
+        [-59.76,-26.2,47.35,33.94,10.02],
+        [47.35,33.94,54.95,37.8,10.02]
+      ],
+      "track": {
+        "at": [-55.15,-34.47,9.22],
+        "angle": 0.5104617296297271
+      }
+    }
+  ],
+  "connectors": [
+    {
+      "id": "ent-J19-1-top-0",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "M1",
+      "from": [-84.41,-37.58],
+      "to": [-74.8,-32.2],
+      "width_m": 1.65
+    },
+    {
+      "id": "ent-J19-2-top-1",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "M1",
+      "from": [-75.97,-51.95],
+      "to": [-66.66,-46.74],
+      "width_m": 1.65
+    },
+    {
+      "id": "westN-base-westN-top",
+      "kind": "stairs",
+      "from_level": "M1",
+      "to_level": "P2",
+      "from": [-48.06,-34.93],
+      "to": [-40.2,-30.54],
+      "width_m": 1.65
+    },
+    {
+      "id": "westS-base-westS-top",
+      "kind": "stairs",
+      "from_level": "M1",
+      "to_level": "P2",
+      "from": [-54.9,-22.72],
+      "to": [-47.05,-18.32],
+      "width_m": 1.65
+    },
+    {
+      "id": "ent-J19-3-top-2",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "M1",
+      "from": [77.66,22.11],
+      "to": [69.66,22.96],
+      "width_m": 1.65
+    },
+    {
+      "id": "eastN-base-eastN-top",
+      "kind": "stairs",
+      "from_level": "M1",
+      "to_level": "P2",
+      "from": [54.9,22.72],
+      "to": [47.05,18.32],
+      "width_m": 1.65
+    },
+    {
+      "id": "eastS-base-eastS-top",
+      "kind": "stairs",
+      "from_level": "M1",
+      "to_level": "P2",
+      "from": [48.06,34.93],
+      "to": [40.2,30.54],
+      "width_m": 1.65
+    }
+  ],
+  "graph": {
+    "nodes": [
+      {
+        "id": "N",
+        "kind": "platform",
+        "level": "P2",
+        "at": [3.42,-6.11],
+        "name": "J toward Jamaica Center",
+        "stop_id": "J19",
+        "routes": [
+          "J"
+        ],
+        "direction": "N",
+        "toward": "Jamaica Center"
+      },
+      {
+        "id": "S",
+        "kind": "platform",
+        "level": "P2",
+        "at": [-3.42,6.11],
+        "name": "J toward Broad Street",
+        "stop_id": "J19",
+        "routes": [
+          "J"
+        ],
+        "direction": "S",
+        "toward": "Broad Street"
+      },
+      {
+        "id": "west-hall",
+        "kind": "junction",
+        "level": "M1",
+        "at": [-68.93,-38.6],
+        "name": "west entrance hall"
+      },
+      {
+        "id": "west-gate",
+        "kind": "gate",
+        "level": "M1",
+        "at": [-66.31,-37.13],
+        "name": "west fare gates"
+      },
+      {
+        "id": "west-crossing",
+        "kind": "junction",
+        "level": "M1",
+        "at": [-51.48,-28.83],
+        "name": "Platform stairs"
+      },
+      {
+        "id": "ent-J19-1",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-84.41,-37.58],
+        "name": "Fulton Street, west end, north side",
+        "geo": [-73.87355,40.6896],
+        "stop_id": "J19",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "top-0",
+        "kind": "landing",
+        "level": "M1",
+        "at": [-74.8,-32.2],
+        "name": "Fulton Street, west end, north side stair landing"
+      },
+      {
+        "id": "ent-J19-2",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-75.97,-51.95],
+        "name": "Fulton Street, west end, south side",
+        "geo": [-73.87345,40.68947],
+        "stop_id": "J19",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "top-1",
+        "kind": "landing",
+        "level": "M1",
+        "at": [-66.66,-46.74],
+        "name": "Fulton Street, west end, south side stair landing"
+      },
+      {
+        "id": "westN-base",
+        "kind": "landing",
+        "level": "M1",
+        "at": [-48.06,-34.93],
+        "name": "Jamaica Center stairs"
+      },
+      {
+        "id": "westN-top",
+        "kind": "landing",
+        "level": "P2",
+        "at": [-40.2,-30.54],
+        "name": "west platform landing"
+      },
+      {
+        "id": "westS-base",
+        "kind": "landing",
+        "level": "M1",
+        "at": [-54.9,-22.72],
+        "name": "Broad Street stairs"
+      },
+      {
+        "id": "westS-top",
+        "kind": "landing",
+        "level": "P2",
+        "at": [-47.05,-18.32],
+        "name": "west platform landing"
+      },
+      {
+        "id": "east-hall",
+        "kind": "junction",
+        "level": "M1",
+        "at": [61.08,34.2],
+        "name": "east entrance hall"
+      },
+      {
+        "id": "east-gate",
+        "kind": "gate",
+        "level": "M1",
+        "at": [58.46,32.74],
+        "name": "east fare gates"
+      },
+      {
+        "id": "east-crossing",
+        "kind": "junction",
+        "level": "M1",
+        "at": [51.48,28.83],
+        "name": "Platform stairs"
+      },
+      {
+        "id": "ent-J19-3",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [77.66,22.11],
+        "name": "Fulton Street, east end",
+        "geo": [-73.87163,40.69014],
+        "stop_id": "J19",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "top-2",
+        "kind": "landing",
+        "level": "M1",
+        "at": [69.66,22.96],
+        "name": "Fulton Street, east end stair landing"
+      },
+      {
+        "id": "eastN-base",
+        "kind": "landing",
+        "level": "M1",
+        "at": [54.9,22.72],
+        "name": "Jamaica Center stairs"
+      },
+      {
+        "id": "eastN-top",
+        "kind": "landing",
+        "level": "P2",
+        "at": [47.05,18.32],
+        "name": "east platform landing"
+      },
+      {
+        "id": "eastS-base",
+        "kind": "landing",
+        "level": "M1",
+        "at": [48.06,34.93],
+        "name": "Broad Street stairs"
+      },
+      {
+        "id": "eastS-top",
+        "kind": "landing",
+        "level": "P2",
+        "at": [40.2,30.54],
+        "name": "east platform landing"
+      }
+    ],
+    "edges": [
+      {
+        "from": "west-hall",
+        "to": "west-gate",
+        "kind": "gate",
+        "step_free": true,
+        "cue": "Pass through the fare gates.",
+        "reverse_cue": "Exit through the fare gates."
+      },
+      {
+        "from": "west-gate",
+        "to": "west-crossing",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Continue to the platform signs.",
+        "reverse_cue": "Walk to the fare gates."
+      },
+      {
+        "from": "ent-J19-1",
+        "to": "top-0",
+        "kind": "stairs",
+        "step_free": false,
+        "connector_id": "ent-J19-1-top-0",
+        "cue": "Climb to the west mezzanine.",
+        "reverse_cue": "Take the stairs down to Fulton Street, west end, north side."
+      },
+      {
+        "from": "top-0",
+        "to": "west-hall",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the signs to fare control.",
+        "reverse_cue": "Follow the exit signs for Fulton Street, west end, north side."
+      },
+      {
+        "from": "ent-J19-2",
+        "to": "top-1",
+        "kind": "stairs",
+        "step_free": false,
+        "connector_id": "ent-J19-2-top-1",
+        "cue": "Climb to the west mezzanine.",
+        "reverse_cue": "Take the stairs down to Fulton Street, west end, south side."
+      },
+      {
+        "from": "top-1",
+        "to": "west-hall",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the signs to fare control.",
+        "reverse_cue": "Follow the exit signs for Fulton Street, west end, south side."
+      },
+      {
+        "from": "west-crossing",
+        "to": "westN-base",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow signs for J trains toward Jamaica Center.",
+        "reverse_cue": "Walk to the center of the mezzanine."
+      },
+      {
+        "from": "westN-base",
+        "to": "westN-top",
+        "kind": "stairs",
+        "step_free": false,
+        "connector_id": "westN-base-westN-top",
+        "cue": "Climb to the J platform toward Jamaica Center.",
+        "reverse_cue": "Descend to the west mezzanine."
+      },
+      {
+        "from": "westN-top",
+        "to": "N",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk along the platform to the boarding area.",
+        "reverse_cue": "Walk to the west stairs."
+      },
+      {
+        "from": "west-crossing",
+        "to": "westS-base",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow signs for J trains toward Broad Street.",
+        "reverse_cue": "Walk to the center of the mezzanine."
+      },
+      {
+        "from": "westS-base",
+        "to": "westS-top",
+        "kind": "stairs",
+        "step_free": false,
+        "connector_id": "westS-base-westS-top",
+        "cue": "Climb to the J platform toward Broad Street.",
+        "reverse_cue": "Descend to the west mezzanine."
+      },
+      {
+        "from": "westS-top",
+        "to": "S",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk along the platform to the boarding area.",
+        "reverse_cue": "Walk to the west stairs."
+      },
+      {
+        "from": "east-hall",
+        "to": "east-gate",
+        "kind": "gate",
+        "step_free": true,
+        "cue": "Pass through the fare gates.",
+        "reverse_cue": "Exit through the fare gates."
+      },
+      {
+        "from": "east-gate",
+        "to": "east-crossing",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Continue to the platform signs.",
+        "reverse_cue": "Walk to the fare gates."
+      },
+      {
+        "from": "ent-J19-3",
+        "to": "top-2",
+        "kind": "stairs",
+        "step_free": false,
+        "connector_id": "ent-J19-3-top-2",
+        "cue": "Climb to the east mezzanine.",
+        "reverse_cue": "Take the stairs down to Fulton Street, east end."
+      },
+      {
+        "from": "top-2",
+        "to": "east-hall",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the signs to fare control.",
+        "reverse_cue": "Follow the exit signs for Fulton Street, east end."
+      },
+      {
+        "from": "east-crossing",
+        "to": "eastN-base",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow signs for J trains toward Jamaica Center.",
+        "reverse_cue": "Walk to the center of the mezzanine."
+      },
+      {
+        "from": "eastN-base",
+        "to": "eastN-top",
+        "kind": "stairs",
+        "step_free": false,
+        "connector_id": "eastN-base-eastN-top",
+        "cue": "Climb to the J platform toward Jamaica Center.",
+        "reverse_cue": "Descend to the east mezzanine."
+      },
+      {
+        "from": "eastN-top",
+        "to": "N",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk along the platform to the boarding area.",
+        "reverse_cue": "Walk to the east stairs."
+      },
+      {
+        "from": "east-crossing",
+        "to": "eastS-base",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow signs for J trains toward Broad Street.",
+        "reverse_cue": "Walk to the center of the mezzanine."
+      },
+      {
+        "from": "eastS-base",
+        "to": "eastS-top",
+        "kind": "stairs",
+        "step_free": false,
+        "connector_id": "eastS-base-eastS-top",
+        "cue": "Climb to the J platform toward Broad Street.",
+        "reverse_cue": "Descend to the east mezzanine."
+      },
+      {
+        "from": "eastS-top",
+        "to": "S",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk along the platform to the boarding area.",
+        "reverse_cue": "Walk to the east stairs."
+      }
+    ]
+  }
+}
