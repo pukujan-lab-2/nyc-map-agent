@@ -157,5 +157,101 @@
     "platformCount": 8,
     "schema": "nyc-station-schematic.v2",
     "status": "plan-drafted"
+  },
+  {
+    "id": "atlantic-av-barclays",
+    "station": "Atlantic Av–Barclays Ctr",
+    "stopIds": [
+      "235",
+      "D24",
+      "R31"
+    ],
+    "lines": [
+      "2",
+      "3",
+      "4",
+      "5",
+      "B",
+      "Q",
+      "D",
+      "N",
+      "R",
+      "W"
+    ],
+    "hasElevated": false,
+    "entranceCount": 9,
+    "platformCount": 10,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "59-st-columbus-circle",
+    "station": "59 St–Columbus Circle",
+    "stopIds": [
+      "125",
+      "A24"
+    ],
+    "lines": [
+      "1",
+      "2",
+      "A",
+      "B",
+      "C",
+      "D"
+    ],
+    "hasElevated": false,
+    "entranceCount": 18,
+    "platformCount": 6,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "canal-st",
+    "station": "Canal St",
+    "stopIds": [
+      "639",
+      "M20",
+      "Q01",
+      "R23"
+    ],
+    "lines": [
+      "4",
+      "6",
+      "6X",
+      "J",
+      "Z",
+      "N",
+      "Q",
+      "R",
+      "W"
+    ],
+    "hasElevated": false,
+    "entranceCount": 15,
+    "platformCount": 8,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "w-4-st-wash-sq",
+    "station": "W 4 St–Wash Sq",
+    "stopIds": [
+      "A32",
+      "D20"
+    ],
+    "lines": [
+      "A",
+      "C",
+      "E",
+      "B",
+      "D",
+      "F",
+      "FX",
+      "M"
+    ],
+    "hasElevated": false,
+    "entranceCount": 6,
+    "platformCount": 12,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
   }
 ]

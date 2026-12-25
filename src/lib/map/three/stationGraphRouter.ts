@@ -140,7 +140,8 @@ export function computeStationRoute(s: StationSchematic, query: StationRouteQuer
     const dx = b.at[0] - a.at[0], dy = b.at[1] - a.at[1];
     const meters = edge.distance_m ?? Math.hypot(dx, dy, dz);
     const preferred = query.stepFree && (edge.kind === "elevator" || edge.kind === "escalator");
-    const cost = (edge.distance_m ?? Math.hypot(dx, dy, dz * 2.2)) * (preferred ? 0.95 : 1);
+    const elevatorWait = !query.stepFree && edge.kind === "elevator" ? 28 : 0;
+    const cost = (edge.distance_m ?? Math.hypot(dx, dy, dz * 2.2)) * (preferred ? 0.95 : 1) + elevatorWait;
     if (!Number.isFinite(cost) || cost < 0) continue;
     const add = (from: Node, to: Node) => {
       const arcs = adjacency.get(from) ?? [];

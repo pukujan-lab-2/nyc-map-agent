@@ -68,12 +68,13 @@ export function StationSchematicOverlay({
   const [playing, setPlaying] = useState(false);
   const [progress, setProgress] = useState(0);
   const [cameraMode, setCameraMode] = useState<SchematicCameraMode>("follow");
-  const [north, setNorth] = useState(false);
+  const [north, setNorth] = useState(true);
   const [expanded, setExpanded] = useState(true);
   const [manual, setManual] = useState(false);
   const [sheetLevel, setSheetLevel] = useState<SheetLevel>(0);
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const labelsRef = useRef<HTMLDivElement | null>(null);
   const ctrlRef = useRef<SchematicCanvasController | null>(null);
 
   useEffect(() => {
@@ -177,6 +178,7 @@ export function StationSchematicOverlay({
     const ctrl = mountSchematicCanvas(canvas, schematic, {
       isCompact,
       initialRoute: activeRoute,
+      labelsEl: labelsRef.current,
       onProgress: (p, done) => {
         setProgress(p);
         if (done) setPlaying(false);
@@ -456,6 +458,7 @@ export function StationSchematicOverlay({
         aria-label="Schematic station preview"
         className="block h-full w-full touch-none cursor-grab active:cursor-grabbing"
       />
+      <div ref={labelsRef} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden" />
 
       <nav
         data-map-cover

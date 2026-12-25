@@ -1,6 +1,11 @@
 /**
  * Pure Three.js renderer controller for the shared 3D station cutaway simulator.
  * Lives under `src/lib/map/three/` so UI components stay free of direct Three.js imports.
+ *
+ * Defaults to steady North-up 3/4 cutaway view with smooth camera damping,
+ * gentle vertical floor separation so stairs/drops are unmistakable, and
+ * collision-avoided floating labels (Start, Destination with line bullets,
+ * elevators, and platform wings).
  */
 import * as THREE from "three";
 import {
@@ -26,12 +31,43 @@ export type SchematicCanvasController = {
   dispose: () => void;
 };
 
+const ROUTE_COLORS: Record<string, string> = {
+  "1": "#ee352e", "2": "#ee352e", "3": "#ee352e",
+  "4": "#00933c", "5": "#00933c", "6": "#00933c", "6X": "#00933c",
+  "7": "#b933ad", "7X": "#b933ad",
+  A: "#0039a6", C: "#0039a6", E: "#0039a6",
+  B: "#ff6319", D: "#ff6319", F: "#ff6319", FX: "#ff6319", M: "#ff6319",
+  G: "#6cbe45", J: "#996633", Z: "#996633", L: "#a7a9ac",
+  N: "#fccc0a", Q: "#fccc0a", R: "#fccc0a", W: "#fccc0a",
+  S: "#808183", GS: "#808183", FS: "#808183",
+};
+const DARK_TEXT_LINES = new Set(["N", "Q", "R", "W"]);
+
+function routeFraming(route: NormalizedRoute, spread: number, aspect: number) {
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+  for (const p of route.points) {
+    minX = Math.min(minX, p.x);
+    maxX = Math.max(maxX, p.x);
+    minY = Math.min(minY, p.y);
+    maxY = Math.max(maxY, p.y);
+    minZ = Math.min(minZ, p.z * spread);
+    maxZ = Math.max(maxZ, p.z * spread);
+  }
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  const cz = (minZ + maxZ) / 2;
+  const span = Math.max(28, Math.hypot(maxX - minX, maxY - minY, (maxZ - minZ) * 1.4));
+  const dist = Math.max(44, Math.min(240, (span * 1.55) / Math.max(0.55, Math.min(1.1, aspect * 1.15))));
+  return { center: toThree(cx, cy, cz), dist };
+}
+
 export function mountSchematicCanvas(
   canvas: HTMLCanvasElement,
   schematic: StationSchematic,
   opts: {
     isCompact: boolean;
     initialRoute: NormalizedRoute | null;
+    labelsEl?: HTMLDivElement | null;
     onProgress: (progress: number, done: boolean) => void;
     onCameraModeChange: (mode: SchematicCameraMode) => void;
     onNorthChange: (north: boolean) => void;
@@ -76,30 +112,120 @@ export function mountSchematicCanvas(
   const built = buildSchematicScene(schematic);
   scene.add(built.root);
 
+  const depthOf = new Map(schematic.levels.map((l) => [l.id, l.depth_m]));
+  const nodeById = new Map((schematic.graph?.nodes ?? []).map((n) => [n.id, n]));
+
+  // Group platform nodes by stop_id for clean complex wing badges in Explore/overview mode
+  const wingBadges = (() => {
+    const groups = new Map<string, { routes: Set<string>; xs: number[]; ys: number[]; zs: number[] }>();
+    for (const n of schematic.graph?.nodes ?? []) {
+      if (n.kind !== "platform") continue;
+      const key = n.stop_id || (n.routes ?? []).join("/") || n.level;
+      const g = groups.get(key) ?? { routes: new Set(), xs: [], ys: [], zs: [] };
+      for (const r of n.routes ?? []) g.routes.add(r.replace(/X$/, ""));
+      g.xs.push(n.at[0]);
+      g.ys.push(n.at[1]);
+      g.zs.push(depthOf.get(n.level) ?? 0);
+      groups.set(key, g);
+    }
+    return [...groups.entries()].map(([id, g]) => ({
+      key: `wing-${id}`,
+      routes: [...g.routes].slice(0, 4),
+      at: [
+        g.xs.reduce((a, b) => a + b, 0) / g.xs.length,
+        g.ys.reduce((a, b) => a + b, 0) / g.ys.length,
+        g.zs.reduce((a, b) => a + b, 0) / g.zs.length,
+      ] as [number, number, number],
+    }));
+  })();
+
+  const labelLayer = opts.labelsEl ?? null;
+  const tagNodes = new Map<string, HTMLDivElement>();
+  const ensureTag = (key: string, build: () => HTMLDivElement) => {
+    let el = tagNodes.get(key);
+    if (!el && labelLayer) {
+      el = build();
+      el.style.position = "absolute";
+      el.style.left = "0";
+      el.style.top = "0";
+      el.style.visibility = "hidden";
+      tagNodes.set(key, el);
+      labelLayer.appendChild(el);
+    }
+    return el;
+  };
+  const makePill = (text: string, bg: string, color = "#fff") => {
+    const el = document.createElement("div");
+    el.className = "whitespace-nowrap rounded-full border border-white/80 px-2 py-0.5 text-[11px] font-bold shadow-md";
+    el.style.background = bg;
+    el.style.color = color;
+    el.textContent = text;
+    return el;
+  };
+  const makeLinesPill = (routes: string[], suffix?: string) => {
+    const el = document.createElement("div");
+    el.className = "flex items-center gap-1 whitespace-nowrap rounded-full border border-white/90 bg-slate-900/95 px-2 py-0.5 text-[11px] font-bold text-white shadow-md";
+    for (const r of routes) {
+      const b = document.createElement("span");
+      b.className = "grid h-4 min-w-4 place-items-center rounded-full px-1 text-[9px] font-bold";
+      b.style.background = ROUTE_COLORS[r] ?? "#475569";
+      b.style.color = DARK_TEXT_LINES.has(r) ? "#000" : "#fff";
+      b.textContent = r;
+      el.appendChild(b);
+    }
+    if (suffix) {
+      const txt = document.createElement("span");
+      txt.textContent = suffix;
+      el.appendChild(txt);
+    }
+    return el;
+  };
+
   const st = {
     playing: false,
     manual: false,
     progress: 0,
-    spread: 1,
-    north: false,
+    spread: 1.75,
+    north: true, // Always North-up by default!
     expanded: true,
     zoom: 1,
     dirty: true,
     cameraMode: (opts.initialRoute ? "follow" : "north") as SchematicCameraMode,
-    yaw: 0.25,
-    pitch: 0.72,
-    dist: opts.isCompact ? 30 : 24,
+    yaw: 0,
+    pitch: 0.78,
+    dist: opts.isCompact ? 48 : 42,
     target: new THREE.Vector3(...toThree(...built.bounds.center).toArray()),
+    desiredYaw: 0,
+    desiredPitch: 0.78,
+    desiredDist: opts.isCompact ? 48 : 42,
+    desiredTarget: new THREE.Vector3(...toThree(...built.bounds.center).toArray()),
     route: opts.initialRoute,
   };
 
+  const snapCamera = () => {
+    st.yaw = st.desiredYaw;
+    st.pitch = st.desiredPitch;
+    st.dist = st.desiredDist;
+    st.target.copy(st.desiredTarget);
+  };
+
   if (st.route) {
+    built.setSpread(st.spread);
     built.setRoute(st.route, st.spread);
-    const start = sampleRouteAt(st.route, 0, st.spread);
-    st.target.copy(toThree(start.x, start.y, start.z));
-    st.yaw = start.heading;
+    const frame = routeFraming(st.route, st.spread, (canvas.clientWidth || 1280) / Math.max(1, canvas.clientHeight || 800));
+    st.desiredTarget.copy(frame.center);
+    st.desiredDist = frame.dist;
+    st.desiredYaw = 0;
+    st.desiredPitch = 0.78;
+    snapCamera();
   } else {
-    st.dist = Math.max(32, built.bounds.radius * 1.9);
+    st.spread = 2.6;
+    built.setSpread(st.spread);
+    st.desiredTarget.copy(toThree(built.bounds.center[0], built.bounds.center[1], built.bounds.center[2] * st.spread));
+    st.desiredDist = Math.max(38, built.bounds.radius * 2.5);
+    st.desiredYaw = 0;
+    st.desiredPitch = 0.78;
+    snapCamera();
     opts.onCameraModeChange("north");
   }
 
@@ -121,8 +247,12 @@ export function mountSchematicCanvas(
   };
   const zoomBy = (factor: number) => {
     st.dirty = true;
-    if (st.cameraMode === "free" || st.manual) st.dist = THREE.MathUtils.clamp(st.dist * factor, 10, 900);
-    else st.zoom = THREE.MathUtils.clamp(st.zoom * factor, 0.55, 2.4);
+    if (st.cameraMode === "free" || st.manual) {
+      st.dist = THREE.MathUtils.clamp(st.dist * factor, 10, 900);
+      st.desiredDist = st.dist;
+    } else {
+      st.zoom = THREE.MathUtils.clamp(st.zoom * factor, 0.45, 2.6);
+    }
   };
   let dragging = false;
   let lastX = 0;
@@ -163,6 +293,8 @@ export function mountSchematicCanvas(
     st.dirty = true;
     st.yaw += dx * 0.008;
     st.pitch = Math.max(0.22, Math.min(1.42, st.pitch + dy * 0.007));
+    st.desiredYaw = st.yaw;
+    st.desiredPitch = st.pitch;
   };
   const onUp = (e: PointerEvent) => {
     pointers.delete(e.pointerId);
@@ -184,6 +316,68 @@ export function mountSchematicCanvas(
   canvas.addEventListener("pointercancel", onUp);
   canvas.addEventListener("wheel", onWheel, { passive: false });
 
+  const renderLabels = (overview: boolean, spread: number) => {
+    if (!labelLayer) return;
+    const width = labelLayer.clientWidth;
+    const height = labelLayer.clientHeight;
+    if (!width || !height) return;
+    for (const el of tagNodes.values()) el.style.visibility = "hidden";
+    const occupied: Array<{ l: number; r: number; t: number; b: number }> = [];
+
+    const place = (key: string, worldPos: THREE.Vector3, build: () => HTMLDivElement, priority = false) => {
+      const el = ensureTag(key, build);
+      if (!el) return;
+      const p = worldPos.clone().project(camera);
+      if (Math.abs(p.z) > 1) return;
+      const x = (p.x + 1) * (width / 2);
+      const y = (1 - p.y) * (height / 2);
+      if (x < 0 || x > width || y < 0 || y > height) return;
+      const w = el.offsetWidth || 64;
+      const h = el.offsetHeight || 22;
+      const l = Math.max(8, Math.min(width - w - 8, x - w / 2));
+      const t = Math.max(66, Math.min(height - (opts.isCompact ? 176 : 24) - h, y - h - 10));
+      const box = { l, r: l + w, t, b: t + h };
+      if (!priority && occupied.some((o) => o.l < box.r + 6 && o.r + 6 > box.l && o.t < box.b + 4 && o.b + 4 > box.t)) return;
+      occupied.push(box);
+      el.style.transform = `translate(${Math.round(l)}px,${Math.round(t)}px)`;
+      el.style.visibility = "visible";
+    };
+
+    if (st.route && st.route.points.length >= 2) {
+      const first = st.route.points[0];
+      const last = st.route.points[st.route.points.length - 1];
+      place("route-start", toThree(first.x, first.y, first.z * spread + 2.6), () => makePill("Start", "#059669"), true);
+
+      // Extract destination line bullets if available
+      const endMatch = [...(schematic.graph?.nodes ?? [])].find((n) => n.kind === "platform" && Math.hypot(n.at[0] - last.x, n.at[1] - last.y) < 1 && n.level === last.level);
+      const destLines = endMatch?.routes?.map((r) => r.replace(/X$/, "")).slice(0, 4) ?? [];
+      const dirTxt = endMatch?.direction === "N" ? "Uptown" : endMatch?.direction === "S" ? "Downtown" : "Train";
+      if (destLines.length) {
+        place("route-end", toThree(last.x, last.y, last.z * spread + 2.9), () => makeLinesPill(destLines, dirTxt), true);
+      } else {
+        const endEnt = nodeById.get(last.label);
+        place("route-end", toThree(last.x, last.y, last.z * spread + 2.8), () => makePill(endEnt?.name ? "Exit" : "Finish", "#e11d74"), true);
+      }
+
+      // Label elevators along the active route
+      for (const s of st.route.steps) {
+        const eq = s.connector?.equipment_id;
+        if (!eq) continue;
+        const p = st.route.points[s.start];
+        const p2 = st.route.points[s.end];
+        const topZ = Math.max(p.z, p2.z) * spread + 1.8;
+        place(`eq-${eq}`, toThree(p.x, p.y, topZ), () => makePill(eq, "#047857"));
+      }
+    }
+
+    if (overview) {
+      for (const wing of wingBadges) {
+        if (!wing.routes.length) continue;
+        place(wing.key, toThree(wing.at[0], wing.at[1], wing.at[2] * spread + 1.5), () => makeLinesPill(wing.routes));
+      }
+    }
+  };
+
   let raf = 0;
   let lastTick = performance.now();
   let hudTick = 0;
@@ -191,24 +385,37 @@ export function mountSchematicCanvas(
   const frame = (now: number) => {
     const dt = Math.min(0.25, (now - lastTick) / 1000);
     lastTick = now;
-    if (!st.playing && !st.dirty) {
-      raf = requestAnimationFrame(frame);
-      return;
-    }
-    st.dirty = false;
+
     const overview = st.cameraMode !== "follow";
-    const spread = overview && st.expanded ? 2.6 : 1;
+    const spread = overview ? (st.expanded ? 2.6 : 1) : 1.75;
     if (spread !== st.spread) {
       st.spread = spread;
       built.setSpread(spread);
+      st.dirty = true;
     }
+
     if (st.playing && st.route && !overview) {
       st.progress = advanceWalk(st.route, st.progress, dt);
+      st.dirty = true;
       if (st.progress >= 1) {
         st.playing = false;
         opts.onProgress(1, true);
       }
     }
+
+    // Keep animating gently while damped camera converges toward target
+    const camGap =
+      st.target.distanceTo(st.desiredTarget) +
+      Math.abs(st.dist - st.desiredDist) +
+      Math.abs(st.yaw - st.desiredYaw) +
+      Math.abs(st.pitch - st.desiredPitch);
+
+    if (!st.playing && !st.dirty && camGap < 0.05) {
+      raf = requestAnimationFrame(frame);
+      return;
+    }
+    st.dirty = false;
+
     const rider = st.route ? sampleRouteAt(st.route, st.progress, spread) : null;
     if (st.route && rider) {
       built.updateRider(rider, st.progress, spread, overview);
@@ -219,19 +426,29 @@ export function mountSchematicCanvas(
       }
       if (!overview) {
         if ((!dragging || pointers.size > 1) && !st.manual) {
-          const pose = walkCamera(st.route, rider);
-          st.yaw = st.north ? 0 : pose.yaw;
-          st.pitch = st.north ? 1.15 : 0.72;
-          st.dist = (pose.distance * st.zoom) / Math.max(0.48, Math.min(1, camera.aspect * 1.1));
+          if (!st.playing && st.progress === 0) {
+            // Before Simulate is pressed, frame the ENTIRE route clearly so you see entrance -> stairs -> platform!
+            const rf = routeFraming(st.route, spread, camera.aspect);
+            st.desiredTarget.copy(rf.center);
+            st.desiredDist = rf.dist * st.zoom;
+            st.desiredYaw = st.north ? 0 : walkCamera(st.route, rider).yaw;
+            st.desiredPitch = 0.78;
+          } else {
+            const pose = walkCamera(st.route, rider);
+            st.desiredYaw = st.north ? 0 : pose.yaw;
+            st.desiredPitch = 0.78;
+            const baseDist = opts.isCompact ? 48 : 40;
+            st.desiredDist = (Math.max(baseDist, pose.distance * 1.45) * st.zoom) / Math.max(0.55, Math.min(1, camera.aspect * 1.1));
+            st.desiredTarget.copy(toThree(rider.x, rider.y, rider.z));
+          }
         }
-        st.target.copy(toThree(rider.x, rider.y, rider.z));
       } else {
         if (st.cameraMode === "north") {
-          st.yaw = 0.25;
-          st.pitch = 0.78;
-          st.dist = (built.bounds.radius * 2.6 * st.zoom) / Math.min(1, camera.aspect * 1.25);
+          st.desiredYaw = 0;
+          st.desiredPitch = 0.78;
+          st.desiredDist = (built.bounds.radius * 2.55 * st.zoom) / Math.min(1, camera.aspect * 1.25);
         }
-        st.target.copy(toThree(built.bounds.center[0], built.bounds.center[1], built.bounds.center[2] * spread));
+        st.desiredTarget.copy(toThree(built.bounds.center[0], built.bounds.center[1], built.bounds.center[2] * spread));
       }
     } else {
       if (lastView !== "overview") {
@@ -239,12 +456,20 @@ export function mountSchematicCanvas(
         lastView = "overview";
       }
       if (st.cameraMode === "north") {
-        st.yaw = 0.25;
-        st.pitch = 0.78;
-        st.dist = (built.bounds.radius * 2.6 * st.zoom) / Math.min(1, camera.aspect * 1.25);
+        st.desiredYaw = 0;
+        st.desiredPitch = 0.78;
+        st.desiredDist = (built.bounds.radius * 2.55 * st.zoom) / Math.min(1, camera.aspect * 1.25);
       }
-      st.target.copy(toThree(built.bounds.center[0], built.bounds.center[1], built.bounds.center[2] * spread));
+      st.desiredTarget.copy(toThree(built.bounds.center[0], built.bounds.center[1], built.bounds.center[2] * spread));
     }
+
+    // Smooth exponential camera damping (instant when user is actively dragging)
+    const alpha = dragging ? 1 : 1 - Math.exp(-7 * dt);
+    st.target.lerp(st.desiredTarget, alpha);
+    st.dist = THREE.MathUtils.lerp(st.dist, st.desiredDist, alpha);
+    st.pitch = THREE.MathUtils.lerp(st.pitch, st.desiredPitch, alpha);
+    const dyaw = ((st.desiredYaw - st.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    st.yaw += dyaw * alpha;
 
     const horiz = st.dist * Math.cos(st.pitch);
     camera.position.set(
@@ -253,7 +478,9 @@ export function mountSchematicCanvas(
       st.target.z + Math.cos(st.yaw) * horiz,
     );
     camera.lookAt(st.target);
+    camera.updateMatrixWorld();
     renderer.render(scene, camera);
+    renderLabels(overview, spread);
 
     if (!st.playing || now - hudTick > 90) {
       hudTick = now;
@@ -268,9 +495,23 @@ export function mountSchematicCanvas(
       st.route = route;
       st.progress = 0;
       st.dirty = true;
+      // Clear cached route labels so new Start/End/Elevator names update immediately
+      if (labelLayer) {
+        for (const [k, el] of tagNodes) {
+          if (k.startsWith("route-") || k.startsWith("eq-")) {
+            el.remove();
+            tagNodes.delete(k);
+          }
+        }
+      }
       if (route) {
         built.setRoute(route, st.spread);
-        st.yaw = sampleRouteAt(route, 0).heading;
+        if (st.cameraMode === "follow" && !st.manual) {
+          const rf = routeFraming(route, st.spread, camera.aspect);
+          st.desiredTarget.copy(rf.center);
+          st.desiredDist = rf.dist * st.zoom;
+          st.desiredYaw = st.north ? 0 : sampleRouteAt(route, 0).heading;
+        }
       }
     },
     setPlaying(playing) {
@@ -288,15 +529,16 @@ export function mountSchematicCanvas(
       st.manual = false;
       st.dirty = true;
       if (mode === "follow") {
-        st.dist = opts.isCompact ? 30 : 24;
-        st.pitch = 0.72;
-        if (st.route) st.yaw = sampleRouteAt(st.route, st.progress).heading;
+        st.desiredPitch = 0.78;
+        if (st.north) st.desiredYaw = 0;
+        else if (st.route) st.desiredYaw = sampleRouteAt(st.route, st.progress).heading;
       } else {
         st.playing = false;
       }
     },
     setNorth(north) {
       st.north = north;
+      if (north) st.desiredYaw = 0;
       st.dirty = true;
     },
     setExpanded(expanded) {
@@ -311,6 +553,8 @@ export function mountSchematicCanvas(
       canvas.removeEventListener("pointerup", onUp);
       canvas.removeEventListener("pointercancel", onUp);
       canvas.removeEventListener("wheel", onWheel);
+      if (labelLayer) labelLayer.replaceChildren();
+      tagNodes.clear();
       built.dispose();
       renderer.dispose();
     },
