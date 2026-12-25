@@ -253,5 +253,131 @@
     "platformCount": 12,
     "schema": "nyc-station-schematic.v2",
     "status": "plan-drafted"
+  },
+  {
+    "id": "42-st-bryant-pk",
+    "station": "42 St–Bryant Pk / 5 Av",
+    "stopIds": [
+      "724",
+      "D16"
+    ],
+    "lines": [
+      "B",
+      "D",
+      "F",
+      "FX",
+      "M",
+      "7",
+      "7X"
+    ],
+    "hasElevated": false,
+    "entranceCount": 15,
+    "platformCount": 4,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "rockefeller-ctr",
+    "station": "47–50 Sts–Rockefeller Ctr",
+    "stopIds": [
+      "D15"
+    ],
+    "lines": [
+      "B",
+      "D",
+      "F",
+      "FX",
+      "M"
+    ],
+    "hasElevated": false,
+    "entranceCount": 23,
+    "platformCount": 4,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "chambers-st-wtc",
+    "station": "Chambers St / WTC / Park Pl",
+    "stopIds": [
+      "228",
+      "A36",
+      "E01"
+    ],
+    "lines": [
+      "A",
+      "C",
+      "E",
+      "2",
+      "3"
+    ],
+    "hasElevated": false,
+    "entranceCount": 22,
+    "platformCount": 6,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "brooklyn-bridge-city-hall",
+    "station": "Brooklyn Bridge–City Hall / Chambers",
+    "stopIds": [
+      "640",
+      "M21"
+    ],
+    "lines": [
+      "4",
+      "5",
+      "6",
+      "6X",
+      "J",
+      "Z"
+    ],
+    "hasElevated": false,
+    "entranceCount": 10,
+    "platformCount": 4,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "broadway-lafayette",
+    "station": "Broadway–Lafayette St / Bleecker St",
+    "stopIds": [
+      "637",
+      "D21"
+    ],
+    "lines": [
+      "B",
+      "D",
+      "F",
+      "FX",
+      "M",
+      "4",
+      "6",
+      "6X"
+    ],
+    "hasElevated": false,
+    "entranceCount": 13,
+    "platformCount": 4,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "delancey-essex",
+    "station": "Delancey St–Essex St",
+    "stopIds": [
+      "F15",
+      "M18"
+    ],
+    "lines": [
+      "F",
+      "FX",
+      "J",
+      "M",
+      "Z"
+    ],
+    "hasElevated": false,
+    "entranceCount": 8,
+    "platformCount": 4,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
   }
 ]
