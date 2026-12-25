@@ -677,5 +677,150 @@
     "platformCount": 4,
     "schema": "nyc-station-schematic.v2",
     "status": "plan-drafted"
+  },
+  {
+    "id": "jackson-hts-roosevelt-av",
+    "station": "Jackson Hts–Roosevelt Av / 74 St",
+    "stopIds": [
+      "710",
+      "G14"
+    ],
+    "lines": [
+      "E",
+      "F",
+      "FX",
+      "M",
+      "R",
+      "7",
+      "7X"
+    ],
+    "hasElevated": true,
+    "entranceCount": 9,
+    "platformCount": 4,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "queensboro-plaza",
+    "station": "Queensboro Plaza",
+    "stopIds": [
+      "718",
+      "R09"
+    ],
+    "lines": [
+      "7",
+      "7X",
+      "N",
+      "W"
+    ],
+    "hasElevated": true,
+    "entranceCount": 2,
+    "platformCount": 4,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "coney-island-stillwell-av",
+    "station": "Coney Island–Stillwell Av",
+    "stopIds": [
+      "D43"
+    ],
+    "lines": [
+      "D",
+      "F",
+      "FX",
+      "N",
+      "Q"
+    ],
+    "hasElevated": true,
+    "entranceCount": 3,
+    "platformCount": 8,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "flushing-main-st",
+    "station": "Flushing–Main St",
+    "stopIds": [
+      "701"
+    ],
+    "lines": [
+      "7",
+      "7X"
+    ],
+    "hasElevated": false,
+    "entranceCount": 14,
+    "platformCount": 4,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "broadway-junction",
+    "station": "Broadway Junction",
+    "stopIds": [
+      "A51",
+      "J27",
+      "L22"
+    ],
+    "lines": [
+      "A",
+      "C",
+      "J",
+      "Z",
+      "L"
+    ],
+    "hasElevated": true,
+    "entranceCount": 1,
+    "platformCount": 6,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "125-st-broadway",
+    "station": "125 St (1)",
+    "stopIds": [
+      "116"
+    ],
+    "lines": [
+      "1"
+    ],
+    "hasElevated": true,
+    "entranceCount": 4,
+    "platformCount": 2,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "jamaica-center",
+    "station": "Jamaica Center–Parsons/Archer",
+    "stopIds": [
+      "G05"
+    ],
+    "lines": [
+      "E",
+      "J",
+      "Z"
+    ],
+    "hasElevated": false,
+    "entranceCount": 7,
+    "platformCount": 4,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
+  },
+  {
+    "id": "mets-willets-point",
+    "station": "Mets–Willets Point",
+    "stopIds": [
+      "702"
+    ],
+    "lines": [
+      "7",
+      "7X"
+    ],
+    "hasElevated": true,
+    "entranceCount": 6,
+    "platformCount": 5,
+    "schema": "nyc-station-schematic.v2",
+    "status": "plan-drafted"
   }
 ]
