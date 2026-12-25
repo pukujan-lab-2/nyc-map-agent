@@ -92,8 +92,8 @@ describe("pickHeading", () => {
 
 describe("rowHoursLine", () => {
   const now = new Date("2026-11-28T18:00:00Z");
-  it("leaves out No hours listed, which the heading says once for the list", () => {
-    expect(rowHoursLine({ open: { status: "unknown", until: null, opensAt: null, reason: "missing" } }, now)).toBeNull();
+  it("warns explicitly when hours are missing so unverified spots never look open", () => {
+    expect(rowHoursLine({ open: { status: "unknown", until: null, opensAt: null, reason: "missing" } }, now)).toBe("Hours unknown · Check Google");
   });
   it("keeps open, closed and stale hours", () => {
     expect(rowHoursLine({ open: { status: "open", until: "2026-11-29T00:00:00Z", opensAt: null, reason: null } }, now)).toMatch(/^Open now · until 7 PM$/);

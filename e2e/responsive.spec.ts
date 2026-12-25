@@ -369,16 +369,36 @@ for (const size of SIZES) {
     });
 
     // Owner at Queens Center, 2026-11-28: unknown hours were headed "Nothing nearby is open now" (#249).
+    // Owner, 2026-12-25: unverified spots must not wear green badges or yellow Walk buttons, and link straight to Google Maps hours.
     test("a restroom pick where no hours are known", async ({ page }) => {
       await openRestroomPick(page, "queens");
       const pick = page.getByTestId("restroom-pick");
+      await expect(pick.getByTestId("restroom-caution-banner")).toContainText("Check Google Maps hours before walking");
       await expect(pick.getByTestId("restroom-heading")).toHaveText("No hours for the nearest ones");
       await expect(pick.getByText("Nothing nearby is open now")).toHaveCount(0);
+      await expect(pick.getByTestId("restroom-unknown-heading")).toHaveText("Hours unverified");
       await expect(pick.getByTestId("restroom-row")).toHaveCount(4);
-      // The heading says it once; the rows do not repeat it (owner, 2026-11-29).
       await expect(pick.getByText("No hours listed")).toHaveCount(0);
+      await expect(pick.getByText("Hours unknown · Check Google")).toHaveCount(3);
       // Hours that are there but unreadable say so (owner, 2026-11-29: "Hours may have changed" read as if they had).
       await expect(pick.getByText("Hours unclear")).toHaveCount(1);
+      const googleLinks = pick.getByTestId("restroom-row-google");
+      await expect(googleLinks).toHaveCount(4);
+      expect((await googleLinks.first().getAttribute("href")) ?? "").toContain("google.com/maps/search");
+      expect(await lowestContrast(page, "restroom-pick")).toBeGreaterThanOrEqual(4.5);
+      await expectLayout(page);
+      await openRestroomCard(page, "Queens Center");
+      const card = page.getByTestId("restroom-place");
+      await expect(card.getByTestId("restroom-unverified-badge")).toHaveText("Hours unverified");
+      const cta = card.getByTestId("restroom-google-maps");
+      await expect(cta).toContainText("Check hours on Google Maps");
+      expect((await cta.getAttribute("href")) ?? "").toContain("google.com/maps/search");
+      for (const name of ["Walk anyway", "Preview walk"]) {
+        const b = card.getByRole("button", { name });
+        await expect(b).toBeEnabled();
+        expect((await b.boundingBox())?.height ?? 99).toBeLessThanOrEqual(48);
+      }
+      expect(await lowestContrast(page, "restroom-place")).toBeGreaterThanOrEqual(4.5);
       await expectLayout(page);
     });
 

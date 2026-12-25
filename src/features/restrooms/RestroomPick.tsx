@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronUp, Footprints, LocateFixed, PersonStanding } from "lucide-react";
+import { ChevronDown, ChevronUp, Clock, ExternalLink, Footprints, LocateFixed, PersonStanding } from "lucide-react";
 import { fetchWalkingRoute, type LngLat } from "@/lib/api/routing";
 import { Button } from "@/components/ui/button";
+import { googleMapsLink } from "@/lib/geo/mapsLink";
 import { startSharing, useSharedLocation } from "@/lib/geo/sharedLocation";
 import { frameRestrooms } from "@/lib/map/mapCover";
 import { getMapInstance } from "@/lib/map/mapInstance";
@@ -32,6 +33,7 @@ const KEEP_MS = 120_000;
 
 function Row({ o, tag, answer, onOpen, onGo, onPreview, now }: { o: RestroomOption; tag?: string; answer?: AnswerSummary; onOpen: () => void; onGo: () => void; onPreview: () => void; now: Date }) {
   const can = pickable(o);
+  const unknown = o.open.status === "unknown";
   const said = answerLine(answer, now);
   const where = floorLine(o.floor, { business: o.business ? o.name : undefined });
   const hours = rowHoursLine(o, now);
@@ -41,16 +43,40 @@ function Row({ o, tag, answer, onOpen, onGo, onPreview, now }: { o: RestroomOpti
         <RestroomKindIcon option={o} />
         <span className="min-w-0 flex-1 text-sm leading-snug">
           {tag ? <span className="block text-xs font-bold text-primary">{tag}</span> : null}
-          <span className="block truncate font-semibold text-foreground">{o.name}</span>
+          {unknown ? (
+            <span className="flex items-baseline justify-between gap-1.5">
+              <span className="min-w-0 truncate font-semibold text-foreground">{o.name}</span>
+              <span className="shrink-0 text-xs tabular-nums text-foreground"><b>{o.minutes}</b> min</span>
+            </span>
+          ) : (
+            <span className="block truncate font-semibold text-foreground">{o.name}</span>
+          )}
           {where ? <span className="block text-xs text-foreground" data-testid="restroom-floor">{where}</span> : null}
           <span className="block text-xs text-muted-foreground">{accessLine(o)}</span>
-          {hours ? <span className="block text-xs text-muted-foreground">{hours}</span> : null}
+          {hours ? <span className={`block text-xs ${unknown ? "font-medium text-[#FFB000]" : "text-muted-foreground"}`}>{hours}</span> : null}
           {said ? <span className={`block text-xs ${said.warn ? "font-semibold text-[#FFB000]" : "text-emerald-300"}`}>{said.text}</span> : null}
         </span>
-        <span className={`shrink-0 self-center tabular-nums text-foreground ${tag ? "text-lg" : "text-base"}`}><b>{o.minutes}</b> min</span>
+        {unknown ? null : <span className={`shrink-0 self-center tabular-nums text-foreground ${tag ? "text-lg" : "text-base"}`}><b>{o.minutes}</b> min</span>}
       </button>
-      {/* Apple and Google Maps put directions on each result: here, preview the walk in Street view, or walk now. */}
-      {can ? (
+      {/* Verified open spots show Preview + yellow Walk; unverified spots put Google hours check + muted Walk first. */}
+      {unknown ? (
+        <span className="mr-1 flex shrink-0 items-center gap-1">
+          <a
+            href={googleMapsLink({ name: o.name, address: o.address, lon: o.lon, lat: o.lat, placeId: o.googlePlaceId })}
+            target="_blank"
+            rel="noreferrer"
+            aria-label={`Check ${o.name} hours on Google Maps`}
+            data-testid="restroom-row-google"
+            className="inline-flex h-9 items-center gap-1 whitespace-nowrap rounded-full border border-[#FFB000]/60 bg-[#241C08] px-2.5 text-xs font-semibold text-[#FFB000] hover:bg-[#33270B]"
+          >
+            Google
+            <ExternalLink className="h-3 w-3" aria-hidden="true" />
+          </a>
+          <Button type="button" size="icon" variant="secondary" className="h-10 w-10 rounded-full" aria-label={`Walk to ${o.name}`} onClick={onGo}>
+            <Footprints className="h-4 w-4" aria-hidden="true" />
+          </Button>
+        </span>
+      ) : can ? (
         <span className="mr-1 flex shrink-0 gap-1.5">
           <Button type="button" size="icon" variant="secondary" className="h-11 w-11 rounded-full" aria-label={`Preview the walk to ${o.name} in Street view`} onClick={onPreview}>
             <PersonStanding className="h-5 w-5" aria-hidden="true" />
@@ -173,22 +199,35 @@ function RestroomPick() {
   if (phase !== "ready") return <p className="text-sm text-muted-foreground" role="status">{phase === "locating" ? "Finding you" : "Finding restrooms"}</p>;
   if (!options.length) return <p className="text-sm text-muted-foreground">No restrooms within a 25-minute walk.</p>;
 
+  const hasUnknown = options.some((o) => o.open.status === "unknown");
   return (
     <div className="flex flex-col gap-2" data-testid="restroom-pick">
-      {heading ? <p className="px-1 text-sm font-semibold text-foreground" data-testid="restroom-heading">{heading}</p> : null}
+      {heading ? (
+        hasUnknown ? (
+          <div className="flex items-start gap-2.5 rounded-2xl border border-[#FFB000]/40 bg-[#241C08] px-3 py-2.5" data-testid="restroom-caution-banner">
+            <Clock className="mt-0.5 h-4 w-4 shrink-0 text-[#FFB000]" aria-hidden="true" />
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-foreground" data-testid="restroom-heading">{heading}</p>
+              <p className="text-xs text-[#FCD34D]">Check Google Maps hours before walking</p>
+            </div>
+          </div>
+        ) : (
+          <p className="px-1 text-sm font-semibold text-foreground" data-testid="restroom-heading">{heading}</p>
+        )
+      ) : null}
       <div className="flex flex-col gap-0.5" role="group" aria-label={all ? "All restrooms nearby" : "Closest open restroom"}>
         {shown.map((o, i) => {
           const prev = i > 0 ? shown[i - 1].open.status : null;
-          const sep = all && prev
-            ? o.open.status === "unknown" && prev === "open"
-              ? ["restroom-unknown-heading", "Hours unknown"]
-              : o.open.status === "closed" && prev !== "closed"
-                ? ["restroom-closed-heading", "Closed now"]
+          const sep = all
+            ? o.open.status === "unknown" && (i === 0 || prev === "open")
+              ? ["restroom-unknown-heading", "Hours unverified", "text-[#FFB000]"]
+              : o.open.status === "closed" && prev && prev !== "closed"
+                ? ["restroom-closed-heading", "Closed now", "text-muted-foreground"]
                 : null
             : null;
           return (
             <div key={o.id} className="contents">
-              {sep ? <p data-testid={sep[0]} className="px-2 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{sep[1]}</p> : null}
+              {sep ? <p data-testid={sep[0]} className={`px-2 pt-1.5 text-xs font-semibold uppercase tracking-wide ${sep[2]}`}>{sep[1]}</p> : null}
               <Row
                 o={o}
                 now={now}
