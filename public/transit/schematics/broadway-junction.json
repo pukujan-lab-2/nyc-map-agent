@@ -1,0 +1,322 @@
+{
+  "schema": "nyc-station-schematic.v2",
+  "id": "broadway-junction",
+  "station": "Broadway Junction",
+  "stop_id": "A51",
+  "stop_ids": [
+    "A51",
+    "J27",
+    "L22"
+  ],
+  "origin": [-73.904357,40.678897],
+  "lines": [
+    [
+      "A",
+      "#0062CF"
+    ],
+    [
+      "C",
+      "#0062CF"
+    ],
+    [
+      "J",
+      "#8E5C33"
+    ],
+    [
+      "Z",
+      "#8E5C33"
+    ],
+    [
+      "L",
+      "#7C858C"
+    ]
+  ],
+  "provenance": {
+    "layout_reference": "Project Subway NYC (projectsubwaynyc.com)",
+    "exit_reference": "OpenStreetMap contributors",
+    "pathway_reference": "MTA GTFS-Pathways & ENE equipment"
+  },
+  "levels": [
+    {
+      "id": "S0",
+      "name": "Van Sinderen Av & Fulton St · Station house",
+      "depth_m": 0,
+      "floors": [
+        {"id":"sidewalk","kind":"street","points":[[34,-52],[30,-78],[36,-79],[40,-53]]},
+        {"id":"house","kind":"concourse","points":[[-1,-80],[29.69,-80],[34,-52],[22,-52],[-1,-55]]}
+      ],
+      "lines": [
+        {"id":"N124","kind":"fare_gates","from":[26,-68],"to":[26,-59]},
+        {"id":"N124-wide","kind":"wide_gate","from":[26,-59],"to":[26,-57]},
+        {"id":"house-wall","kind":"gallery","from":[0,-79],"to":[23,-79]}
+      ],
+      "points": [
+        {"id":"exit","kind":"sign","at":[29,-65],"text":"Exit · Van Sinderen Av & Fulton St"},
+        {"id":"ac","kind":"sign","at":[21,-69],"text":"↓ A C · Fulton St"},
+        {"id":"upper","kind":"sign","at":[24,-55],"text":"↑ J Z L"}
+      ]
+    },
+    {
+      "id": "B1",
+      "name": "Fulton St · A/C",
+      "depth_m": -6,
+      "floors": [
+        {"id":"ac-n","kind":"platform","points":[[-124.52,-59.58],[-124.35,-66.21],[61.12,-61.68],[60.95,-55.05]]},
+        {"id":"ac-s","kind":"platform","points":[[-123.93,-74.06],[-123.76,-80.25],[61.63,-75.61],[61.46,-69.31]]}
+      ],
+      "lines": [
+        {"id":"local-n","kind":"track","from":[-129,-57.7],"to":[66,-52.94]},
+        {"id":"express-n","kind":"track","from":[-129,-68.22],"to":[66,-63.46]},
+        {"id":"express-s","kind":"track","from":[-129,-72.24],"to":[66,-67.25]},
+        {"id":"local-s","kind":"track","from":[-129,-82.3],"to":[66,-77.42]}
+      ],
+      "points": [
+        {"id":"north0","kind":"column","at":[-117,-62.8]},
+        {"id":"north1","kind":"column","at":[-99.33,-62.37]},
+        {"id":"north2","kind":"column","at":[-81.67,-61.93]},
+        {"id":"north3","kind":"column","at":[-64,-61.5]},
+        {"id":"north4","kind":"column","at":[-46.33,-61.07]},
+        {"id":"north5","kind":"column","at":[-28.67,-60.63]},
+        {"id":"north6","kind":"column","at":[-11,-60.2]},
+        {"id":"south0","kind":"column","at":[-117,-77]},
+        {"id":"south1","kind":"column","at":[-99.33,-76.55]},
+        {"id":"south2","kind":"column","at":[-81.67,-76.1]},
+        {"id":"south3","kind":"column","at":[-64,-75.65]},
+        {"id":"south4","kind":"column","at":[-46.33,-75.2]},
+        {"id":"south5","kind":"column","at":[-28.67,-74.75]},
+        {"id":"south6","kind":"column","at":[-11,-74.3]},
+        {"id":"sign-A51N","kind":"sign","at":[-3,-58],"text":"A/C · Manhattan"},
+        {"id":"sign-A51S","kind":"sign","at":[-3,-76],"text":"A/C · Euclid Av, Lefferts Blvd & the Rockaways"}
+      ],
+      "edges": [
+        [-124.52,-59.58,60.95,-55.05,-6],
+        [-124.35,-66.21,61.12,-61.68,-6],
+        [-123.93,-74.06,61.46,-69.31,-6],
+        [-123.76,-80.25,61.63,-75.61,-6]
+      ],
+      "track": {
+        "at": [-31.5,-55.32,-6.9],
+        "angle": 0.02441
+      }
+    },
+    {
+      "id": "E1",
+      "name": "Jamaica Line · J/Z",
+      "depth_m": 9.5,
+      "floors": [
+        {"id":"jz-s","kind":"platform","points":[[-77.58,112.97],[61.29,8.51],[58.25,4.64],[-79.61,110.1]]},
+        {"id":"jz-n","kind":"platform","points":[[-74.54,120.71],[58.42,20.12],[65.85,14.48],[63.49,11.39],[-76.15,117.17]]}
+      ],
+      "lines": [
+        {"id":"jamaica","kind":"track","from":[-78,125.85],"to":[71,13.13]},
+        {"id":"middle","kind":"track","from":[-82,119],"to":[67,6.4]},
+        {"id":"manhattan","kind":"track","from":[-84,110.97],"to":[63,-1.43]}
+      ],
+      "points": [
+        {"id":"queens0","kind":"column","at":[-68,113.4]},
+        {"id":"queens1","kind":"column","at":[-53,102.05]},
+        {"id":"queens2","kind":"column","at":[-38,90.7]},
+        {"id":"queens3","kind":"column","at":[-23,79.35]},
+        {"id":"queens4","kind":"column","at":[-8,68]},
+        {"id":"queens5","kind":"column","at":[7,56.65]},
+        {"id":"queens6","kind":"column","at":[22,45.3]},
+        {"id":"city0","kind":"column","at":[-69,103.5]},
+        {"id":"city1","kind":"column","at":[-54.17,92.2]},
+        {"id":"city2","kind":"column","at":[-39.33,80.9]},
+        {"id":"city3","kind":"column","at":[-24.5,69.6]},
+        {"id":"city4","kind":"column","at":[-9.67,58.3]},
+        {"id":"city5","kind":"column","at":[5.17,47]},
+        {"id":"city6","kind":"column","at":[20,35.7]},
+        {"id":"sign-J27S","kind":"sign","at":[24,33.4],"text":"J/Z · Manhattan"},
+        {"id":"sign-J27N","kind":"sign","at":[32,38],"text":"J/Z · Jamaica Center"}
+      ],
+      "edges": [
+        [-77.58,112.97,61.29,8.51,9.5],
+        [-79.61,110.1,58.25,4.64,9.5],
+        [-74.54,120.71,58.42,20.12,9.5],
+        [58.42,20.12,65.85,14.48,9.5],
+        [-76.15,117.17,63.49,11.39,9.5]
+      ],
+      "track": {
+        "at": [-3.5,69.49,8.6],
+        "angle": -0.64765
+      }
+    },
+    {
+      "id": "E2",
+      "name": "Upper mezzanine & Canarsie Line · L",
+      "depth_m": 14.5,
+      "floors": [
+        {"id":"upper","kind":"concourse","points":[[29,21],[46,7],[55,7],[60,21],[39,39],[29,31]]},
+        {"id":"R2","kind":"passage","points":[[54,9],[80,-10],[85,-10],[83,0],[58,18]]},
+        {"id":"l-s","kind":"platform","points":[[70.83,68.2],[100.88,-65.88],[106.63,-91.97],[103.08,-92.3],[84.08,-9.51],[80.71,5.42],[79.78,9.29],[75.3,29.96],[67.2,67.65]]},
+        {"id":"l-n","kind":"platform","points":[[73.7,69.2],[76.23,69.64],[88.39,24.54],[106.88,-29.4],[132.8,-84.23],[129.67,-85.56],[107.47,-40.79],[105.27,-34.27],[102.66,-25.31],[101.9,-25.2],[100.21,-25.65],[113.63,-90.09],[110.34,-91.53],[93.29,-17.91],[78.26,44.77]]}
+      ],
+      "lines": [
+        {"id":"bridge-wall","kind":"gallery","from":[59,16],"to":[82,-1]},
+        {"id":"canarsie","kind":"track","from":[72.25,72],"to":[109,-94]},
+        {"id":"eighth-av","kind":"track","from":[78.45,70],"to":[90.3,25]},
+        {"id":"eighth-av-b","kind":"track","from":[90.3,25],"to":[108.8,-28.65]},
+        {"id":"eighth-av-c","kind":"track","from":[108.8,-28.65],"to":[134.7,-83.4]}
+      ],
+      "points": [
+        {"id":"transfer","kind":"sign","at":[54,18],"text":"J Z · A C · Exit"},
+        {"id":"split","kind":"sign","at":[76,-3],"text":"L · Manhattan ↑   Canarsie →"},
+        {"id":"west0","kind":"column","at":[69.8,64]},
+        {"id":"west1","kind":"column","at":[71.62,55.83]},
+        {"id":"west2","kind":"column","at":[73.43,47.67]},
+        {"id":"west3","kind":"column","at":[75.25,39.5]},
+        {"id":"west4","kind":"column","at":[77.07,31.33]},
+        {"id":"west5","kind":"column","at":[78.88,23.17]},
+        {"id":"west6","kind":"column","at":[80.7,15]},
+        {"id":"east0","kind":"column","at":[76.5,64]},
+        {"id":"east1","kind":"column","at":[78.5,55.83]},
+        {"id":"east2","kind":"column","at":[80.5,47.67]},
+        {"id":"east3","kind":"column","at":[82.5,39.5]},
+        {"id":"east4","kind":"column","at":[84.5,31.33]},
+        {"id":"east5","kind":"column","at":[86.5,23.17]},
+        {"id":"east6","kind":"column","at":[88.5,15]},
+        {"id":"sign-L22S","kind":"sign","at":[84,2],"text":"L · Canarsie–Rockaway Pkwy"},
+        {"id":"sign-L22N","kind":"sign","at":[98,-9],"text":"L · Manhattan · 8 Av"}
+      ],
+      "edges": [
+        [70.83,68.2,100.88,-65.88,14.5],
+        [100.88,-65.88,106.63,-91.97,14.5],
+        [76.23,69.64,88.39,24.54,14.5],
+        [88.39,24.54,106.88,-29.4,14.5],
+        [106.88,-29.4,132.8,-84.23,14.5]
+      ],
+      "track": {
+        "at": [90.63,-11,13.6],
+        "angle": -1.35292
+      }
+    },
+    {
+      "id": "E3",
+      "name": "Manhattan-bound L crossover",
+      "depth_m": 19,
+      "floors": [
+        {"id":"crossover","kind":"passage","points":[[84,-9],[99,-10],[98,0],[84,-2]]}
+      ],
+      "lines": [],
+      "points": [
+        {"id":"down","kind":"sign","at":[89,-3],"text":"↓ L · Manhattan"}
+      ]
+    }
+  ],
+  "connectors": [
+    {"id":"ES347","kind":"escalator","equipment_id":"ES347","from_level":"S0","to_level":"E2","from":[26.42,-55.16],"to":[48.04,14.92],"width_m":1.25},
+    {"id":"84-M-M4A","kind":"stairs","from_level":"S0","to_level":"E2","from":[28.53,-54.61],"to":[49.3,14.04],"width_m":1.8},
+    {"id":"ES330","kind":"escalator","equipment_id":"ES330","from_level":"S0","to_level":"E2","from":[30.22,-54.39],"to":[51.75,12.16],"width_m":1.25},
+    {"id":"ES331","kind":"escalator","equipment_id":"ES331","from_level":"S0","to_level":"E2","from":[31.66,-54.72],"to":[53.44,10.94],"width_m":1.25},
+    {"id":"84-PM-P3A","kind":"stairs","from_level":"S0","to_level":"B1","from":[16.63,-61.46],"to":[3.71,-61],"width_m":2.8},
+    {"id":"84-PB-P1A","kind":"stairs","from_level":"S0","to_level":"B1","from":[19.16,-72.85],"to":[5.07,-73.4],"width_m":2.8},
+    {"id":"092-M-U2","kind":"stairs","from_level":"E2","to_level":"E1","from":[35.37,24.43],"to":[28.87,29.62],"width_m":2},
+    {"id":"092-M-U6","kind":"stairs","from_level":"E2","to_level":"E1","from":[46.01,17.02],"to":[40.86,20.89],"width_m":2},
+    {"id":"092-M-U1","kind":"stairs","from_level":"E2","to_level":"E1","from":[43,29],"to":[37,34.2],"width_m":2},
+    {"id":"092-M-U5","kind":"stairs","from_level":"E2","to_level":"E1","from":[53.86,21.56],"to":[49.13,25.53],"width_m":2},
+    {"id":"32-WO1-U9A","kind":"stairs","from_level":"E2","to_level":"E3","from":[80.62,-6.08],"to":[86.28,-5.53],"width_m":2},
+    {"id":"32-WO1-U11A","kind":"stairs","from_level":"E3","to_level":"E2","from":[96.16,-6.52],"to":[98.1,-12.6],"width_m":2},
+    {"id":"32-WO1-U12A","kind":"stairs","from_level":"E3","to_level":"E2","from":[94.72,-3.87],"to":[91.26,5.97],"width_m":2}
+  ],
+  "graph": {
+    "nodes": [
+      {"id":"ent-A51-1","kind":"entrance","level":"S0","at":[36.05,-60.47],"name":"Broadway Junction · Van Sinderen Av & Fulton St","geo":[-73.90393,40.67835],"stop_id":"A51","accessibility":"stairs"},
+      {"id":"MR621-MEZZANINE-003","kind":"gate","level":"S0","at":[29,-62]},
+      {"id":"MR621-MEZZANINE-002","kind":"gate","level":"S0","at":[23,-62]},
+      {"id":"MR621-MEZZANINE-001","kind":"junction","level":"E2","at":[51,16]},
+      {"id":"MR621-MEZZANINE-005","kind":"junction","level":"E3","at":[91,-6]},
+      {"id":"outside-wide","kind":"gate","level":"S0","at":[29,-58]},
+      {"id":"inside-wide","kind":"gate","level":"S0","at":[23,-58]},
+      {"id":"bank","kind":"junction","level":"S0","at":[28,-56.5]},
+      {"id":"ES347-a","kind":"landing","level":"S0","at":[26.42,-55.16]},
+      {"id":"ES347-b","kind":"landing","level":"E2","at":[48.04,14.92]},
+      {"id":"84-M-M4A-a","kind":"landing","level":"S0","at":[28.53,-54.61]},
+      {"id":"84-M-M4A-b","kind":"landing","level":"E2","at":[49.3,14.04]},
+      {"id":"ES330-a","kind":"landing","level":"S0","at":[30.22,-54.39]},
+      {"id":"ES330-b","kind":"landing","level":"E2","at":[51.75,12.16]},
+      {"id":"ES331-a","kind":"landing","level":"S0","at":[31.66,-54.72]},
+      {"id":"ES331-b","kind":"landing","level":"E2","at":[53.44,10.94]},
+      {"id":"84-PM-P3A-a","kind":"landing","level":"S0","at":[16.63,-61.46]},
+      {"id":"84-PM-P3A-b","kind":"landing","level":"B1","at":[3.71,-61]},
+      {"id":"A51N","kind":"platform","level":"B1","at":[-6,-60],"stop_id":"A51","routes":["A","C"],"direction":"N","toward":"Manhattan","name":"A/C toward Manhattan"},
+      {"id":"eastbound-turn","kind":"junction","level":"S0","at":[23,-73]},
+      {"id":"84-PB-P1A-a","kind":"landing","level":"S0","at":[19.16,-72.85]},
+      {"id":"84-PB-P1A-b","kind":"landing","level":"B1","at":[5.07,-73.4]},
+      {"id":"A51S","kind":"platform","level":"B1","at":[-6,-74],"stop_id":"A51","routes":["A","C"],"direction":"S","toward":"Euclid Av, Lefferts Blvd & the Rockaways","name":"A/C toward Euclid Av, Lefferts Blvd & the Rockaways"},
+      {"id":"j-fork","kind":"junction","level":"E2","at":[44,24]},
+      {"id":"J27S","kind":"platform","level":"E1","at":[34,25.8],"stop_id":"J27","routes":["J","Z"],"direction":"S","toward":"Manhattan","name":"J/Z toward Manhattan"},
+      {"id":"092-M-U2-a","kind":"landing","level":"E2","at":[35.37,24.43]},
+      {"id":"092-M-U2-b","kind":"landing","level":"E1","at":[28.87,29.62]},
+      {"id":"092-M-U6-a","kind":"landing","level":"E2","at":[46.01,17.02]},
+      {"id":"092-M-U6-b","kind":"landing","level":"E1","at":[40.86,20.89]},
+      {"id":"J27N","kind":"platform","level":"E1","at":[43,29.7],"stop_id":"J27","routes":["J","Z"],"direction":"N","toward":"Jamaica Center","name":"J/Z toward Jamaica Center"},
+      {"id":"092-M-U1-a","kind":"landing","level":"E2","at":[43,29]},
+      {"id":"092-M-U1-b","kind":"landing","level":"E1","at":[37,34.2]},
+      {"id":"092-M-U5-a","kind":"landing","level":"E2","at":[53.86,21.56]},
+      {"id":"092-M-U5-b","kind":"landing","level":"E1","at":[49.13,25.53]},
+      {"id":"bridge","kind":"junction","level":"E2","at":[57,12]},
+      {"id":"canarsie-turn","kind":"junction","level":"E2","at":[79,-4]},
+      {"id":"L22S","kind":"platform","level":"E2","at":[85,-4],"stop_id":"L22","routes":["L"],"direction":"S","toward":"Canarsie–Rockaway Pkwy","name":"L toward Canarsie–Rockaway Pkwy"},
+      {"id":"32-WO1-U9A-a","kind":"landing","level":"E2","at":[80.62,-6.08]},
+      {"id":"32-WO1-U9A-b","kind":"landing","level":"E3","at":[86.28,-5.53]},
+      {"id":"L22N","kind":"platform","level":"E2","at":[96,-4],"stop_id":"L22","routes":["L"],"direction":"N","toward":"Manhattan · 8 Av","name":"L toward Manhattan · 8 Av"},
+      {"id":"32-WO1-U11A-a","kind":"landing","level":"E3","at":[96.16,-6.52]},
+      {"id":"32-WO1-U11A-b","kind":"landing","level":"E2","at":[98.1,-12.6]},
+      {"id":"32-WO1-U12A-a","kind":"landing","level":"E3","at":[94.72,-3.87]},
+      {"id":"32-WO1-U12A-b","kind":"landing","level":"E2","at":[91.26,5.97]}
+    ],
+    "edges": [
+      {"from":"ent-A51-1","to":"MR621-MEZZANINE-003","kind":"walk","step_free":true,"cue":"Enter the station house and walk to the turnstiles","reverse_cue":"Leave the station house on Van Sinderen Av"},
+      {"from":"MR621-MEZZANINE-003","to":"MR621-MEZZANINE-002","kind":"gate","step_free":false,"cue":"Go through the turnstiles","reverse_cue":"Exit through the turnstiles toward Van Sinderen Av"},
+      {"from":"MR621-MEZZANINE-003","to":"outside-wide","kind":"walk","step_free":true,"cue":"Follow the gates to the wide gate","reverse_cue":"Walk to the station doors"},
+      {"from":"outside-wide","to":"inside-wide","kind":"wide_gate","step_free":true,"cue":"Go through the wide gate","reverse_cue":"Leave through the wide gate"},
+      {"from":"inside-wide","to":"MR621-MEZZANINE-002","kind":"walk","step_free":true,"cue":"Turn toward the A/C stairs","reverse_cue":"Follow signs for the elevated trains and wide gate"},
+      {"from":"inside-wide","to":"bank","kind":"walk","step_free":true,"cue":"Walk to the foot of the escalators","reverse_cue":"Head toward the A/C and the exit"},
+      {"from":"ES347-a","to":"ES347-b","kind":"escalator","step_free":false,"connector_id":"ES347","equipment_id":"ES347","cue":"Take escalator ES347 up to the J/Z and L passage","reverse_cue":"Take escalator ES347 down to the A/C and exit gates"},
+      {"from":"bank","to":"ES347-a","kind":"walk","step_free":true,"cue":"Approach escalator ES347","reverse_cue":"Walk toward the main hall"},
+      {"from":"ES347-b","to":"MR621-MEZZANINE-001","kind":"walk","step_free":true,"cue":"Follow signs for the J/Z and L","reverse_cue":"Head toward the station house escalators"},
+      {"from":"84-M-M4A-a","to":"84-M-M4A-b","kind":"stairs","step_free":false,"connector_id":"84-M-M4A","cue":"Take the stairs up to the J/Z and L passage","reverse_cue":"Take the stairs down to the A/C and exit gates"},
+      {"from":"bank","to":"84-M-M4A-a","kind":"walk","step_free":true,"cue":"Walk to the stairs between the escalators","reverse_cue":"Walk toward the main hall"},
+      {"from":"84-M-M4A-b","to":"MR621-MEZZANINE-001","kind":"walk","step_free":true,"cue":"Follow signs for the J/Z and L","reverse_cue":"Head toward the station house stairs"},
+      {"from":"ES330-a","to":"ES330-b","kind":"escalator","step_free":false,"connector_id":"ES330","equipment_id":"ES330","cue":"Take escalator ES330 up to the J/Z and L passage","reverse_cue":"Take escalator ES330 down to the A/C and exit gates"},
+      {"from":"bank","to":"ES330-a","kind":"walk","step_free":true,"cue":"Approach escalator ES330","reverse_cue":"Walk toward the main hall"},
+      {"from":"ES330-b","to":"MR621-MEZZANINE-001","kind":"walk","step_free":true,"cue":"Follow signs for the J/Z and L","reverse_cue":"Head toward the station house escalators"},
+      {"from":"ES331-a","to":"ES331-b","kind":"escalator","step_free":false,"connector_id":"ES331","equipment_id":"ES331","cue":"Take escalator ES331 up to the J/Z and L passage","reverse_cue":"Take escalator ES331 down to the A/C and exit gates"},
+      {"from":"bank","to":"ES331-a","kind":"walk","step_free":true,"cue":"Approach escalator ES331","reverse_cue":"Walk toward the main hall"},
+      {"from":"ES331-b","to":"MR621-MEZZANINE-001","kind":"walk","step_free":true,"cue":"Follow signs for the J/Z and L","reverse_cue":"Head toward the station house escalators"},
+      {"from":"84-PM-P3A-a","to":"84-PM-P3A-b","kind":"stairs","step_free":false,"connector_id":"84-PM-P3A","cue":"Take the stairs down to the A/C toward Manhattan","reverse_cue":"Take the stairs up to the main hall"},
+      {"from":"MR621-MEZZANINE-002","to":"84-PM-P3A-a","kind":"walk","step_free":true,"cue":"Walk to the A/C stairs toward Manhattan","reverse_cue":"Walk toward the main hall"},
+      {"from":"84-PM-P3A-b","to":"A51N","kind":"walk","step_free":true,"cue":"Walk along the A/C platform toward Manhattan","reverse_cue":"Return to the main hall stairs"},
+      {"from":"MR621-MEZZANINE-002","to":"eastbound-turn","kind":"walk","step_free":true,"cue":"Follow signs for Euclid Av and Queens","reverse_cue":"Walk back to the main hall"},
+      {"from":"84-PB-P1A-a","to":"84-PB-P1A-b","kind":"stairs","step_free":false,"connector_id":"84-PB-P1A","cue":"Take the stairs down to the A/C toward Euclid Av, Lefferts Blvd & the Rockaways","reverse_cue":"Take the stairs up to the main hall"},
+      {"from":"eastbound-turn","to":"84-PB-P1A-a","kind":"walk","step_free":true,"cue":"Walk to the A/C stairs toward Euclid Av, Lefferts Blvd & the Rockaways","reverse_cue":"Walk toward the main hall"},
+      {"from":"84-PB-P1A-b","to":"A51S","kind":"walk","step_free":true,"cue":"Walk along the A/C platform toward Euclid Av, Lefferts Blvd & the Rockaways","reverse_cue":"Return to the main hall stairs"},
+      {"from":"MR621-MEZZANINE-001","to":"j-fork","kind":"walk","step_free":true,"cue":"Turn toward the J/Z stairs","reverse_cue":"Follow signs for the L and exit"},
+      {"from":"092-M-U2-a","to":"092-M-U2-b","kind":"stairs","step_free":false,"connector_id":"092-M-U2","cue":"Take the stairs down to the J/Z toward Manhattan","reverse_cue":"Take the stairs up to the upper passage"},
+      {"from":"j-fork","to":"092-M-U2-a","kind":"walk","step_free":true,"cue":"Follow signs for the J/Z toward Manhattan","reverse_cue":"Walk toward the L and exit signs"},
+      {"from":"092-M-U2-b","to":"J27S","kind":"walk","step_free":true,"cue":"Walk along the J/Z platform toward Manhattan","reverse_cue":"Go to the stairs for the upper passage"},
+      {"from":"092-M-U6-a","to":"092-M-U6-b","kind":"stairs","step_free":false,"connector_id":"092-M-U6","cue":"Take the stairs down to the J/Z toward Manhattan","reverse_cue":"Take the stairs up to the upper passage"},
+      {"from":"MR621-MEZZANINE-001","to":"092-M-U6-a","kind":"walk","step_free":true,"cue":"Follow signs for the J/Z toward Manhattan","reverse_cue":"Walk toward the L and exit signs"},
+      {"from":"092-M-U6-b","to":"J27S","kind":"walk","step_free":true,"cue":"Walk along the J/Z platform toward Manhattan","reverse_cue":"Go to the stairs for the upper passage"},
+      {"from":"092-M-U1-a","to":"092-M-U1-b","kind":"stairs","step_free":false,"connector_id":"092-M-U1","cue":"Take the stairs down to the J/Z toward Jamaica Center","reverse_cue":"Take the stairs up to the upper passage"},
+      {"from":"j-fork","to":"092-M-U1-a","kind":"walk","step_free":true,"cue":"Follow signs for the J/Z toward Jamaica Center","reverse_cue":"Walk toward the L and exit signs"},
+      {"from":"092-M-U1-b","to":"J27N","kind":"walk","step_free":true,"cue":"Walk along the J/Z platform toward Jamaica Center","reverse_cue":"Go to the stairs for the upper passage"},
+      {"from":"092-M-U5-a","to":"092-M-U5-b","kind":"stairs","step_free":false,"connector_id":"092-M-U5","cue":"Take the stairs down to the J/Z toward Jamaica Center","reverse_cue":"Take the stairs up to the upper passage"},
+      {"from":"MR621-MEZZANINE-001","to":"092-M-U5-a","kind":"walk","step_free":true,"cue":"Follow signs for the J/Z toward Jamaica Center","reverse_cue":"Walk toward the L and exit signs"},
+      {"from":"092-M-U5-b","to":"J27N","kind":"walk","step_free":true,"cue":"Walk along the J/Z platform toward Jamaica Center","reverse_cue":"Go to the stairs for the upper passage"},
+      {"from":"MR621-MEZZANINE-001","to":"bridge","kind":"walk","step_free":true,"cue":"Follow signs for the L","reverse_cue":"Walk toward the J/Z and the exit"},
+      {"from":"bridge","to":"canarsie-turn","kind":"walk","step_free":true,"cue":"Cross the passage to the L platforms","reverse_cue":"Cross the passage toward the J/Z"},
+      {"from":"canarsie-turn","to":"L22S","kind":"walk","step_free":true,"cue":"Continue straight onto the Canarsie-bound L platform","reverse_cue":"Follow signs for the J/Z and exit"},
+      {"from":"32-WO1-U9A-a","to":"32-WO1-U9A-b","kind":"stairs","step_free":false,"connector_id":"32-WO1-U9A","cue":"Take the stairs up to the L crossover","reverse_cue":"Take the stairs down to the Canarsie platform and J/Z passage"},
+      {"from":"canarsie-turn","to":"32-WO1-U9A-a","kind":"walk","step_free":true,"cue":"Turn toward the Manhattan-bound L stairs","reverse_cue":"Walk toward the J/Z passage"},
+      {"from":"32-WO1-U9A-b","to":"MR621-MEZZANINE-005","kind":"walk","step_free":true,"cue":"Cross above the L tracks","reverse_cue":"Cross back toward the exit stairs"},
+      {"from":"32-WO1-U11A-a","to":"32-WO1-U11A-b","kind":"stairs","step_free":false,"connector_id":"32-WO1-U11A","cue":"Take the stairs down to the Manhattan-bound L","reverse_cue":"Take the stairs up to the crossover"},
+      {"from":"MR621-MEZZANINE-005","to":"32-WO1-U11A-a","kind":"walk","step_free":true,"cue":"Walk to the stairs for 8 Av","reverse_cue":"Walk toward the crossover"},
+      {"from":"32-WO1-U11A-b","to":"L22N","kind":"walk","step_free":true,"cue":"Walk along the Manhattan-bound L platform","reverse_cue":"Walk to the crossover stairs"},
+      {"from":"32-WO1-U12A-a","to":"32-WO1-U12A-b","kind":"stairs","step_free":false,"connector_id":"32-WO1-U12A","cue":"Take the stairs down to the Manhattan-bound L","reverse_cue":"Take the stairs up to the crossover"},
+      {"from":"MR621-MEZZANINE-005","to":"32-WO1-U12A-a","kind":"walk","step_free":true,"cue":"Walk to the stairs for 8 Av","reverse_cue":"Walk toward the crossover"},
+      {"from":"32-WO1-U12A-b","to":"L22N","kind":"walk","step_free":true,"cue":"Walk along the Manhattan-bound L platform","reverse_cue":"Walk to the crossover stairs"}
+    ]
+  }
+}

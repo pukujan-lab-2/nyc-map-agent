@@ -1,0 +1,733 @@
+/**
+ * Native MapLibre custom 3D layer controller for the 41 NYC 3D station cutaway blueprints.
+ * Anchors each `nyc-station-schematic.v2` model directly onto the real MapLibre NYC map
+ * using Mercator coordinates and `sharedRenderer(map, gl)` so streets, avenues, parks,
+ * labels, live subway tracks, and native map chrome all stay visible around the station.
+ */
+import * as THREE from "three";
+import type { CustomLayerInterface } from "maplibre-gl";
+import { LEGACY_LIGHT, MercatorCoordinate, sharedRenderer, type MapLibreMap } from "./core";
+import {
+  advanceWalk,
+  buildSchematicScene,
+  sampleRouteAt,
+  type NormalizedRoute,
+  type StationSchematic,
+} from "./schematicStation";
+
+export const SCHEMATIC_STATION_LAYER = "schematic-station-3d";
+
+export type SchematicCameraMode = "follow" | "north" | "free";
+
+export type SchematicMapController = {
+  setRoute: (route: NormalizedRoute | null) => void;
+  setPlaying: (playing: boolean) => void;
+  setProgress: (progress: number) => void;
+  replay: () => void;
+  focusLevel: (levelId: string | null) => void;
+  setCameraMode: (mode: SchematicCameraMode) => void;
+  setNorth: (north: boolean) => void;
+  setExpanded: (expanded: boolean) => void;
+  dispose: () => void;
+};
+
+const ROUTE_COLORS: Record<string, string> = {
+  "1": "#ee352e", "2": "#ee352e", "3": "#ee352e",
+  "4": "#00933c", "5": "#00933c", "6": "#00933c", "6X": "#00933c",
+  "7": "#b933ad", "7X": "#b933ad",
+  A: "#0039a6", C: "#0039a6", E: "#0039a6",
+  B: "#ff6319", D: "#ff6319", F: "#ff6319", FX: "#ff6319", M: "#ff6319",
+  G: "#6cbe45", J: "#996633", Z: "#996633", L: "#a7a9ac",
+  N: "#fccc0a", Q: "#fccc0a", R: "#fccc0a", W: "#fccc0a",
+  S: "#808183", GS: "#808183", FS: "#808183",
+};
+const DARK_TEXT_LINES = new Set(["N", "Q", "R", "W"]);
+
+const STAIRS_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19h4v-4h4v-4h4V7h4"/></svg>`;
+const ESC_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18h4l8-10h4"/><path d="M13 8h7v7"/></svg>`;
+const ELEV_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="3"/><path d="m9 10 3-3 3 3"/><path d="m9 14 3 3 3-3"/></svg>`;
+const GATE_SVG = `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="5" height="12" rx="1"/><rect x="16" y="6" width="5" height="12" rx="1"/><path d="M8 12h8"/></svg>`;
+
+function clip(s: string, max = 32): string {
+  return s.length > max ? `${s.slice(0, max - 1).trimEnd()}…` : s;
+}
+
+function zoomForSpan(spanM: number): number {
+  const w = typeof window !== "undefined" ? window.innerWidth : 1280;
+  const base = 20.4 - Math.log2(Math.max(24, spanM) / 22) - (w < 640 ? 0.65 : 0);
+  return Math.max(16.2, Math.min(20.0, base));
+}
+
+function cameraPadding() {
+  const w = typeof window !== "undefined" ? window.innerWidth : 1280;
+  if (w >= 640) {
+    return {
+      left: Math.min(410, Math.round(w * 0.44)) + 20,
+      top: 80,
+      right: 80,
+      bottom: 56,
+    };
+  }
+  return { left: 16, top: 145, right: 64, bottom: 260 };
+}
+
+function routeMetrics(route: NormalizedRoute) {
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (const p of route.points) {
+    minX = Math.min(minX, p.x);
+    maxX = Math.max(maxX, p.x);
+    minY = Math.min(minY, p.y);
+    maxY = Math.max(maxY, p.y);
+  }
+  const cx = (minX + maxX) / 2;
+  const cy = (minY + maxY) / 2;
+  const span = Math.max(28, Math.hypot(maxX - minX, maxY - minY));
+  return { cx, cy, span };
+}
+
+export function mountSchematicOnMap(
+  map: MapLibreMap,
+  schematic: StationSchematic,
+  opts: {
+    isCompact: boolean;
+    initialRoute: NormalizedRoute | null;
+    labelsEl?: HTMLDivElement | null;
+    onProgress: (progress: number, done: boolean) => void;
+    onCameraModeChange: (mode: SchematicCameraMode) => void;
+    onNorthChange: (north: boolean) => void;
+    onManualChange: (manual: boolean) => void;
+    onWebglError: () => void;
+  },
+): SchematicMapController {
+  const anchor = schematic.origin ?? [-73.99057, 40.73574];
+  const origin = MercatorCoordinate.fromLngLat(anchor, 0);
+  const s = origin.meterInMercatorCoordinateUnits();
+  const local = new THREE.Matrix4()
+    .makeTranslation(origin.x, origin.y, origin.z)
+    .scale(new THREE.Vector3(s, -s, s));
+
+  const toLngLat = (x: number, y: number): [number, number] => {
+    const ll = new MercatorCoordinate(origin.x + x * s, origin.y - y * s, 0).toLngLat();
+    return [ll.lng, ll.lat];
+  };
+
+  const scene = new THREE.Scene();
+  const built = buildSchematicScene(schematic);
+  // Rotate buildSchematicScene's Y-up (X=east, Y=up, Z=-north) into MapLibre local Z-up (x=east, y=north, z=up).
+  const holder = new THREE.Group();
+  holder.rotation.x = Math.PI / 2;
+  holder.add(built.root);
+  scene.add(holder);
+
+  const hasUnderground = schematic.levels.some((l) => l.depth_m < 0);
+  let veilGeo: THREE.CircleGeometry | null = null;
+  let veilMat: THREE.MeshBasicMaterial | null = null;
+  if (hasUnderground) {
+    veilGeo = new THREE.CircleGeometry(Math.max(45, built.bounds.radius * 1.15), 48);
+    veilMat = new THREE.MeshBasicMaterial({
+      color: 0x0b1220,
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+    });
+    const veil = new THREE.Mesh(veilGeo, veilMat);
+    veil.position.set(built.bounds.center[0], built.bounds.center[1], -0.15);
+    veil.renderOrder = -1;
+    scene.add(veil);
+  }
+
+  // Z-up lighting scaled for core.ts's legacy color management mode — balanced so slabs keep crisp detail on dark maps.
+  const hemi = new THREE.HemisphereLight(0xf1f5f9, 0x475569, 0.58 * LEGACY_LIGHT);
+  hemi.position.set(0, 0, 1);
+  scene.add(hemi);
+  const key = new THREE.DirectionalLight(0xffffff, 0.48 * LEGACY_LIGHT);
+  key.position.set(45, -45, 90);
+  scene.add(key);
+  const fill = new THREE.DirectionalLight(0xcbd5e1, 0.18 * LEGACY_LIGHT);
+  fill.position.set(-45, 45, 50);
+  scene.add(fill);
+
+  const camera = new THREE.Camera();
+  let renderer: THREE.WebGLRenderer | null = null;
+  let disposed = false;
+
+  const prevMaxZoom = map.getMaxZoom();
+  map.setMaxZoom(22);
+
+  // Temporarily hide extruded 3D street buildings so the underground station stays unobstructed.
+  let hiddenBuildings: Array<[string, "visible" | "none"]> | null = null;
+  const setBuildingsVisible = (show: boolean) => {
+    try {
+      const style = map.getStyle();
+      if (!style?.layers) return;
+      if (!show && !hiddenBuildings) {
+        hiddenBuildings = [];
+        for (const l of style.layers) {
+          if (l.type !== "fill-extrusion") continue;
+          const prev = (map.getLayoutProperty(l.id, "visibility") ?? "visible") as "visible" | "none";
+          hiddenBuildings.push([l.id, prev]);
+          map.setLayoutProperty(l.id, "visibility", "none");
+        }
+      } else if (show && hiddenBuildings) {
+        for (const [id, prev] of hiddenBuildings) {
+          if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", prev);
+        }
+        hiddenBuildings = null;
+      }
+    } catch {
+      // Style may not be ready yet during early teardown or reload.
+    }
+  };
+
+  const depthOf = new Map(schematic.levels.map((l) => [l.id, l.depth_m]));
+  const nodeById = new Map((schematic.graph?.nodes ?? []).map((n) => [n.id, n]));
+
+  const wingBadges = (() => {
+    const groups = new Map<string, { routes: Set<string>; xs: number[]; ys: number[]; zs: number[] }>();
+    for (const n of schematic.graph?.nodes ?? []) {
+      if (n.kind !== "platform") continue;
+      const keyName = n.stop_id || (n.routes ?? []).join("/") || n.level;
+      const g = groups.get(keyName) ?? { routes: new Set(), xs: [], ys: [], zs: [] };
+      for (const r of n.routes ?? []) g.routes.add(r.replace(/X$/, ""));
+      g.xs.push(n.at[0]);
+      g.ys.push(n.at[1]);
+      g.zs.push(depthOf.get(n.level) ?? 0);
+      groups.set(keyName, g);
+    }
+    return [...groups.entries()].map(([id, g]) => ({
+      key: `wing-${id}`,
+      routes: [...g.routes].slice(0, 4),
+      at: [
+        g.xs.reduce((a, b) => a + b, 0) / g.xs.length,
+        g.ys.reduce((a, b) => a + b, 0) / g.ys.length,
+        g.zs.reduce((a, b) => a + b, 0) / g.zs.length,
+      ] as [number, number, number],
+    }));
+  })();
+
+  const labelLayer = opts.labelsEl ?? null;
+  const tagNodes = new Map<string, HTMLDivElement>();
+  const ensureTag = (keyName: string, build: () => HTMLDivElement) => {
+    let el = tagNodes.get(keyName);
+    if (!el && labelLayer) {
+      el = build();
+      el.style.position = "absolute";
+      el.style.left = "0";
+      el.style.top = "0";
+      el.style.visibility = "hidden";
+      tagNodes.set(keyName, el);
+      labelLayer.appendChild(el);
+    }
+    return el;
+  };
+  const makePill = (text: string, bg: string, color = "#fff", svg?: string) => {
+    const el = document.createElement("div");
+    el.className = "flex items-center gap-1 whitespace-nowrap rounded-full border border-white/85 px-2 py-0.5 text-[11px] font-bold shadow-md";
+    el.style.background = bg;
+    el.style.color = color;
+    if (svg) {
+      const icon = document.createElement("span");
+      icon.className = "inline-flex shrink-0 items-center";
+      icon.innerHTML = svg;
+      el.appendChild(icon);
+    }
+    const span = document.createElement("span");
+    span.textContent = text;
+    el.appendChild(span);
+    return el;
+  };
+  const makeIconChip = (bg: string, svg: string, title: string) => {
+    const el = document.createElement("div");
+    el.className = "grid h-6 w-6 place-items-center rounded-full border border-white/90 text-white shadow-md";
+    el.style.background = bg;
+    el.title = title;
+    el.innerHTML = svg;
+    return el;
+  };
+  const makeLinesPill = (routes: string[], suffix?: string) => {
+    const el = document.createElement("div");
+    el.className = "flex items-center gap-1 whitespace-nowrap rounded-full border border-white/90 bg-[#0B0B0B]/95 px-2 py-0.5 text-[11px] font-bold text-white shadow-md";
+    for (const r of routes) {
+      const b = document.createElement("span");
+      b.className = "grid h-4 min-w-4 place-items-center rounded-full px-1 text-[9px] font-bold";
+      b.style.background = ROUTE_COLORS[r] ?? "#475569";
+      b.style.color = DARK_TEXT_LINES.has(r) ? "#000" : "#fff";
+      b.textContent = r;
+      el.appendChild(b);
+    }
+    if (suffix) {
+      const txt = document.createElement("span");
+      txt.textContent = suffix;
+      el.appendChild(txt);
+    }
+    return el;
+  };
+  const findGraphNode = (x: number, y: number, level: string, kind?: string) =>
+    (schematic.graph?.nodes ?? []).find(
+      (n) => n.level === level && (!kind || n.kind === kind) && Math.hypot(n.at[0] - x, n.at[1] - y) < 1.2,
+    );
+
+  const st = {
+    playing: false,
+    manual: false,
+    progress: 0,
+    spread: opts.initialRoute ? 1.75 : 2.6,
+    north: true,
+    expanded: true,
+    cameraMode: (opts.initialRoute ? "follow" : "north") as SchematicCameraMode,
+    route: opts.initialRoute,
+  };
+
+  built.setSpread(st.spread);
+  if (st.route) {
+    built.setRoute(st.route, st.spread);
+  } else {
+    opts.onCameraModeChange("north");
+  }
+
+  const updateCanvasView = (overview: boolean, level?: string) => {
+    const viewName = overview ? "overview" : (level ?? "overview");
+    const canvas = map.getCanvas();
+    if (canvas && canvas.dataset.schematicView !== viewName) {
+      canvas.dataset.schematicView = viewName;
+    }
+  };
+
+  const frameRoute = (route: NormalizedRoute, animate = true) => {
+    const m = routeMetrics(route);
+    const target = {
+      center: toLngLat(m.cx, m.cy),
+      bearing: 0,
+      pitch: 58,
+      zoom: zoomForSpan(m.span),
+      padding: cameraPadding(),
+    };
+    if (animate) map.easeTo({ ...target, duration: 550 });
+    else map.jumpTo(target);
+  };
+
+  const frameStation = (spanFactor: number, pitch = 58, animate = true) => {
+    const target = {
+      center: toLngLat(built.bounds.center[0], built.bounds.center[1]),
+      bearing: 0,
+      pitch,
+      zoom: zoomForSpan(built.bounds.radius * spanFactor),
+      padding: cameraPadding(),
+    };
+    if (animate) map.easeTo({ ...target, duration: 550 });
+    else map.jumpTo(target);
+  };
+
+  // Frame initial station or route cleanly without blocking on WebGL readiness.
+  if (st.route) frameRoute(st.route, true);
+  else frameStation(2.1, 58, true);
+
+  const projVec = new THREE.Vector4();
+  const renderLabels = (mvp: THREE.Matrix4, overview: boolean, spread: number) => {
+    if (!labelLayer) return;
+    const width = labelLayer.clientWidth;
+    const height = labelLayer.clientHeight;
+    if (!width || !height) return;
+    for (const el of tagNodes.values()) el.style.visibility = "hidden";
+    const occupied: Array<{ l: number; r: number; t: number; b: number }> = [];
+
+    const place = (keyName: string, lx: number, ly: number, lz: number, build: () => HTMLDivElement, priority = false) => {
+      const el = ensureTag(keyName, build);
+      if (!el) return;
+      projVec.set(lx, ly, lz, 1).applyMatrix4(mvp);
+      if (projVec.w <= 0) return;
+      const ndcX = projVec.x / projVec.w;
+      const ndcY = projVec.y / projVec.w;
+      const ndcZ = projVec.z / projVec.w;
+      if (Math.abs(ndcZ) > 1) return;
+      const x = (ndcX + 1) * (width / 2);
+      const y = (1 - ndcY) * (height / 2);
+      const minL = opts.isCompact ? 8 : Math.min(410, Math.round(width * 0.44)) + 20;
+      const maxR = width - (opts.isCompact ? 62 : 76);
+      if (x < (opts.isCompact ? 0 : minL - 60) || x > width || y < 0 || y > height) return;
+      const w = el.offsetWidth || 64;
+      const h = el.offsetHeight || 22;
+      // Keep floating 3D labels strictly inside the open map area (clear of left dock on wide screens & right floor rail).
+      const l = Math.max(minL, Math.min(Math.max(minL, maxR - w), x - w / 2));
+      const maxT = height - (opts.isCompact ? 176 : 48) - h;
+      let t = Math.max(66, Math.min(maxT, y - h - 10));
+      const overlaps = (top: number) =>
+        occupied.some((o) => o.l < l + w + 6 && o.r + 6 > l && o.t < top + h + 4 && o.b + 4 > top);
+      if (overlaps(t)) {
+        if (!priority) return;
+        let placed = false;
+        for (const delta of [-30, 30, -60, 60, -90, 90, -120, 120]) {
+          const cand = Math.max(66, Math.min(maxT, t + delta));
+          if (!overlaps(cand)) {
+            t = cand;
+            placed = true;
+            break;
+          }
+        }
+        if (!placed && !keyName.startsWith("route-")) return;
+      }
+      occupied.push({ l, r: l + w, t, b: t + h });
+      el.style.transform = `translate(${Math.round(l)}px,${Math.round(t)}px)`;
+      el.style.visibility = "visible";
+    };
+
+    const activeConnectorIds = new Set<string>();
+    if (st.route && st.route.points.length >= 2) {
+      const first = st.route.points[0];
+      const last = st.route.points[st.route.points.length - 1];
+      const startEnt = findGraphNode(first.x, first.y, first.level, "entrance");
+      const startPlat = findGraphNode(first.x, first.y, first.level, "platform");
+      if (startEnt?.name) {
+        const startLabel = `Start · ${clip(startEnt.name, 28)}`;
+        place("route-start", first.x, first.y, first.z * spread + 2.8, () => makePill(startLabel, "#059669"), true);
+      } else if (startPlat?.routes?.length) {
+        const sl = [...new Set(startPlat.routes.map((r) => r.replace(/X$/, "")))].slice(0, 4);
+        place("route-start", first.x, first.y, first.z * spread + 2.8, () => makeLinesPill(sl, "Start"), true);
+      } else {
+        place("route-start", first.x, first.y, first.z * spread + 2.8, () => makePill("Start", "#059669"), true);
+      }
+
+      const endPlat = findGraphNode(last.x, last.y, last.level, "platform");
+      const endEnt = findGraphNode(last.x, last.y, last.level, "entrance");
+      const destLines = [...new Set((endPlat?.routes ?? []).map((r) => r.replace(/X$/, "")))].slice(0, 4);
+      const dirTxt = endPlat?.direction === "N" ? "Uptown" : endPlat?.direction === "S" ? "Downtown" : "Train";
+      if (destLines.length) {
+        place("route-end", last.x, last.y, last.z * spread + 2.9, () => makeLinesPill(destLines, dirTxt), true);
+      } else if (endEnt?.name) {
+        const exitLabel = `Exit · ${clip(endEnt.name, 28)}`;
+        place("route-end", last.x, last.y, last.z * spread + 2.9, () => makePill(exitLabel, "#e11d74"), true);
+      } else {
+        place("route-end", last.x, last.y, last.z * spread + 2.8, () => makePill("Finish", "#e11d74"), true);
+      }
+
+      for (const step of st.route.steps) {
+        const conn = step.connector;
+        if (!conn) continue;
+        activeConnectorIds.add(conn.id);
+        const p = st.route.points[step.start];
+        const p2 = st.route.points[step.end];
+        const arrow = p2.z > p.z ? " ↑" : p2.z < p.z ? " ↓" : "";
+        const mx = (p.x + p2.x) / 2;
+        const my = (p.y + p2.y) / 2;
+        const mz = Math.max(p.z, p2.z) * spread + 1.5;
+        if (conn.kind === "elevator") {
+          const text = `${conn.equipment_id ?? "Elevator"}${arrow}`;
+          place(`act-c-${conn.id}`, mx, my, mz, () => makePill(text, "#006B3F", "#fff", ELEV_SVG), true);
+        } else if (conn.kind === "escalator") {
+          place(`act-c-${conn.id}`, mx, my, mz, () => makePill(`Escalator${arrow}`, "#7c3aed", "#fff", ESC_SVG), true);
+        } else {
+          place(`act-c-${conn.id}`, mx, my, mz, () => makePill(`Stairs${arrow}`, "#0284c7", "#fff", STAIRS_SVG), true);
+        }
+      }
+
+      for (const edge of schematic.graph?.edges ?? []) {
+        if (edge.kind !== "gate" && edge.kind !== "wide_gate") continue;
+        const na = nodeById.get(edge.from);
+        const nb = nodeById.get(edge.to);
+        if (!na || !nb) continue;
+        const touchesRoute =
+          st.route.points.some((p) => Math.hypot(p.x - na.at[0], p.y - na.at[1]) < 1.2 && p.level === na.level) &&
+          st.route.points.some((p) => Math.hypot(p.x - nb.at[0], p.y - nb.at[1]) < 1.2 && p.level === nb.level);
+        if (!touchesRoute) continue;
+        const z = (depthOf.get(na.level) ?? 0) * spread + 1.4;
+        const mx = (na.at[0] + nb.at[0]) / 2;
+        const my = (na.at[1] + nb.at[1]) / 2;
+        const isWide = edge.kind === "wide_gate" || edge.step_free;
+        place(
+          `act-g-${edge.from}-${edge.to}`,
+          mx,
+          my,
+          z,
+          () => makePill(isWide ? "Wide gate ♿" : "Turnstile", isWide ? "#006B3F" : "#0B0B0B", "#fff", GATE_SVG),
+          true,
+        );
+      }
+    }
+
+    for (const c of schematic.connectors ?? []) {
+      if (activeConnectorIds.has(c.id)) continue;
+      const z1 = (depthOf.get(c.from_level) ?? 0) * spread;
+      const z2 = (depthOf.get(c.to_level) ?? 0) * spread;
+      const pt = c.at ?? (c.from && c.to ? [(c.from[0] + c.to[0]) / 2, (c.from[1] + c.to[1]) / 2] : null);
+      if (!pt) continue;
+      const bg = c.kind === "elevator" ? "#059669" : c.kind === "escalator" ? "#7c3aed" : "#0284c7";
+      const svg = c.kind === "elevator" ? ELEV_SVG : c.kind === "escalator" ? ESC_SVG : STAIRS_SVG;
+      const title = c.kind === "elevator" ? (c.equipment_id ?? "Elevator") : c.kind === "escalator" ? "Escalator" : "Stairs";
+      place(`chip-${c.id}`, pt[0], pt[1], Math.max(z1, z2) + 1.1, () => makeIconChip(bg, svg, title), false);
+    }
+
+    if (overview) {
+      for (const wing of wingBadges) {
+        if (!wing.routes.length) continue;
+        place(wing.key, wing.at[0], wing.at[1], wing.at[2] * spread + 1.5, () => makeLinesPill(wing.routes));
+      }
+    }
+  };
+
+  const clearDynamicTags = () => {
+    if (!labelLayer) return;
+    for (const [k, el] of tagNodes) {
+      if (k.startsWith("route-") || k.startsWith("eq-") || k.startsWith("act-c-") || k.startsWith("act-g-") || k.startsWith("chip-")) {
+        el.remove();
+        tagNodes.delete(k);
+      }
+    }
+  };
+
+  const layer: CustomLayerInterface = {
+    id: SCHEMATIC_STATION_LAYER,
+    type: "custom",
+    renderingMode: "3d",
+    onAdd(m, gl) {
+      try {
+        renderer = sharedRenderer(m, gl);
+        setBuildingsVisible(false);
+        updateCanvasView(st.cameraMode !== "follow", st.route?.points[0]?.level);
+      } catch {
+        opts.onWebglError();
+      }
+    },
+    onRemove() {
+      setBuildingsVisible(true);
+      // Never dispose the shared renderer — other custom layers share this GL context.
+      renderer = null;
+    },
+    render(_gl, args) {
+      if (!renderer || disposed) return;
+      const overview = st.cameraMode !== "follow";
+      const spread = overview ? (st.expanded ? 2.6 : 1) : 1.75;
+      if (spread !== st.spread) {
+        st.spread = spread;
+        built.setSpread(spread);
+      }
+      const rider = st.route ? sampleRouteAt(st.route, st.progress, spread) : null;
+      if (st.route && rider) {
+        built.updateRider(rider, st.progress, spread, overview);
+        updateCanvasView(overview, rider.level);
+      } else {
+        updateCanvasView(true);
+      }
+
+      const mvp = new THREE.Matrix4()
+        .fromArray(args.defaultProjectionData.mainMatrix as unknown as number[])
+        .multiply(local);
+      camera.projectionMatrix.copy(mvp);
+
+      const prevClipping = renderer.localClippingEnabled;
+      renderer.localClippingEnabled = false;
+      renderer.resetState();
+      renderer.clearDepth();
+      renderer.render(scene, camera);
+      renderer.resetState();
+      renderer.localClippingEnabled = prevClipping;
+
+      renderLabels(mvp, overview, spread);
+    },
+  };
+
+  const attachLayer = () => {
+    if (disposed || map.getLayer(SCHEMATIC_STATION_LAYER)) return;
+    try {
+      if (!map.getStyle()) return;
+      map.addLayer(layer);
+      setBuildingsVisible(false);
+      map.triggerRepaint();
+    } catch {
+      // Wait for styledata/load if MapLibre is still initializing its style.
+    }
+  };
+
+  const onStyleLoad = () => {
+    if (disposed) return;
+    hiddenBuildings = null;
+    attachLayer();
+  };
+
+  attachLayer();
+  map.on("styledata", attachLayer);
+  map.once("load", attachLayer);
+  map.on("style.load", onStyleLoad);
+
+  const onUserGesture = (e: { originalEvent?: unknown }) => {
+    if (!e.originalEvent || disposed) return;
+    if (st.cameraMode === "north") {
+      st.cameraMode = "free";
+      opts.onCameraModeChange("free");
+    }
+    if (!st.manual) {
+      st.manual = true;
+      opts.onManualChange(true);
+    }
+  };
+  map.on("dragstart", onUserGesture);
+  map.on("rotatestart", onUserGesture);
+  map.on("pitchstart", onUserGesture);
+  map.on("zoomstart", onUserGesture);
+
+  let raf = 0;
+  let lastTick = performance.now();
+  let hudTick = 0;
+  const tick = (now: number) => {
+    if (disposed) return;
+    const dt = Math.min(0.25, (now - lastTick) / 1000);
+    lastTick = now;
+
+    if (st.playing && st.route && st.cameraMode === "follow") {
+      st.progress = advanceWalk(st.route, st.progress, dt);
+      const rider = sampleRouteAt(st.route, st.progress, st.spread);
+      if (!st.manual) {
+        const headingDeg = st.north ? 0 : (rider.heading * 180) / Math.PI;
+        map.jumpTo({
+          center: toLngLat(rider.x, rider.y),
+          bearing: headingDeg,
+          pitch: 58,
+          zoom: 19.1,
+          padding: cameraPadding(),
+        });
+      }
+      map.triggerRepaint();
+      if (st.progress >= 1) {
+        st.playing = false;
+        opts.onProgress(1, true);
+      } else if (now - hudTick > 90) {
+        hudTick = now;
+        opts.onProgress(st.progress, false);
+      }
+    }
+    raf = requestAnimationFrame(tick);
+  };
+  raf = requestAnimationFrame(tick);
+
+  return {
+    setRoute(route) {
+      st.route = route;
+      st.progress = 0;
+      clearDynamicTags();
+      if (route) {
+        built.setRoute(route, st.spread);
+        if (st.cameraMode === "follow" && !st.manual) frameRoute(route, true);
+      }
+      map.triggerRepaint();
+    },
+    setPlaying(playing) {
+      st.playing = playing;
+      lastTick = performance.now();
+      map.triggerRepaint();
+    },
+    setProgress(progress) {
+      st.progress = Math.max(0, Math.min(1, progress));
+      st.playing = false;
+      map.triggerRepaint();
+    },
+    replay() {
+      st.progress = 0;
+      st.cameraMode = "follow";
+      st.north = true;
+      st.manual = false;
+      st.spread = 1.75;
+      built.setSpread(st.spread);
+      if (st.route) {
+        const start = sampleRouteAt(st.route, 0, st.spread);
+        map.easeTo({
+          center: toLngLat(start.x, start.y),
+          bearing: 0,
+          pitch: 58,
+          zoom: 19.2,
+          padding: cameraPadding(),
+          duration: 450,
+        });
+      }
+      lastTick = performance.now();
+      st.playing = true;
+      map.triggerRepaint();
+    },
+    focusLevel(levelId) {
+      if (!levelId) return;
+      const lv = schematic.levels.find((l) => l.id === levelId);
+      if (!lv) return;
+      st.cameraMode = "north";
+      st.playing = false;
+      st.manual = false;
+      st.north = true;
+      st.spread = st.expanded ? 2.6 : 1;
+      built.setSpread(st.spread);
+      frameStation(1.9, 56, true);
+      updateCanvasView(true);
+      map.triggerRepaint();
+    },
+    setCameraMode(mode) {
+      st.cameraMode = mode;
+      st.manual = false;
+      if (mode === "follow") {
+        st.spread = 1.75;
+        built.setSpread(st.spread);
+        if (st.route) {
+          if (st.progress === 0) frameRoute(st.route, true);
+          else {
+            const rider = sampleRouteAt(st.route, st.progress, st.spread);
+            map.easeTo({
+              center: toLngLat(rider.x, rider.y),
+              bearing: st.north ? 0 : (rider.heading * 180) / Math.PI,
+              pitch: 58,
+              zoom: 19.1,
+              padding: cameraPadding(),
+              duration: 450,
+            });
+          }
+        }
+      } else {
+        st.playing = false;
+        st.spread = st.expanded ? 2.6 : 1;
+        built.setSpread(st.spread);
+        frameStation(2.1, 58, true);
+      }
+      updateCanvasView(mode !== "follow", st.route?.points[0]?.level);
+      map.triggerRepaint();
+    },
+    setNorth(north) {
+      st.north = north;
+      if (north) map.easeTo({ bearing: 0, duration: 350 });
+      map.triggerRepaint();
+    },
+    setExpanded(expanded) {
+      st.expanded = expanded;
+      if (st.cameraMode !== "follow") {
+        st.spread = expanded ? 2.6 : 1;
+        built.setSpread(st.spread);
+      }
+      map.triggerRepaint();
+    },
+    dispose() {
+      disposed = true;
+      cancelAnimationFrame(raf);
+      map.off("styledata", attachLayer);
+      map.off("load", attachLayer);
+      map.off("style.load", onStyleLoad);
+      map.off("dragstart", onUserGesture);
+      map.off("rotatestart", onUserGesture);
+      map.off("pitchstart", onUserGesture);
+      map.off("zoomstart", onUserGesture);
+      try {
+        if (map.getLayer(SCHEMATIC_STATION_LAYER)) map.removeLayer(SCHEMATIC_STATION_LAYER);
+      } catch {
+        // Ignore if map was already torn down.
+      }
+      setBuildingsVisible(true);
+      try {
+        map.setMaxZoom(prevMaxZoom);
+        delete map.getCanvas().dataset.schematicView;
+      } catch {
+        // Ignore if map was already torn down.
+      }
+      if (labelLayer) labelLayer.replaceChildren();
+      tagNodes.clear();
+      built.dispose();
+      veilGeo?.dispose();
+      veilMat?.dispose();
+      hemi.dispose();
+      key.dispose();
+      fill.dispose();
+      map.triggerRepaint();
+    },
+  };
+}

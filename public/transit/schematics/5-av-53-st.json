@@ -1,0 +1,1317 @@
+{
+  "schema": "nyc-station-schematic.v2",
+  "id": "5-av-53-st",
+  "station": "5 Av/53 St",
+  "stop_id": "F12",
+  "stop_ids": [
+    "F12"
+  ],
+  "origin": [-73.97522,40.76017],
+  "lines": [
+    [
+      "E",
+      "#0062CF"
+    ],
+    [
+      "F",
+      "#EB6800"
+    ],
+    [
+      "FX",
+      "#EB6800"
+    ]
+  ],
+  "provenance": {
+    "layout_reference": "Project Subway NYC (projectsubwaynyc.com)",
+    "exit_reference": "OpenStreetMap contributors",
+    "pathway_reference": "MTA GTFS-Pathways & ENE equipment"
+  },
+  "levels": [
+    {
+      "id": "S0",
+      "name": "53 St at Fifth and Madison Avenues",
+      "depth_m": 0,
+      "floors": [
+        {
+          "id": "fifth-sw",
+          "kind": "sidewalk",
+          "points": [
+            [-113.36,51.24],
+            [-99.36,43.5],
+            [-96.45,48.75],
+            [-110.46,56.49]
+          ]
+        },
+        {
+          "id": "fifth-se",
+          "kind": "sidewalk",
+          "points": [
+            [-36.34,8.67],
+            [-20.59,-0.04],
+            [-17.69,5.21],
+            [-33.44,13.92]
+          ]
+        },
+        {
+          "id": "fifth-ne",
+          "kind": "sidewalk",
+          "points": [
+            [-29.57,20.92],
+            [-13.82,12.21],
+            [-10.91,17.46],
+            [-26.67,26.17]
+          ]
+        },
+        {
+          "id": "madison-se",
+          "kind": "sidewalk",
+          "points": [
+            [96.59,-67.11],
+            [111.47,-75.33],
+            [114.85,-69.21],
+            [99.98,-60.98]
+          ]
+        },
+        {
+          "id": "madison-ne",
+          "kind": "sidewalk",
+          "points": [
+            [113.57,-57.07],
+            [128.44,-65.29],
+            [131.83,-59.17],
+            [116.95,-50.94]
+          ]
+        }
+      ],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "B1",
+      "name": "Fifth Avenue and Madison Avenue mezzanines",
+      "depth_m": -5,
+      "floors": [
+        {
+          "id": "west-passage",
+          "kind": "corridor",
+          "points": [
+            [-103.64,48.15],
+            [-82.64,36.54],
+            [-80.7,40.04],
+            [-101.7,51.65]
+          ]
+        },
+        {
+          "id": "fifth-hall",
+          "kind": "mezzanine",
+          "points": [
+            [-82.64,36.54],
+            [-69.51,29.28],
+            [-63.22,40.66],
+            [-76.35,47.92]
+          ]
+        },
+        {
+          "id": "fifth-crossing",
+          "kind": "corridor",
+          "points": [
+            [-66.61,34.54],
+            [-30.72,14.7],
+            [-28.79,18.2],
+            [-64.67,38.04]
+          ]
+        },
+        {
+          "id": "fifth-fork",
+          "kind": "corridor",
+          "points": [
+            [-34.11,8.57],
+            [-28.86,5.67],
+            [-20.15,21.42],
+            [-25.4,24.33]
+          ]
+        },
+        {
+          "id": "madison-hall",
+          "kind": "mezzanine",
+          "points": [
+            [102.51,-64.67],
+            [113.89,-70.96],
+            [120.66,-58.71],
+            [109.28,-52.42]
+          ]
+        },
+        {
+          "id": "madison-north",
+          "kind": "corridor",
+          "points": [
+            [117.16,-56.77],
+            [121.53,-59.19],
+            [122.99,-56.56],
+            [118.61,-54.14]
+          ]
+        },
+        {
+          "id": "madison-south",
+          "kind": "corridor",
+          "points": [
+            [105.82,-71.07],
+            [111.08,-73.97],
+            [113.01,-70.47],
+            [107.76,-67.57]
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "fifth-gallery",
+          "kind": "gallery",
+          "from": [-63.82,37.51],
+          "to": [-29.69,18.64]
+        },
+        {
+          "id": "N303",
+          "kind": "fare_gates",
+          "from": [-75.26,37.49],
+          "to": [-72.69,42.13]
+        },
+        {
+          "id": "N303-wide",
+          "kind": "wide_gate",
+          "from": [-72.69,42.13],
+          "to": [-72.01,43.35]
+        },
+        {
+          "id": "N304",
+          "kind": "fare_gates",
+          "from": [109.4,-64.6],
+          "to": [111.97,-59.96]
+        },
+        {
+          "id": "N304-wide",
+          "kind": "wide_gate",
+          "from": [111.97,-59.96],
+          "to": [112.65,-58.73]
+        }
+      ],
+      "points": [
+        {
+          "id": "fifth-exit",
+          "kind": "sign",
+          "at": [-69.44,41.81],
+          "text": "5 Av & 53 St"
+        },
+        {
+          "id": "madison-exit",
+          "kind": "sign",
+          "at": [115.13,-62.5],
+          "text": "Madison Av & 53 St"
+        }
+      ]
+    },
+    {
+      "id": "B2",
+      "name": "Downtown · E F FX",
+      "depth_m": -19,
+      "floors": [
+        {
+          "id": "upper-side",
+          "kind": "platform",
+          "points": [
+            [-66.7,34.36],
+            [96.08,-55.63],
+            [97.97,-52.22],
+            [-64.82,37.77]
+          ]
+        },
+        {
+          "id": "fifth-apron",
+          "kind": "platform",
+          "points": [
+            [-62.41,27.65],
+            [-55.41,23.78],
+            [-53.57,27.1],
+            [-60.58,30.97]
+          ]
+        },
+        {
+          "id": "madison-apron",
+          "kind": "platform",
+          "points": [
+            [80.24,-51.21],
+            [87.24,-55.08],
+            [89.08,-51.76],
+            [82.08,-47.89]
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "upper-rail",
+          "kind": "track",
+          "from": [-70.87,43.35],
+          "to": [105.91,-54.38]
+        }
+      ],
+      "points": [
+        {
+          "id": "upper-column--42",
+          "kind": "column",
+          "at": [-37.6,18.79]
+        },
+        {
+          "id": "upper-column--30",
+          "kind": "column",
+          "at": [-27.1,12.98]
+        },
+        {
+          "id": "upper-column--18",
+          "kind": "column",
+          "at": [-16.6,7.18]
+        },
+        {
+          "id": "upper-column--6",
+          "kind": "column",
+          "at": [-6.1,1.37]
+        },
+        {
+          "id": "upper-column-6",
+          "kind": "column",
+          "at": [4.4,-4.43]
+        },
+        {
+          "id": "upper-column-18",
+          "kind": "column",
+          "at": [14.91,-10.24]
+        },
+        {
+          "id": "upper-column-30",
+          "kind": "column",
+          "at": [25.41,-16.05]
+        },
+        {
+          "id": "upper-column-42",
+          "kind": "column",
+          "at": [35.91,-21.85]
+        },
+        {
+          "id": "upper-column-54",
+          "kind": "column",
+          "at": [46.41,-27.66]
+        },
+        {
+          "id": "upper-column-66",
+          "kind": "column",
+          "at": [56.91,-33.46]
+        },
+        {
+          "id": "upper-column-78",
+          "kind": "column",
+          "at": [67.42,-39.27]
+        },
+        {
+          "id": "upper-sign--47",
+          "kind": "sign",
+          "at": [-41.91,21.34],
+          "text": "E F FX · 7 Av and downtown"
+        },
+        {
+          "id": "upper-sign-18",
+          "kind": "sign",
+          "at": [14.98,-10.11],
+          "text": "E F FX · 7 Av and downtown"
+        },
+        {
+          "id": "upper-sign-82",
+          "kind": "sign",
+          "at": [70.99,-41.07],
+          "text": "E F FX · 7 Av and downtown"
+        },
+        {
+          "id": "fifth-change",
+          "kind": "sign",
+          "at": [-52.58,26.84],
+          "text": "↓ Queens"
+        },
+        {
+          "id": "madison-change",
+          "kind": "sign",
+          "at": [81.32,-47.19],
+          "text": "↓ Queens"
+        }
+      ],
+      "edges": [
+        [
+          -64.9,
+          37.62,
+          97.88,
+          -52.37,
+          -19
+        ]
+      ],
+      "track": {
+        "at": [17.52,-5.51,-20.1],
+        "angle": 2.636583
+      }
+    },
+    {
+      "id": "B3",
+      "name": "Queens · E F FX",
+      "depth_m": -25,
+      "floors": [
+        {
+          "id": "lower-side",
+          "kind": "platform",
+          "points": [
+            [-66.75,34.27],
+            [96.03,-55.72],
+            [97.92,-52.3],
+            [-64.86,37.69]
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "lower-rail",
+          "kind": "track",
+          "from": [-70.92,43.26],
+          "to": [105.86,-54.47]
+        }
+      ],
+      "points": [
+        {
+          "id": "lower-column--42",
+          "kind": "column",
+          "at": [-37.65,18.7]
+        },
+        {
+          "id": "lower-column--30",
+          "kind": "column",
+          "at": [-27.15,12.9]
+        },
+        {
+          "id": "lower-column--18",
+          "kind": "column",
+          "at": [-16.65,7.09]
+        },
+        {
+          "id": "lower-column--6",
+          "kind": "column",
+          "at": [-6.15,1.28]
+        },
+        {
+          "id": "lower-column-6",
+          "kind": "column",
+          "at": [4.36,-4.52]
+        },
+        {
+          "id": "lower-column-18",
+          "kind": "column",
+          "at": [14.86,-10.33]
+        },
+        {
+          "id": "lower-column-30",
+          "kind": "column",
+          "at": [25.36,-16.13]
+        },
+        {
+          "id": "lower-column-42",
+          "kind": "column",
+          "at": [35.86,-21.94]
+        },
+        {
+          "id": "lower-column-54",
+          "kind": "column",
+          "at": [46.36,-27.75]
+        },
+        {
+          "id": "lower-column-66",
+          "kind": "column",
+          "at": [56.87,-33.55]
+        },
+        {
+          "id": "lower-column-78",
+          "kind": "column",
+          "at": [67.37,-39.36]
+        },
+        {
+          "id": "lower-sign--47",
+          "kind": "sign",
+          "at": [-41.91,21.34],
+          "text": "E F FX · Lexington Av and Queens"
+        },
+        {
+          "id": "lower-sign-18",
+          "kind": "sign",
+          "at": [14.98,-10.11],
+          "text": "E F FX · Lexington Av and Queens"
+        },
+        {
+          "id": "lower-sign-82",
+          "kind": "sign",
+          "at": [70.99,-41.07],
+          "text": "E F FX · Lexington Av and Queens"
+        },
+        {
+          "id": "fifth-return",
+          "kind": "sign",
+          "at": [-44.73,22.44],
+          "text": "↑ Exit · Fifth Avenue"
+        },
+        {
+          "id": "madison-return",
+          "kind": "sign",
+          "at": [73.42,-42.87],
+          "text": "↑ Exit · Madison Avenue"
+        }
+      ],
+      "edges": [
+        [
+          -64.95,
+          37.53,
+          97.83,
+          -52.46,
+          -25
+        ]
+      ],
+      "track": {
+        "at": [17.47,-5.6,-26.1],
+        "angle": -0.50501
+      }
+    }
+  ],
+  "connectors": [
+    {
+      "id": "fifth-sw-stairs",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-107.09,51.95],
+      "to": [-100.92,48.94],
+      "width_m": 2
+    },
+    {
+      "id": "fifth-se-stairs",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-23.61,5.53],
+      "to": [-30.28,9.31],
+      "width_m": 2
+    },
+    {
+      "id": "fifth-ne-stairs",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-16.86,17.69],
+      "to": [-23.74,21.12],
+      "width_m": 2
+    },
+    {
+      "id": "276-O-S1",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [103.71,-67.43],
+      "to": [109.51,-70.6],
+      "width_m": 2
+    },
+    {
+      "id": "276-MB-O3A",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [125.64,-59.69],
+      "to": [119.68,-56.34],
+      "width_m": 2
+    },
+    {
+      "id": "ES239",
+      "kind": "escalator",
+      "equipment_id": "ES239",
+      "from_level": "B1",
+      "to_level": "B2",
+      "from": [-78.1,40.61],
+      "to": [-58.26,26.89],
+      "width_m": 1.5
+    },
+    {
+      "id": "276-PU-P5",
+      "kind": "stairs",
+      "from_level": "B1",
+      "to_level": "B2",
+      "from": [-77.01,42.58],
+      "to": [-57.17,28.86],
+      "width_m": 1.9
+    },
+    {
+      "id": "ES240",
+      "kind": "escalator",
+      "equipment_id": "ES240",
+      "from_level": "B1",
+      "to_level": "B2",
+      "from": [-75.93,44.54],
+      "to": [-56.08,30.83],
+      "width_m": 1.5
+    },
+    {
+      "id": "276-PL-PL3A",
+      "kind": "stairs",
+      "from_level": "B2",
+      "to_level": "B3",
+      "from": [-52.14,27.63],
+      "to": [-44.27,23.27],
+      "width_m": 1.8
+    },
+    {
+      "id": "ES241",
+      "kind": "escalator",
+      "equipment_id": "ES241",
+      "from_level": "B1",
+      "to_level": "B2",
+      "from": [106.56,-61.48],
+      "to": [84.39,-51.97],
+      "width_m": 1.5
+    },
+    {
+      "id": "276-PU-P1",
+      "kind": "stairs",
+      "from_level": "B1",
+      "to_level": "B2",
+      "from": [107.65,-59.51],
+      "to": [85.48,-50],
+      "width_m": 1.9
+    },
+    {
+      "id": "ES242",
+      "kind": "escalator",
+      "equipment_id": "ES242",
+      "from_level": "B1",
+      "to_level": "B2",
+      "from": [108.73,-57.54],
+      "to": [86.57,-48.03],
+      "width_m": 1.5
+    },
+    {
+      "id": "276-PL-PL1A",
+      "kind": "stairs",
+      "from_level": "B2",
+      "to_level": "B3",
+      "from": [81.76,-46.4],
+      "to": [73.88,-42.04],
+      "width_m": 1.8
+    }
+  ],
+  "graph": {
+    "nodes": [
+      {
+        "id": "ent-F12-1",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-107.09,51.95],
+        "geo": [-73.97649,40.76064],
+        "stop_id": "F12",
+        "name": "5 Av & W 53 St · southwest corner",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "street-1",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-100.92,48.94]
+      },
+      {
+        "id": "ent-F12-2",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-23.61,5.53],
+        "geo": [-73.9755,40.76022],
+        "stop_id": "F12",
+        "name": "5 Av & E 53 St · southeast corner",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "street-2",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-30.28,9.31]
+      },
+      {
+        "id": "ent-F12-3",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-16.86,17.69],
+        "geo": [-73.97542,40.76033],
+        "stop_id": "F12",
+        "name": "5 Av & E 53 St · northeast corner",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "street-3",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-23.74,21.12]
+      },
+      {
+        "id": "ent-F12-4",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [103.71,-67.43],
+        "geo": [-73.97399,40.75956],
+        "stop_id": "F12",
+        "name": "Madison Av & E 53 St · southeast corner",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "street-4",
+        "kind": "landing",
+        "level": "B1",
+        "at": [109.51,-70.6]
+      },
+      {
+        "id": "ent-F12-5",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [125.64,-59.69],
+        "geo": [-73.97373,40.75963],
+        "stop_id": "F12",
+        "name": "Madison Av & E 53 St · northeast corner",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "street-5",
+        "kind": "landing",
+        "level": "B1",
+        "at": [119.68,-56.34]
+      },
+      {
+        "id": "fork",
+        "kind": "junction",
+        "level": "B1",
+        "at": [-27.13,15]
+      },
+      {
+        "id": "bend",
+        "kind": "junction",
+        "level": "B1",
+        "at": [-72.04,32.97]
+      },
+      {
+        "id": "madison-bend",
+        "kind": "junction",
+        "level": "B1",
+        "at": [115.52,-63.86]
+      },
+      {
+        "id": "F12S",
+        "kind": "platform",
+        "level": "B2",
+        "at": [15.75,-8.71],
+        "name": "E / F / FX · 7 Av and downtown",
+        "stop_id": "F12",
+        "routes": [
+          "E",
+          "F",
+          "FX"
+        ],
+        "direction": "S",
+        "toward": "7 Av and downtown"
+      },
+      {
+        "id": "F12N",
+        "kind": "platform",
+        "level": "B3",
+        "at": [15.75,-8.71],
+        "name": "E / F / FX · Lexington Av and Queens",
+        "stop_id": "F12",
+        "routes": [
+          "E",
+          "F",
+          "FX"
+        ],
+        "direction": "N",
+        "toward": "Lexington Av and Queens"
+      },
+      {
+        "id": "MR276-MEZZANINE-001",
+        "kind": "junction",
+        "level": "B1",
+        "at": [-69.14,38.22]
+      },
+      {
+        "id": "MR276-MEZZANINE-003",
+        "kind": "gate",
+        "level": "B1",
+        "at": [-74.91,41.41]
+      },
+      {
+        "id": "fifth-wide-in",
+        "kind": "junction",
+        "level": "B1",
+        "at": [-71.13,42.06]
+      },
+      {
+        "id": "fifth-wide-out",
+        "kind": "gate",
+        "level": "B1",
+        "at": [-73.75,43.52]
+      },
+      {
+        "id": "fifth-upper",
+        "kind": "junction",
+        "level": "B2",
+        "at": [-53.39,29.51]
+      },
+      {
+        "id": "fifth-transfer",
+        "kind": "junction",
+        "level": "B2",
+        "at": [-51.64,28.55]
+      },
+      {
+        "id": "fifth-lower",
+        "kind": "landing",
+        "level": "B3",
+        "at": [-44.27,23.27]
+      },
+      {
+        "id": "ES239-top",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-78.1,40.61]
+      },
+      {
+        "id": "ES239-base",
+        "kind": "landing",
+        "level": "B2",
+        "at": [-58.26,26.89]
+      },
+      {
+        "id": "276-PU-P5-top",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-77.01,42.58]
+      },
+      {
+        "id": "276-PU-P5-base",
+        "kind": "landing",
+        "level": "B2",
+        "at": [-57.17,28.86]
+      },
+      {
+        "id": "ES240-top",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-75.93,44.54]
+      },
+      {
+        "id": "ES240-base",
+        "kind": "landing",
+        "level": "B2",
+        "at": [-56.08,30.83]
+      },
+      {
+        "id": "fifth-stair-head",
+        "kind": "landing",
+        "level": "B2",
+        "at": [-52.14,27.63]
+      },
+      {
+        "id": "MR276-MEZZANINE-002",
+        "kind": "junction",
+        "level": "B1",
+        "at": [113.77,-62.9]
+      },
+      {
+        "id": "MR276-MEZZANINE-004",
+        "kind": "gate",
+        "level": "B1",
+        "at": [112.55,-62.22]
+      },
+      {
+        "id": "madison-wide-in",
+        "kind": "junction",
+        "level": "B1",
+        "at": [111.08,-58.67]
+      },
+      {
+        "id": "madison-wide-out",
+        "kind": "gate",
+        "level": "B1",
+        "at": [113.71,-60.12]
+      },
+      {
+        "id": "madison-upper",
+        "kind": "junction",
+        "level": "B2",
+        "at": [84.02,-46.45]
+      },
+      {
+        "id": "madison-transfer",
+        "kind": "junction",
+        "level": "B2",
+        "at": [82.27,-45.48]
+      },
+      {
+        "id": "madison-lower",
+        "kind": "landing",
+        "level": "B3",
+        "at": [73.88,-42.04]
+      },
+      {
+        "id": "ES241-top",
+        "kind": "landing",
+        "level": "B1",
+        "at": [106.56,-61.48]
+      },
+      {
+        "id": "ES241-base",
+        "kind": "landing",
+        "level": "B2",
+        "at": [84.39,-51.97]
+      },
+      {
+        "id": "276-PU-P1-top",
+        "kind": "landing",
+        "level": "B1",
+        "at": [107.65,-59.51]
+      },
+      {
+        "id": "276-PU-P1-base",
+        "kind": "landing",
+        "level": "B2",
+        "at": [85.48,-50]
+      },
+      {
+        "id": "ES242-top",
+        "kind": "landing",
+        "level": "B1",
+        "at": [108.73,-57.54]
+      },
+      {
+        "id": "ES242-base",
+        "kind": "landing",
+        "level": "B2",
+        "at": [86.57,-48.03]
+      },
+      {
+        "id": "madison-stair-head",
+        "kind": "landing",
+        "level": "B2",
+        "at": [81.76,-46.4]
+      }
+    ],
+    "edges": [
+      {
+        "from": "ent-F12-1",
+        "to": "street-1",
+        "kind": "stairs",
+        "step_free": false,
+        "connector_id": "fifth-sw-stairs",
+        "cue": "Go down the stairs at 5 Av & W 53 St, southwest corner",
+        "reverse_cue": "Go up the stairs to 5 Av & W 53 St, southwest corner"
+      },
+      {
+        "from": "ent-F12-2",
+        "to": "street-2",
+        "kind": "stairs",
+        "step_free": false,
+        "connector_id": "fifth-se-stairs",
+        "cue": "Go down the stairs at 5 Av & E 53 St, southeast corner",
+        "reverse_cue": "Go up the stairs to 5 Av & E 53 St, southeast corner"
+      },
+      {
+        "from": "ent-F12-3",
+        "to": "street-3",
+        "kind": "stairs",
+        "step_free": false,
+        "connector_id": "fifth-ne-stairs",
+        "cue": "Go down the stairs at 5 Av & E 53 St, northeast corner",
+        "reverse_cue": "Go up the stairs to 5 Av & E 53 St, northeast corner"
+      },
+      {
+        "from": "ent-F12-4",
+        "to": "street-4",
+        "kind": "stairs",
+        "step_free": false,
+        "connector_id": "276-O-S1",
+        "cue": "Go down the stairs at Madison Av & E 53 St, southeast corner",
+        "reverse_cue": "Go up the stairs to Madison Av & E 53 St, southeast corner"
+      },
+      {
+        "from": "ent-F12-5",
+        "to": "street-5",
+        "kind": "stairs",
+        "step_free": false,
+        "connector_id": "276-MB-O3A",
+        "cue": "Go down the stairs at Madison Av & E 53 St, northeast corner",
+        "reverse_cue": "Go up the stairs to Madison Av & E 53 St, northeast corner"
+      },
+      {
+        "from": "street-1",
+        "to": "bend",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the passage toward Fifth Avenue",
+        "reverse_cue": "Follow the passage to the southwest corner"
+      },
+      {
+        "from": "street-2",
+        "to": "fork",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk north to the passage",
+        "reverse_cue": "Turn south for the southeast stairs"
+      },
+      {
+        "from": "street-3",
+        "to": "fork",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk south to the passage",
+        "reverse_cue": "Turn north for the northeast stairs"
+      },
+      {
+        "from": "street-5",
+        "to": "madison-bend",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk south into the fare hall",
+        "reverse_cue": "Follow the north side exit signs"
+      },
+      {
+        "from": "fork",
+        "to": "MR276-MEZZANINE-001",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the passage west to the Fifth Avenue gates",
+        "reverse_cue": "Follow the passage to the east side of Fifth Avenue"
+      },
+      {
+        "from": "bend",
+        "to": "MR276-MEZZANINE-001",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Turn into the Fifth Avenue fare hall",
+        "reverse_cue": "Head south to the west passage"
+      },
+      {
+        "from": "MR276-MEZZANINE-001",
+        "to": "MR276-MEZZANINE-003",
+        "kind": "gate",
+        "step_free": false,
+        "cue": "Enter through the Fifth Avenue turnstiles",
+        "reverse_cue": "Exit through the Fifth Avenue turnstiles"
+      },
+      {
+        "from": "MR276-MEZZANINE-001",
+        "to": "fifth-wide-in",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Head to the wide gate",
+        "reverse_cue": "Continue toward the street stairs"
+      },
+      {
+        "from": "fifth-wide-in",
+        "to": "fifth-wide-out",
+        "kind": "wide_gate",
+        "step_free": true,
+        "cue": "Enter through the wide gate",
+        "reverse_cue": "Exit through the wide gate"
+      },
+      {
+        "from": "fifth-wide-out",
+        "to": "MR276-MEZZANINE-003",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Join the passage to the trains",
+        "reverse_cue": "Head to the wide gate"
+      },
+      {
+        "from": "MR276-MEZZANINE-003",
+        "to": "ES239-top",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Head to escalator ES239",
+        "reverse_cue": "Return to the Fifth Avenue gates"
+      },
+      {
+        "from": "ES239-top",
+        "to": "ES239-base",
+        "kind": "escalator",
+        "step_free": false,
+        "connector_id": "ES239",
+        "equipment_id": "ES239",
+        "cue": "Take escalator ES239 down to the downtown platform",
+        "reverse_cue": "Take escalator ES239 up to Fifth Avenue"
+      },
+      {
+        "from": "ES239-base",
+        "to": "fifth-upper",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Continue onto the downtown platform",
+        "reverse_cue": "Head to escalator ES239 for Fifth Avenue"
+      },
+      {
+        "from": "MR276-MEZZANINE-003",
+        "to": "276-PU-P5-top",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Head to the stairs",
+        "reverse_cue": "Return to the Fifth Avenue gates"
+      },
+      {
+        "from": "276-PU-P5-top",
+        "to": "276-PU-P5-base",
+        "kind": "stairs",
+        "step_free": false,
+        "connector_id": "276-PU-P5",
+        "cue": "Take the stairs down to the downtown platform",
+        "reverse_cue": "Take the stairs up to Fifth Avenue"
+      },
+      {
+        "from": "276-PU-P5-base",
+        "to": "fifth-upper",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Continue onto the downtown platform",
+        "reverse_cue": "Head to the stairs for Fifth Avenue"
+      },
+      {
+        "from": "MR276-MEZZANINE-003",
+        "to": "ES240-top",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Head to escalator ES240",
+        "reverse_cue": "Return to the Fifth Avenue gates"
+      },
+      {
+        "from": "ES240-top",
+        "to": "ES240-base",
+        "kind": "escalator",
+        "step_free": false,
+        "connector_id": "ES240",
+        "equipment_id": "ES240",
+        "cue": "Take escalator ES240 down to the downtown platform",
+        "reverse_cue": "Take escalator ES240 up to Fifth Avenue"
+      },
+      {
+        "from": "ES240-base",
+        "to": "fifth-upper",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Continue onto the downtown platform",
+        "reverse_cue": "Head to escalator ES240 for Fifth Avenue"
+      },
+      {
+        "from": "fifth-upper",
+        "to": "fifth-transfer",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the stairs for Queens",
+        "reverse_cue": "Continue toward the Fifth Avenue exit"
+      },
+      {
+        "from": "fifth-transfer",
+        "to": "F12S",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the downtown platform to the E, F and FX boarding area",
+        "reverse_cue": "Walk toward the Fifth Avenue end"
+      },
+      {
+        "from": "fifth-transfer",
+        "to": "fifth-stair-head",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Turn toward the Queens stairs",
+        "reverse_cue": "Step onto the downtown platform"
+      },
+      {
+        "from": "fifth-stair-head",
+        "to": "fifth-lower",
+        "kind": "stairs",
+        "step_free": false,
+        "connector_id": "276-PL-PL3A",
+        "cue": "Go down the stairs to the Queens platform",
+        "reverse_cue": "Go up to the downtown platform for Fifth Avenue"
+      },
+      {
+        "from": "fifth-lower",
+        "to": "F12N",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the Queens platform to the E, F and FX boarding area",
+        "reverse_cue": "Walk to the stairs at the Fifth Avenue end"
+      },
+      {
+        "from": "street-4",
+        "to": "MR276-MEZZANINE-002",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk north to the Madison Avenue gates",
+        "reverse_cue": "Follow the south side exit signs"
+      },
+      {
+        "from": "madison-bend",
+        "to": "MR276-MEZZANINE-002",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Continue to the Madison Avenue gates",
+        "reverse_cue": "Head toward the northeast exit"
+      },
+      {
+        "from": "MR276-MEZZANINE-002",
+        "to": "MR276-MEZZANINE-004",
+        "kind": "gate",
+        "step_free": false,
+        "cue": "Enter through the Madison Avenue turnstiles",
+        "reverse_cue": "Exit through the Madison Avenue turnstiles"
+      },
+      {
+        "from": "MR276-MEZZANINE-002",
+        "to": "madison-wide-in",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Head to the wide gate",
+        "reverse_cue": "Continue toward the street stairs"
+      },
+      {
+        "from": "madison-wide-in",
+        "to": "madison-wide-out",
+        "kind": "wide_gate",
+        "step_free": true,
+        "cue": "Enter through the wide gate",
+        "reverse_cue": "Exit through the wide gate"
+      },
+      {
+        "from": "madison-wide-out",
+        "to": "MR276-MEZZANINE-004",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Join the passage to the trains",
+        "reverse_cue": "Head to the wide gate"
+      },
+      {
+        "from": "MR276-MEZZANINE-004",
+        "to": "ES241-top",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Head to escalator ES241",
+        "reverse_cue": "Return to the Madison Avenue gates"
+      },
+      {
+        "from": "ES241-top",
+        "to": "ES241-base",
+        "kind": "escalator",
+        "step_free": false,
+        "connector_id": "ES241",
+        "equipment_id": "ES241",
+        "cue": "Take escalator ES241 down to the downtown platform",
+        "reverse_cue": "Take escalator ES241 up to Madison Avenue"
+      },
+      {
+        "from": "ES241-base",
+        "to": "madison-upper",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Continue onto the downtown platform",
+        "reverse_cue": "Head to escalator ES241 for Madison Avenue"
+      },
+      {
+        "from": "MR276-MEZZANINE-004",
+        "to": "276-PU-P1-top",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Head to the stairs",
+        "reverse_cue": "Return to the Madison Avenue gates"
+      },
+      {
+        "from": "276-PU-P1-top",
+        "to": "276-PU-P1-base",
+        "kind": "stairs",
+        "step_free": false,
+        "connector_id": "276-PU-P1",
+        "cue": "Take the stairs down to the downtown platform",
+        "reverse_cue": "Take the stairs up to Madison Avenue"
+      },
+      {
+        "from": "276-PU-P1-base",
+        "to": "madison-upper",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Continue onto the downtown platform",
+        "reverse_cue": "Head to the stairs for Madison Avenue"
+      },
+      {
+        "from": "MR276-MEZZANINE-004",
+        "to": "ES242-top",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Head to escalator ES242",
+        "reverse_cue": "Return to the Madison Avenue gates"
+      },
+      {
+        "from": "ES242-top",
+        "to": "ES242-base",
+        "kind": "escalator",
+        "step_free": false,
+        "connector_id": "ES242",
+        "equipment_id": "ES242",
+        "cue": "Take escalator ES242 down to the downtown platform",
+        "reverse_cue": "Take escalator ES242 up to Madison Avenue"
+      },
+      {
+        "from": "ES242-base",
+        "to": "madison-upper",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Continue onto the downtown platform",
+        "reverse_cue": "Head to escalator ES242 for Madison Avenue"
+      },
+      {
+        "from": "madison-upper",
+        "to": "madison-transfer",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the stairs for Queens",
+        "reverse_cue": "Continue toward the Madison Avenue exit"
+      },
+      {
+        "from": "madison-transfer",
+        "to": "F12S",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the downtown platform to the E, F and FX boarding area",
+        "reverse_cue": "Walk toward the Madison Avenue end"
+      },
+      {
+        "from": "madison-transfer",
+        "to": "madison-stair-head",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Turn toward the Queens stairs",
+        "reverse_cue": "Step onto the downtown platform"
+      },
+      {
+        "from": "madison-stair-head",
+        "to": "madison-lower",
+        "kind": "stairs",
+        "step_free": false,
+        "connector_id": "276-PL-PL1A",
+        "cue": "Go down the stairs to the Queens platform",
+        "reverse_cue": "Go up to the downtown platform for Madison Avenue"
+      },
+      {
+        "from": "madison-lower",
+        "to": "F12N",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the Queens platform to the E, F and FX boarding area",
+        "reverse_cue": "Walk to the stairs at the Madison Avenue end"
+      }
+    ]
+  }
+}

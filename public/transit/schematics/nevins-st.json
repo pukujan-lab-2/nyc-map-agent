@@ -1,0 +1,996 @@
+{
+  "schema": "nyc-station-schematic.v2",
+  "id": "nevins-st",
+  "station": "Nevins St",
+  "stop_id": "234",
+  "stop_ids": [
+    "234"
+  ],
+  "origin": [-73.98049,40.68825],
+  "lines": [
+    [
+      "2",
+      "#D82233"
+    ],
+    [
+      "3",
+      "#D82233"
+    ],
+    [
+      "4",
+      "#009952"
+    ],
+    [
+      "5",
+      "#009952"
+    ]
+  ],
+  "provenance": {
+    "layout_reference": "Project Subway NYC (projectsubwaynyc.com)",
+    "exit_reference": "OpenStreetMap contributors",
+    "pathway_reference": "MTA GTFS-Pathways & ENE equipment"
+  },
+  "levels": [
+    {
+      "id": "S0",
+      "name": "Flatbush Avenue",
+      "depth_m": 0,
+      "floors": [
+        {
+          "id": "west-walk",
+          "kind": "street",
+          "points": [
+            [-16.84,1.34],
+            [-2.36,-24.93],
+            [2.37,-22.33],
+            [-12.11,3.95]
+          ]
+        },
+        {
+          "id": "east-walk",
+          "kind": "street",
+          "points": [
+            [6.53,2.45],
+            [21,-23.82],
+            [25.73,-21.22],
+            [11.26,5.06]
+          ]
+        }
+      ],
+      "lines": [],
+      "points": []
+    },
+    {
+      "id": "B1",
+      "name": "Separate fare controls",
+      "depth_m": -3.2,
+      "floors": [
+        {
+          "id": "west-control",
+          "kind": "concourse",
+          "points": [
+            [-12.45,-5.38],
+            [-5.7,-17.64],
+            [3.61,-12.51],
+            [-3.14,-0.25]
+          ]
+        },
+        {
+          "id": "east-control",
+          "kind": "concourse",
+          "points": [
+            [14.59,-2.24],
+            [21.35,-14.5],
+            [14.54,-18.25],
+            [7.78,-5.99]
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "S-bank",
+          "kind": "fare_gates",
+          "from": [-5.02,-5.85],
+          "to": [-2.85,-9.79]
+        },
+        {
+          "id": "S-wide",
+          "kind": "wide_gate",
+          "from": [-2.85,-9.79],
+          "to": [-2.13,-11.1]
+        },
+        {
+          "id": "S-frieze",
+          "kind": "gallery",
+          "from": [-11.79,-6.15],
+          "to": [-6,-16.67]
+        },
+        {
+          "id": "N-bank",
+          "kind": "fare_gates",
+          "from": [13.52,-7.39],
+          "to": [15.7,-11.33]
+        },
+        {
+          "id": "N-wide",
+          "kind": "wide_gate",
+          "from": [15.7,-11.33],
+          "to": [16.42,-12.65]
+        },
+        {
+          "id": "N-frieze",
+          "kind": "gallery",
+          "from": [14.9,-3.21],
+          "to": [20.69,-13.72]
+        }
+      ],
+      "points": [
+        {
+          "id": "S-sign",
+          "kind": "sign",
+          "at": [-0.25,-6.64],
+          "text": "Brooklyn · 2 3 4 5"
+        },
+        {
+          "id": "N-sign",
+          "kind": "sign",
+          "at": [11.64,-11.85],
+          "text": "Manhattan · 2 3 4 5"
+        }
+      ]
+    },
+    {
+      "id": "B2",
+      "name": "Nevins St · 2 3 4 5",
+      "depth_m": -6.6,
+      "floors": [
+        {
+          "id": "S-island",
+          "kind": "platform",
+          "points": [
+            [-35.28,47.75],
+            [40.35,-89.43],
+            [44.82,-86.88],
+            [-30.81,50.3]
+          ]
+        },
+        {
+          "id": "N-island",
+          "kind": "platform",
+          "points": [
+            [-25.32,53.5],
+            [50.31,-83.79],
+            [54.87,-81.25],
+            [-20.85,56.04]
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "S-23",
+          "kind": "track",
+          "from": [-37.23,47.99],
+          "to": [39.49,-91.27]
+        },
+        {
+          "id": "S-45",
+          "kind": "track",
+          "from": [-29.82,52.08],
+          "to": [46.9,-87.19]
+        },
+        {
+          "id": "N-23",
+          "kind": "track",
+          "from": [-19.74,57.63],
+          "to": [56.97,-81.64]
+        },
+        {
+          "id": "N-45",
+          "kind": "track",
+          "from": [-27.15,53.54],
+          "to": [49.56,-85.72]
+        }
+      ],
+      "points": [
+        {
+          "id": "234S-23-sign",
+          "kind": "sign",
+          "at": [3.09,-19.65],
+          "text": "2/3 local · Atlantic Av"
+        },
+        {
+          "id": "234S-45-sign",
+          "kind": "sign",
+          "at": [5.81,-18.15],
+          "text": "4/5 express · Atlantic Av"
+        },
+        {
+          "id": "S-post-0",
+          "kind": "column",
+          "at": [-30.63,44.78],
+          "color": "#406254"
+        },
+        {
+          "id": "S-post-6",
+          "kind": "column",
+          "at": [-27.73,39.52],
+          "color": "#406254"
+        },
+        {
+          "id": "S-post-12",
+          "kind": "column",
+          "at": [-24.84,34.27],
+          "color": "#406254"
+        },
+        {
+          "id": "S-post-18",
+          "kind": "column",
+          "at": [-21.94,29.01],
+          "color": "#406254"
+        },
+        {
+          "id": "S-post-24",
+          "kind": "column",
+          "at": [-19.05,23.76],
+          "color": "#406254"
+        },
+        {
+          "id": "S-post-30",
+          "kind": "column",
+          "at": [-16.15,18.5],
+          "color": "#406254"
+        },
+        {
+          "id": "S-post-36",
+          "kind": "column",
+          "at": [-13.26,13.25],
+          "color": "#406254"
+        },
+        {
+          "id": "S-post-42",
+          "kind": "column",
+          "at": [-10.36,7.99],
+          "color": "#406254"
+        },
+        {
+          "id": "S-post-48",
+          "kind": "column",
+          "at": [-7.47,2.74],
+          "color": "#406254"
+        },
+        {
+          "id": "S-post-54",
+          "kind": "column",
+          "at": [-4.57,-2.52],
+          "color": "#406254"
+        },
+        {
+          "id": "S-post-102",
+          "kind": "column",
+          "at": [18.59,-44.56],
+          "color": "#406254"
+        },
+        {
+          "id": "S-post-108",
+          "kind": "column",
+          "at": [21.48,-49.82],
+          "color": "#406254"
+        },
+        {
+          "id": "S-post-114",
+          "kind": "column",
+          "at": [24.38,-55.07],
+          "color": "#406254"
+        },
+        {
+          "id": "S-post-120",
+          "kind": "column",
+          "at": [27.27,-60.33],
+          "color": "#406254"
+        },
+        {
+          "id": "S-post-126",
+          "kind": "column",
+          "at": [30.17,-65.58],
+          "color": "#406254"
+        },
+        {
+          "id": "S-post-132",
+          "kind": "column",
+          "at": [33.06,-70.84],
+          "color": "#406254"
+        },
+        {
+          "id": "S-post-138",
+          "kind": "column",
+          "at": [35.96,-76.09],
+          "color": "#406254"
+        },
+        {
+          "id": "S-post-144",
+          "kind": "column",
+          "at": [38.85,-81.35],
+          "color": "#406254"
+        },
+        {
+          "id": "234N-23-sign",
+          "kind": "sign",
+          "at": [20.85,-21.62],
+          "text": "2/3 local · Manhattan"
+        },
+        {
+          "id": "234N-45-sign",
+          "kind": "sign",
+          "at": [18.14,-23.12],
+          "text": "4/5 express · Manhattan"
+        },
+        {
+          "id": "N-post-0",
+          "kind": "column",
+          "at": [-20.55,50.33],
+          "color": "#406254"
+        },
+        {
+          "id": "N-post-6",
+          "kind": "column",
+          "at": [-17.66,45.07],
+          "color": "#406254"
+        },
+        {
+          "id": "N-post-12",
+          "kind": "column",
+          "at": [-14.76,39.82],
+          "color": "#406254"
+        },
+        {
+          "id": "N-post-18",
+          "kind": "column",
+          "at": [-11.87,34.56],
+          "color": "#406254"
+        },
+        {
+          "id": "N-post-24",
+          "kind": "column",
+          "at": [-8.97,29.31],
+          "color": "#406254"
+        },
+        {
+          "id": "N-post-30",
+          "kind": "column",
+          "at": [-6.08,24.05],
+          "color": "#406254"
+        },
+        {
+          "id": "N-post-36",
+          "kind": "column",
+          "at": [-3.18,18.8],
+          "color": "#406254"
+        },
+        {
+          "id": "N-post-42",
+          "kind": "column",
+          "at": [-0.29,13.54],
+          "color": "#406254"
+        },
+        {
+          "id": "N-post-48",
+          "kind": "column",
+          "at": [2.61,8.29],
+          "color": "#406254"
+        },
+        {
+          "id": "N-post-54",
+          "kind": "column",
+          "at": [5.5,3.03],
+          "color": "#406254"
+        },
+        {
+          "id": "N-post-60",
+          "kind": "column",
+          "at": [8.4,-2.23],
+          "color": "#406254"
+        },
+        {
+          "id": "N-post-66",
+          "kind": "column",
+          "at": [11.29,-7.48],
+          "color": "#406254"
+        },
+        {
+          "id": "N-post-102",
+          "kind": "column",
+          "at": [28.66,-39.01],
+          "color": "#406254"
+        },
+        {
+          "id": "N-post-108",
+          "kind": "column",
+          "at": [31.56,-44.27],
+          "color": "#406254"
+        },
+        {
+          "id": "N-post-114",
+          "kind": "column",
+          "at": [34.45,-49.52],
+          "color": "#406254"
+        },
+        {
+          "id": "N-post-120",
+          "kind": "column",
+          "at": [37.35,-54.78],
+          "color": "#406254"
+        },
+        {
+          "id": "N-post-126",
+          "kind": "column",
+          "at": [40.24,-60.03],
+          "color": "#406254"
+        },
+        {
+          "id": "N-post-132",
+          "kind": "column",
+          "at": [43.14,-65.29],
+          "color": "#406254"
+        },
+        {
+          "id": "N-post-138",
+          "kind": "column",
+          "at": [46.03,-70.55],
+          "color": "#406254"
+        },
+        {
+          "id": "N-post-144",
+          "kind": "column",
+          "at": [48.93,-75.8],
+          "color": "#406254"
+        }
+      ],
+      "edges": [
+        [-35.28,47.75,40.35,-89.43,-6.6],
+        [44.82,-86.88,-30.81,50.3,-6.6],
+        [-25.32,53.5,50.31,-83.79,-6.6],
+        [54.87,-81.25,-20.85,56.04,-6.6]
+      ],
+      "track": {
+        "at": [0.85,-21.23,-7.5],
+        "angle": -1.0673
+      }
+    },
+    {
+      "id": "B3",
+      "name": "Passage between platforms",
+      "depth_m": -10.8,
+      "floors": [
+        {
+          "id": "crossunder",
+          "kind": "passage",
+          "points": [
+            [11.94,-36.81],
+            [13.87,-40.31],
+            [27.53,-32.78],
+            [25.6,-29.28]
+          ]
+        }
+      ],
+      "lines": [],
+      "points": [
+        {
+          "id": "cross-sign",
+          "kind": "sign",
+          "at": [19.3,-35.04],
+          "text": "Manhattan ↗ · Brooklyn ↙"
+        }
+      ]
+    }
+  ],
+  "connectors": [
+    {
+      "id": "ent-234-1-to-S-street-0",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-12.66,-1.11],
+      "to": [-9.41,-6.55],
+      "width_m": 1.9
+    },
+    {
+      "id": "ent-234-2-to-S-street-1",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-1.69,-19.9],
+      "to": [-5.06,-14.43],
+      "width_m": 1.9
+    },
+    {
+      "id": "S-paid-to-S-bottom",
+      "kind": "stairs",
+      "from_level": "B1",
+      "to_level": "B2",
+      "from": [-1.82,-7.51],
+      "to": [2.04,-14.52],
+      "width_m": 2.6
+    },
+    {
+      "id": "S-cross-to-S-lower",
+      "kind": "stairs",
+      "from_level": "B2",
+      "to_level": "B3",
+      "from": [11.35,-31.42],
+      "to": [14.73,-37.55],
+      "width_m": 2.2
+    },
+    {
+      "id": "ent-234-3-to-N-street-0",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [10.97,-1.11],
+      "to": [13.96,-5.44],
+      "width_m": 1.9
+    },
+    {
+      "id": "ent-234-4-to-N-street-1",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [21.1,-17.69],
+      "to": [18.3,-13.32],
+      "width_m": 1.9
+    },
+    {
+      "id": "N-paid-to-N-bottom",
+      "kind": "stairs",
+      "from_level": "B1",
+      "to_level": "B2",
+      "from": [13.22,-10.98],
+      "to": [17.08,-17.99],
+      "width_m": 2.6
+    },
+    {
+      "id": "N-cross-to-N-lower",
+      "kind": "stairs",
+      "from_level": "B2",
+      "to_level": "B3",
+      "from": [21.42,-25.87],
+      "to": [24.8,-32.01],
+      "width_m": 2.2
+    }
+  ],
+  "graph": {
+    "nodes": [
+      {
+        "id": "S-hall",
+        "kind": "junction",
+        "level": "B1",
+        "at": [-7.24,-10.49],
+        "name": "Brooklyn fare area"
+      },
+      {
+        "id": "ent-234-1",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-12.66,-1.11],
+        "name": "Flatbush Ave between Nevins St and 3rd Ave · northern stairs",
+        "geo": [-73.98064,40.68824],
+        "stop_id": "234",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "S-street-0",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-9.41,-6.55],
+        "name": "Street stair landing"
+      },
+      {
+        "id": "ent-234-2",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-1.69,-19.9],
+        "name": "Flatbush Ave between Nevins St and 3rd Ave · southern stairs",
+        "geo": [-73.98051,40.68807],
+        "stop_id": "234",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "S-street-1",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-5.06,-14.43],
+        "name": "Street stair landing"
+      },
+      {
+        "id": "S-gate",
+        "kind": "gate",
+        "level": "B1",
+        "at": [-3.57,-8.48],
+        "name": "Brooklyn turnstiles"
+      },
+      {
+        "id": "S-paid",
+        "kind": "junction",
+        "level": "B1",
+        "at": [-1.82,-7.51],
+        "name": "Brooklyn platform stairs"
+      },
+      {
+        "id": "S-bottom",
+        "kind": "landing",
+        "level": "B2",
+        "at": [2.04,-14.52],
+        "name": "Brooklyn island"
+      },
+      {
+        "id": "S-split",
+        "kind": "junction",
+        "level": "B2",
+        "at": [3.49,-17.15],
+        "name": "Local and express trains"
+      },
+      {
+        "id": "234S-23",
+        "kind": "platform",
+        "level": "B2",
+        "at": [2.04,-17.94],
+        "name": "Brooklyn 2/3 local",
+        "stop_id": "234",
+        "routes": [
+          "2",
+          "3"
+        ],
+        "direction": "S",
+        "toward": "Atlantic Av–Barclays Center and Brooklyn"
+      },
+      {
+        "id": "234S-45",
+        "kind": "platform",
+        "level": "B2",
+        "at": [4.93,-16.35],
+        "name": "Brooklyn 4/5 express",
+        "stop_id": "234",
+        "routes": [
+          "4",
+          "5"
+        ],
+        "direction": "S",
+        "toward": "Atlantic Av–Barclays Center and Brooklyn"
+      },
+      {
+        "id": "S-cross",
+        "kind": "landing",
+        "level": "B2",
+        "at": [11.35,-31.42],
+        "name": "Underpass stairs"
+      },
+      {
+        "id": "S-lower",
+        "kind": "landing",
+        "level": "B3",
+        "at": [14.73,-37.55],
+        "name": "Brooklyn stairs"
+      },
+      {
+        "id": "N-hall",
+        "kind": "junction",
+        "level": "B1",
+        "at": [16.13,-9.38],
+        "name": "Manhattan fare area"
+      },
+      {
+        "id": "ent-234-3",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [10.97,-1.11],
+        "name": "Flatbush Ave between Fulton St and Lafayette Ave · northern stairs",
+        "geo": [-73.98036,40.68824],
+        "stop_id": "234",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "N-street-0",
+        "kind": "landing",
+        "level": "B1",
+        "at": [13.96,-5.44],
+        "name": "Street stair landing"
+      },
+      {
+        "id": "ent-234-4",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [21.1,-17.69],
+        "name": "Flatbush Ave between Fulton St and Lafayette Ave · southern stairs",
+        "geo": [-73.98024,40.68809],
+        "stop_id": "234",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "N-street-1",
+        "kind": "landing",
+        "level": "B1",
+        "at": [18.3,-13.32],
+        "name": "Street stair landing"
+      },
+      {
+        "id": "N-gate",
+        "kind": "gate",
+        "level": "B1",
+        "at": [14.97,-10.02],
+        "name": "Manhattan turnstiles"
+      },
+      {
+        "id": "N-paid",
+        "kind": "junction",
+        "level": "B1",
+        "at": [13.22,-10.98],
+        "name": "Manhattan platform stairs"
+      },
+      {
+        "id": "N-bottom",
+        "kind": "landing",
+        "level": "B2",
+        "at": [17.08,-17.99],
+        "name": "Manhattan island"
+      },
+      {
+        "id": "N-split",
+        "kind": "junction",
+        "level": "B2",
+        "at": [18.53,-20.62],
+        "name": "Local and express trains"
+      },
+      {
+        "id": "234N-23",
+        "kind": "platform",
+        "level": "B2",
+        "at": [19.97,-19.82],
+        "name": "Manhattan 2/3 local",
+        "stop_id": "234",
+        "routes": [
+          "2",
+          "3"
+        ],
+        "direction": "N",
+        "toward": "Hoyt St and 7th Avenue"
+      },
+      {
+        "id": "234N-45",
+        "kind": "platform",
+        "level": "B2",
+        "at": [17.08,-21.42],
+        "name": "Manhattan 4/5 express",
+        "stop_id": "234",
+        "routes": [
+          "4",
+          "5"
+        ],
+        "direction": "N",
+        "toward": "Borough Hall and Lexington Avenue"
+      },
+      {
+        "id": "N-cross",
+        "kind": "landing",
+        "level": "B2",
+        "at": [21.42,-25.87],
+        "name": "Underpass stairs"
+      },
+      {
+        "id": "N-lower",
+        "kind": "landing",
+        "level": "B3",
+        "at": [24.8,-32.01],
+        "name": "Manhattan stairs"
+      }
+    ],
+    "edges": [
+      {
+        "from": "ent-234-1",
+        "to": "S-street-0",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Go down the west side stairs to the Brooklyn fare area",
+        "reverse_cue": "Go up to Flatbush Ave between Nevins St and 3rd Ave · northern stairs",
+        "connector_id": "ent-234-1-to-S-street-0"
+      },
+      {
+        "from": "S-street-0",
+        "to": "S-hall",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the turnstiles",
+        "reverse_cue": "Walk to the northern street stairs"
+      },
+      {
+        "from": "ent-234-2",
+        "to": "S-street-1",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Go down the west side stairs to the Brooklyn fare area",
+        "reverse_cue": "Go up to Flatbush Ave between Nevins St and 3rd Ave · southern stairs",
+        "connector_id": "ent-234-2-to-S-street-1"
+      },
+      {
+        "from": "S-street-1",
+        "to": "S-hall",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the turnstiles",
+        "reverse_cue": "Walk to the southern street stairs"
+      },
+      {
+        "from": "S-hall",
+        "to": "S-gate",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Approach the Brooklyn turnstiles",
+        "reverse_cue": "Walk toward the Flatbush Ave exits"
+      },
+      {
+        "from": "S-gate",
+        "to": "S-paid",
+        "kind": "gate",
+        "step_free": true,
+        "cue": "Go through the turnstiles",
+        "reverse_cue": "Exit through the turnstiles"
+      },
+      {
+        "from": "S-paid",
+        "to": "S-bottom",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Go downstairs to the Brooklyn platform",
+        "reverse_cue": "Go upstairs to the Flatbush Ave exits",
+        "connector_id": "S-paid-to-S-bottom"
+      },
+      {
+        "from": "S-bottom",
+        "to": "S-split",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk ahead to the boarding area",
+        "reverse_cue": "Walk to the exit stairs"
+      },
+      {
+        "from": "S-split",
+        "to": "234S-23",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Board the 2/3 local toward Atlantic Av–Barclays Center and Brooklyn",
+        "reverse_cue": "Walk to the center of the island"
+      },
+      {
+        "from": "S-split",
+        "to": "234S-45",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Board the 4/5 express toward Atlantic Av–Barclays Center and Brooklyn",
+        "reverse_cue": "Walk to the center of the island"
+      },
+      {
+        "from": "S-split",
+        "to": "S-cross",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk toward Atlantic Av to the underpass stairs",
+        "reverse_cue": "Walk toward the Brooklyn boarding area"
+      },
+      {
+        "from": "S-cross",
+        "to": "S-lower",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Go downstairs to the passage between platforms",
+        "reverse_cue": "Go upstairs to the Brooklyn platform",
+        "connector_id": "S-cross-to-S-lower"
+      },
+      {
+        "from": "ent-234-3",
+        "to": "N-street-0",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Go down the east side stairs to the Manhattan fare area",
+        "reverse_cue": "Go up to Flatbush Ave between Fulton St and Lafayette Ave · northern stairs",
+        "connector_id": "ent-234-3-to-N-street-0"
+      },
+      {
+        "from": "N-street-0",
+        "to": "N-hall",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the turnstiles",
+        "reverse_cue": "Walk to the northern street stairs"
+      },
+      {
+        "from": "ent-234-4",
+        "to": "N-street-1",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Go down the east side stairs to the Manhattan fare area",
+        "reverse_cue": "Go up to Flatbush Ave between Fulton St and Lafayette Ave · southern stairs",
+        "connector_id": "ent-234-4-to-N-street-1"
+      },
+      {
+        "from": "N-street-1",
+        "to": "N-hall",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the turnstiles",
+        "reverse_cue": "Walk to the southern street stairs"
+      },
+      {
+        "from": "N-hall",
+        "to": "N-gate",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Approach the Manhattan turnstiles",
+        "reverse_cue": "Walk toward the Flatbush Ave exits"
+      },
+      {
+        "from": "N-gate",
+        "to": "N-paid",
+        "kind": "gate",
+        "step_free": true,
+        "cue": "Go through the turnstiles",
+        "reverse_cue": "Exit through the turnstiles"
+      },
+      {
+        "from": "N-paid",
+        "to": "N-bottom",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Go downstairs to the Manhattan platform",
+        "reverse_cue": "Go upstairs to the Flatbush Ave exits",
+        "connector_id": "N-paid-to-N-bottom"
+      },
+      {
+        "from": "N-bottom",
+        "to": "N-split",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk ahead to the boarding area",
+        "reverse_cue": "Walk to the exit stairs"
+      },
+      {
+        "from": "N-split",
+        "to": "234N-23",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Board the 2/3 local toward Hoyt St and 7th Avenue",
+        "reverse_cue": "Walk to the center of the island"
+      },
+      {
+        "from": "N-split",
+        "to": "234N-45",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Board the 4/5 express toward Borough Hall and Lexington Avenue",
+        "reverse_cue": "Walk to the center of the island"
+      },
+      {
+        "from": "N-split",
+        "to": "N-cross",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk toward Atlantic Av to the underpass stairs",
+        "reverse_cue": "Walk toward the Manhattan boarding area"
+      },
+      {
+        "from": "N-cross",
+        "to": "N-lower",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Go downstairs to the passage between platforms",
+        "reverse_cue": "Go upstairs to the Manhattan platform",
+        "connector_id": "N-cross-to-N-lower"
+      },
+      {
+        "from": "S-lower",
+        "to": "N-lower",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Cross under the tracks to the Manhattan stairs",
+        "reverse_cue": "Cross under the tracks to the Brooklyn stairs"
+      }
+    ]
+  }
+}

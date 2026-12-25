@@ -1,9 +1,50 @@
-import { Accessibility, ArrowRight, ChevronDown, ExternalLink, Footprints } from "lucide-react";
+import { Accessibility, ArrowRight, Box, ChevronDown, ExternalLink, Footprints } from "lucide-react";
 import { Fragment, useState } from "react";
+import { matchSchematicEntry, type SchematicIndexEntry } from "@/lib/map/schematicRegistry";
+import { openStationSchematic, useSchematicIndex } from "@/lib/map/schematicStore";
 import { appleMapsUrl, googleMapsUrl } from "./openInMaps";
 import { RouteBullet } from "./TripSummary";
 import type { Leg, Trip, TripCore } from "./schema";
 import { routeOptions, tripSteps } from "./tripOptions";
+
+function simulateTarget(
+  entries: readonly SchematicIndexEntry[],
+  leg: Leg,
+  nextRide?: Extract<Leg, { kind: "ride" }>,
+  prevRide?: Extract<Leg, { kind: "ride" }>,
+): { schematicId: string; mode: "board" | "exit" | "transfer"; nearGeo?: [number, number]; targetRoute?: string; fromRoute?: string; stepFree?: boolean } | null {
+  if (!entries.length) return null;
+  if (leg.kind === "enter") {
+    const match = matchSchematicEntry(entries, leg.station.id, leg.station.name);
+    if (!match) return null;
+    return {
+      schematicId: match.id,
+      mode: "board",
+      nearGeo: [leg.portal.lon, leg.portal.lat],
+      targetRoute: nextRide?.mode === "subway" ? nextRide.route : undefined,
+      stepFree: Boolean(leg.portal.stepFree || leg.portal.elevatorOnly),
+    };
+  }
+  if (leg.kind === "exit") {
+    const match = matchSchematicEntry(entries, leg.station.id, leg.station.name);
+    if (!match) return null;
+    return {
+      schematicId: match.id,
+      mode: "exit",
+      nearGeo: [leg.portal.lon, leg.portal.lat],
+      targetRoute: prevRide?.mode === "subway" ? prevRide.route : undefined,
+      stepFree: Boolean(leg.portal.stepFree || leg.portal.elevatorOnly),
+    };
+  }
+  if (leg.kind === "ride" && leg.mode === "subway" && leg.fromStop) {
+    const match = matchSchematicEntry(entries, null, leg.fromStop);
+    if (!match) return null;
+    return prevRide?.mode === "subway"
+      ? { schematicId: match.id, mode: "transfer", fromRoute: prevRide.route, targetRoute: leg.route }
+      : { schematicId: match.id, mode: "board", targetRoute: leg.route };
+  }
+  return null;
+}
 
 /**
  * Google Maps' transit directions in the trip sheet (owner, 2026-11-29): the route options as rows, line
@@ -13,6 +54,7 @@ import { routeOptions, tripSteps } from "./tripOptions";
 export function TripRoutes({ trip, onPick, onLeg }: { trip: Trip; onPick?: (t: TripCore) => void; onLeg?: (l: Leg) => void }) {
   const options = routeOptions(trip);
   const steps = tripSteps(trip);
+  const schematics = useSchematicIndex();
   const [openIn, setOpenIn] = useState(false);
   return <div className="flex flex-col gap-3">
     {options.length > 1 ? <div role="radiogroup" aria-label="Routes" data-testid="trip-routes" className="flex flex-col gap-1.5">
@@ -46,18 +88,35 @@ export function TripRoutes({ trip, onPick, onLeg }: { trip: Trip; onPick?: (t: T
       })}
     </div> : null}
     <ol aria-label="Steps" data-testid="trip-steps" className="flex flex-col">
-      {steps.map((s, i) => <li key={i} className="min-w-0">
-        <button type="button" data-testid="trip-step-row" disabled={!onLeg} onClick={() => onLeg?.(s.leg)}
-          className="flex min-h-11 w-full min-w-0 items-start gap-2 rounded-[10px] px-1.5 py-1.5 text-left hover:bg-slate-800/60">
-          <span className="mt-0.5 flex w-6 shrink-0 justify-center">
-            {s.ride ? <RouteBullet route={s.ride.route} mode={s.ride.mode} color={s.ride.color} /> : <span className="mt-1 h-2 w-2 rounded-full bg-slate-400" aria-hidden />}
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[14px] font-semibold leading-snug">{s.text}</span>
-            {s.detail ? <span className="block text-[12px] leading-snug text-slate-300">{s.detail}</span> : null}
-          </span>
-        </button>
-      </li>)}
+      {steps.map((s, i) => {
+        const nextRide = steps.slice(i + 1).find((st) => st.leg.kind === "ride")?.leg as Extract<Leg, { kind: "ride" }> | undefined;
+        const prevRide = [...steps.slice(0, i)].reverse().find((st) => st.leg.kind === "ride")?.leg as Extract<Leg, { kind: "ride" }> | undefined;
+        const sim = simulateTarget(schematics, s.leg, nextRide, prevRide);
+        return <li key={i} className="min-w-0">
+          <div className="flex items-start gap-1">
+            <button type="button" data-testid="trip-step-row" disabled={!onLeg} onClick={() => onLeg?.(s.leg)}
+              className="flex min-h-11 min-w-0 flex-1 items-start gap-2 rounded-[10px] px-1.5 py-1.5 text-left hover:bg-slate-800/60">
+              <span className="mt-0.5 flex w-6 shrink-0 justify-center">
+                {s.ride ? <RouteBullet route={s.ride.route} mode={s.ride.mode} color={s.ride.color} /> : <span className="mt-1 h-2 w-2 rounded-full bg-slate-400" aria-hidden />}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[14px] font-semibold leading-snug">{s.text}</span>
+                {s.detail ? <span className="block text-[12px] leading-snug text-slate-300">{s.detail}</span> : null}
+              </span>
+            </button>
+            {sim ? (
+              <button
+                type="button"
+                data-testid="trip-simulate-inside"
+                onClick={() => openStationSchematic(sim)}
+                className="mt-1.5 inline-flex min-h-8 shrink-0 items-center gap-1 rounded-full border border-sky-400/50 bg-sky-500/15 px-2.5 text-[11px] font-semibold text-sky-100 hover:bg-sky-500/25"
+              >
+                <Box size={12} aria-hidden />3D
+              </button>
+            ) : null}
+          </div>
+        </li>;
+      })}
     </ol>
     {/* The same trip in another maps app (owner, 2026-11-29): one small control that opens a short list, never two big buttons. */}
     <div className="flex flex-col items-start gap-1" data-testid="trip-open-in">

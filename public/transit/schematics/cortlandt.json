@@ -1,0 +1,2581 @@
+{
+  "schema": "nyc-station-schematic.v2",
+  "id": "cortlandt",
+  "station": "Cortlandt St",
+  "stop_id": "R25",
+  "origin": [-74.01103,40.71067],
+  "lines": [
+    [
+      "N",
+      "#F6BC26"
+    ],
+    [
+      "R",
+      "#F6BC26"
+    ],
+    [
+      "W",
+      "#F6BC26"
+    ]
+  ],
+  "toward": "Uptown & Queens",
+  "provenance": {
+    "sources": [
+      "Project Subway NYC (projectsubwaynyc.com)",
+      "OpenStreetMap contributors",
+      "MTA GTFS-Pathways & ENE equipment"
+    ],
+    "recording": "public/walks/trip.mp4 and trip.vtt, 00:09–00:55. Signs and sequence from the filmed walk. Floor depths and distances are schematic.",
+    "equipment": "docs/PLAN-underground-guidance.md, Broadway and Dey Street to the uptown R/W platform",
+    "geometry": "OpenStreetMap contributors, entrance 3150333300, elevator 5008036124, Dey Street Passageway 1126410076, R25N 907577404 and R25S 907577403. Approximate local fit. Interior turns, gate and lift offsets are illustrative.",
+    "fit": "The filmed walk and drawing share the new R25 origin. Interior landings and passage entrances are approximate. The Broadway and Cortlandt approach follows the sidewalk to Dey Street because the local stairs serve the 4/5."
+  },
+  "levels": [
+    {
+      "id": "S0",
+      "name": "Church St, Broadway & Fulton Center",
+      "depth_m": 0,
+      "floors": [
+        {
+          "kind": "street",
+          "id": "sidewalk",
+          "points": [
+            [109.32,-39.34],
+            [119.11,-44.36],
+            [127.31,-28.34],
+            [117.52,-23.32]
+          ]
+        },
+        {
+          "kind": "concourse",
+          "id": "lobby",
+          "points": [
+            [102.7,-30.33],
+            [111.6,-34.89],
+            [116.16,-25.99],
+            [107.26,-21.43]
+          ]
+        },
+        {
+          "id": "church-east",
+          "kind": "street",
+          "points": [
+            [-9.99,-65.34],
+            [41.19,54.41],
+            [31.99,58.34],
+            [-19.19,-61.41]
+          ]
+        },
+        {
+          "id": "tower-4",
+          "kind": "street",
+          "points": [
+            [-48.34,-78.72],
+            [-35.9,-56.1],
+            [-44.66,-51.28],
+            [-57.1,-73.9]
+          ]
+        },
+        {
+          "id": "oculus",
+          "kind": "street",
+          "points": [
+            [17.64,27.92],
+            [35.02,61.58],
+            [24.36,67.08],
+            [6.98,33.42]
+          ]
+        },
+        {
+          "id": "broadway",
+          "kind": "street",
+          "points": [
+            [62.05,-105.21],
+            [114.74,-27.73],
+            [108.95,-23.79],
+            [56.26,-101.27]
+          ]
+        },
+        {
+          "id": "fulton-west",
+          "kind": "street",
+          "points": [
+            [151.37,-34.37],
+            [176.92,8.2],
+            [166.63,14.37],
+            [141.08,-28.2]
+          ]
+        },
+        {
+          "id": "fulton-north",
+          "kind": "street",
+          "points": [
+            [165.41,5.9],
+            [204.99,-17.63],
+            [209.59,-9.9],
+            [170.01,13.63]
+          ]
+        },
+        {
+          "id": "john",
+          "kind": "street",
+          "points": [
+            [158.21,-60.5],
+            [174.66,-30.87],
+            [166.79,-26.5],
+            [150.34,-56.13]
+          ]
+        },
+        {
+          "id": "atrium",
+          "kind": "street",
+          "points": [
+            [155.05,-36.07],
+            [198.67,-11.6],
+            [185.95,11.07],
+            [142.33,-13.4]
+          ]
+        },
+        {
+          "id": "doors-9",
+          "kind": "concourse",
+          "points": [
+            [157.81,-57.64],
+            [163.89,-43.62],
+            [159.3,-41.63],
+            [153.22,-55.65]
+          ]
+        },
+        {
+          "id": "doors-11",
+          "kind": "concourse",
+          "points": [
+            [146.81,-25.58],
+            [159.29,-26.62],
+            [159.7,-21.63],
+            [147.22,-20.59]
+          ]
+        },
+        {
+          "id": "doors-12",
+          "kind": "concourse",
+          "points": [
+            [165.86,8.51],
+            [172.93,-0.71],
+            [176.9,2.33],
+            [169.83,11.55]
+          ]
+        },
+        {
+          "id": "doors-13",
+          "kind": "concourse",
+          "points": [
+            [173.47,9.83],
+            [171.2,1.19],
+            [176.04,-0.09],
+            [178.31,8.55]
+          ]
+        },
+        {
+          "id": "doors-14",
+          "kind": "concourse",
+          "points": [
+            [207.45,-10.51],
+            [173.67,4.9],
+            [171.6,0.35],
+            [205.38,-15.06]
+          ]
+        },
+        {
+          "id": "john-hall",
+          "kind": "concourse",
+          "points": [
+            [163.8,-45.85],
+            [167.16,-17.87],
+            [161.2,-17.15],
+            [157.84,-45.13]
+          ]
+        },
+        {
+          "id": "north-doors-hall",
+          "kind": "concourse",
+          "points": [
+            [171.94,4.64],
+            [160.65,-19.06],
+            [166.06,-21.64],
+            [177.35,2.06]
+          ]
+        },
+        {
+          "id": "fulton-lift-hall",
+          "kind": "concourse",
+          "points": [
+            [158.77,-27.26],
+            [167.07,-20.34],
+            [163.23,-15.74],
+            [154.93,-22.66]
+          ]
+        }
+      ],
+      "points": [
+        {
+          "kind": "sign",
+          "id": "fulton-entrance",
+          "at": [113.42,-31.33],
+          "text": "Fulton Street Station",
+          "badge": "MTA"
+        },
+        {
+          "kind": "sign",
+          "id": "el728x",
+          "at": [108.99,-26.82],
+          "text": "Concourse · PATH / WTC",
+          "badge": "♿"
+        }
+      ],
+      "lines": [
+        {
+          "kind": "glass",
+          "id": "a",
+          "from": [111.6,-34.89],
+          "to": [112.74,-32.67]
+        },
+        {
+          "kind": "glass",
+          "id": "b",
+          "from": [114.1,-30],
+          "to": [116.16,-25.99]
+        },
+        {
+          "kind": "glass",
+          "id": "c",
+          "from": [116.16,-25.99],
+          "to": [107.26,-21.43]
+        },
+        {
+          "kind": "glass",
+          "id": "d",
+          "from": [102.7,-30.33],
+          "to": [107.26,-21.43]
+        },
+        {
+          "kind": "display",
+          "id": "purple",
+          "from": [111.16,-33.55],
+          "to": [104.93,-30.36]
+        }
+      ]
+    },
+    {
+      "id": "B2",
+      "name": "Dey Street Passageway",
+      "depth_m": -9,
+      "floors": [
+        {
+          "kind": "concourse",
+          "id": "landing",
+          "points": [
+            [100.94,-27.19],
+            [111.62,-32.66],
+            [116.63,-22.87],
+            [105.95,-17.4]
+          ]
+        },
+        {
+          "kind": "passage",
+          "id": "dey",
+          "points": [
+            [101.85,-25.41],
+            [92.1,-15.92],
+            [36.58,22.64],
+            [40.68,30.65],
+            [95.75,-8.8],
+            [105.95,-17.4]
+          ]
+        },
+        {
+          "kind": "concourse",
+          "id": "gates",
+          "points": [
+            [2.74,37.73],
+            [35.67,20.86],
+            [46.16,41.33],
+            [13.23,58.2]
+          ]
+        },
+        {
+          "id": "U1-approach",
+          "kind": "passage",
+          "points": [
+            [22.26,47.05],
+            [14.22,45.23],
+            [14.93,42.11],
+            [22.97,43.93]
+          ]
+        },
+        {
+          "id": "U2-approach",
+          "kind": "passage",
+          "points": [
+            [29.02,39.45],
+            [31.12,43.62],
+            [28.27,45.06],
+            [26.17,40.89]
+          ]
+        },
+        {
+          "id": "U8AB-approach",
+          "kind": "passage",
+          "points": [
+            [27.9,42.91],
+            [22.28,33.54],
+            [25.02,31.89],
+            [30.64,41.26]
+          ]
+        },
+        {
+          "id": "U5-approach",
+          "kind": "passage",
+          "points": [
+            [21.03,47.35],
+            [9.24,35.02],
+            [11.55,32.81],
+            [23.34,45.14]
+          ]
+        },
+        {
+          "id": "fulton-link",
+          "kind": "passage",
+          "points": [
+            [162.31,-20.42],
+            [107.31,-23.41],
+            [107.69,-30.4],
+            [162.69,-27.41]
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "kind": "gallery",
+          "id": "south",
+          "from": [36.58,22.64],
+          "to": [92.1,-15.92]
+        },
+        {
+          "kind": "gallery",
+          "id": "north",
+          "from": [95.75,-8.8],
+          "to": [40.68,30.65]
+        },
+        {
+          "kind": "wide_gate",
+          "id": "reader",
+          "from": [12.2,45.24],
+          "to": [13.98,44.33]
+        },
+        {
+          "kind": "fare_gates",
+          "id": "left",
+          "from": [7.75,47.52],
+          "to": [12.2,45.24]
+        },
+        {
+          "kind": "fare_gates",
+          "id": "right",
+          "from": [13.98,44.33],
+          "to": [33.56,34.3]
+        },
+        {
+          "kind": "mosaic",
+          "id": "mosaic",
+          "from": [14.09,55.51],
+          "to": [33.67,45.48]
+        },
+        {
+          "kind": "lighting",
+          "id": "lights-0",
+          "from": [88.42,-12.15],
+          "to": [91.19,-6.74]
+        },
+        {
+          "kind": "lighting",
+          "id": "lights-1",
+          "from": [80.96,-6.97],
+          "to": [83.79,-1.44]
+        },
+        {
+          "kind": "lighting",
+          "id": "lights-2",
+          "from": [73.5,-1.79],
+          "to": [76.39,3.85]
+        },
+        {
+          "kind": "lighting",
+          "id": "lights-3",
+          "from": [66.04,3.39],
+          "to": [68.99,9.15]
+        },
+        {
+          "kind": "lighting",
+          "id": "lights-4",
+          "from": [58.58,8.57],
+          "to": [61.6,14.45]
+        },
+        {
+          "kind": "lighting",
+          "id": "lights-5",
+          "from": [51.12,13.75],
+          "to": [54.2,19.75]
+        },
+        {
+          "kind": "lighting",
+          "id": "lights-6",
+          "from": [43.67,18.93],
+          "to": [46.8,25.05]
+        }
+      ],
+      "points": [
+        {
+          "kind": "sign",
+          "id": "dey-passage",
+          "at": [102.35,-20.04],
+          "text": "R W E 1 · WTC / PATH",
+          "badge": "↑"
+        },
+        {
+          "kind": "sign",
+          "id": "to-rwe",
+          "at": [46.71,20.49],
+          "text": "Elevator to R W E ↗",
+          "badge": "♿"
+        },
+        {
+          "kind": "sign",
+          "id": "wide-gate",
+          "at": [13.09,44.79],
+          "text": "Entry · R W",
+          "badge": "↑"
+        },
+        {
+          "kind": "sign",
+          "id": "uptown-queens",
+          "at": [29.64,44.18],
+          "text": "Uptown & Queens · R W",
+          "badge": "♿"
+        },
+        {
+          "kind": "sign",
+          "id": "downtown-brooklyn",
+          "at": [19.85,49.19],
+          "text": "Downtown & Brooklyn · R W",
+          "badge": "♿"
+        }
+      ]
+    },
+    {
+      "id": "B1",
+      "name": "Cortlandt St · Uptown and downtown platforms",
+      "depth_m": -4.5,
+      "floors": [
+        {
+          "kind": "platform",
+          "id": "uptown",
+          "points": [
+            [-53.77,-114.22],
+            [-50.21,-116.04],
+            [33.7,47.72],
+            [30.14,49.54]
+          ]
+        },
+        {
+          "kind": "platform",
+          "id": "downtown",
+          "points": [
+            [-64.45,-108.74],
+            [-60.89,-110.57],
+            [23.02,53.19],
+            [19.46,55.01]
+          ]
+        },
+        {
+          "id": "dey-mezz",
+          "kind": "concourse",
+          "points": [
+            [100.14,-25.75],
+            [110.68,-32.34],
+            [113.86,-27.25],
+            [103.32,-20.66]
+          ]
+        },
+        {
+          "id": "A050-hall",
+          "kind": "concourse",
+          "points": [
+            [26.26,24.57],
+            [18.58,28.41],
+            [16.34,23.93],
+            [24.02,20.09]
+          ]
+        },
+        {
+          "id": "A051-hall",
+          "kind": "concourse",
+          "points": [
+            [1.46,-25.43],
+            [-6.82,-21.29],
+            [-9.06,-25.77],
+            [-0.78,-29.91]
+          ]
+        },
+        {
+          "id": "A052-hall",
+          "kind": "concourse",
+          "points": [
+            [1.03,28.45],
+            [9.4,24.19],
+            [11.67,28.65],
+            [3.3,32.91]
+          ]
+        },
+        {
+          "id": "A053-hall",
+          "kind": "concourse",
+          "points": [
+            [-44.53,-59.46],
+            [-37.4,-63.41],
+            [-34.97,-59.04],
+            [-42.1,-55.09]
+          ]
+        },
+        {
+          "id": "P2AB-passage",
+          "kind": "passage",
+          "points": [
+            [-4.42,-62.96],
+            [1.46,-25.87],
+            [-2.99,-25.17],
+            [-8.87,-62.26]
+          ]
+        },
+        {
+          "id": "S4-passage",
+          "kind": "passage",
+          "points": [
+            [-5.2,-23.23],
+            [-2.42,-29.3],
+            [1.67,-27.43],
+            [-1.11,-21.36]
+          ]
+        },
+        {
+          "id": "S6-passage",
+          "kind": "passage",
+          "points": [
+            [20.26,19.51],
+            [25.91,21.31],
+            [24.55,25.6],
+            [18.9,23.8]
+          ]
+        },
+        {
+          "id": "S8AB-passage",
+          "kind": "passage",
+          "points": [
+            [32.21,49.01],
+            [21.38,22.36],
+            [25.09,20.86],
+            [35.92,47.51]
+          ]
+        },
+        {
+          "id": "oculus-north-passage",
+          "kind": "passage",
+          "points": [
+            [13.02,47.52],
+            [0.8,30.06],
+            [4.48,27.48],
+            [16.7,44.94]
+          ]
+        },
+        {
+          "id": "wtc-passage-passage",
+          "kind": "passage",
+          "points": [
+            [22.21,58.59],
+            [11.31,45.26],
+            [14.79,42.41],
+            [25.69,55.74]
+          ]
+        },
+        {
+          "id": "oculus-south-passage",
+          "kind": "passage",
+          "points": [
+            [12.4,42.64],
+            [0.84,30.46],
+            [4.1,27.36],
+            [15.66,39.54]
+          ]
+        },
+        {
+          "id": "tower-lobby",
+          "kind": "concourse",
+          "points": [
+            [-43.59,-66.54],
+            [-36.46,-59.41],
+            [-41.41,-54.46],
+            [-48.54,-61.59]
+          ]
+        },
+        {
+          "id": "fulton-mezz",
+          "kind": "concourse",
+          "points": [
+            [167.41,-15.54],
+            [175.54,-7.41],
+            [170.59,-2.46],
+            [162.46,-10.59]
+          ]
+        }
+      ],
+      "edges": [
+        [-53.77,-114.22,30.14,49.54,-4.5],
+        [-60.89,-110.57,23.02,53.19,-4.5]
+      ],
+      "lines": [
+        {
+          "kind": "track",
+          "id": "uptown",
+          "from": [-55.55,-113.3],
+          "to": [28.36,50.45]
+        },
+        {
+          "kind": "track",
+          "id": "downtown",
+          "from": [-59.11,-111.48],
+          "to": [24.8,52.28]
+        },
+        {
+          "id": "A050",
+          "kind": "fare_gates",
+          "from": [20.3,22.25],
+          "to": [22.3,26.25]
+        },
+        {
+          "id": "A051",
+          "kind": "fare_gates",
+          "from": [-4.8,-27.6],
+          "to": [-2.8,-23.6]
+        },
+        {
+          "id": "A052",
+          "kind": "fare_gates",
+          "from": [5.35,26.55],
+          "to": [7.35,30.55]
+        },
+        {
+          "id": "A053",
+          "kind": "wide_gate",
+          "from": [-40.75,-61.25],
+          "to": [-38.75,-57.25]
+        }
+      ],
+      "points": [
+        {
+          "kind": "column",
+          "id": "column--123--146",
+          "at": [-61.73,-105.64],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--123--139",
+          "at": [-58.54,-99.41],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--123--132",
+          "at": [-55.35,-93.18],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--123--125",
+          "at": [-52.16,-86.95],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--123--118",
+          "at": [-48.97,-80.72],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--123--111",
+          "at": [-45.77,-74.49],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--123--104",
+          "at": [-42.58,-68.26],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--123--97",
+          "at": [-39.39,-62.03],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--123--90",
+          "at": [-36.2,-55.8],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--123--83",
+          "at": [-33.01,-49.57],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--123--76",
+          "at": [-29.81,-43.34],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--123--69",
+          "at": [-26.62,-37.11],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--123--62",
+          "at": [-23.43,-30.88],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--123--55",
+          "at": [-20.24,-24.65],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--123--48",
+          "at": [-17.05,-18.42],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--123--41",
+          "at": [-13.85,-12.19],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--123--34",
+          "at": [-10.66,-5.96],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--123--27",
+          "at": [-7.47,0.27],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--123--20",
+          "at": [-4.28,6.5],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--123--13",
+          "at": [-1.09,12.73],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--123--6",
+          "at": [2.11,18.96],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--123-1",
+          "at": [5.3,25.19],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--123-8",
+          "at": [8.49,31.42],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--123-15",
+          "at": [11.68,37.65],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--123-22",
+          "at": [14.87,43.88],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--123-29",
+          "at": [18.07,50.11],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--108.5--146",
+          "at": [-48.83,-112.25],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--108.5--139",
+          "at": [-45.64,-106.02],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--108.5--132",
+          "at": [-42.44,-99.79],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--108.5--125",
+          "at": [-39.25,-93.56],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--108.5--118",
+          "at": [-36.06,-87.33],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--108.5--111",
+          "at": [-32.87,-81.1],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--108.5--104",
+          "at": [-29.68,-74.87],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--108.5--97",
+          "at": [-26.48,-68.64],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--108.5--90",
+          "at": [-23.29,-62.41],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--108.5--83",
+          "at": [-20.1,-56.18],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--108.5--76",
+          "at": [-16.91,-49.95],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--108.5--69",
+          "at": [-13.72,-43.72],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--108.5--62",
+          "at": [-10.52,-37.49],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--108.5--55",
+          "at": [-7.33,-31.26],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--108.5--48",
+          "at": [-4.14,-25.03],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--108.5--41",
+          "at": [-0.95,-18.8],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--108.5--34",
+          "at": [2.24,-12.57],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--108.5--27",
+          "at": [5.43,-6.34],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--108.5--20",
+          "at": [8.63,-0.11],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--108.5--13",
+          "at": [11.82,6.12],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--108.5--6",
+          "at": [15.01,12.35],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--108.5-1",
+          "at": [18.2,18.58],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--108.5-8",
+          "at": [21.39,24.8],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--108.5-15",
+          "at": [24.59,31.03],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--108.5-22",
+          "at": [27.78,37.26],
+          "color": "#9b2430"
+        },
+        {
+          "kind": "column",
+          "id": "column--108.5-29",
+          "at": [30.97,43.49],
+          "color": "#9b2430"
+        }
+      ],
+      "track": {
+        "at": [18.37,30.96,-5.35],
+        "angle": 1.09731
+      }
+    }
+  ],
+  "connectors": [
+    {
+      "id": "entry",
+      "kind": "elevator",
+      "equipment_id": "EL728X",
+      "from_level": "S0",
+      "to_level": "B2",
+      "at": [108.99,-26.82],
+      "width_m": 2.6
+    },
+    {
+      "id": "uptown",
+      "kind": "elevator",
+      "equipment_id": "EL727X",
+      "from_level": "B2",
+      "to_level": "B1",
+      "at": [29.64,44.18],
+      "width_m": 2.6
+    },
+    {
+      "id": "downtown",
+      "kind": "elevator",
+      "equipment_id": "EL726X",
+      "from_level": "B2",
+      "to_level": "B1",
+      "at": [19.85,49.19],
+      "width_m": 2.6
+    },
+    {
+      "id": "S3ABC",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [109.86,-29.51],
+      "to": [106,-25],
+      "width_m": 2.4
+    },
+    {
+      "id": "ML14ABC",
+      "kind": "stairs",
+      "from_level": "B1",
+      "to_level": "B2",
+      "from": [106,-25],
+      "to": [108.99,-26.82],
+      "width_m": 2.4
+    },
+    {
+      "id": "street-P2AB",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-9.28,-58.59],
+      "to": [-6.41,-61.13],
+      "width_m": 2.4
+    },
+    {
+      "id": "street-S4",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-4.22,-27.64],
+      "to": [-2.53,-23.66],
+      "width_m": 2.4
+    },
+    {
+      "id": "street-S6",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [22.78,25.42],
+      "to": [21.01,22.11],
+      "width_m": 2.4
+    },
+    {
+      "id": "street-S8AB",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [34.6,50.85],
+      "to": [33.5,46.87],
+      "width_m": 2.4
+    },
+    {
+      "id": "street-oculus-north",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [17.72,51.95],
+      "to": [14,45],
+      "width_m": 2.4
+    },
+    {
+      "id": "street-wtc-passage",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [29.53,59.69],
+      "to": [23,56],
+      "width_m": 2.4
+    },
+    {
+      "id": "street-oculus-south",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [20.25,36.48],
+      "to": [13,40],
+      "width_m": 2.4
+    },
+    {
+      "id": "tower-4",
+      "kind": "elevator",
+      "equipment_id": "EL22X",
+      "from_level": "S0",
+      "to_level": "B1",
+      "at": [-45,-63],
+      "width_m": 2
+    },
+    {
+      "id": "OC1",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-47.25,-67.43],
+      "to": [-42,-58],
+      "width_m": 2.4
+    },
+    {
+      "id": "U1",
+      "kind": "stairs",
+      "from_level": "B2",
+      "to_level": "B1",
+      "from": [16.04,44],
+      "to": [12.96,38],
+      "width_m": 2.4
+    },
+    {
+      "id": "U2",
+      "kind": "stairs",
+      "from_level": "B2",
+      "to_level": "B1",
+      "from": [29.02,43],
+      "to": [25.94,37],
+      "width_m": 2.4
+    },
+    {
+      "id": "U8AB",
+      "kind": "stairs",
+      "from_level": "B2",
+      "to_level": "B1",
+      "from": [24.42,34],
+      "to": [21.34,28],
+      "width_m": 2.4
+    },
+    {
+      "id": "U5",
+      "kind": "stairs",
+      "from_level": "B2",
+      "to_level": "B1",
+      "from": [11.43,35],
+      "to": [8.35,29],
+      "width_m": 2.4
+    },
+    {
+      "id": "fulton",
+      "kind": "elevator",
+      "equipment_id": "EL717X",
+      "from_level": "S0",
+      "to_level": "B2",
+      "at": [158,-24],
+      "width_m": 2
+    },
+    {
+      "id": "S6-fulton",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [174,2],
+      "to": [169,-8],
+      "width_m": 2.4
+    },
+    {
+      "id": "ML2",
+      "kind": "stairs",
+      "from_level": "B1",
+      "to_level": "B2",
+      "from": [169,-8],
+      "to": [158,-24],
+      "width_m": 2.4
+    },
+    {
+      "id": "ES360X",
+      "kind": "escalator",
+      "equipment_id": "ES360X",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [172,2],
+      "to": [167,-8],
+      "width_m": 2
+    },
+    {
+      "id": "ES383X",
+      "kind": "escalator",
+      "equipment_id": "ES383X",
+      "from_level": "B1",
+      "to_level": "S0",
+      "from": [171,-8],
+      "to": [176,2],
+      "width_m": 2
+    },
+    {
+      "id": "ES365X",
+      "kind": "escalator",
+      "equipment_id": "ES365X",
+      "from_level": "S0",
+      "to_level": "B2",
+      "from": [159.4,-44],
+      "to": [156.4,-24],
+      "width_m": 2
+    },
+    {
+      "id": "ES366X",
+      "kind": "escalator",
+      "equipment_id": "ES366X",
+      "from_level": "B2",
+      "to_level": "S0",
+      "from": [159.6,-24],
+      "to": [162.6,-44],
+      "width_m": 2
+    }
+  ],
+  "walks": [
+    {
+      "id": "dey-to-uptown",
+      "label": "Step-free",
+      "cues": [
+        "Enter Fulton Street Station at Dey St",
+        "Turn right to the elevator",
+        "Enter the elevator",
+        "Press Concourse to go down",
+        "Follow the R W E 1 signs toward PATH",
+        "Follow the bend in the passage",
+        "Continue through Dey Street Passageway",
+        "Pass the elevator sign and continue ahead",
+        "Turn right for the wide gate",
+        "Go through the wide gate",
+        "Turn right at the mosaic",
+        "Pass the Downtown & Brooklyn elevator",
+        "Take the Uptown & Queens elevator",
+        "Enter the glass elevator",
+        "Ride up to the uptown platform",
+        "Walk along the uptown platform",
+        "Wait behind the yellow edge",
+        "Board the R to Union Square"
+      ],
+      "photos": [
+        "fulton-entrance",
+        "el728x",
+        "el728x",
+        "el728x",
+        "dey-passage",
+        "dey-passage",
+        "dey-passage",
+        "to-rwe",
+        "cortlandt-turnstiles",
+        "cortlandt-turnstiles",
+        "cortlandt-turnstiles",
+        "downtown-brooklyn-rw",
+        "uptown-queens",
+        "uptown-queens",
+        "uptown-queens",
+        "cortlandt-platform",
+        "cortlandt-platform",
+        "cortlandt-platform"
+      ],
+      "path": [
+        [114.31,-31.79,0],
+        [109.86,-29.51,0],
+        [108.08,-28.6,0],
+        [108.99,-26.82,0],
+        [108.99,-26.82,-9],
+        [105,-23.65,-9],
+        [93.93,-12.36,-9],
+        [48.35,19.31,-9],
+        [16.61,38.49,-9],
+        [11.27,41.23,-9],
+        [13.55,45.68,-9],
+        [14.92,48.35,-9],
+        [21.15,45.16,-9],
+        [28.27,41.51,-9],
+        [29.64,44.18,-9],
+        [29.64,44.18,-4.5],
+        [23.48,32.16,-4.5],
+        [22.59,32.62,-4.5]
+      ]
+    }
+  ],
+  "stop_ids": [
+    "R25"
+  ],
+  "graph": {
+    "nodes": [
+      {
+        "id": "ent-R25-1",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-9.28,-58.59],
+        "name": "Church St & Liberty St · east side",
+        "geo": [-74.01114,40.71014],
+        "stop_id": "R25",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "ent-R25-2",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-4.22,-27.64],
+        "name": "Church St & Cortlandt St · NE",
+        "geo": [-74.01108,40.71042],
+        "stop_id": "R25",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "ent-R25-3",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [22.78,25.42],
+        "name": "Church St & Dey St · SE",
+        "geo": [-74.01076,40.7109],
+        "stop_id": "R25",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "ent-R25-4",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [34.6,50.85],
+        "name": "Church St & Dey St · NE",
+        "geo": [-74.01062,40.71113],
+        "stop_id": "R25",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "ent-R25-5",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-47.25,-67.43],
+        "name": "Church St & Liberty St · 4 World Trade Center",
+        "geo": [-74.01159,40.71006],
+        "stop_id": "R25",
+        "accessibility": "elevator"
+      },
+      {
+        "id": "ent-R25-6",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [17.72,51.95],
+        "name": "Church St & Dey St · Oculus north passage",
+        "geo": [-74.01082,40.71114],
+        "stop_id": "R25",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "ent-R25-7",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [29.53,59.69],
+        "name": "Church St & Fulton St · World Trade Center passage",
+        "geo": [-74.01068,40.71121],
+        "stop_id": "R25",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "ent-R25-8",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [20.25,36.48],
+        "name": "Church St & Dey St · Oculus south passage",
+        "geo": [-74.01079,40.711],
+        "stop_id": "R25",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "ent-R25-9",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [156.11,-55.27],
+        "name": "John St & Broadway · Fulton Center",
+        "geo": [-74.00918,40.71017],
+        "stop_id": "R25",
+        "accessibility": "elevator"
+      },
+      {
+        "id": "ent-R25-10",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [62.44,-98.38],
+        "name": "Broadway & Cortlandt St · SW",
+        "geo": [-74.01029,40.70978],
+        "stop_id": "R25",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "ent-R25-11",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [148.51,-23.21],
+        "name": "Broadway & Dey St · Fulton Center",
+        "geo": [-74.00927,40.71046],
+        "stop_id": "R25",
+        "accessibility": "elevator"
+      },
+      {
+        "id": "ent-R25-12",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [168.76,8.84],
+        "name": "Broadway & Fulton St · west doors",
+        "geo": [-74.00903,40.71075],
+        "stop_id": "R25",
+        "accessibility": "elevator"
+      },
+      {
+        "id": "ent-R25-13",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [175.51,7.74],
+        "name": "Broadway & Fulton St · east doors",
+        "geo": [-74.00895,40.71074],
+        "stop_id": "R25",
+        "accessibility": "elevator"
+      },
+      {
+        "id": "ent-R25-14",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [205.05,-12.16],
+        "name": "Fulton St between Broadway and Nassau St",
+        "geo": [-74.0086,40.71056],
+        "stop_id": "R25",
+        "accessibility": "elevator"
+      },
+      {
+        "id": "ent-R25-15",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [114.31,-31.79],
+        "name": "Broadway & Dey St · SW elevator",
+        "geo": [-74.0096753,40.7103824],
+        "stop_id": "R25",
+        "accessibility": "elevator"
+      },
+      {
+        "id": "lobby",
+        "kind": "landing",
+        "level": "S0",
+        "at": [109.86,-29.51],
+        "name": "Dey Street lobby"
+      },
+      {
+        "id": "lift-street",
+        "kind": "landing",
+        "level": "S0",
+        "at": [108.99,-26.82],
+        "name": "EL728X"
+      },
+      {
+        "id": "lower",
+        "kind": "landing",
+        "level": "B2",
+        "at": [108.99,-26.82],
+        "name": "Lower concourse"
+      },
+      {
+        "id": "dey-corner",
+        "kind": "junction",
+        "level": "S0",
+        "at": [109,-30]
+      },
+      {
+        "id": "s3",
+        "kind": "landing",
+        "level": "B1",
+        "at": [106,-25]
+      },
+      {
+        "id": "hall",
+        "kind": "junction",
+        "level": "B2",
+        "at": [105,-23.65]
+      },
+      {
+        "id": "bend",
+        "kind": "junction",
+        "level": "B2",
+        "at": [93.93,-12.36]
+      },
+      {
+        "id": "gallery",
+        "kind": "junction",
+        "level": "B2",
+        "at": [48.35,19.31]
+      },
+      {
+        "id": "approach",
+        "kind": "junction",
+        "level": "B2",
+        "at": [16.61,38.49]
+      },
+      {
+        "id": "A049A",
+        "kind": "gate",
+        "level": "B2",
+        "at": [11.27,41.23]
+      },
+      {
+        "id": "paid",
+        "kind": "gate",
+        "level": "B2",
+        "at": [13.55,45.68]
+      },
+      {
+        "id": "mosaic",
+        "kind": "junction",
+        "level": "B2",
+        "at": [14.92,48.35]
+      },
+      {
+        "id": "west",
+        "kind": "junction",
+        "level": "B2",
+        "at": [21.15,45.16]
+      },
+      {
+        "id": "east",
+        "kind": "junction",
+        "level": "B2",
+        "at": [28.27,41.51]
+      },
+      {
+        "id": "up-lift",
+        "kind": "landing",
+        "level": "B2",
+        "at": [29.64,44.18]
+      },
+      {
+        "id": "up-top",
+        "kind": "landing",
+        "level": "B1",
+        "at": [29.64,44.18]
+      },
+      {
+        "id": "down-lift",
+        "kind": "landing",
+        "level": "B2",
+        "at": [19.85,49.19]
+      },
+      {
+        "id": "down-top",
+        "kind": "landing",
+        "level": "B1",
+        "at": [19.85,49.19]
+      },
+      {
+        "id": "R25N",
+        "kind": "platform",
+        "level": "B1",
+        "at": [22.59,32.62],
+        "name": "Uptown & Queens",
+        "direction": "N",
+        "toward": "Uptown & Queens",
+        "routes": [
+          "N",
+          "R",
+          "W"
+        ],
+        "stop_id": "R25"
+      },
+      {
+        "id": "R25S",
+        "kind": "platform",
+        "level": "B1",
+        "at": [11.91,35.63],
+        "name": "Downtown & Brooklyn",
+        "direction": "S",
+        "toward": "Downtown & Brooklyn",
+        "routes": [
+          "N",
+          "R",
+          "W"
+        ],
+        "stop_id": "R25"
+      },
+      {
+        "id": "A050",
+        "kind": "gate",
+        "level": "B1",
+        "at": [23.8,23]
+      },
+      {
+        "id": "A050-inside",
+        "kind": "landing",
+        "level": "B1",
+        "at": [18.8,25.5]
+      },
+      {
+        "id": "A051",
+        "kind": "gate",
+        "level": "B1",
+        "at": [-1,-27]
+      },
+      {
+        "id": "A051-inside",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-6.6,-24.2]
+      },
+      {
+        "id": "A052",
+        "kind": "gate",
+        "level": "B1",
+        "at": [3.5,30]
+      },
+      {
+        "id": "A052-inside",
+        "kind": "landing",
+        "level": "B1",
+        "at": [9.2,27.1]
+      },
+      {
+        "id": "A053",
+        "kind": "gate",
+        "level": "B1",
+        "at": [-42,-58]
+      },
+      {
+        "id": "A053-inside",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-37.5,-60.5]
+      },
+      {
+        "id": "P2AB",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-6.41,-61.13]
+      },
+      {
+        "id": "S4",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-2.53,-23.66]
+      },
+      {
+        "id": "S6",
+        "kind": "landing",
+        "level": "B1",
+        "at": [21.01,22.11]
+      },
+      {
+        "id": "S8AB",
+        "kind": "landing",
+        "level": "B1",
+        "at": [33.5,46.87]
+      },
+      {
+        "id": "oculus-north",
+        "kind": "landing",
+        "level": "B1",
+        "at": [14,45]
+      },
+      {
+        "id": "wtc-passage",
+        "kind": "landing",
+        "level": "B1",
+        "at": [23,56]
+      },
+      {
+        "id": "oculus-south",
+        "kind": "landing",
+        "level": "B1",
+        "at": [13,40]
+      },
+      {
+        "id": "tower-lift",
+        "kind": "landing",
+        "level": "S0",
+        "at": [-45,-63],
+        "name": "Tower 4 elevator"
+      },
+      {
+        "id": "tower-lower",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-45,-63]
+      },
+      {
+        "id": "A049",
+        "kind": "gate",
+        "level": "B2",
+        "at": [26,36]
+      },
+      {
+        "id": "crossing",
+        "kind": "gate",
+        "level": "B2",
+        "at": [28.5,40.8]
+      },
+      {
+        "id": "U1-top",
+        "kind": "landing",
+        "level": "B1",
+        "at": [12.96,38]
+      },
+      {
+        "id": "U1-foot",
+        "kind": "landing",
+        "level": "B2",
+        "at": [16.04,44]
+      },
+      {
+        "id": "U2-top",
+        "kind": "landing",
+        "level": "B1",
+        "at": [25.94,37]
+      },
+      {
+        "id": "U2-foot",
+        "kind": "landing",
+        "level": "B2",
+        "at": [29.02,43]
+      },
+      {
+        "id": "U8AB-top",
+        "kind": "landing",
+        "level": "B1",
+        "at": [21.34,28]
+      },
+      {
+        "id": "U8AB-foot",
+        "kind": "landing",
+        "level": "B2",
+        "at": [24.42,34]
+      },
+      {
+        "id": "U5-top",
+        "kind": "landing",
+        "level": "B1",
+        "at": [8.35,29]
+      },
+      {
+        "id": "U5-foot",
+        "kind": "landing",
+        "level": "B2",
+        "at": [11.43,35]
+      },
+      {
+        "id": "atrium",
+        "kind": "landing",
+        "level": "S0",
+        "at": [164,-19]
+      },
+      {
+        "id": "fulton-lift",
+        "kind": "landing",
+        "level": "S0",
+        "at": [158,-24]
+      },
+      {
+        "id": "fulton-lower",
+        "kind": "landing",
+        "level": "B2",
+        "at": [158,-24]
+      },
+      {
+        "id": "john",
+        "kind": "landing",
+        "level": "S0",
+        "at": [161,-44]
+      },
+      {
+        "id": "north-doors",
+        "kind": "landing",
+        "level": "S0",
+        "at": [174,2]
+      },
+      {
+        "id": "fulton-mezz",
+        "kind": "landing",
+        "level": "B1",
+        "at": [169,-8]
+      },
+      {
+        "id": "ES360X-start",
+        "kind": "landing",
+        "level": "S0",
+        "at": [172,2]
+      },
+      {
+        "id": "ES360X-end",
+        "kind": "landing",
+        "level": "B1",
+        "at": [167,-8]
+      },
+      {
+        "id": "ES383X-start",
+        "kind": "landing",
+        "level": "B1",
+        "at": [171,-8]
+      },
+      {
+        "id": "ES383X-end",
+        "kind": "landing",
+        "level": "S0",
+        "at": [176,2]
+      },
+      {
+        "id": "ES365X-start",
+        "kind": "landing",
+        "level": "S0",
+        "at": [159.4,-44]
+      },
+      {
+        "id": "ES365X-end",
+        "kind": "landing",
+        "level": "B2",
+        "at": [156.4,-24]
+      },
+      {
+        "id": "ES366X-start",
+        "kind": "landing",
+        "level": "B2",
+        "at": [159.6,-24]
+      },
+      {
+        "id": "ES366X-end",
+        "kind": "landing",
+        "level": "S0",
+        "at": [162.6,-44]
+      }
+    ],
+    "edges": [
+      {
+        "from": "ent-R25-15",
+        "to": "lobby",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Enter Fulton Street Station",
+        "reverse_cue": "Exit at Broadway and Dey Street"
+      },
+      {
+        "from": "lobby",
+        "to": "lift-street",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Turn right for elevator EL728X",
+        "reverse_cue": "Follow the doors to Broadway"
+      },
+      {
+        "from": "lift-street",
+        "to": "lower",
+        "kind": "elevator",
+        "step_free": true,
+        "cue": "Take EL728X down to the lower concourse",
+        "reverse_cue": "Take EL728X up to Broadway and Dey Street",
+        "connector_id": "entry",
+        "equipment_id": "EL728X"
+      },
+      {
+        "from": "ent-R25-10",
+        "to": "dey-corner",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Stay outside and walk north along Broadway to Dey Street",
+        "reverse_cue": "Walk south along Broadway to Cortlandt Street"
+      },
+      {
+        "from": "dey-corner",
+        "to": "lobby",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Enter the Dey Street building",
+        "reverse_cue": "Leave the lobby for Broadway"
+      },
+      {
+        "from": "lobby",
+        "to": "s3",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Go down to the Dey Street mezzanine",
+        "reverse_cue": "Take the stairs up to Broadway",
+        "connector_id": "S3ABC"
+      },
+      {
+        "from": "s3",
+        "to": "lower",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Follow the stairs down toward PATH",
+        "reverse_cue": "Go up to the Dey Street mezzanine",
+        "connector_id": "ML14ABC"
+      },
+      {
+        "from": "lower",
+        "to": "hall",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the R/W signs toward PATH",
+        "reverse_cue": "Continue to the Broadway elevator"
+      },
+      {
+        "from": "hall",
+        "to": "bend",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the bend into Dey Street Passageway",
+        "reverse_cue": "Follow the bend toward Fulton Center"
+      },
+      {
+        "from": "bend",
+        "to": "gallery",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Continue along the gallery toward the World Trade Center",
+        "reverse_cue": "Follow the gallery to Fulton Center"
+      },
+      {
+        "from": "gallery",
+        "to": "approach",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Continue past the elevator sign",
+        "reverse_cue": "Enter Dey Street Passageway"
+      },
+      {
+        "from": "approach",
+        "to": "A049A",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Turn toward the wide gate",
+        "reverse_cue": "Head toward Fulton Center"
+      },
+      {
+        "from": "paid",
+        "to": "mosaic",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Continue to the mosaic wall",
+        "reverse_cue": "Follow the exit signs to the wide gate"
+      },
+      {
+        "from": "mosaic",
+        "to": "west",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Turn right toward the platform elevators",
+        "reverse_cue": "Walk back to the mosaic wall"
+      },
+      {
+        "from": "west",
+        "to": "east",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Pass the downtown elevator for Uptown & Queens",
+        "reverse_cue": "Continue toward the downtown elevator"
+      },
+      {
+        "from": "east",
+        "to": "up-lift",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Enter the Uptown & Queens elevator",
+        "reverse_cue": "Turn toward the mosaic wall"
+      },
+      {
+        "from": "A049A",
+        "to": "paid",
+        "kind": "wide_gate",
+        "step_free": true,
+        "cue": "Go through the wide gate",
+        "reverse_cue": "Exit through the wide gate"
+      },
+      {
+        "from": "west",
+        "to": "down-lift",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Enter the Downtown & Brooklyn elevator",
+        "reverse_cue": "Walk toward the mosaic wall"
+      },
+      {
+        "from": "up-lift",
+        "to": "up-top",
+        "kind": "elevator",
+        "step_free": true,
+        "cue": "Ride EL727X up to the uptown platform",
+        "reverse_cue": "Take EL727X down to the Dey Street concourse",
+        "connector_id": "uptown",
+        "equipment_id": "EL727X"
+      },
+      {
+        "from": "down-lift",
+        "to": "down-top",
+        "kind": "elevator",
+        "step_free": true,
+        "cue": "Ride EL726X up to the downtown platform",
+        "reverse_cue": "Take EL726X down to the Dey Street concourse",
+        "connector_id": "downtown",
+        "equipment_id": "EL726X"
+      },
+      {
+        "from": "up-top",
+        "to": "R25N",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk along the platform to board the uptown N, R or W",
+        "reverse_cue": "Walk to the elevator at the north end"
+      },
+      {
+        "from": "down-top",
+        "to": "R25S",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk along the platform to board the downtown N, R or W",
+        "reverse_cue": "Walk to the elevator at the north end"
+      },
+      {
+        "from": "A050",
+        "to": "A050-inside",
+        "kind": "gate",
+        "step_free": false,
+        "cue": "Go through the turnstiles for Uptown & Queens",
+        "reverse_cue": "Exit through the turnstiles"
+      },
+      {
+        "from": "A051",
+        "to": "A051-inside",
+        "kind": "gate",
+        "step_free": false,
+        "cue": "Go through the turnstiles for Uptown & Queens",
+        "reverse_cue": "Exit through the turnstiles"
+      },
+      {
+        "from": "A052",
+        "to": "A052-inside",
+        "kind": "gate",
+        "step_free": false,
+        "cue": "Go through the turnstiles for Downtown & Brooklyn",
+        "reverse_cue": "Exit through the turnstiles"
+      },
+      {
+        "from": "A053",
+        "to": "A053-inside",
+        "kind": "wide_gate",
+        "step_free": true,
+        "cue": "Use the wide gate for Downtown & Brooklyn",
+        "reverse_cue": "Exit through the wide gate for Tower 4"
+      },
+      {
+        "from": "ent-R25-1",
+        "to": "P2AB",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Take the stairs down from Church St & Liberty St · east side",
+        "reverse_cue": "Go up the stairs to Church St & Liberty St · east side",
+        "connector_id": "street-P2AB"
+      },
+      {
+        "from": "P2AB",
+        "to": "A051",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the signs to the uptown turnstiles",
+        "reverse_cue": "Follow the exit signs for Church St & Liberty St · east side"
+      },
+      {
+        "from": "ent-R25-2",
+        "to": "S4",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Take the stairs down from Church St & Cortlandt St · NE",
+        "reverse_cue": "Go up the stairs to Church St & Cortlandt St · NE",
+        "connector_id": "street-S4"
+      },
+      {
+        "from": "S4",
+        "to": "A051",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the signs to the uptown turnstiles",
+        "reverse_cue": "Follow the exit signs for Church St & Cortlandt St · NE"
+      },
+      {
+        "from": "ent-R25-3",
+        "to": "S6",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Take the stairs down from Church St & Dey St · SE",
+        "reverse_cue": "Go up the stairs to Church St & Dey St · SE",
+        "connector_id": "street-S6"
+      },
+      {
+        "from": "S6",
+        "to": "A050",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the signs to the uptown turnstiles",
+        "reverse_cue": "Follow the exit signs for Church St & Dey St · SE"
+      },
+      {
+        "from": "ent-R25-4",
+        "to": "S8AB",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Take the stairs down from Church St & Dey St · NE",
+        "reverse_cue": "Go up the stairs to Church St & Dey St · NE",
+        "connector_id": "street-S8AB"
+      },
+      {
+        "from": "S8AB",
+        "to": "A050",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the signs to the uptown turnstiles",
+        "reverse_cue": "Follow the exit signs for Church St & Dey St · NE"
+      },
+      {
+        "from": "ent-R25-6",
+        "to": "oculus-north",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Take the stairs down from Church St & Dey St · Oculus north passage",
+        "reverse_cue": "Go up the stairs to Church St & Dey St · Oculus north passage",
+        "connector_id": "street-oculus-north"
+      },
+      {
+        "from": "oculus-north",
+        "to": "A052",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the signs to the downtown turnstiles",
+        "reverse_cue": "Follow the exit signs for Church St & Dey St · Oculus north passage"
+      },
+      {
+        "from": "ent-R25-7",
+        "to": "wtc-passage",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Take the stairs down from Church St & Fulton St · World Trade Center passage",
+        "reverse_cue": "Go up the stairs to Church St & Fulton St · World Trade Center passage",
+        "connector_id": "street-wtc-passage"
+      },
+      {
+        "from": "wtc-passage",
+        "to": "oculus-north",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the passage toward the Oculus",
+        "reverse_cue": "Follow the exit signs for Church St & Fulton St · World Trade Center passage"
+      },
+      {
+        "from": "ent-R25-8",
+        "to": "oculus-south",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Take the stairs down from Church St & Dey St · Oculus south passage",
+        "reverse_cue": "Go up the stairs to Church St & Dey St · Oculus south passage",
+        "connector_id": "street-oculus-south"
+      },
+      {
+        "from": "oculus-south",
+        "to": "A052",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the signs to the downtown turnstiles",
+        "reverse_cue": "Follow the exit signs for Church St & Dey St · Oculus south passage"
+      },
+      {
+        "from": "ent-R25-5",
+        "to": "tower-lift",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Enter Tower 4 and follow signs for Elevator 22",
+        "reverse_cue": "Leave Tower 4 for Church and Liberty streets"
+      },
+      {
+        "from": "tower-lift",
+        "to": "tower-lower",
+        "kind": "elevator",
+        "step_free": true,
+        "cue": "Take EL22X down to the subway entrance",
+        "reverse_cue": "Take EL22X up to street level",
+        "connector_id": "tower-4",
+        "equipment_id": "EL22X"
+      },
+      {
+        "from": "tower-lower",
+        "to": "A053",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the downtown gates",
+        "reverse_cue": "Follow the signs to Elevator 22"
+      },
+      {
+        "from": "ent-R25-5",
+        "to": "A053",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Take the Tower 4 stairs down to the gates",
+        "reverse_cue": "Climb the Tower 4 stairs to Liberty Street",
+        "connector_id": "OC1"
+      },
+      {
+        "from": "A053-inside",
+        "to": "A052-inside",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk north along the downtown platform",
+        "reverse_cue": "Walk south along the downtown platform toward the exit"
+      },
+      {
+        "from": "A052-inside",
+        "to": "R25S",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Board the downtown N, R or W",
+        "reverse_cue": "Walk south along the downtown platform toward the exit"
+      },
+      {
+        "from": "A051-inside",
+        "to": "A050-inside",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk north along the uptown platform",
+        "reverse_cue": "Walk south along the uptown platform toward the exit"
+      },
+      {
+        "from": "A050-inside",
+        "to": "R25N",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Board the uptown N, R or W",
+        "reverse_cue": "Walk south along the uptown platform toward the exit"
+      },
+      {
+        "from": "gallery",
+        "to": "A049",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow signs for the R/W turnstiles",
+        "reverse_cue": "Follow the passage toward Broadway"
+      },
+      {
+        "from": "A049",
+        "to": "crossing",
+        "kind": "gate",
+        "step_free": false,
+        "cue": "Enter through the R/W turnstiles",
+        "reverse_cue": "Exit toward Dey Street"
+      },
+      {
+        "from": "crossing",
+        "to": "east",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the paid passage toward the elevators",
+        "reverse_cue": "Walk toward the Dey Street stairs"
+      },
+      {
+        "from": "west",
+        "to": "U1-foot",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow signs for the downtown stairs",
+        "reverse_cue": "Return to the Dey Street concourse"
+      },
+      {
+        "from": "U1-foot",
+        "to": "U1-top",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Go up to the downtown platform",
+        "reverse_cue": "Take the stairs down to the underpass",
+        "connector_id": "U1"
+      },
+      {
+        "from": "U1-top",
+        "to": "A052-inside",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Continue along the downtown platform",
+        "reverse_cue": "Walk to the underpass stairs"
+      },
+      {
+        "from": "east",
+        "to": "U2-foot",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow signs for the uptown stairs",
+        "reverse_cue": "Return to the Dey Street concourse"
+      },
+      {
+        "from": "U2-foot",
+        "to": "U2-top",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Go up to the uptown platform",
+        "reverse_cue": "Take the stairs down to the underpass",
+        "connector_id": "U2"
+      },
+      {
+        "from": "U2-top",
+        "to": "R25N",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Continue along the uptown platform",
+        "reverse_cue": "Walk to the underpass stairs"
+      },
+      {
+        "from": "crossing",
+        "to": "U8AB-foot",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow signs for the uptown stairs",
+        "reverse_cue": "Return to the Dey Street concourse"
+      },
+      {
+        "from": "U8AB-foot",
+        "to": "U8AB-top",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Go up to the uptown platform",
+        "reverse_cue": "Take the stairs down to the underpass",
+        "connector_id": "U8AB"
+      },
+      {
+        "from": "U8AB-top",
+        "to": "A050-inside",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Continue along the uptown platform",
+        "reverse_cue": "Walk to the underpass stairs"
+      },
+      {
+        "from": "west",
+        "to": "U5-foot",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow signs for the downtown stairs",
+        "reverse_cue": "Return to the Dey Street concourse"
+      },
+      {
+        "from": "U5-foot",
+        "to": "U5-top",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Go up to the downtown platform",
+        "reverse_cue": "Take the stairs down to the underpass",
+        "connector_id": "U5"
+      },
+      {
+        "from": "U5-top",
+        "to": "R25S",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Continue along the downtown platform",
+        "reverse_cue": "Walk to the underpass stairs"
+      },
+      {
+        "from": "ent-R25-9",
+        "to": "john",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Enter Fulton Center and follow the PATH signs",
+        "reverse_cue": "Leave Fulton Center at John St & Broadway · Fulton Center"
+      },
+      {
+        "from": "ent-R25-11",
+        "to": "fulton-lift",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Enter Fulton Center and follow the PATH signs",
+        "reverse_cue": "Leave Fulton Center at Broadway & Dey St · Fulton Center"
+      },
+      {
+        "from": "ent-R25-12",
+        "to": "north-doors",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Enter Fulton Center and follow the PATH signs",
+        "reverse_cue": "Leave Fulton Center at Broadway & Fulton St · west doors"
+      },
+      {
+        "from": "ent-R25-13",
+        "to": "north-doors",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Enter Fulton Center and follow the PATH signs",
+        "reverse_cue": "Leave Fulton Center at Broadway & Fulton St · east doors"
+      },
+      {
+        "from": "ent-R25-14",
+        "to": "north-doors",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Enter Fulton Center and follow the PATH signs",
+        "reverse_cue": "Leave Fulton Center at Fulton St between Broadway and Nassau St"
+      },
+      {
+        "from": "john",
+        "to": "atrium",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk toward the Fulton Center atrium",
+        "reverse_cue": "Follow signs for John Street"
+      },
+      {
+        "from": "north-doors",
+        "to": "atrium",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk toward the Fulton Center atrium",
+        "reverse_cue": "Follow signs for Fulton Street"
+      },
+      {
+        "from": "fulton-lift",
+        "to": "atrium",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk toward the Fulton Center atrium",
+        "reverse_cue": "Follow signs for elevator EL717X"
+      },
+      {
+        "from": "fulton-lift",
+        "to": "fulton-lower",
+        "kind": "elevator",
+        "step_free": true,
+        "cue": "Take EL717X down to the lower concourse",
+        "reverse_cue": "Take EL717X up to the Fulton Center lobby",
+        "connector_id": "fulton",
+        "equipment_id": "EL717X"
+      },
+      {
+        "from": "fulton-lower",
+        "to": "lower",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the WTC and PATH signs under Broadway",
+        "reverse_cue": "Walk under Broadway toward Fulton Center"
+      },
+      {
+        "from": "north-doors",
+        "to": "fulton-mezz",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Go down to the Fulton Center mezzanine",
+        "reverse_cue": "Take the stairs up to the Fulton Street doors",
+        "connector_id": "S6-fulton"
+      },
+      {
+        "from": "fulton-mezz",
+        "to": "fulton-lower",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Take the stairs down toward PATH",
+        "reverse_cue": "Climb to the Fulton Center mezzanine",
+        "connector_id": "ML2"
+      },
+      {
+        "from": "north-doors",
+        "to": "ES360X-start",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to escalator ES360X",
+        "reverse_cue": "Return to the hall"
+      },
+      {
+        "from": "ES360X-end",
+        "to": "fulton-mezz",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Step off into the hall",
+        "reverse_cue": "Follow the signs to the escalators"
+      },
+      {
+        "from": "ES360X-start",
+        "to": "ES360X-end",
+        "kind": "escalator",
+        "step_free": false,
+        "cue": "Ride ES360X down to the mezzanine",
+        "reverse_cue": "Use the opposite escalator",
+        "connector_id": "ES360X",
+        "equipment_id": "ES360X",
+        "bidirectional": false
+      },
+      {
+        "from": "fulton-mezz",
+        "to": "ES383X-start",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to escalator ES383X",
+        "reverse_cue": "Return to the hall"
+      },
+      {
+        "from": "ES383X-end",
+        "to": "north-doors",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Step off into the hall",
+        "reverse_cue": "Follow the signs to the escalators"
+      },
+      {
+        "from": "ES383X-start",
+        "to": "ES383X-end",
+        "kind": "escalator",
+        "step_free": false,
+        "cue": "Ride ES383X up to the Fulton Street doors",
+        "reverse_cue": "Use the opposite escalator",
+        "connector_id": "ES383X",
+        "equipment_id": "ES383X",
+        "bidirectional": false
+      },
+      {
+        "from": "john",
+        "to": "ES365X-start",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to escalator ES365X",
+        "reverse_cue": "Return to the hall"
+      },
+      {
+        "from": "ES365X-end",
+        "to": "fulton-lower",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Step off into the hall",
+        "reverse_cue": "Follow the signs to the escalators"
+      },
+      {
+        "from": "ES365X-start",
+        "to": "ES365X-end",
+        "kind": "escalator",
+        "step_free": false,
+        "cue": "Ride ES365X down to the lower concourse",
+        "reverse_cue": "Use the opposite escalator",
+        "connector_id": "ES365X",
+        "equipment_id": "ES365X",
+        "bidirectional": false
+      },
+      {
+        "from": "fulton-lower",
+        "to": "ES366X-start",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to escalator ES366X",
+        "reverse_cue": "Return to the hall"
+      },
+      {
+        "from": "ES366X-end",
+        "to": "john",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Step off into the hall",
+        "reverse_cue": "Follow the signs to the escalators"
+      },
+      {
+        "from": "ES366X-start",
+        "to": "ES366X-end",
+        "kind": "escalator",
+        "step_free": false,
+        "cue": "Ride ES366X up to the John Street exit",
+        "reverse_cue": "Use the opposite escalator",
+        "connector_id": "ES366X",
+        "equipment_id": "ES366X",
+        "bidirectional": false
+      }
+    ]
+  }
+}

@@ -1,0 +1,695 @@
+{
+  "schema": "nyc-station-schematic.v2",
+  "id": "125-st-broadway",
+  "station": "125 St (1)",
+  "stop_id": "116",
+  "stop_ids": [
+    "116"
+  ],
+  "origin": [-73.95837,40.81558],
+  "lines": [
+    [
+      "1",
+      "#D82233"
+    ]
+  ],
+  "provenance": {
+    "layout_reference": "Project Subway NYC (projectsubwaynyc.com)",
+    "exit_reference": "OpenStreetMap contributors",
+    "pathway_reference": "MTA GTFS-Pathways & ENE equipment",
+    "alignment": "Mapped entrances and elevated platform outlines. No interior pathways or floor plans were supplied. Heights, fare hall, stair locations and escalator assignments are estimates."
+  },
+  "levels": [
+    {
+      "id": "S0",
+      "name": "Broadway and West 125 St",
+      "depth_m": 0,
+      "floors": [
+        {
+          "id": "west-sidewalk",
+          "kind": "sidewalk",
+          "points": [
+            [-44.28,-30.36],
+            [-38.16,-33.76],
+            [-8.09,20.49],
+            [-14.21,23.89]
+          ]
+        },
+        {
+          "id": "east-sidewalk",
+          "kind": "sidewalk",
+          "points": [
+            [-11.03,-48.79],
+            [-4.91,-52.19],
+            [5.77,-32.94],
+            [-0.36,-29.54]
+          ]
+        }
+      ],
+      "points": [
+        {
+          "id": "tiemann",
+          "kind": "sign",
+          "at": [-37.58,-30.64],
+          "text": "Tiemann Pl"
+        },
+        {
+          "id": "east-entry",
+          "kind": "sign",
+          "at": [0.62,-38.09],
+          "text": "125 St • 1"
+        }
+      ]
+    },
+    {
+      "id": "M1",
+      "name": "Mezzanine and fare control",
+      "depth_m": 6.5,
+      "floors": [
+        {
+          "id": "fare-hall",
+          "kind": "mezzanine",
+          "points": [
+            [-31.95,-24.62],
+            [-6.57,-38.68],
+            [4.1,-19.43],
+            [-16.02,-8.28],
+            [-7.29,7.47],
+            [-12.54,10.38]
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "turnstiles",
+          "kind": "fare_gates",
+          "from": [-20.88,-17.02],
+          "to": [-11.69,-22.12]
+        },
+        {
+          "id": "wide",
+          "kind": "wide_gate",
+          "from": [-11.69,-22.12],
+          "to": [-9.94,-23.09]
+        },
+        {
+          "id": "east-gates",
+          "kind": "fare_gates",
+          "from": [-9.94,-23.09],
+          "to": [-0.75,-28.18]
+        },
+        {
+          "id": "wall",
+          "kind": "gallery",
+          "from": [-24.75,-28.14],
+          "to": [-12.5,-34.94]
+        }
+      ],
+      "points": [
+        {
+          "id": "fares",
+          "kind": "sign",
+          "at": [-16.59,-21.68],
+          "text": "1 • Uptown and Downtown"
+        },
+        {
+          "id": "split",
+          "kind": "sign",
+          "at": [-10.09,-16.14],
+          "text": "← Downtown     Uptown →"
+        },
+        {
+          "id": "exits",
+          "kind": "sign",
+          "at": [-6.78,-22.55],
+          "text": "Exit • Broadway and 125 St"
+        },
+        {
+          "id": "west-post",
+          "kind": "column",
+          "at": [-22.42,-21.88],
+          "color": "#36564F"
+        },
+        {
+          "id": "east-post",
+          "kind": "column",
+          "at": [-7.55,-30.13],
+          "color": "#36564F"
+        }
+      ]
+    },
+    {
+      "id": "P2",
+      "name": "1 train • Manhattan Valley Viaduct",
+      "depth_m": 12,
+      "floors": [
+        {
+          "id": "downtown",
+          "kind": "platform",
+          "points": [
+            [29.99,66.77],
+            [28.39,67.54],
+            [17.61,52.17],
+            [-20.56,-17.02],
+            [-28.31,-34.38],
+            [-47.43,-68.87],
+            [-45.49,-69.97]
+          ]
+        },
+        {
+          "id": "uptown",
+          "kind": "platform",
+          "points": [
+            [39.09,61.57],
+            [-36.73,-74.5],
+            [-34.79,-75.72],
+            [-16.68,-42.67],
+            [-10.53,-33.05],
+            [-5.31,-25.42],
+            [33.19,44.55],
+            [41.03,60.58]
+          ]
+        }
+      ],
+      "edges": [
+        [-45.49,-69.97,29.99,66.77,12],
+        [-36.73,-74.5,39.09,61.57,12]
+      ],
+      "lines": [
+        {
+          "id": "downtown-track",
+          "kind": "track",
+          "from": [33.67,69.41],
+          "to": [-45.87,-74.09]
+        },
+        {
+          "id": "center-track",
+          "kind": "track",
+          "from": [-43.01,-75.67],
+          "to": [36.53,67.83]
+        },
+        {
+          "id": "uptown-track",
+          "kind": "track",
+          "from": [-40.15,-77.26],
+          "to": [39.39,66.24]
+        }
+      ],
+      "track": {
+        "at": [-0.38,-5.51,11.1],
+        "angle": 1.06471
+      },
+      "points": [
+        {
+          "id": "uptown-sign",
+          "kind": "sign",
+          "at": [2.82,-9.57],
+          "text": "1 • Van Cortlandt Park–242 St"
+        },
+        {
+          "id": "uptown-station",
+          "kind": "sign",
+          "at": [16.88,15.81],
+          "text": "125 St"
+        },
+        {
+          "id": "uptown-post--22",
+          "kind": "column",
+          "at": [-4.46,-22.69],
+          "color": "#36564F"
+        },
+        {
+          "id": "uptown-post--10",
+          "kind": "column",
+          "at": [1.36,-12.19],
+          "color": "#36564F"
+        },
+        {
+          "id": "uptown-post-2",
+          "kind": "column",
+          "at": [7.18,-1.69],
+          "color": "#36564F"
+        },
+        {
+          "id": "uptown-post-14",
+          "kind": "column",
+          "at": [13,8.81],
+          "color": "#36564F"
+        },
+        {
+          "id": "uptown-post-26",
+          "kind": "column",
+          "at": [18.82,19.31],
+          "color": "#36564F"
+        },
+        {
+          "id": "uptown-post-38",
+          "kind": "column",
+          "at": [24.64,29.81],
+          "color": "#36564F"
+        },
+        {
+          "id": "uptown-post-50",
+          "kind": "column",
+          "at": [30.46,40.31],
+          "color": "#36564F"
+        },
+        {
+          "id": "downtown-sign",
+          "kind": "sign",
+          "at": [-11.36,-1.71],
+          "text": "1 • South Ferry"
+        },
+        {
+          "id": "downtown-station",
+          "kind": "sign",
+          "at": [2.71,23.66],
+          "text": "125 St"
+        },
+        {
+          "id": "downtown-post--22",
+          "kind": "column",
+          "at": [-18.63,-14.84],
+          "color": "#36564F"
+        },
+        {
+          "id": "downtown-post--10",
+          "kind": "column",
+          "at": [-12.81,-4.34],
+          "color": "#36564F"
+        },
+        {
+          "id": "downtown-post-2",
+          "kind": "column",
+          "at": [-6.99,6.16],
+          "color": "#36564F"
+        },
+        {
+          "id": "downtown-post-14",
+          "kind": "column",
+          "at": [-1.17,16.66],
+          "color": "#36564F"
+        },
+        {
+          "id": "downtown-post-26",
+          "kind": "column",
+          "at": [4.65,27.16],
+          "color": "#36564F"
+        },
+        {
+          "id": "downtown-post-38",
+          "kind": "column",
+          "at": [10.47,37.66],
+          "color": "#36564F"
+        },
+        {
+          "id": "downtown-post-50",
+          "kind": "column",
+          "at": [16.29,48.16],
+          "color": "#36564F"
+        }
+      ]
+    }
+  ],
+  "connectors": [
+    {
+      "id": "ES102",
+      "kind": "escalator",
+      "equipment_id": "ES102",
+      "from_level": "S0",
+      "to_level": "M1",
+      "from": [-38.75,-27.63],
+      "to": [-27.86,-23.45],
+      "width_m": 1.5
+    },
+    {
+      "id": "ES101",
+      "kind": "escalator",
+      "equipment_id": "ES101",
+      "from_level": "M1",
+      "to_level": "S0",
+      "from": [-11.38,6.3],
+      "to": [-13.48,17.69],
+      "width_m": 1.5
+    },
+    {
+      "id": "ES103",
+      "kind": "escalator",
+      "equipment_id": "ES103",
+      "from_level": "S0",
+      "to_level": "M1",
+      "from": [-5.9,-46.43],
+      "to": [-7.74,-34.6],
+      "width_m": 1.5
+    },
+    {
+      "id": "stairs-east",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "M1",
+      "from": [0,-35.37],
+      "to": [-4.83,-29.35],
+      "width_m": 1.9
+    },
+    {
+      "id": "stairs-uptown-top",
+      "kind": "stairs",
+      "from_level": "M1",
+      "to_level": "P2",
+      "from": [-5.42,-22.16],
+      "to": [-0.57,-13.41],
+      "width_m": 1.9
+    },
+    {
+      "id": "stairs-downtown-top",
+      "kind": "stairs",
+      "from_level": "M1",
+      "to_level": "P2",
+      "from": [-17.67,-15.37],
+      "to": [-12.82,-6.62],
+      "width_m": 1.9
+    }
+  ],
+  "graph": {
+    "nodes": [
+      {
+        "id": "ent-116-1",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-38.75,-27.63],
+        "name": "Broadway & Tiemann Pl",
+        "geo": [-73.95883,40.81533],
+        "stop_id": "116",
+        "accessibility": "escalator"
+      },
+      {
+        "id": "ent-116-2",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-13.48,17.69],
+        "name": "West 125 St & Broadway",
+        "geo": [-73.95853,40.81574],
+        "stop_id": "116",
+        "accessibility": "escalator"
+      },
+      {
+        "id": "ent-116-3",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [-5.9,-46.43],
+        "name": "West 125 St & Old Broadway (NW)",
+        "geo": [-73.95844,40.81516],
+        "stop_id": "116",
+        "accessibility": "escalator"
+      },
+      {
+        "id": "ent-116-4",
+        "kind": "entrance",
+        "level": "S0",
+        "at": [0,-35.37],
+        "name": "West 125 St & Broadway",
+        "geo": [-73.95837,40.81526],
+        "stop_id": "116",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "west-south",
+        "kind": "junction",
+        "level": "S0",
+        "at": [-40.72,-26.62]
+      },
+      {
+        "id": "west-north",
+        "kind": "junction",
+        "level": "S0",
+        "at": [-15.5,18.88]
+      },
+      {
+        "id": "sw",
+        "kind": "landing",
+        "level": "M1",
+        "at": [-27.86,-23.45]
+      },
+      {
+        "id": "nw",
+        "kind": "landing",
+        "level": "M1",
+        "at": [-11.38,6.3]
+      },
+      {
+        "id": "se",
+        "kind": "landing",
+        "level": "M1",
+        "at": [-7.74,-34.6]
+      },
+      {
+        "id": "east",
+        "kind": "landing",
+        "level": "M1",
+        "at": [-4.83,-29.35]
+      },
+      {
+        "id": "west",
+        "kind": "junction",
+        "level": "M1",
+        "at": [-24.95,-18.2]
+      },
+      {
+        "id": "queue",
+        "kind": "junction",
+        "level": "M1",
+        "at": [-12.27,-25.23]
+      },
+      {
+        "id": "paid",
+        "kind": "gate",
+        "level": "M1",
+        "at": [-9.36,-19.98]
+      },
+      {
+        "id": "uptown",
+        "kind": "landing",
+        "level": "M1",
+        "at": [-5.42,-22.16]
+      },
+      {
+        "id": "uptown-top",
+        "kind": "landing",
+        "level": "P2",
+        "at": [-0.57,-13.41]
+      },
+      {
+        "id": "116N",
+        "kind": "platform",
+        "level": "P2",
+        "at": [2.83,-7.29],
+        "stop_id": "116",
+        "routes": [
+          "1"
+        ],
+        "direction": "N",
+        "toward": "Van Cortlandt Park–242 St",
+        "name": "1 • Van Cortlandt Park–242 St"
+      },
+      {
+        "id": "downtown",
+        "kind": "landing",
+        "level": "M1",
+        "at": [-17.67,-15.37]
+      },
+      {
+        "id": "downtown-top",
+        "kind": "landing",
+        "level": "P2",
+        "at": [-12.82,-6.62]
+      },
+      {
+        "id": "116S",
+        "kind": "platform",
+        "level": "P2",
+        "at": [-9.43,-0.5],
+        "stop_id": "116",
+        "routes": [
+          "1"
+        ],
+        "direction": "S",
+        "toward": "South Ferry",
+        "name": "1 • South Ferry"
+      }
+    ],
+    "edges": [
+      {
+        "from": "ent-116-1",
+        "to": "west-south",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Step onto the Broadway sidewalk",
+        "reverse_cue": "Turn toward the Tiemann Pl escalator"
+      },
+      {
+        "from": "west-south",
+        "to": "west-north",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow Broadway north to West 125 St",
+        "reverse_cue": "Follow Broadway south to Tiemann Pl"
+      },
+      {
+        "from": "west-north",
+        "to": "ent-116-2",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Turn toward the West 125 St escalator",
+        "reverse_cue": "Head to the west sidewalk on Broadway"
+      },
+      {
+        "from": "ent-116-3",
+        "to": "ent-116-4",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow Broadway north to the stairs",
+        "reverse_cue": "Follow Broadway south to Old Broadway"
+      },
+      {
+        "from": "ent-116-1",
+        "to": "sw",
+        "kind": "escalator",
+        "step_free": false,
+        "cue": "Take escalator ES102 up to the mezzanine",
+        "reverse_cue": "Use ES101 to go down to Broadway",
+        "connector_id": "ES102",
+        "equipment_id": "ES102",
+        "bidirectional": false
+      },
+      {
+        "from": "nw",
+        "to": "ent-116-2",
+        "kind": "escalator",
+        "step_free": false,
+        "cue": "Take escalator ES101 down to West 125 St",
+        "reverse_cue": "Use ES102 at Tiemann Pl to go up",
+        "connector_id": "ES101",
+        "equipment_id": "ES101",
+        "bidirectional": false
+      },
+      {
+        "from": "ent-116-3",
+        "to": "se",
+        "kind": "escalator",
+        "step_free": false,
+        "cue": "Take escalator ES103 up to the mezzanine",
+        "reverse_cue": "Use the Broadway stairs to go down",
+        "connector_id": "ES103",
+        "equipment_id": "ES103",
+        "bidirectional": false
+      },
+      {
+        "from": "ent-116-4",
+        "to": "east",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Climb the Broadway stairs to the mezzanine",
+        "reverse_cue": "Go down the stairs to West 125 St and Broadway",
+        "connector_id": "stairs-east"
+      },
+      {
+        "from": "sw",
+        "to": "west",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk ahead to the fare hall",
+        "reverse_cue": "Follow the hall toward Tiemann Pl"
+      },
+      {
+        "from": "nw",
+        "to": "west",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow the west passage to the fare hall",
+        "reverse_cue": "Follow the west passage to escalator ES101"
+      },
+      {
+        "from": "se",
+        "to": "east",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk ahead to the Broadway stair landing",
+        "reverse_cue": "Continue toward the Old Broadway escalator"
+      },
+      {
+        "from": "west",
+        "to": "queue",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Turn east toward the gates",
+        "reverse_cue": "Head west toward the Broadway escalators"
+      },
+      {
+        "from": "east",
+        "to": "queue",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk west to the gates",
+        "reverse_cue": "Head east to the Broadway stairs"
+      },
+      {
+        "from": "queue",
+        "to": "paid",
+        "kind": "wide_gate",
+        "step_free": true,
+        "cue": "Tap in at the wide gate",
+        "reverse_cue": "Leave through the wide gate"
+      },
+      {
+        "from": "paid",
+        "to": "uptown",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow signs for the uptown 1",
+        "reverse_cue": "Walk back to the exit gates"
+      },
+      {
+        "from": "uptown",
+        "to": "uptown-top",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Climb the stairs to the uptown 1 platform",
+        "reverse_cue": "Go down the stairs to the mezzanine",
+        "connector_id": "stairs-uptown-top"
+      },
+      {
+        "from": "uptown-top",
+        "to": "116N",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk along the platform for the 1 toward Van Cortlandt Park–242 St",
+        "reverse_cue": "Walk to the stairs for West 125 St"
+      },
+      {
+        "from": "paid",
+        "to": "downtown",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow signs for the downtown 1",
+        "reverse_cue": "Walk back to the exit gates"
+      },
+      {
+        "from": "downtown",
+        "to": "downtown-top",
+        "kind": "stairs",
+        "step_free": false,
+        "cue": "Climb the stairs to the downtown 1 platform",
+        "reverse_cue": "Go down the stairs to the mezzanine",
+        "connector_id": "stairs-downtown-top"
+      },
+      {
+        "from": "downtown-top",
+        "to": "116S",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk along the platform for the 1 toward South Ferry",
+        "reverse_cue": "Walk to the stairs for West 125 St"
+      }
+    ]
+  }
+}

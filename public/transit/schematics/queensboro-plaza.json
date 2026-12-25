@@ -1,0 +1,332 @@
+{
+  "schema": "nyc-station-schematic.v2",
+  "id": "queensboro-plaza",
+  "station": "Queensboro Plaza",
+  "stop_id": "718",
+  "stop_ids": [
+    "718",
+    "R09"
+  ],
+  "origin": [
+    -73.9402,
+    40.75058
+  ],
+  "lines": [
+    ["7","#9A38A1"],
+    ["7X","#9A38A1"],
+    ["N","#F6BC26"],
+    ["W","#F6BC26"]
+  ],
+  "provenance": {
+    "layout_reference": "Project Subway NYC (projectsubwaynyc.com)",
+    "exit_reference": "OpenStreetMap contributors",
+    "pathway_reference": "MTA GTFS-Pathways & ENE equipment",
+    "alignment": "Mapped platforms and footbridges. Heights, stair runs, fare control and elevator positions are approximate. The packet omitted equipment. Elevator IDs reflect MTA equipment records.",
+    "mta_elevators": [
+      "EL478",
+      "EL791X",
+      "EL479"
+    ],
+    "pathway_groups": {
+      "461-O-S1": "461-O-S1;461-M-M1",
+      "461-PL-PL5": "461-PL-PL5;461-PL-PL6",
+      "461-PL-PL7": "461-PL-PL8;461-PL-PL7",
+      "461-PL-PL1": "461-PL-PL2;461-PL-PL1",
+      "461-PL-PL3": "461-PL-PL4;461-PL-PL3",
+      "461-PL-P1": "461-PL-P1;461-PL-P2",
+      "461-PL-P3": "461-PL-P3;461-PL-P4",
+      "461-PL-P5": "461-PL-P5;461-PL-P6",
+      "461-PL-P7": "461-PL-P7;461-PL-P8"
+    }
+  },
+  "levels": [
+    {
+      "id": "S0",
+      "name": "Queens Plaza South and North",
+      "depth_m": 0,
+      "floors": [
+    {"id":"south-sidewalk","kind":"street","points":[[-24.56,-22.82],[4.96,-39.69],[8.93,-32.75],[-20.59,-15.88]]},
+    {"id":"north-sidewalk","kind":"street","points":[[32.99,29.52],[57.3,15.63],[61.77,23.44],[37.46,37.33]]}
+  ],
+      "lines": [
+
+  ],
+      "points": [
+    {"id":"south-sign","kind":"sign","at":[-0.37,-30.88],"text":"Queens Plaza South · 7 N W"},
+    {"id":"north-sign","kind":"sign","at":[42.3,27.66],"text":"Queens Plaza North · 7 N W"}
+  ]
+    },
+    {
+      "id": "M1",
+      "name": "Footbridges and fare control",
+      "depth_m": 5.5,
+      "floors": [
+    {"id":"hall","kind":"concourse","points":[[-43.29,18.98],[44.4,-31.13],[49.37,-22.45],[-38.33,27.66]]},
+    {"id":"south-bridge","kind":"passage","points":[[-12.06,-21.9],[-7.45,-24.53],[2.47,-7.17],[-2.13,-4.54]]},
+    {"id":"south-landing","kind":"concourse","points":[[-16.62,-25.06],[-9.67,-29.02],[-7.19,-24.68],[-14.14,-20.71]]},
+    {"id":"north-bridge","kind":"passage","points":[[25.75,-8.96],[30.18,-11.49],[48.53,20.64],[44.11,23.17]]},
+    {"id":"terrace","kind":"concourse","points":[[40.81,25.06],[50.36,19.6],[54.82,27.41],[45.27,32.87]]}
+  ],
+      "lines": [
+    {"id":"south-gallery","kind":"gallery","from":[-11.43,-21.11],"to":[-2.5,-5.48]},
+    {"id":"north-gallery","kind":"gallery","from":[30.5,-10.52],"to":[47.87,19.87]},
+    {"id":"R509","kind":"fare_gates","from":[-2.43,-4.25],"to":[0.4,0.69]},
+    {"id":"R509-wide","kind":"wide_gate","from":[0.5,0.87],"to":[1.29,2.26]},
+    {"id":"R509A","kind":"fare_gates","from":[26.22,-20.63],"to":[31.08,-12.12]}
+  ],
+      "points": [
+    {"id":"control","kind":"sign","at":[2.56,2.46],"text":"7 N W · Manhattan ↑ 1 level · Queens ↑ 2 levels"},
+    {"id":"bridges","kind":"sign","at":[14.51,-4.84],"text":"Queens Plaza South ↙   North ↗"},
+    {"id":"post--41--4","kind":"column","at":[-37.58,16.87]},
+    {"id":"post--41-4","kind":"column","at":[-33.61,23.81]},
+    {"id":"post--28--4","kind":"column","at":[-26.3,10.42]},
+    {"id":"post--28-4","kind":"column","at":[-22.33,17.36]},
+    {"id":"post--14--4","kind":"column","at":[-14.14,3.47]},
+    {"id":"post--14-4","kind":"column","at":[-10.17,10.42]},
+    {"id":"post-9--4","kind":"column","at":[5.83,-7.94]},
+    {"id":"post-9-4","kind":"column","at":[9.8,-0.99]},
+    {"id":"post-22--4","kind":"column","at":[17.12,-14.39]},
+    {"id":"post-22-4","kind":"column","at":[21.09,-7.44]},
+    {"id":"post-39--4","kind":"column","at":[31.88,-22.82]},
+    {"id":"post-39-4","kind":"column","at":[35.85,-15.88]},
+    {"id":"post-50--4","kind":"column","at":[41.43,-28.28]},
+    {"id":"post-50-4","kind":"column","at":[45.4,-21.33]}
+  ]
+    },
+    {
+      "id": "P2",
+      "name": "Manhattan-bound trains",
+      "depth_m": 10.5,
+      "floors": [
+    {"id":"island-S","kind":"platform","points":[[-91.25,49.41],[18.97,-13.71],[69.83,-42.23],[72.44,-37.8],[20.83,-8.07],[-88.55,53.94]]}
+  ],
+      "lines": [
+    {"id":"7S","kind":"track","from":[-93.22,48.49],"to":[70.87,-45.28]},
+    {"id":"NWS","kind":"track","from":[-88.66,56.48],"to":[75.44,-37.29]}
+  ],
+      "points": [
+    {"id":"S-post--96","kind":"column","at":[-82.58,48.98]},
+    {"id":"S-post--85","kind":"column","at":[-73.03,43.52]},
+    {"id":"S-post--63","kind":"column","at":[-53.93,32.6]},
+    {"id":"S-post--52","kind":"column","at":[-44.38,27.15]},
+    {"id":"S-post--9","kind":"column","at":[-7.05,5.81]},
+    {"id":"S-post-8","kind":"column","at":[7.71,-2.62]},
+    {"id":"S-post-25","kind":"column","at":[22.48,-11.06]},
+    {"id":"S-post-34","kind":"column","at":[30.29,-15.52]},
+    {"id":"S-post-56","kind":"column","at":[49.39,-26.44]},
+    {"id":"S-post-73","kind":"column","at":[64.15,-34.87]},
+    {"id":"S-dest","kind":"sign","at":[2.68,0.66],"text":"7 Hudson Yards · N W Manhattan"},
+    {"id":"S-change","kind":"sign","at":[-39.91,24.88],"text":"↑ Flushing and Astoria · ↓ Exit"}
+  ],
+      "edges": [
+    [-91.25,49.41,18.97,-13.71,10.5],
+    [18.97,-13.71,69.83,-42.23,10.5],
+    [-88.55,53.94,20.83,-8.07,10.5],
+    [20.83,-8.07,72.44,-37.8,10.5]
+  ],
+      "track": {
+        "at": [
+          -11.61,
+          1.85,
+          9.6
+        ],
+        "angle": -0.519146
+      }
+    },
+    {
+      "id": "P3",
+      "name": "Flushing and Astoria trains",
+      "depth_m": 15.5,
+      "floors": [
+    {"id":"island-N","kind":"platform","points":[[-91.25,49.52],[18.97,-13.6],[69.83,-42.12],[72.44,-37.69],[20.83,-7.96],[-88.55,54.05]]}
+  ],
+      "lines": [
+    {"id":"7N","kind":"track","from":[-93.22,48.49],"to":[70.87,-45.28]},
+    {"id":"NWN","kind":"track","from":[-88.66,56.48],"to":[75.44,-37.29]}
+  ],
+      "points": [
+    {"id":"N-post--96","kind":"column","at":[-82.58,48.98]},
+    {"id":"N-post--85","kind":"column","at":[-73.03,43.52]},
+    {"id":"N-post--63","kind":"column","at":[-53.93,32.6]},
+    {"id":"N-post--52","kind":"column","at":[-44.38,27.15]},
+    {"id":"N-post--9","kind":"column","at":[-7.05,5.81]},
+    {"id":"N-post-8","kind":"column","at":[7.71,-2.62]},
+    {"id":"N-post-25","kind":"column","at":[22.48,-11.06]},
+    {"id":"N-post-34","kind":"column","at":[30.29,-15.52]},
+    {"id":"N-post-56","kind":"column","at":[49.39,-26.44]},
+    {"id":"N-post-73","kind":"column","at":[64.15,-34.87]},
+    {"id":"N-dest","kind":"sign","at":[2.68,0.66],"text":"7 Flushing–Main St · N W Astoria–Ditmars Blvd"},
+    {"id":"N-change","kind":"sign","at":[-39.91,24.88],"text":"↓ Manhattan and exit"}
+  ],
+      "edges": [
+    [-91.25,49.52,18.97,-13.6,15.5],
+    [18.97,-13.6,69.83,-42.12,15.5],
+    [-88.55,54.05,20.83,-7.96,15.5],
+    [20.83,-7.96,72.44,-37.69,15.5]
+  ],
+      "track": {
+        "at": [
+          -11.61,
+          1.85,
+          14.6
+        ],
+        "angle": -0.519146
+      }
+    }
+  ],
+  "connectors": [
+    {"id":"461-O-S1","kind":"stairs","from_level":"S0","to_level":"M1","from":[-2.53,-30.95],"to":[-11.55,-25.31],"width_m":2.7},
+    {"id":"lift-south","kind":"elevator","from_level":"S0","to_level":"M1","at":[-14,-23.9],"width_m":2.2,"equipment_id":"EL478"},
+    {"id":"lift-north","kind":"elevator","from_level":"S0","to_level":"M1","at":[44.7,28.74],"width_m":2.2,"equipment_id":"EL791X"},
+    {"id":"north-stairs","kind":"stairs","from_level":"S0","to_level":"M1","from":[44.7,28.74],"to":[47.73,24.21],"width_m":2.4},
+    {"id":"EL479-lower","kind":"elevator","from_level":"M1","to_level":"P2","at":[-4.86,3.58],"width_m":2.2,"equipment_id":"EL479"},
+    {"id":"EL479-upper","kind":"elevator","from_level":"P2","to_level":"P3","at":[-4.86,3.58],"width_m":2.2,"equipment_id":"EL479"},
+    {"id":"461-PL-PL5","kind":"stairs","from_level":"M1","to_level":"P2","from":[-36.47,20.84],"to":[-29.32,17.22],"width_m":1.9},
+    {"id":"461-PL-PL7","kind":"stairs","from_level":"M1","to_level":"P2","from":[-17.36,9.92],"to":[-10.22,6.3],"width_m":1.9},
+    {"id":"461-PL-PL1","kind":"stairs","from_level":"M1","to_level":"P2","from":[30.39,-17.36],"to":[36.66,-20.49],"width_m":1.9},
+    {"id":"461-PL-PL3","kind":"stairs","from_level":"M1","to_level":"P2","from":[45.15,-25.8],"to":[39.27,-21.98],"width_m":1.9},
+    {"id":"461-PL-P1","kind":"stairs","from_level":"P2","to_level":"P3","from":[-67.52,39.05],"to":[-60.58,35.08],"width_m":1.9},
+    {"id":"461-PL-P3","kind":"stairs","from_level":"P2","to_level":"P3","from":[-25.85,15.23],"to":[-18.9,11.26],"width_m":1.9},
+    {"id":"461-PL-P5","kind":"stairs","from_level":"P2","to_level":"P3","from":[10.62,-5.61],"to":[17.56,-9.58],"width_m":1.9},
+    {"id":"461-PL-P7","kind":"stairs","from_level":"P2","to_level":"P3","from":[50.56,-28.43],"to":[57.5,-32.4],"width_m":1.9}
+  ],
+  "graph": {
+    "nodes": [
+    {"id":"ent-718-1","kind":"entrance","level":"S0","at":[-2.53,-30.95],"geo":[-73.94023,40.7503],"stop_id":"718","name":"Queens Plaza South at Crescent St · S1 stairs","accessibility":"stairs"},
+    {"id":"ent-718-2","kind":"entrance","level":"S0","at":[44.7,28.74],"geo":[-73.93967,40.75084],"stop_id":"718","name":"Queens Plaza North between Crescent St and 27 St · Café Terrace","accessibility":"elevator"},
+    {"id":"south-top","kind":"landing","level":"M1","at":[-11.55,-25.31]},
+    {"id":"south-lift","kind":"landing","level":"S0","at":[-14,-23.9]},
+    {"id":"south-lobby","kind":"landing","level":"M1","at":[-14,-23.9]},
+    {"id":"sidewalk","kind":"junction","level":"S0","at":[-3.62,-32.94]},
+    {"id":"north-lobby","kind":"landing","level":"M1","at":[44.7,28.74]},
+    {"id":"north-top","kind":"landing","level":"M1","at":[47.73,24.21]},
+    {"id":"south-hall","kind":"junction","level":"M1","at":[3.2,-1.77]},
+    {"id":"north-hall","kind":"junction","level":"M1","at":[25.3,-14.7]},
+    {"id":"paid-west","kind":"junction","level":"M1","at":[-2.6,1.49]},
+    {"id":"paid-east","kind":"junction","level":"M1","at":[29.05,-18.9]},
+    {"id":"R509-in","kind":"gate","level":"M1","at":[0.72,-1.56]},
+    {"id":"R509-out","kind":"gate","level":"M1","at":[-1.71,-0.17]},
+    {"id":"wide-in","kind":"gate","level":"M1","at":[2.11,0.87]},
+    {"id":"wide-out","kind":"gate","level":"M1","at":[-0.32,2.26]},
+    {"id":"R509A","kind":"gate","level":"M1","at":[26.92,-15.38]},
+    {"id":"M1-lift","kind":"landing","level":"M1","at":[-4.86,3.58]},
+    {"id":"P2-lift","kind":"landing","level":"P2","at":[-4.86,3.58]},
+    {"id":"P3-lift","kind":"landing","level":"P3","at":[-4.86,3.58]},
+    {"id":"base-0","kind":"landing","level":"M1","at":[-36.47,20.84]},
+    {"id":"lower-0","kind":"landing","level":"P2","at":[-29.32,17.22]},
+    {"id":"base-1","kind":"landing","level":"M1","at":[-17.36,9.92]},
+    {"id":"lower-1","kind":"landing","level":"P2","at":[-10.22,6.3]},
+    {"id":"base-2","kind":"landing","level":"M1","at":[30.39,-17.36]},
+    {"id":"lower-2","kind":"landing","level":"P2","at":[36.66,-20.49]},
+    {"id":"base-3","kind":"landing","level":"M1","at":[45.15,-25.8]},
+    {"id":"lower-3","kind":"landing","level":"P2","at":[39.27,-21.98]},
+    {"id":"up-0","kind":"landing","level":"P2","at":[-67.52,39.05]},
+    {"id":"top-0","kind":"landing","level":"P3","at":[-60.58,35.08]},
+    {"id":"up-1","kind":"landing","level":"P2","at":[-25.85,15.23]},
+    {"id":"top-1","kind":"landing","level":"P3","at":[-18.9,11.26]},
+    {"id":"up-2","kind":"landing","level":"P2","at":[10.62,-5.61]},
+    {"id":"top-2","kind":"landing","level":"P3","at":[17.56,-9.58]},
+    {"id":"up-3","kind":"landing","level":"P2","at":[50.56,-28.43]},
+    {"id":"top-3","kind":"landing","level":"P3","at":[57.5,-32.4]},
+    {"id":"S-aisle--78","kind":"junction","level":"P2","at":[-68.29,37.7]},
+    {"id":"S-aisle--34","kind":"junction","level":"P2","at":[-30.09,15.87]},
+    {"id":"S-aisle--30","kind":"junction","level":"P2","at":[-26.62,13.89]},
+    {"id":"S-aisle--12","kind":"junction","level":"P2","at":[-10.99,4.96]},
+    {"id":"S-aisle--6","kind":"junction","level":"P2","at":[-5.78,1.98]},
+    {"id":"S-aisle-0","kind":"junction","level":"P2","at":[-0.57,-1]},
+    {"id":"S-aisle-12","kind":"junction","level":"P2","at":[9.85,-6.95]},
+    {"id":"S-aisle-41","kind":"junction","level":"P2","at":[35.9,-21.84]},
+    {"id":"S-aisle-45","kind":"junction","level":"P2","at":[38.5,-23.32]},
+    {"id":"S-aisle-58","kind":"junction","level":"P2","at":[49.79,-29.77]},
+    {"id":"S-transfer","kind":"junction","level":"P2","at":[0.22,0.39]},
+    {"id":"718S","kind":"platform","level":"P2","at":[-0.82,-1.43],"stop_id":"718","routes":["7","7X"],"direction":"S","toward":"34 St–Hudson Yards","name":"7 toward 34 St–Hudson Yards"},
+    {"id":"R09S","kind":"platform","level":"P2","at":[1.12,1.95],"stop_id":"R09","routes":["N","W"],"direction":"S","toward":"Manhattan and Brooklyn","name":"N/W toward Manhattan and Brooklyn"},
+    {"id":"N-aisle--70","kind":"junction","level":"P3","at":[-61.35,33.73]},
+    {"id":"N-aisle--22","kind":"junction","level":"P3","at":[-19.67,9.92]},
+    {"id":"N-aisle--6","kind":"junction","level":"P3","at":[-5.78,1.98]},
+    {"id":"N-aisle-0","kind":"junction","level":"P3","at":[-0.57,-1]},
+    {"id":"N-aisle-20","kind":"junction","level":"P3","at":[16.79,-10.92]},
+    {"id":"N-aisle-66","kind":"junction","level":"P3","at":[56.73,-33.74]},
+    {"id":"N-transfer","kind":"junction","level":"P3","at":[0.22,0.39]},
+    {"id":"718N","kind":"platform","level":"P3","at":[-0.82,-1.43],"stop_id":"718","routes":["7","7X"],"direction":"N","toward":"Flushing–Main St","name":"7 toward Flushing–Main St"},
+    {"id":"R09N","kind":"platform","level":"P3","at":[1.12,1.95],"stop_id":"R09","routes":["N","W"],"direction":"N","toward":"Astoria–Ditmars Blvd","name":"N/W toward Astoria–Ditmars Blvd"},
+    {"id":"M1-lift-pass-0","level":"M1","kind":"junction","at":[-4.47,0.25]},
+    {"id":"M1-lift-pass-1","level":"M1","kind":"junction","at":[-20.09,9.18]},
+    {"id":"base-3-pass-0","level":"M1","kind":"junction","at":[44.16,-27.54]}
+  ],
+    "edges": [
+    {"from":"ent-718-1","to":"south-top","kind":"stairs","step_free":false,"cue":"Climb the Queens Plaza South stairs to the footbridge","reverse_cue":"Take the stairs down to Queens Plaza South at Crescent St","connector_id":"461-O-S1"},
+    {"from":"ent-718-1","to":"sidewalk","kind":"walk","step_free":true,"cue":"Stay on the sidewalk beside the stairs","reverse_cue":"Walk to the foot of the S1 stairs"},
+    {"from":"sidewalk","to":"south-lift","kind":"walk","step_free":true,"cue":"Follow the sidewalk alongside the stairs to EL478","reverse_cue":"Follow Queens Plaza South alongside the stairs"},
+    {"from":"south-lift","to":"south-lobby","kind":"elevator","step_free":true,"cue":"Take EL478 up to the south footbridge","reverse_cue":"Take EL478 down to Queens Plaza South","connector_id":"lift-south","equipment_id":"EL478"},
+    {"from":"south-lobby","to":"south-top","kind":"walk","step_free":true,"cue":"Turn toward the south footbridge","reverse_cue":"Walk to elevator EL478"},
+    {"from":"ent-718-2","to":"north-lobby","kind":"elevator","step_free":true,"cue":"Take EL791X up to Café Terrace","reverse_cue":"Take EL791X down to Queens Plaza North","connector_id":"lift-north","equipment_id":"EL791X"},
+    {"from":"north-lobby","to":"north-top","kind":"walk","step_free":true,"cue":"Cross Café Terrace to the north footbridge","reverse_cue":"Cross Café Terrace to EL791X"},
+    {"from":"ent-718-2","to":"north-top","kind":"stairs","step_free":false,"cue":"Climb the stairs to the north footbridge","reverse_cue":"Take the stairs down to Queens Plaza North","connector_id":"north-stairs"},
+    {"from":"south-top","to":"south-hall","kind":"walk","step_free":true,"cue":"Cross the south footbridge to fare control","reverse_cue":"Follow the south footbridge to the street exit"},
+    {"from":"north-top","to":"north-hall","kind":"walk","step_free":true,"cue":"Cross the north footbridge to fare control","reverse_cue":"Follow the north footbridge to the street exit"},
+    {"from":"north-hall","to":"south-hall","kind":"walk","step_free":true,"cue":"Follow the mezzanine to the entry gates","reverse_cue":"Follow signs for Queens Plaza North"},
+    {"from":"south-hall","to":"R509-in","kind":"walk","step_free":true,"cue":"Approach the turnstiles","reverse_cue":"Follow signs for the footbridges"},
+    {"from":"R509-in","to":"R509-out","kind":"gate","step_free":false,"cue":"Enter through the turnstiles","reverse_cue":"Exit through the turnstiles"},
+    {"from":"R509-out","to":"paid-west","kind":"walk","step_free":true,"cue":"Follow signs for the trains","reverse_cue":"Walk to the turnstiles"},
+    {"from":"south-hall","to":"wide-in","kind":"walk","step_free":true,"cue":"Approach the wide gate","reverse_cue":"Follow signs for the footbridges"},
+    {"from":"wide-in","to":"wide-out","kind":"wide_gate","step_free":true,"cue":"Enter through the wide gate","reverse_cue":"Exit through the wide gate"},
+    {"from":"wide-out","to":"paid-west","kind":"walk","step_free":true,"cue":"Follow signs for the trains","reverse_cue":"Walk to the wide gate"},
+    {"from":"paid-east","to":"R509A","kind":"gate","step_free":false,"cue":"Leave through the exit turnstiles","reverse_cue":"Exit only","bidirectional":false},
+    {"from":"R509A","to":"north-hall","kind":"walk","step_free":true,"cue":"Continue to the footbridges","reverse_cue":"Walk toward the exit gates"},
+    {"from":"paid-west","to":"M1-lift","kind":"walk","step_free":true,"cue":"Walk to elevator EL479","reverse_cue":"Follow the signs for the exit gates"},
+    {"from":"M1-lift","to":"P2-lift","kind":"elevator","step_free":true,"cue":"Take EL479 up one level for Manhattan","reverse_cue":"Take EL479 down to the mezzanine","connector_id":"EL479-lower","equipment_id":"EL479"},
+    {"from":"P2-lift","to":"P3-lift","kind":"elevator","step_free":true,"cue":"Take EL479 up one level for Flushing or Astoria","reverse_cue":"Take EL479 down one level for Manhattan or the exit","connector_id":"EL479-upper","equipment_id":"EL479"},
+    {"from":"base-0","to":"lower-0","kind":"stairs","step_free":false,"cue":"Go up one level for Manhattan or continue upstairs for Queens","reverse_cue":"Go down to the mezzanine for Queens Plaza","connector_id":"461-PL-PL5"},
+    {"from":"base-1","to":"lower-1","kind":"stairs","step_free":false,"cue":"Go up one level for Manhattan or continue upstairs for Queens","reverse_cue":"Go down to the mezzanine for Queens Plaza","connector_id":"461-PL-PL7"},
+    {"from":"base-2","to":"lower-2","kind":"stairs","step_free":false,"cue":"Go up one level for Manhattan or continue upstairs for Queens","reverse_cue":"Go down to the mezzanine for Queens Plaza","connector_id":"461-PL-PL1"},
+    {"from":"base-3","to":"lower-3","kind":"stairs","step_free":false,"cue":"Go up one level for Manhattan or continue upstairs for Queens","reverse_cue":"Go down to the mezzanine for Queens Plaza","connector_id":"461-PL-PL3"},
+    {"from":"base-1","to":"base-0","kind":"walk","step_free":true,"cue":"Continue to the west stairs","reverse_cue":"Follow signs for the exit"},
+    {"from":"base-2","to":"paid-east","kind":"walk","step_free":true,"cue":"Step toward the exit gates","reverse_cue":"Walk to the stairs"},
+    {"from":"up-0","to":"top-0","kind":"stairs","step_free":false,"cue":"Take the stairs up for Flushing or Astoria","reverse_cue":"Go down one level for Manhattan trains or the exit","connector_id":"461-PL-P1"},
+    {"from":"up-1","to":"top-1","kind":"stairs","step_free":false,"cue":"Take the stairs up for Flushing or Astoria","reverse_cue":"Go down one level for Manhattan trains or the exit","connector_id":"461-PL-P3"},
+    {"from":"up-2","to":"top-2","kind":"stairs","step_free":false,"cue":"Take the stairs up for Flushing or Astoria","reverse_cue":"Go down one level for Manhattan trains or the exit","connector_id":"461-PL-P5"},
+    {"from":"up-3","to":"top-3","kind":"stairs","step_free":false,"cue":"Take the stairs up for Flushing or Astoria","reverse_cue":"Go down one level for Manhattan trains or the exit","connector_id":"461-PL-P7"},
+    {"from":"S-aisle--78","to":"up-0","kind":"walk","step_free":true,"cue":"Turn toward the stairs","reverse_cue":"Step onto the platform aisle"},
+    {"from":"S-aisle--78","to":"S-aisle--34","kind":"walk","step_free":true,"cue":"Walk along the island toward the east end","reverse_cue":"Walk along the island toward the west end"},
+    {"from":"S-aisle--34","to":"lower-0","kind":"walk","step_free":true,"cue":"Turn toward the stairs","reverse_cue":"Step onto the platform aisle"},
+    {"from":"S-aisle--34","to":"S-aisle--30","kind":"walk","step_free":true,"cue":"Walk along the island toward the east end","reverse_cue":"Walk along the island toward the west end"},
+    {"from":"S-aisle--30","to":"up-1","kind":"walk","step_free":true,"cue":"Turn toward the stairs","reverse_cue":"Step onto the platform aisle"},
+    {"from":"S-aisle--30","to":"S-aisle--12","kind":"walk","step_free":true,"cue":"Walk along the island toward the east end","reverse_cue":"Walk along the island toward the west end"},
+    {"from":"S-aisle--12","to":"lower-1","kind":"walk","step_free":true,"cue":"Turn toward the stairs","reverse_cue":"Step onto the platform aisle"},
+    {"from":"S-aisle--12","to":"S-aisle--6","kind":"walk","step_free":true,"cue":"Walk along the island toward the east end","reverse_cue":"Walk along the island toward the west end"},
+    {"from":"S-aisle--6","to":"P2-lift","kind":"walk","step_free":true,"cue":"Turn to elevator EL479","reverse_cue":"Step onto the platform aisle"},
+    {"from":"S-aisle--6","to":"S-aisle-0","kind":"walk","step_free":true,"cue":"Walk along the island toward the east end","reverse_cue":"Walk along the island toward the west end"},
+    {"from":"S-aisle-0","to":"S-aisle-12","kind":"walk","step_free":true,"cue":"Walk along the island toward the east end","reverse_cue":"Walk along the island toward the west end"},
+    {"from":"S-aisle-12","to":"up-2","kind":"walk","step_free":true,"cue":"Turn toward the stairs","reverse_cue":"Step onto the platform aisle"},
+    {"from":"S-aisle-12","to":"S-aisle-41","kind":"walk","step_free":true,"cue":"Walk along the island toward the east end","reverse_cue":"Walk along the island toward the west end"},
+    {"from":"S-aisle-41","to":"lower-2","kind":"walk","step_free":true,"cue":"Turn toward the stairs","reverse_cue":"Step onto the platform aisle"},
+    {"from":"S-aisle-41","to":"S-aisle-45","kind":"walk","step_free":true,"cue":"Walk along the island toward the east end","reverse_cue":"Walk along the island toward the west end"},
+    {"from":"S-aisle-45","to":"lower-3","kind":"walk","step_free":true,"cue":"Turn toward the stairs","reverse_cue":"Step onto the platform aisle"},
+    {"from":"S-aisle-45","to":"S-aisle-58","kind":"walk","step_free":true,"cue":"Walk along the island toward the east end","reverse_cue":"Walk along the island toward the west end"},
+    {"from":"S-aisle-58","to":"up-3","kind":"walk","step_free":true,"cue":"Turn toward the stairs","reverse_cue":"Step onto the platform aisle"},
+    {"from":"S-aisle-0","to":"S-transfer","kind":"walk","step_free":true,"cue":"Walk to the center of the island","reverse_cue":"Walk toward the 7 side of the island"},
+    {"from":"S-aisle-0","to":"718S","kind":"walk","step_free":true,"cue":"Board the 7 toward 34 St–Hudson Yards","reverse_cue":"Step away from the 7 platform edge"},
+    {"from":"S-transfer","to":"R09S","kind":"walk","step_free":true,"cue":"Board the N/W toward Manhattan and Brooklyn","reverse_cue":"Step away from the N/W platform edge"},
+    {"from":"N-aisle--70","to":"top-0","kind":"walk","step_free":true,"cue":"Turn toward the stairs","reverse_cue":"Step onto the platform aisle"},
+    {"from":"N-aisle--70","to":"N-aisle--22","kind":"walk","step_free":true,"cue":"Walk along the island toward the east end","reverse_cue":"Walk along the island toward the west end"},
+    {"from":"N-aisle--22","to":"top-1","kind":"walk","step_free":true,"cue":"Turn toward the stairs","reverse_cue":"Step onto the platform aisle"},
+    {"from":"N-aisle--22","to":"N-aisle--6","kind":"walk","step_free":true,"cue":"Walk along the island toward the east end","reverse_cue":"Walk along the island toward the west end"},
+    {"from":"N-aisle--6","to":"P3-lift","kind":"walk","step_free":true,"cue":"Turn to elevator EL479","reverse_cue":"Step onto the platform aisle"},
+    {"from":"N-aisle--6","to":"N-aisle-0","kind":"walk","step_free":true,"cue":"Walk along the island toward the east end","reverse_cue":"Walk along the island toward the west end"},
+    {"from":"N-aisle-0","to":"N-aisle-20","kind":"walk","step_free":true,"cue":"Walk along the island toward the east end","reverse_cue":"Walk along the island toward the west end"},
+    {"from":"N-aisle-20","to":"top-2","kind":"walk","step_free":true,"cue":"Turn toward the stairs","reverse_cue":"Step onto the platform aisle"},
+    {"from":"N-aisle-20","to":"N-aisle-66","kind":"walk","step_free":true,"cue":"Walk along the island toward the east end","reverse_cue":"Walk along the island toward the west end"},
+    {"from":"N-aisle-66","to":"top-3","kind":"walk","step_free":true,"cue":"Turn toward the stairs","reverse_cue":"Step onto the platform aisle"},
+    {"from":"N-aisle-0","to":"N-transfer","kind":"walk","step_free":true,"cue":"Walk to the center of the island","reverse_cue":"Walk toward the 7 side of the island"},
+    {"from":"N-aisle-0","to":"718N","kind":"walk","step_free":true,"cue":"Board the 7 toward Flushing–Main St","reverse_cue":"Step away from the 7 platform edge"},
+    {"from":"N-transfer","to":"R09N","kind":"walk","step_free":true,"cue":"Board the N/W toward Astoria–Ditmars Blvd","reverse_cue":"Step away from the N/W platform edge"},
+    {"from":"M1-lift","to":"M1-lift-pass-0","kind":"walk","step_free":true,"cue":"Walk beside the elevator","reverse_cue":"Walk to EL479"},
+    {"from":"M1-lift-pass-0","to":"M1-lift-pass-1","kind":"walk","step_free":true,"cue":"Follow the aisle to the stairs","reverse_cue":"Follow the aisle to the exit gates"},
+    {"from":"M1-lift-pass-1","to":"base-1","kind":"walk","step_free":true,"cue":"Turn toward the first flight","reverse_cue":"Turn into the aisle beside the stairs"},
+    {"from":"base-3","to":"base-3-pass-0","kind":"walk","step_free":true,"cue":"Turn into the aisle beside the stairs","reverse_cue":"Turn to the east stairs"},
+    {"from":"base-3-pass-0","to":"paid-east","kind":"walk","step_free":true,"cue":"Walk toward the exit gates","reverse_cue":"Continue to the east end"},
+    {"from":"paid-west","to":"M1-lift-pass-0","kind":"walk","step_free":true,"cue":"Turn toward the stairs for Manhattan and Queens","reverse_cue":"Continue to the exit gates"}
+  ]
+  }
+}

@@ -1,0 +1,1192 @@
+{
+  "schema": "nyc-station-schematic.v2",
+  "id": "hoyt-st",
+  "station": "Hoyt St",
+  "stop_id": "233",
+  "stop_ids": [
+    "233"
+  ],
+  "origin": [-73.98507, 40.69055],
+  "lines": [
+    [
+      "2",
+      "#D82233"
+    ],
+    [
+      "3",
+      "#D82233"
+    ]
+  ],
+  "provenance": {
+    "layout_reference": "Project Subway NYC (projectsubwaynyc.com)",
+    "exit_reference": "OpenStreetMap contributors",
+    "pathway_reference": "MTA GTFS-Pathways & ENE equipment",
+    "alignment": "Platform outlines and street coordinates follow the supplied map data. Stair runs, the easement connection, street crossings, gate positions and depth are approximate. Opposite platforms connect via the street only."
+  },
+  "levels": [
+    {
+      "id": "S0",
+      "name": "Fulton Street",
+      "depth_m": 0,
+      "floors": [
+        {
+          "id": "fulton",
+          "kind": "street",
+          "points": [
+            [-53.76, 18.07],
+            [80.8, -52.61],
+            [88.71, -37.56],
+            [-45.86, 33.12]
+          ]
+        },
+        {
+          "id": "north-walk",
+          "kind": "sidewalk",
+          "points": [
+            [-45.86, 33.12],
+            [88.71, -37.56],
+            [91.5, -32.25],
+            [-43.07, 38.43]
+          ]
+        },
+        {
+          "id": "south-walk",
+          "kind": "sidewalk",
+          "points": [
+            [-56.55, 12.76],
+            [78.01, -57.92],
+            [80.8, -52.61],
+            [-53.76, 18.07]
+          ]
+        },
+        {
+          "id": "bridge-west",
+          "kind": "sidewalk",
+          "points": [
+            [-40.41, 37.04],
+            [-35.1, 34.25],
+            [-28.12, 47.53],
+            [-33.44, 50.32]
+          ]
+        },
+        {
+          "id": "bridge-east",
+          "kind": "sidewalk",
+          "points": [
+            [-25.36, 29.13],
+            [-20.05, 26.34],
+            [-11.21, 43.17],
+            [-16.53, 45.96]
+          ]
+        },
+        {
+          "id": "duffield",
+          "kind": "sidewalk",
+          "points": [
+            [56.97, -14.11],
+            [62.28, -16.9],
+            [66.93, -8.05],
+            [61.62, -5.26]
+          ]
+        },
+        {
+          "id": "hoyt",
+          "kind": "sidewalk",
+          "points": [
+            [-27.74, -22.71],
+            [-22.43, -25.5],
+            [-14.06, -9.56],
+            [-19.37, -6.77]
+          ]
+        },
+        {
+          "id": "elm",
+          "kind": "sidewalk",
+          "points": [
+            [62.19, -66.55],
+            [68.38, -69.8],
+            [75.36, -56.52],
+            [69.16, -53.27]
+          ]
+        }
+      ]
+    },
+    {
+      "id": "B1",
+      "name": "Hoyt St · Fare gates and platforms",
+      "depth_m": -4.5,
+      "floors": [
+        {
+          "id": "platform-N",
+          "kind": "platform",
+          "points": [
+            [-53.35, 34.82],
+            [84.91, -37.8],
+            [86.77, -34.38],
+            [-51.4, 38.14]
+          ]
+        },
+        {
+          "id": "platform-S",
+          "kind": "platform",
+          "points": [
+            [-61.79, 19.57],
+            [76.3, -53.06],
+            [78.16, -49.74],
+            [-59.93, 22.99]
+          ]
+        },
+        {
+          "id": "bridge-control",
+          "kind": "passage",
+          "points": [
+            [-42.34, 33.37],
+            [-21.97, 22.68],
+            [-15.86, 34.31],
+            [-36.23, 45.01]
+          ]
+        },
+        {
+          "id": "hoyt-control",
+          "kind": "passage",
+          "points": [
+            [-38.95, 7.56],
+            [-12.4, -6.4],
+            [-17.78, -16.64],
+            [-44.34, -2.69]
+          ]
+        },
+        {
+          "id": "duffield-control",
+          "kind": "passage",
+          "points": [
+            [51.53, -15.87],
+            [61.27, -20.98],
+            [63.63, -16.48],
+            [53.9, -11.37]
+          ]
+        },
+        {
+          "id": "elm-control",
+          "kind": "passage",
+          "points": [
+            [66.37, -47.82],
+            [76.11, -52.94],
+            [72.15, -60.49],
+            [62.41, -55.37]
+          ]
+        }
+      ],
+      "edges": [
+        [
+          -52.82,
+          34.92,
+          84.4,
+          -37.16,
+          -4.5
+        ],
+        [
+          -59.42,
+          22.35,
+          77.8,
+          -49.73,
+          -4.5
+        ]
+      ],
+      "lines": [
+        {
+          "id": "local-n",
+          "kind": "track",
+          "from": [-60.02, 36.27],
+          "to": [90.48, -42.78]
+        },
+        {
+          "id": "express-n",
+          "kind": "track",
+          "from": [-61.55, 33.35],
+          "to": [88.95, -45.7]
+        },
+        {
+          "id": "express-s",
+          "kind": "track",
+          "from": [-63.09, 30.43],
+          "to": [87.41, -48.62]
+        },
+        {
+          "id": "local-s",
+          "kind": "track",
+          "from": [-64.62, 27.5],
+          "to": [85.88, -51.55]
+        },
+        {
+          "id": "bridge-gates",
+          "kind": "fare_gates",
+          "from": [-32.49, 30.62],
+          "to": [-30.1, 29.36]
+        },
+        {
+          "id": "bridge-wide",
+          "kind": "wide_gate",
+          "from": [-30.1, 29.36],
+          "to": [-28.95, 28.76]
+        },
+        {
+          "id": "bridge-gallery",
+          "kind": "gallery",
+          "from": [-36.06, 44.47],
+          "to": [-16.4, 34.14]
+        },
+        {
+          "id": "hoyt-gates",
+          "kind": "fare_gates",
+          "from": [-27.34, -2.58],
+          "to": [-24.95, -3.84]
+        },
+        {
+          "id": "hoyt-wide",
+          "kind": "wide_gate",
+          "from": [-24.95, -3.84],
+          "to": [-23.8, -4.44]
+        },
+        {
+          "id": "hoyt-gallery",
+          "kind": "gallery",
+          "from": [-43.8, -2.52],
+          "to": [-17.95, -16.1]
+        },
+        {
+          "id": "duffield-gates",
+          "kind": "fare_gates",
+          "from": [53.2, -14.84],
+          "to": [55.59, -16.1]
+        },
+        {
+          "id": "duffield-wide",
+          "kind": "wide_gate",
+          "from": [55.59, -16.1],
+          "to": [56.74, -16.7]
+        },
+        {
+          "id": "duffield-gallery",
+          "kind": "gallery",
+          "from": [54.06, -11.91],
+          "to": [63.09, -16.65]
+        },
+        {
+          "id": "elm-gates",
+          "kind": "fare_gates",
+          "from": [66.97, -50.99],
+          "to": [69.36, -52.25]
+        },
+        {
+          "id": "elm-wide",
+          "kind": "wide_gate",
+          "from": [69.36, -52.25],
+          "to": [70.51, -52.85]
+        },
+        {
+          "id": "elm-gallery",
+          "kind": "gallery",
+          "from": [62.95, -55.2],
+          "to": [71.98, -59.95]
+        }
+      ],
+      "points": [
+        {
+          "id": "col-N-0",
+          "kind": "column",
+          "at": [-47, 35.26]
+        },
+        {
+          "id": "col-N-8",
+          "kind": "column",
+          "at": [-39.91, 31.54]
+        },
+        {
+          "id": "col-N-16",
+          "kind": "column",
+          "at": [-32.83, 27.82]
+        },
+        {
+          "id": "col-N-24",
+          "kind": "column",
+          "at": [-25.75, 24.1]
+        },
+        {
+          "id": "col-N-32",
+          "kind": "column",
+          "at": [-18.67, 20.38]
+        },
+        {
+          "id": "col-N-40",
+          "kind": "column",
+          "at": [-11.58, 16.66]
+        },
+        {
+          "id": "col-N-48",
+          "kind": "column",
+          "at": [-4.5, 12.94]
+        },
+        {
+          "id": "col-N-56",
+          "kind": "column",
+          "at": [2.58, 9.22]
+        },
+        {
+          "id": "col-N-64",
+          "kind": "column",
+          "at": [9.66, 5.5]
+        },
+        {
+          "id": "col-N-72",
+          "kind": "column",
+          "at": [16.75, 1.78]
+        },
+        {
+          "id": "col-N-80",
+          "kind": "column",
+          "at": [23.83, -1.94]
+        },
+        {
+          "id": "col-N-88",
+          "kind": "column",
+          "at": [30.91, -5.66]
+        },
+        {
+          "id": "col-N-96",
+          "kind": "column",
+          "at": [37.99, -9.38]
+        },
+        {
+          "id": "col-N-104",
+          "kind": "column",
+          "at": [45.08, -13.1]
+        },
+        {
+          "id": "col-N-112",
+          "kind": "column",
+          "at": [52.16, -16.82]
+        },
+        {
+          "id": "col-N-120",
+          "kind": "column",
+          "at": [59.24, -20.54]
+        },
+        {
+          "id": "col-N-128",
+          "kind": "column",
+          "at": [66.32, -24.26]
+        },
+        {
+          "id": "col-N-136",
+          "kind": "column",
+          "at": [73.41, -27.98]
+        },
+        {
+          "id": "col-N-144",
+          "kind": "column",
+          "at": [80.49, -31.7]
+        },
+        {
+          "id": "sign-N--28",
+          "kind": "sign",
+          "at": [-21.07, 20.1],
+          "text": "2 3 · Manhattan via Borough Hall",
+          "color": "#D82233"
+        },
+        {
+          "id": "sign-N-14",
+          "kind": "sign",
+          "at": [16.11, 0.57],
+          "text": "2 3 · Manhattan via Borough Hall",
+          "color": "#D82233"
+        },
+        {
+          "id": "sign-N-51",
+          "kind": "sign",
+          "at": [48.87, -16.63],
+          "text": "2 3 · Manhattan via Borough Hall",
+          "color": "#D82233"
+        },
+        {
+          "id": "col-S-0",
+          "kind": "column",
+          "at": [-56.41, 17.34]
+        },
+        {
+          "id": "col-S-8",
+          "kind": "column",
+          "at": [-49.32, 13.62]
+        },
+        {
+          "id": "col-S-16",
+          "kind": "column",
+          "at": [-42.24, 9.9]
+        },
+        {
+          "id": "col-S-24",
+          "kind": "column",
+          "at": [-35.16, 6.18]
+        },
+        {
+          "id": "col-S-32",
+          "kind": "column",
+          "at": [-28.08, 2.46]
+        },
+        {
+          "id": "col-S-40",
+          "kind": "column",
+          "at": [-20.99, -1.26]
+        },
+        {
+          "id": "col-S-48",
+          "kind": "column",
+          "at": [-13.91, -4.98]
+        },
+        {
+          "id": "col-S-56",
+          "kind": "column",
+          "at": [-6.83, -8.7]
+        },
+        {
+          "id": "col-S-64",
+          "kind": "column",
+          "at": [0.25, -12.42]
+        },
+        {
+          "id": "col-S-72",
+          "kind": "column",
+          "at": [7.34, -16.14]
+        },
+        {
+          "id": "col-S-80",
+          "kind": "column",
+          "at": [14.42, -19.86]
+        },
+        {
+          "id": "col-S-88",
+          "kind": "column",
+          "at": [21.5, -23.58]
+        },
+        {
+          "id": "col-S-96",
+          "kind": "column",
+          "at": [28.58, -27.3]
+        },
+        {
+          "id": "col-S-104",
+          "kind": "column",
+          "at": [35.67, -31.02]
+        },
+        {
+          "id": "col-S-112",
+          "kind": "column",
+          "at": [42.75, -34.74]
+        },
+        {
+          "id": "col-S-120",
+          "kind": "column",
+          "at": [49.83, -38.46]
+        },
+        {
+          "id": "col-S-128",
+          "kind": "column",
+          "at": [56.91, -42.18]
+        },
+        {
+          "id": "col-S-136",
+          "kind": "column",
+          "at": [63.99, -45.9]
+        },
+        {
+          "id": "col-S-144",
+          "kind": "column",
+          "at": [71.08, -49.62]
+        },
+        {
+          "id": "sign-S--28",
+          "kind": "sign",
+          "at": [-29.21, 4.61],
+          "text": "2 3 · Flatbush Av or New Lots Av",
+          "color": "#D82233"
+        },
+        {
+          "id": "sign-S-14",
+          "kind": "sign",
+          "at": [7.98, -14.92],
+          "text": "2 3 · Flatbush Av or New Lots Av",
+          "color": "#D82233"
+        },
+        {
+          "id": "sign-S-51",
+          "kind": "sign",
+          "at": [40.73, -32.13],
+          "text": "2 3 · Flatbush Av or New Lots Av",
+          "color": "#D82233"
+        },
+        {
+          "kind": "sign",
+          "id": "bridge-exit",
+          "text": "Exit · Bridge St & Fulton St",
+          "at": [-30.72, 29.69]
+        },
+        {
+          "kind": "sign",
+          "id": "hoyt-exit",
+          "text": "Exit · Hoyt St & Fulton St",
+          "at": [-25.57, -3.51]
+        },
+        {
+          "kind": "sign",
+          "id": "duffield-exit",
+          "text": "Exit · Duffield St & Fulton St",
+          "at": [54.97, -15.77]
+        },
+        {
+          "kind": "sign",
+          "id": "elm-exit",
+          "text": "Exit · Elm Pl & Fulton St",
+          "at": [68.74, -51.92]
+        }
+      ],
+      "track": {
+        "at": [
+          14.35,
+          -2.79,
+          -5.3
+        ],
+        "angle": -0.483637
+      }
+    }
+  ],
+  "connectors": [
+    {
+      "id": "stairs-1",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-32.07, 46.43],
+      "to": [-35.9, 39.19],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-2",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-23.63, -21],
+      "to": [-19.5, -13.48],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-3",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-15.19, 42.01],
+      "to": [-19.45, 33.94],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-4",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [62.46, -9.95],
+      "to": [59.02, -16.66],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-5",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [66.68, -65.22],
+      "to": [70.42, -57.32],
+      "width_m": 2.2
+    },
+    {
+      "id": "stairs-6",
+      "kind": "stairs",
+      "from_level": "S0",
+      "to_level": "B1",
+      "from": [-43.05, 9.95],
+      "to": [-37.5, 3.88],
+      "width_m": 2.2
+    }
+  ],
+  "graph": {
+    "nodes": [
+      {
+        "id": "train-N",
+        "kind": "platform",
+        "level": "B1",
+        "at": [16.11, 0.57],
+        "name": "2 and 3 toward Manhattan via Borough Hall",
+        "stop_id": "233",
+        "direction": "N",
+        "routes": [
+          "2",
+          "3"
+        ],
+        "toward": "Manhattan via Borough Hall"
+      },
+      {
+        "id": "train-S",
+        "kind": "platform",
+        "level": "B1",
+        "at": [7.98, -14.92],
+        "name": "2 and 3 toward Flatbush Av or New Lots Av",
+        "stop_id": "233",
+        "direction": "S",
+        "routes": [
+          "2",
+          "3"
+        ],
+        "toward": "Flatbush Av or New Lots Av"
+      },
+      {
+        "id": "ent-233-1",
+        "kind": "entrance",
+        "level": "S0",
+        "name": "Fulton St & Bridge St (NW corner)",
+        "at": [-32.07, 46.43],
+        "geo": [-73.98545, 40.69097],
+        "stop_id": "233",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "landing-1",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-35.9, 39.19],
+        "name": "Fulton St & Bridge St (NW corner)"
+      },
+      {
+        "id": "ent-233-2",
+        "kind": "entrance",
+        "level": "S0",
+        "name": "Fulton St & Hoyt St (SW corner)",
+        "at": [-23.63, -21],
+        "geo": [-73.98535, 40.69036],
+        "stop_id": "233",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "landing-2",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-19.5, -13.48],
+        "name": "Fulton St & Hoyt St (SW corner)"
+      },
+      {
+        "id": "ent-233-3",
+        "kind": "entrance",
+        "level": "S0",
+        "name": "Fulton St & Bridge St (NE corner)",
+        "at": [-15.19, 42.01],
+        "geo": [-73.98525, 40.69093],
+        "stop_id": "233",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "landing-3",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-19.45, 33.94],
+        "name": "Fulton St & Bridge St (NE corner)"
+      },
+      {
+        "id": "ent-233-4",
+        "kind": "entrance",
+        "level": "S0",
+        "name": "Fulton St & Duffield St (NE corner)",
+        "at": [62.46, -9.95],
+        "geo": [-73.98433, 40.69046],
+        "stop_id": "233",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "landing-4",
+        "kind": "landing",
+        "level": "B1",
+        "at": [59.02, -16.66],
+        "name": "Fulton St & Duffield St (NE corner)"
+      },
+      {
+        "id": "ent-233-5",
+        "kind": "entrance",
+        "level": "S0",
+        "name": "Fulton St & Elm Pl (SW corner)",
+        "at": [66.68, -65.22],
+        "geo": [-73.98428, 40.68996],
+        "stop_id": "233",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "landing-5",
+        "kind": "landing",
+        "level": "B1",
+        "at": [70.42, -57.32],
+        "name": "Fulton St & Elm Pl (SW corner)"
+      },
+      {
+        "id": "ent-233-6",
+        "kind": "entrance",
+        "level": "S0",
+        "name": "Fulton St near Hoyt St (building entrance)",
+        "at": [-43.05, 9.95],
+        "geo": [-73.98558, 40.69064],
+        "stop_id": "233",
+        "accessibility": "stairs"
+      },
+      {
+        "id": "landing-6",
+        "kind": "landing",
+        "level": "B1",
+        "at": [-37.5, 3.88],
+        "name": "Fulton St near Hoyt St (building entrance)"
+      },
+      {
+        "id": "bridge-gate",
+        "kind": "gate",
+        "level": "B1",
+        "at": [-30.02, 31.02],
+        "name": "Bridge St fare gates"
+      },
+      {
+        "id": "bridge-bend",
+        "kind": "junction",
+        "level": "B1",
+        "at": [-22.47, 28.18],
+        "name": "Bridge St passage"
+      },
+      {
+        "id": "bridge-platform",
+        "kind": "junction",
+        "level": "B1",
+        "at": [-32.58, 26.15],
+        "name": "Bridge St end of the platform"
+      },
+      {
+        "id": "hoyt-gate",
+        "kind": "gate",
+        "level": "B1",
+        "at": [-26.26, -4.84],
+        "name": "Hoyt St fare gates"
+      },
+      {
+        "id": "hoyt-bend",
+        "kind": "junction",
+        "level": "B1",
+        "at": [-17.88, -10.38],
+        "name": "Hoyt St passage"
+      },
+      {
+        "id": "hoyt-platform",
+        "kind": "junction",
+        "level": "B1",
+        "at": [-23.01, 1.35],
+        "name": "Hoyt St end of the platform"
+      },
+      {
+        "id": "duffield-gate",
+        "kind": "gate",
+        "level": "B1",
+        "at": [55.39, -14.97],
+        "name": "Duffield St fare gates"
+      },
+      {
+        "id": "duffield-platform",
+        "kind": "junction",
+        "level": "B1",
+        "at": [53.3, -18.96],
+        "name": "Duffield St end of the platform"
+      },
+      {
+        "id": "elm-gate",
+        "kind": "gate",
+        "level": "B1",
+        "at": [68.04, -53.25],
+        "name": "Elm Pl fare gates"
+      },
+      {
+        "id": "elm-bend",
+        "kind": "junction",
+        "level": "B1",
+        "at": [71.12, -55.99],
+        "name": "Elm Pl passage"
+      },
+      {
+        "id": "elm-platform",
+        "kind": "junction",
+        "level": "B1",
+        "at": [70.83, -47.94],
+        "name": "Elm Pl end of the platform"
+      },
+      {
+        "id": "north-1",
+        "kind": "junction",
+        "level": "S0",
+        "at": [-39.15, 32.99],
+        "name": "Bridge St north curb"
+      },
+      {
+        "id": "south-1",
+        "kind": "junction",
+        "level": "S0",
+        "at": [-49.85, 12.63],
+        "name": "Bridge St south curb"
+      },
+      {
+        "id": "north-4",
+        "kind": "junction",
+        "level": "S0",
+        "at": [58.23, -18.16],
+        "name": "Duffield St north curb"
+      },
+      {
+        "id": "south-4",
+        "kind": "junction",
+        "level": "S0",
+        "at": [47.54, -38.52],
+        "name": "Duffield St south curb"
+      },
+      {
+        "id": "elm-corner",
+        "kind": "junction",
+        "level": "S0",
+        "at": [73.21, -52.01],
+        "name": "Fulton St & Elm Pl"
+      },
+      {
+        "id": "corner-3",
+        "kind": "junction",
+        "level": "S0",
+        "at": [-24.1, 25.08],
+        "name": "Bridge St at Fulton St"
+      },
+      {
+        "id": "corner-2",
+        "kind": "junction",
+        "level": "S0",
+        "at": [-15.32, -5.51],
+        "name": "Hoyt St at Fulton St"
+      }
+    ],
+    "edges": [
+      {
+        "from": "ent-233-1",
+        "to": "landing-1",
+        "kind": "stairs",
+        "step_free": false,
+        "bidirectional": true,
+        "connector_id": "stairs-1",
+        "cue": "Take the stairs down from Fulton St & Bridge St (NW corner)",
+        "reverse_cue": "Go up the stairs to Fulton St & Bridge St (NW corner)"
+      },
+      {
+        "from": "ent-233-2",
+        "to": "landing-2",
+        "kind": "stairs",
+        "step_free": false,
+        "bidirectional": true,
+        "connector_id": "stairs-2",
+        "cue": "Take the stairs down from Fulton St & Hoyt St (SW corner)",
+        "reverse_cue": "Go up the stairs to Fulton St & Hoyt St (SW corner)"
+      },
+      {
+        "from": "ent-233-3",
+        "to": "landing-3",
+        "kind": "stairs",
+        "step_free": false,
+        "bidirectional": true,
+        "connector_id": "stairs-3",
+        "cue": "Take the stairs down from Fulton St & Bridge St (NE corner)",
+        "reverse_cue": "Go up the stairs to Fulton St & Bridge St (NE corner)"
+      },
+      {
+        "from": "ent-233-4",
+        "to": "landing-4",
+        "kind": "stairs",
+        "step_free": false,
+        "bidirectional": true,
+        "connector_id": "stairs-4",
+        "cue": "Take the stairs down from Fulton St & Duffield St (NE corner)",
+        "reverse_cue": "Go up the stairs to Fulton St & Duffield St (NE corner)"
+      },
+      {
+        "from": "ent-233-5",
+        "to": "landing-5",
+        "kind": "stairs",
+        "step_free": false,
+        "bidirectional": true,
+        "connector_id": "stairs-5",
+        "cue": "Take the stairs down from Fulton St & Elm Pl (SW corner)",
+        "reverse_cue": "Go up the stairs to Fulton St & Elm Pl (SW corner)"
+      },
+      {
+        "from": "ent-233-6",
+        "to": "landing-6",
+        "kind": "stairs",
+        "step_free": false,
+        "bidirectional": true,
+        "connector_id": "stairs-6",
+        "cue": "Take the stairs down from Fulton St near Hoyt St (building entrance)",
+        "reverse_cue": "Go up the stairs to Fulton St near Hoyt St (building entrance)"
+      },
+      {
+        "from": "landing-1",
+        "to": "bridge-gate",
+        "kind": "walk",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Walk to the fare gates for trains toward Manhattan",
+        "reverse_cue": "Head to the stairs for Fulton St & Bridge St (NW corner)"
+      },
+      {
+        "from": "landing-3",
+        "to": "bridge-bend",
+        "kind": "walk",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Follow the passage toward the turnstiles",
+        "reverse_cue": "Follow the passage to the stairs for Fulton St & Bridge St (NE corner)"
+      },
+      {
+        "from": "bridge-bend",
+        "to": "bridge-gate",
+        "kind": "walk",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Walk to the fare gates for trains toward Manhattan",
+        "reverse_cue": "Head to the stairs for Fulton St & Bridge St (NE corner)"
+      },
+      {
+        "from": "bridge-gate",
+        "to": "bridge-platform",
+        "kind": "gate",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Go through the turnstiles for the 2 or 3 toward Manhattan",
+        "reverse_cue": "Exit through the turnstiles for Bridge St"
+      },
+      {
+        "from": "bridge-platform",
+        "to": "train-N",
+        "kind": "walk",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Walk along the platform and board the 2 or 3 toward Manhattan",
+        "reverse_cue": "Follow the platform signs for Bridge St"
+      },
+      {
+        "from": "landing-6",
+        "to": "hoyt-gate",
+        "kind": "walk",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Walk to the fare gates for trains toward Flatbush Av or New Lots Av",
+        "reverse_cue": "Head to the stairs for Fulton St near Hoyt St (building entrance)"
+      },
+      {
+        "from": "landing-2",
+        "to": "hoyt-bend",
+        "kind": "walk",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Follow the passage toward the turnstiles",
+        "reverse_cue": "Follow the passage to the stairs for Fulton St & Hoyt St (SW corner)"
+      },
+      {
+        "from": "hoyt-bend",
+        "to": "hoyt-gate",
+        "kind": "walk",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Walk to the fare gates for trains toward Flatbush Av or New Lots Av",
+        "reverse_cue": "Head to the stairs for Fulton St & Hoyt St (SW corner)"
+      },
+      {
+        "from": "hoyt-gate",
+        "to": "hoyt-platform",
+        "kind": "gate",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Go through the turnstiles for the 2 or 3 toward Flatbush Av or New Lots Av",
+        "reverse_cue": "Exit through the turnstiles for Hoyt St"
+      },
+      {
+        "from": "hoyt-platform",
+        "to": "train-S",
+        "kind": "walk",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Walk along the platform and board the 2 or 3 toward Flatbush Av or New Lots Av",
+        "reverse_cue": "Follow the platform signs for Hoyt St"
+      },
+      {
+        "from": "landing-4",
+        "to": "duffield-gate",
+        "kind": "walk",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Walk to the fare gates for trains toward Manhattan",
+        "reverse_cue": "Head to the stairs for Fulton St & Duffield St (NE corner)"
+      },
+      {
+        "from": "duffield-gate",
+        "to": "duffield-platform",
+        "kind": "gate",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Go through the turnstiles for the 2 or 3 toward Manhattan",
+        "reverse_cue": "Exit through the turnstiles for Duffield St"
+      },
+      {
+        "from": "duffield-platform",
+        "to": "train-N",
+        "kind": "walk",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Walk along the platform and board the 2 or 3 toward Manhattan",
+        "reverse_cue": "Follow the platform signs for Duffield St"
+      },
+      {
+        "from": "landing-5",
+        "to": "elm-bend",
+        "kind": "walk",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Follow the passage toward the turnstiles",
+        "reverse_cue": "Follow the passage to the stairs for Fulton St & Elm Pl (SW corner)"
+      },
+      {
+        "from": "elm-bend",
+        "to": "elm-gate",
+        "kind": "walk",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Walk to the fare gates for trains toward Flatbush Av or New Lots Av",
+        "reverse_cue": "Head to the stairs for Fulton St & Elm Pl (SW corner)"
+      },
+      {
+        "from": "elm-gate",
+        "to": "elm-platform",
+        "kind": "gate",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Go through the turnstiles for the 2 or 3 toward Flatbush Av or New Lots Av",
+        "reverse_cue": "Exit through the turnstiles for Elm Pl"
+      },
+      {
+        "from": "elm-platform",
+        "to": "train-S",
+        "kind": "walk",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Walk along the platform and board the 2 or 3 toward Flatbush Av or New Lots Av",
+        "reverse_cue": "Follow the platform signs for Elm Pl"
+      },
+      {
+        "from": "ent-233-1",
+        "to": "north-1",
+        "kind": "walk",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Stay outside and walk to Fulton St",
+        "reverse_cue": "Walk to the stairs at Fulton St & Bridge St (NW corner)"
+      },
+      {
+        "from": "north-1",
+        "to": "south-1",
+        "kind": "walk",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Cross Fulton St at Bridge St for Brooklyn-bound trains",
+        "reverse_cue": "Cross Fulton St at Bridge St for Manhattan-bound trains"
+      },
+      {
+        "from": "south-1",
+        "to": "ent-233-6",
+        "kind": "walk",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Walk to Fulton St near Hoyt St (building entrance)",
+        "reverse_cue": "Stay outside and head to the Fulton St crossing at Bridge St"
+      },
+      {
+        "from": "ent-233-4",
+        "to": "north-4",
+        "kind": "walk",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Stay outside and walk to Fulton St",
+        "reverse_cue": "Walk to the stairs at Fulton St & Duffield St (NE corner)"
+      },
+      {
+        "from": "north-4",
+        "to": "south-4",
+        "kind": "walk",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Cross Fulton St at Duffield St for Brooklyn-bound trains",
+        "reverse_cue": "Cross Fulton St at Duffield St for Manhattan-bound trains"
+      },
+      {
+        "from": "south-4",
+        "to": "elm-corner",
+        "kind": "walk",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Walk along Fulton St to Elm Pl",
+        "reverse_cue": "Walk along Fulton St to Duffield St"
+      },
+      {
+        "from": "elm-corner",
+        "to": "ent-233-5",
+        "kind": "walk",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Walk to Fulton St & Elm Pl (SW corner)",
+        "reverse_cue": "Stay outside and head to the Fulton St crossing at Duffield St"
+      },
+      {
+        "from": "ent-233-3",
+        "to": "corner-3",
+        "kind": "walk",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Stay outside and walk to Fulton St",
+        "reverse_cue": "Follow Bridge St to Fulton St & Bridge St (NE corner)"
+      },
+      {
+        "from": "corner-3",
+        "to": "north-1",
+        "kind": "walk",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Cross Bridge St on the north side of Fulton St",
+        "reverse_cue": "Cross Bridge St to the northeast corner"
+      },
+      {
+        "from": "ent-233-2",
+        "to": "corner-2",
+        "kind": "walk",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Stay outside and walk to Fulton St",
+        "reverse_cue": "Follow Hoyt St to Fulton St & Hoyt St (SW corner)"
+      },
+      {
+        "from": "corner-2",
+        "to": "ent-233-6",
+        "kind": "walk",
+        "step_free": true,
+        "bidirectional": true,
+        "cue": "Walk west along Fulton St to the building entrance",
+        "reverse_cue": "Walk east along Fulton St to Hoyt St"
+      }
+    ]
+  }
+}
