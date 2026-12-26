@@ -6,11 +6,15 @@ describe("needsSharedOrigin", () => {
     expect(needsSharedOrigin("How will my trip be tomorrow from here to Grand Central at 9am?")).toBe(true);
     expect(needsSharedOrigin("how do i get from my place to rockaway beach")).toBe(true);
     expect(needsSharedOrigin("what's near where I am")).toBe(true);
+    expect(needsSharedOrigin("can u help me get there ?")).toBe(true);
+    expect(needsSharedOrigin("get me to the airport")).toBe(true);
+    expect(needsSharedOrigin("how do i get to LaGuardia")).toBe(true);
   });
 
   it("leaves a named start alone", () => {
     expect(needsSharedOrigin("Walk me from Union Square to Washington Square Park")).toBe(false);
     expect(needsSharedOrigin("how do i get from union square to rockaway beach")).toBe(false);
+    expect(needsSharedOrigin("how do i get from union square to jfk")).toBe(false);
   });
 });
 
@@ -21,5 +25,7 @@ describe("replyAsksForOrigin", () => {
     expect(replyAsksForOrigin("我需要知道你在哪儿才能找最近的厕所——请点下面的“使用我的位置”，或告诉我一个起始地址。")).toBe(true);
     expect(replyAsksForOrigin("Toca Usar mi ubicación o escribe una dirección.")).toBe(true);
     expect(replyAsksForOrigin("Tome le 4 et sortez au nord-ouest.")).toBe(false);
+    expect(replyAsksForOrigin("Please turn on location so I can route you to JFK.")).toBe(true);
+    expect(replyAsksForOrigin("Where are you right now?")).toBe(true);
   });
 });

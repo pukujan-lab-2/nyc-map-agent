@@ -215,6 +215,8 @@ export default function AgentOverlay() {
     return () => setAmbient({ tripDepart: null });
   }, [trip]);
   const shared = useSharedLocation();
+  const sharedRef = useRef(shared);
+  sharedRef.current = shared;
   const abort = useRef<AbortController | null>(null);
   /** The reply still being answered (or held), so a newer question can replace it. */
   const liveReply = useRef<string | null>(null);
@@ -471,10 +473,13 @@ export default function AgentOverlay() {
     const lastUser = [...prior].reverse().find((m) => m.role === "user");
     const history: Msg[] = continuing && lastUser?.content === q ? prior : [...prior, { id: crypto.randomUUID(), role: "user", content: q }];
     // Only a position the person chose to share; never asked for here. Street view already has a spot.
-    const location = sharedCoords();
+    let location = sharedCoords();
     // In street view the spot you stand on is "here", from the ask box too, not only the street bar's Ask:
     // a restroom question there asked for Use my location (owner report, 2026-10-29).
     const street = askReq?.context ?? streetContextHere(getMapInstance()?.getBearing() ?? null);
+    if (!street && !location && sharedRef.current.status === "asking") {
+      location = await startSharing();
+    }
     if (!street && !location && needsSharedOrigin(q)) {
       pendingQuestion.current = q;
       const reply: Msg = { id: crypto.randomUUID(), role: "assistant", content: ORIGIN_PROMPT, offerLocation: true };
@@ -588,6 +593,16 @@ export default function AgentOverlay() {
     pendingQuestion.current = null;
     void send(q);
   }, [send]);
+
+  // If the user turns on location via the map Locate button, Settings, or browser Allow prompt
+  // while a question is waiting on their starting point, resume that question automatically.
+  useEffect(() => {
+    if (shared.status !== "on" || !shared.coords || busy) return;
+    const q = pendingQuestion.current;
+    if (!q) return;
+    pendingQuestion.current = null;
+    void send(q);
+  }, [shared.status, shared.coords, busy, send]);
 
   // ChatPanel is unmounted while this overlay replaces it, so the top bar's
   // question has to be sent from here or Ask the map opens on the examples.

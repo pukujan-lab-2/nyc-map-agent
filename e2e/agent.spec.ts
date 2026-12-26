@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
+import { expectLayout } from "./layout";
 import { mockNetwork } from "./mocks";
 
 // Mocked LLM: /api/agent is answered with a canned NDJSON stream (a real trip shape, offline).
@@ -127,4 +128,38 @@ test("a from-here question offers Use my location, then plans the trip", async (
   await expect(page.getByText("Take the 4 and use the NW exit on East 41 Street.")).toBeVisible();
   expect(calls).toBe(1);
   expect(location).toEqual({ lon: -73.9903, lat: 40.7359 });
+});
+
+test("a follow-up travel question offers Use my location and auto-resumes when the map locate button is tapped", async ({ page, context }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await context.grantPermissions(["geolocation"]);
+  await context.setGeolocation({ latitude: 40.747, longitude: -73.882 });
+  await mockNetwork(page);
+  let calls = 0;
+  let location: unknown = null;
+  await page.route("**/api/agent", async (route) => {
+    calls += 1;
+    location = (route.request().postDataJSON() as { location: unknown }).location;
+    await route.fulfill({
+      contentType: "application/x-ndjson",
+      body: nd([
+        { type: "text", text: "Take the Q70-SBS straight to LaGuardia Airport." },
+        { type: "done", model: "mock", usage: { inputTokens: 0, outputTokens: 0 } },
+      ]),
+    });
+  });
+
+  await page.goto("/");
+  await expect(page.locator("canvas.maplibregl-canvas").first()).toBeVisible();
+  await page.getByPlaceholder("Ask anything…").fill("can u help me get there ?");
+  await page.getByPlaceholder("Ask anything…").press("Enter");
+  await expect(page.getByRole("button", { name: "Use my location" }).first()).toBeVisible();
+  expect(calls).toBe(0);
+  await expectLayout(page);
+
+  await page.getByTestId("locate-button").click();
+  await expect(page.getByText("Take the Q70-SBS straight to LaGuardia Airport.")).toBeVisible({ timeout: 15_000 });
+  expect(calls).toBe(1);
+  expect(location).toEqual({ lon: -73.882, lat: 40.747 });
+  await expectLayout(page);
 });
