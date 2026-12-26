@@ -678,6 +678,33 @@ export function StationSchematicOverlay({
     </>
   );
 
+  const phoneWalkBadge = !exploring && mode !== "exit" && activeLine ? (
+    <span
+      data-testid="active-line-badge"
+      aria-label={`${activeLine} train${stepFree ? ", step-free" : ""}`}
+      style={{ backgroundColor: ROUTE_COLORS[activeLine] ?? "#475569", color: DARK_TEXT_LINES.has(activeLine) ? "#000" : "#fff" }}
+      className="relative grid h-7 min-w-7 shrink-0 place-items-center rounded-full px-1.5 text-xs font-extrabold shadow"
+    >
+      {activeLine}
+      {stepFree ? (
+        <span
+          data-testid="active-stepfree-badge"
+          className="absolute -bottom-1 -right-1 grid h-4 w-4 place-items-center rounded-full border border-[#0B0B0B] bg-[#006B3F] text-white"
+        >
+          <Accessibility size={10} aria-hidden />
+        </span>
+      ) : null}
+    </span>
+  ) : !exploring && stepFree ? (
+    <span
+      data-testid="active-stepfree-badge"
+      aria-label="Step-free route"
+      className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#006B3F] text-white shadow"
+    >
+      <Accessibility size={15} aria-hidden />
+    </span>
+  ) : null;
+
   const compactWalkBar = (
     <div className="text-white">
       <div className="flex items-center gap-2">
@@ -685,9 +712,10 @@ export function StationSchematicOverlay({
           <button
             type="button"
             onClick={() => setSheetLevel((lv) => (lv === 0 ? 1 : 0))}
-            className="min-h-10 min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500]"
+            className="flex min-h-10 min-w-0 flex-1 items-center gap-2 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500]"
           >
-            {stepSummaryInner}
+            {phoneWalkBadge}
+            <div className="min-w-0 flex-1">{stepSummaryInner}</div>
           </button>
         ) : (
           <div role="status" aria-live="polite" className="min-w-0 flex-1">

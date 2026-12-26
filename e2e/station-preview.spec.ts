@@ -26,6 +26,7 @@ for (const { name, width, height } of SIZES) {
     await expectLayout(page);
 
     if (width < 640) {
+      await expect(page.getByTestId("active-line-badge")).toBeVisible();
       const strip = page.getByTestId("depth-strip-toggle");
       await expect(strip).toBeVisible();
       const stripBox = await strip.boundingBox();
@@ -69,6 +70,9 @@ for (const { name, width, height } of SIZES) {
 
     await page.getByRole("button", { name: "Step-free route" }).click();
     await expect(page.getByRole("button", { name: "Step-free route" })).toHaveAttribute("aria-pressed", "true");
+    if (width < 640) {
+      await expect(page.getByTestId("active-stepfree-badge")).toBeVisible();
+    }
     await expectLayout(page);
 
     await page.getByRole("button", { name: "Explore" }).click();
@@ -232,6 +236,10 @@ for (const { name, width, height } of [
     await expect(page.getByTestId("station-schematic-sheet")).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId("schematic-rider-marker")).toBeVisible({ timeout: 15000 });
     await expect(page.getByRole("heading", { name: /Walk from/i })).toBeVisible({ timeout: 15000 });
+    if (width < 640) {
+      await expect(page.getByTestId("active-line-badge")).toBeVisible();
+      await expect(page.getByTestId("active-stepfree-badge")).toBeVisible();
+    }
     await expectLayout(page);
 
     // Advance from the multi-corner street walk into the station entrance cutaway.
