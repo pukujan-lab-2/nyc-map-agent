@@ -27,9 +27,15 @@ export const LANDMARKS: readonly Landmark[] = [
   { label: "Brooklyn Bridge", at: [-73.9969, 40.7061], aliases: ["brooklyn bridge"] },
   { label: "Central Park", at: [-73.9654, 40.7829], aliases: ["central park"] },
   { label: "Washington Square Park", at: [-73.9973, 40.7308], aliases: ["washington square park", "washington square"] },
-  { label: "JFK Airport", at: [-73.7781, 40.6413], aliases: ["jfk", "jfk airport", "kennedy airport"] },
+  { label: "JFK Airport (Terminal 4)", at: [-73.7824, 40.6437], aliases: ["jfk", "jfk airport", "kennedy airport", "jfk terminal 4", "jfk t4"] },
+  { label: "JFK Airport (Terminal 1)", at: [-73.7900, 40.6429], aliases: ["jfk terminal 1", "jfk t1"] },
+  { label: "JFK Airport (Terminal 5)", at: [-73.7766, 40.6459], aliases: ["jfk terminal 5", "jfk t5"] },
+  { label: "JFK Airport (Terminal 7)", at: [-73.7819, 40.6485], aliases: ["jfk terminal 7", "jfk t7"] },
+  { label: "JFK Airport (Terminal 8)", at: [-73.7888, 40.6470], aliases: ["jfk terminal 8", "jfk t8"] },
   { label: "Rockaway Beach (Beach 98 St boardwalk)", at: [-73.8197, 40.5833], aliases: ["rockaway beach", "rockaway beach boardwalk", "the rockaways", "rockaways", "rockaway boardwalk"] },
-  { label: "LaGuardia Airport", at: [-73.8740, 40.7769], aliases: ["laguardia", "lga", "laguardia airport"] },
+  { label: "LaGuardia Airport (Terminal B)", at: [-73.8726, 40.7734], aliases: ["laguardia", "lga", "laguardia airport", "lga terminal b", "laguardia terminal b"] },
+  { label: "LaGuardia Airport (Terminal A)", at: [-73.8860, 40.7728], aliases: ["laguardia terminal a", "lga terminal a", "marine air terminal"] },
+  { label: "LaGuardia Airport (Terminal C)", at: [-73.8648, 40.7706], aliases: ["laguardia terminal c", "lga terminal c"] },
   // Neighbourhoods by name. GeoSearch reads a bare "Flushing" as the venue
   // "Flushing Bay" at LaGuardia, so each sits at its main corner and station.
   { label: "Flushing (Main St and Roosevelt Ave)", at: [-73.8303, 40.7596], aliases: ["flushing", "downtown flushing", "flushing chinatown"] },

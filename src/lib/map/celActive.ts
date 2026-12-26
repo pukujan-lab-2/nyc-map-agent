@@ -36,6 +36,22 @@ export function onCelSuppressed(fn: (on: boolean) => void): () => void {
   return () => suppressSubs.delete(fn);
 }
 
+let ghost = false;
+const ghostSubs = new Set<(on: boolean) => void>();
+
+export const celGhost = () => ghost;
+
+export function setCelGhost(on: boolean): void {
+  if (on === ghost) return;
+  ghost = on;
+  ghostSubs.forEach((fn) => fn(on));
+}
+
+export function onCelGhost(fn: (on: boolean) => void): () => void {
+  ghostSubs.add(fn);
+  return () => ghostSubs.delete(fn);
+}
+
 /**
  * Today's layers the cartoon city draws its own version of, and what replaces each. The textured walls,
  * roofs, shop floors and props it replaced are gone from the app; the basemap's 3D buildings are switched

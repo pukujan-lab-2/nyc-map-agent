@@ -23,7 +23,7 @@ import type { BaseBuffers, DetailBuffers, InkArrays, MeshArrays, PieceArrays } f
 import { CITY_Z, ROAD_Z, tileKey, type TileId } from "../celTileIds";
 import type { PlanReply, PlanRequest, RawTile, WarmRequest } from "../celWorker";
 import { MercatorCoordinate, type MapLibreMap, LEGACY_LIGHT, sharedRenderer } from "./core";
-import { CEL_REPLACES, celSuppressed, onCelSuppressed, setCelActive } from "../celActive";
+import { CEL_REPLACES, celGhost, celSuppressed, onCelGhost, onCelSuppressed, setCelActive } from "../celActive";
 import { CEL_KERB_H, setCelGround } from "../celWalls";
 import { buildWalkRibbonGeometry, getWalkRibbonSegments, onWalkRibbon } from "../walkRibbon";
 import { hideRoadNames } from "./roadNames";
@@ -136,6 +136,7 @@ function inkMaterial(): THREE.ShaderMaterial {
       width: { value: 3.4 },
       eye: { value: new THREE.Vector3() },
       color: { value: lin(CEL.ink) },
+      alpha: { value: 1 },
     },
     vertexShader: /* glsl */ `
       attribute vec3 instanceStart;
@@ -167,7 +168,8 @@ function inkMaterial(): THREE.ShaderMaterial {
       }`,
     fragmentShader: /* glsl */ `
       uniform vec3 color;
-      void main() { gl_FragColor = vec4(color, 1.0); }`,
+      uniform float alpha;
+      void main() { gl_FragColor = vec4(color, alpha); }`,
   });
 }
 
@@ -345,6 +347,15 @@ export function createCelCityLayer(): CustomLayerInterface {
   const chevronMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthTest: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   let stopRibbonSub: (() => void) | null = null;
   let offSuppress: (() => void) | null = null;
+  let offGhost: (() => void) | null = null;
+  const syncGhost = () => {
+    const g = celGhost();
+    for (const m of [toon, wallMat]) { m.transparent = g; m.opacity = g ? 0.28 : 1; m.depthWrite = !g; m.needsUpdate = true; }
+    ink.transparent = g;
+    ink.depthWrite = !g;
+    ink.uniforms.alpha.value = g ? 0.2 : 1;
+    map?.triggerRepaint();
+  };
   const rebuildRibbon = () => {
     clear(ribbonGroup);
     if (!drawnAt) return;
@@ -782,6 +793,8 @@ export function createCelCityLayer(): CustomLayerInterface {
       map.on("idle", check);
       stopRibbonSub = onWalkRibbon(() => { rebuildRibbon(); map?.triggerRepaint(); });
       offSuppress = onCelSuppressed(() => check());
+      offGhost = onCelGhost(syncGhost);
+      syncGhost();
       if (import.meta.env.DEV || import.meta.env.VITE_E2E) {
         (window as unknown as { __celCity?: unknown }).__celCity = { stats, setTier,
           // A tier picked by hand (measurements, screenshots) stays: the governor stops judging.
@@ -814,6 +827,8 @@ export function createCelCityLayer(): CustomLayerInterface {
       stopRibbonSub = null;
       offSuppress?.();
       offSuppress = null;
+      offGhost?.();
+      offGhost = null;
       worker?.terminate();
       worker = null;
       if (stats.active) {
