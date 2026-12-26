@@ -90,11 +90,14 @@
       "N",
       "Q",
       "R",
-      "W"
+      "W",
+      "A",
+      "C",
+      "E"
     ],
     "hasElevated": false,
-    "entranceCount": 17,
-    "platformCount": 8,
+    "entranceCount": 18,
+    "platformCount": 10,
     "schema": "nyc-station-schematic.v2",
     "status": "plan-drafted",
     "origin": [
@@ -1985,11 +1988,21 @@
     "lines": [
       "A",
       "C",
-      "E"
+      "E",
+      "1",
+      "2",
+      "3",
+      "7",
+      "7X",
+      "GS",
+      "N",
+      "Q",
+      "R",
+      "W"
     ],
     "hasElevated": false,
-    "entranceCount": 11,
-    "platformCount": 2,
+    "entranceCount": 12,
+    "platformCount": 10,
     "schema": "nyc-station-schematic.v2",
     "status": "plan-drafted",
     "origin": [
@@ -2762,11 +2775,14 @@
     "lines": [
       "E",
       "F",
-      "FX"
+      "FX",
+      "7",
+      "7X",
+      "G"
     ],
-    "hasElevated": false,
-    "entranceCount": 4,
-    "platformCount": 2,
+    "hasElevated": true,
+    "entranceCount": 6,
+    "platformCount": 6,
     "schema": "nyc-station-schematic.v2",
     "status": "plan-drafted",
     "origin": [
@@ -4237,11 +4253,12 @@
     ],
     "lines": [
       "A",
-      "C"
+      "C",
+      "1"
     ],
     "hasElevated": false,
-    "entranceCount": 5,
-    "platformCount": 2,
+    "entranceCount": 8,
+    "platformCount": 4,
     "schema": "nyc-station-schematic.v2",
     "status": "plan-drafted",
     "origin": [
@@ -5514,11 +5531,16 @@
       "G22"
     ],
     "lines": [
-      "G"
+      "G",
+      "7",
+      "7X",
+      "E",
+      "F",
+      "FX"
     ],
-    "hasElevated": false,
-    "entranceCount": 3,
-    "platformCount": 2,
+    "hasElevated": true,
+    "entranceCount": 5,
+    "platformCount": 6,
     "schema": "nyc-station-schematic.v2",
     "status": "plan-drafted",
     "origin": [
@@ -6535,11 +6557,15 @@
     ],
     "lines": [
       "7",
-      "7X"
+      "7X",
+      "G",
+      "E",
+      "F",
+      "FX"
     ],
     "hasElevated": true,
-    "entranceCount": 3,
-    "platformCount": 2,
+    "entranceCount": 4,
+    "platformCount": 6,
     "schema": "nyc-station-schematic.v2",
     "status": "plan-drafted",
     "origin": [
@@ -8861,11 +8887,13 @@
       "112"
     ],
     "lines": [
-      "1"
+      "1",
+      "A",
+      "C"
     ],
     "hasElevated": false,
-    "entranceCount": 3,
-    "platformCount": 2,
+    "entranceCount": 8,
+    "platformCount": 4,
     "schema": "nyc-station-schematic.v2",
     "status": "plan-drafted",
     "origin": [

@@ -25,7 +25,7 @@
     "layout_reference": "Project Subway NYC (projectsubwaynyc.com)",
     "exit_reference": "OpenStreetMap contributors",
     "pathway_reference": "MTA GTFS-Pathways & ENE equipment",
-    "alignment": "The two active islands follow mapped outlines. The outer platforms are closed. Depths, interior paths, stairs and the EL747X corner position are approximate. No pathway records or platform elevators appear in the packet."
+    "alignment": "The two active islands follow mapped outlines. The outer platforms are closed. Depths, interior paths, stairs and the EL747X corner position are approximate. No pathway records or platform elevators appear in the packet. Stairs are required from the mezzanine to the trains. The two platform elevators are illustrative only."
   },
   "levels": [
     {
@@ -53,6 +53,8 @@
         {"id":"wide","kind":"wide_gate","from":[-34.9,34.87],"to":[-33.13,33.95]}
       ],
       "points": [
+        {"id":"stairs-required-EL-A42-2-B1","kind":"sign","at":[-39,26.6],"text":"Model only · Stairs required"},
+        {"id":"stairs-required-EL-A42-3-B1","kind":"sign","at":[-45,14.6],"text":"Model only · Stairs required"},
         {"id":"exits","kind":"sign","at":[-37.08,39.37],"text":"← Hoyt St     Bond St →"},
         {"id":"control","kind":"sign","at":[-39.83,34.03],"text":"A C G • Both directions"}
       ]
@@ -76,6 +78,8 @@
         {"id":"south-outer","kind":"track","from":[-108.2,27.99],"to":[66.01,-61.82]}
       ],
       "points": [
+        {"id":"stairs-required-EL-A42-2-B2","kind":"sign","at":[-39,26.6],"text":"Model only · Stairs required"},
+        {"id":"stairs-required-EL-A42-3-B2","kind":"sign","at":[-45,14.6],"text":"Model only · Stairs required"},
         {"id":"AC-N-sign","kind":"sign","at":[-23.53,19.83],"text":"A/C toward Manhattan"},
         {"id":"G-S-sign","kind":"sign","at":[-25.68,15.66],"text":"G toward Church Av"},
         {"id":"north-post-0","kind":"column","at":[-85.05,48.9],"color":"#38574E"},
@@ -133,13 +137,15 @@
     {"id":"stairs-west-north","kind":"stairs","from_level":"B1","to_level":"B2","from":[-44.16,27.83],"to":[-52.16,31.95],"width_m":2.6},
     {"id":"stairs-east-north","kind":"stairs","from_level":"B1","to_level":"B2","from":[0.28,4.92],"to":[8.28,0.79],"width_m":2.6},
     {"id":"stairs-west-south","kind":"stairs","from_level":"B1","to_level":"B2","from":[-50.48,15.56],"to":[-58.48,19.68],"width_m":2.6},
-    {"id":"stairs-east-south","kind":"stairs","from_level":"B1","to_level":"B2","from":[-6.04,-7.35],"to":[1.96,-11.47],"width_m":2.6}
+    {"id":"stairs-east-south","kind":"stairs","from_level":"B1","to_level":"B2","from":[-6.04,-7.35],"to":[1.96,-11.47],"width_m":2.6},
+    {"id":"proposed-lift-north","kind":"elevator","from_level":"B1","to_level":"B2","at":[-39,25],"width_m":2,"equipment_id":"EL-A42-2","status":"illustrative"},
+    {"id":"proposed-lift-south","kind":"elevator","from_level":"B1","to_level":"B2","at":[-45,13],"width_m":2,"equipment_id":"EL-A42-3","status":"illustrative"}
   ],
   "graph": {
     "nodes": [
       {"id":"hoyt-hall","kind":"landing","level":"B1","at":[-66.39,56.72]},
       {"id":"bond-hall","kind":"landing","level":"B1","at":[51.83,-4.22]},
-      {"id":"ent-A42-1","kind":"entrance","level":"S0","at":[-72.59,60.8],"geo":[-73.98586,40.68903],"stop_id":"A42","name":"Schermerhorn St between Hoyt St and Bond St, near Hoyt St","accessibility":"stairs"},
+      {"id":"ent-A42-1","kind":"entrance","level":"S0","at":[-72.59,60.8],"geo":[-73.98586,40.68903],"stop_id":"A42","name":"Hoyt St and Schermerhorn St · Elevator to mezzanine only","accessibility":"elevator"},
       {"id":"ent-A42-2","kind":"entrance","level":"S0","at":[59.09,-5.53],"geo":[-73.9843,40.68843],"stop_id":"A42","name":"Schermerhorn St between Hoyt St and Bond St, near Bond St","accessibility":"stairs"},
       {"id":"hoyt-lift","kind":"landing","level":"S0","at":[-79.26,64.49],"name":"Hoyt St & Schermerhorn St, NE corner • Elevator to mezzanine only","stop_id":"A42"},
       {"id":"lift-hall","kind":"landing","level":"B1","at":[-79.26,64.49]},
@@ -167,12 +173,16 @@
       {"id":"east-south-foot","kind":"landing","level":"B2","at":[1.96,-11.47]},
       {"id":"east-south-aisle","kind":"junction","level":"B2","at":[2.81,-9.83]},
       {"id":"AC-S","kind":"platform","level":"B2","at":[-26.62,0.73],"name":"A/C toward Euclid Av and the Rockaways","stop_id":"A42","routes":["A","C"],"direction":"S","toward":"Euclid Av and the Rockaways"},
-      {"id":"G-N","kind":"platform","level":"B2","at":[-24.56,4.73],"name":"G toward Court Sq","stop_id":"A42","routes":["G"],"direction":"N","toward":"Court Sq"}
+      {"id":"G-N","kind":"platform","level":"B2","at":[-24.56,4.73],"name":"G toward Court Sq","stop_id":"A42","routes":["G"],"direction":"N","toward":"Court Sq"},
+      {"id":"proposed-lift-north-B1","kind":"landing","level":"B1","at":[-39,25],"name":"Model only · Manhattan-bound A/C and Church Av-bound G trains elevator"},
+      {"id":"proposed-lift-north-B2","kind":"landing","level":"B2","at":[-39,25],"name":"Model only · Manhattan-bound A/C and Church Av-bound G trains elevator"},
+      {"id":"proposed-lift-south-B1","kind":"landing","level":"B1","at":[-45,13],"name":"Model only · Queens-bound G and Euclid Av-bound A/C trains elevator"},
+      {"id":"proposed-lift-south-B2","kind":"landing","level":"B2","at":[-45,13],"name":"Model only · Queens-bound G and Euclid Av-bound A/C trains elevator"}
     ],
     "edges": [
       {"from":"ent-A42-1","to":"hoyt-hall","kind":"stairs","step_free":false,"connector_id":"stairs-hoyt","cue":"Take the stairs down to the mezzanine","reverse_cue":"Go up to Schermerhorn St near Hoyt St"},
       {"from":"ent-A42-2","to":"bond-hall","kind":"stairs","step_free":false,"connector_id":"stairs-bond","cue":"Take the stairs down to the mezzanine","reverse_cue":"Go up to Schermerhorn St near Bond St"},
-      {"from":"ent-A42-1","to":"hoyt-lift","kind":"walk","step_free":true,"cue":"Follow the sidewalk to the elevator at the northeast corner of Hoyt St and Schermerhorn St","reverse_cue":"Follow the sidewalk toward the Schermerhorn St stairs"},
+      {"from":"ent-A42-1","to":"hoyt-lift","kind":"walk","step_free":true,"cue":"Stairs are required at the platforms. The elevator is at the northeast corner of Hoyt St and Schermerhorn St.","reverse_cue":"Follow the sidewalk toward the Schermerhorn St stairs"},
       {"from":"hoyt-lift","to":"lift-hall","kind":"elevator","step_free":true,"connector_id":"lift-hoyt","equipment_id":"EL747X","cue":"Take elevator EL747X down to the mezzanine. Stairs lead to the trains","reverse_cue":"Take elevator EL747X up to Hoyt St and Schermerhorn St"},
       {"from":"lift-hall","to":"hoyt-hall","kind":"walk","step_free":true,"cue":"Follow the passage toward fare control","reverse_cue":"Continue to elevator EL747X"},
       {"from":"hoyt-hall","to":"fare-hall","kind":"walk","step_free":true,"cue":"Walk toward the turnstiles","reverse_cue":"Follow the Hoyt St exit signs"},
@@ -192,8 +202,8 @@
       {"from":"east-north","to":"east-north-foot","kind":"stairs","step_free":false,"connector_id":"stairs-east-north","cue":"Go down the stairs for A/C toward Manhattan and G toward Church Av","reverse_cue":"Take the east stairs up to the mezzanine"},
       {"from":"east-north-foot","to":"east-north-aisle","kind":"walk","step_free":true,"cue":"Walk around the foot of the stairs","reverse_cue":"Turn toward the mezzanine stairs"},
       {"from":"east-north-aisle","to":"north-aisle","kind":"walk","step_free":true,"cue":"Walk along the island toward the center","reverse_cue":"Follow the platform to the east stairs"},
-      {"from":"north-aisle","to":"AC-N","kind":"walk","step_free":true,"cue":"Board the A/C toward Manhattan","reverse_cue":"Walk toward the center of the island"},
-      {"from":"north-aisle","to":"G-S","kind":"walk","step_free":true,"cue":"Board the G toward Church Av","reverse_cue":"Walk toward the center of the island"},
+      {"from":"north-aisle","to":"AC-N","kind":"walk","step_free":true,"cue":"Board the A/C toward Manhattan","reverse_cue":"Stairs are required to exit. Walk toward the middle of the island."},
+      {"from":"north-aisle","to":"G-S","kind":"walk","step_free":true,"cue":"Board the G toward Church Av","reverse_cue":"Stairs are required to exit. Walk toward the middle of the island."},
       {"from":"west-north","to":"west-south","kind":"walk","step_free":true,"cue":"Follow signs for A/C toward Euclid Av and the Rockaways and G toward Court Sq","reverse_cue":"Cross the mezzanine toward the other island"},
       {"from":"west-south","to":"west-south-foot","kind":"stairs","step_free":false,"connector_id":"stairs-west-south","cue":"Go down the stairs for A/C toward Euclid Av and the Rockaways and G toward Court Sq","reverse_cue":"Take the west stairs up to the mezzanine"},
       {"from":"west-south-foot","to":"west-south-aisle","kind":"walk","step_free":true,"cue":"Walk around the foot of the stairs","reverse_cue":"Turn toward the mezzanine stairs"},
@@ -202,8 +212,14 @@
       {"from":"east-south","to":"east-south-foot","kind":"stairs","step_free":false,"connector_id":"stairs-east-south","cue":"Go down the stairs for A/C toward Euclid Av and the Rockaways and G toward Court Sq","reverse_cue":"Take the east stairs up to the mezzanine"},
       {"from":"east-south-foot","to":"east-south-aisle","kind":"walk","step_free":true,"cue":"Walk around the foot of the stairs","reverse_cue":"Turn toward the mezzanine stairs"},
       {"from":"east-south-aisle","to":"south-aisle","kind":"walk","step_free":true,"cue":"Walk along the island toward the center","reverse_cue":"Follow the platform to the east stairs"},
-      {"from":"south-aisle","to":"AC-S","kind":"walk","step_free":true,"cue":"Board the A/C toward Euclid Av and the Rockaways","reverse_cue":"Walk toward the center of the island"},
-      {"from":"south-aisle","to":"G-N","kind":"walk","step_free":true,"cue":"Board the G toward Court Sq","reverse_cue":"Walk toward the center of the island"}
+      {"from":"south-aisle","to":"AC-S","kind":"walk","step_free":true,"cue":"Board the A/C toward Euclid Av and the Rockaways","reverse_cue":"Stairs are required to exit. Walk toward the middle of the island."},
+      {"from":"south-aisle","to":"G-N","kind":"walk","step_free":true,"cue":"Board the G toward Court Sq","reverse_cue":"Stairs are required to exit. Walk toward the middle of the island."},
+      {"from":"wide_gate-inside","to":"proposed-lift-north-B1","kind":"walk","step_free":true,"cue":"Model only. Stairs are required for Manhattan-bound A/C and Church Av-bound G trains.","reverse_cue":"Return to the fare gates."},
+      {"from":"proposed-lift-north-B1","to":"proposed-lift-north-B2","kind":"elevator","step_free":true,"connector_id":"proposed-lift-north","cue":"Model only. There is no elevator here.","reverse_cue":"Model only. There is no elevator here.","equipment_id":"EL-A42-2","status":"illustrative"},
+      {"from":"proposed-lift-north-B2","to":"north-aisle","kind":"walk","step_free":true,"cue":"Continue along the platform.","reverse_cue":"Model only. Stairs are required to exit."},
+      {"from":"wide_gate-inside","to":"proposed-lift-south-B1","kind":"walk","step_free":true,"cue":"Model only. Stairs are required for Queens-bound G and Euclid Av-bound A/C trains.","reverse_cue":"Return to the fare gates."},
+      {"from":"proposed-lift-south-B1","to":"proposed-lift-south-B2","kind":"elevator","step_free":true,"connector_id":"proposed-lift-south","cue":"Model only. There is no elevator here.","reverse_cue":"Model only. There is no elevator here.","equipment_id":"EL-A42-3","status":"illustrative"},
+      {"from":"proposed-lift-south-B2","to":"south-aisle","kind":"walk","step_free":true,"cue":"Continue along the platform.","reverse_cue":"Model only. Stairs are required to exit."}
     ]
   }
 }

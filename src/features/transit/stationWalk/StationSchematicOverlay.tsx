@@ -42,6 +42,9 @@ import {
   type StationRouteQuery,
 } from "@/lib/map/three/stationGraphRouter";
 import { StationMiniMap } from "./StationMiniMap";
+import { computePlatformWait, resolveWalkNotices } from "./liveWalkContext";
+import { useAlerts, useNow, useTransitData } from "../hooks";
+import { stationOf, stationRows } from "../model";
 
 const ROUTE_COLORS: Record<string, string> = {
   "1": "#ee352e", "2": "#ee352e", "3": "#ee352e",
@@ -87,6 +90,9 @@ export function StationSchematicOverlay({
 
   const appLang = useAppLang();
   const { speak: voiceOn } = useVoicePrefs();
+  const transitData = useTransitData(["subway"]);
+  const alertsData = useAlerts(true).data;
+  const nowSec = useNow();
   const [northUp, setNorthUp] = useState(true);
   const autoPlayedRef = useRef(false);
   const [playing, setPlaying] = useState(false);
@@ -153,7 +159,18 @@ export function StationSchematicOverlay({
     };
   }, [request.schematicId, request.targetStopId, request.targetRoute, request.direction, request.autoPlay]);
 
-  const outages = useMemo(() => new Set(request.outOfServiceEquipment ?? []), [request.outOfServiceEquipment]);
+  const outages = useMemo(() => {
+    const ids = new Set(request.outOfServiceEquipment ?? []);
+    const targetStops = new Set(
+      [request.targetStopId, schematic?.stop_id, ...((schematic?.graph?.nodes ?? []).map((n) => n.stop_id))]
+        .filter((s): s is string => Boolean(s))
+        .map((s) => stationOf("subway", s)),
+    );
+    for (const o of alertsData?.outages ?? []) {
+      if (o.stops.some((s) => targetStops.has(stationOf("subway", s)))) ids.add(o.id);
+    }
+    return ids;
+  }, [request.outOfServiceEquipment, request.targetStopId, schematic, alertsData?.outages]);
   const hasGraph = Boolean(schematic?.graph?.nodes?.length && schematic?.graph?.edges?.length);
   const entrances = useMemo(() => (schematic && hasGraph ? listEntrances(schematic) : []), [schematic, hasGraph]);
   const platforms = useMemo(() => (schematic && hasGraph ? listPlatforms(schematic) : []), [schematic, hasGraph]);
@@ -164,6 +181,26 @@ export function StationSchematicOverlay({
     ),
     [schematic],
   );
+  const stopIds = useMemo(
+    () => [...new Set(
+      [request.targetStopId, schematic?.stop_id, ...platforms.map((p) => p.stop_id)]
+        .filter((s): s is string => Boolean(s))
+        .map((s) => stationOf("subway", s)),
+    )],
+    [request.targetStopId, schematic?.stop_id, platforms],
+  );
+  const walkNotices = useMemo(
+    () =>
+      resolveWalkNotices({
+        alerts: alertsData?.alerts ?? [],
+        stat: transitData.subway?.stat,
+        stopIds,
+        route: targetRoute,
+        direction,
+      }),
+    [alertsData?.alerts, transitData.subway?.stat, stopIds, targetRoute, direction],
+  );
+  const effectiveDirection = walkNotices.effectiveDirection || direction;
 
   // Pick the nearest (or requested) entrance without remounting the 3D scene when GPS updates.
   useEffect(() => {
@@ -203,15 +240,15 @@ export function StationSchematicOverlay({
       entranceId: entranceId || undefined,
       nearGeo: entranceId ? undefined : effectiveGeo,
       targetRoute: mode === "exit" ? undefined : targetRoute || undefined,
-      direction: mode === "exit" ? undefined : (direction || undefined),
+      direction: mode === "exit" ? undefined : (effectiveDirection || undefined),
       targetStopId: mode === "exit" ? undefined : request.targetStopId,
       fromRoute: mode === "board" ? undefined : (mode === "exit" ? targetRoute || undefined : request.fromRoute),
-      fromDirection: mode === "board" ? undefined : (mode === "exit" ? (direction || undefined) : request.fromDirection),
+      fromDirection: mode === "board" ? undefined : (mode === "exit" ? (effectiveDirection || undefined) : request.fromDirection),
       fromStopId: mode === "transfer" ? request.fromStopId : undefined,
       stepFree,
       outOfServiceEquipment: outages.size ? outages : undefined,
     }),
-    [mode, entranceId, effectiveGeo, request.targetStopId, request.fromStopId, request.fromRoute, request.fromDirection, targetRoute, direction, stepFree, outages],
+    [mode, entranceId, effectiveGeo, request.targetStopId, request.fromStopId, request.fromRoute, request.fromDirection, targetRoute, effectiveDirection, stepFree, outages],
   );
 
   const graphResult = useMemo(
@@ -369,8 +406,43 @@ export function StationSchematicOverlay({
 
   const lockedByTrip = Boolean(request.targetRoute && !request.showStationPicker);
   const activeLine = (targetRoute || "").replace(/X$/, "");
-  const platformDir = direction || platforms.find((node) => node.id === graphResult?.platformNodeId)?.direction;
+  const platformDir = effectiveDirection || platforms.find((node) => node.id === graphResult?.platformNodeId)?.direction;
   const dirLabel = mode === "exit" ? "To street" : mode === "transfer" ? "Transfer" : platformDir === "N" ? "Uptown" : platformDir === "S" ? "Downtown" : "";
+  const waitInfo = useMemo(() => {
+    if (mode === "exit" || !activeLine || !stopIds.length) return null;
+    const arrivals: number[] = [];
+    for (const sid of stopIds) {
+      for (const row of stationRows("subway", transitData.subway?.live, sid, nowSec)) {
+        if (row.route.replace(/X$/, "") !== activeLine) continue;
+        if (platformDir && row.stopDir && row.stopDir !== platformDir) continue;
+        for (const call of row.calls) arrivals.push(call.time);
+      }
+    }
+    const elevatorsCount = activeRoute?.steps.filter((s) => s.connector?.kind === "elevator").length ?? 0;
+    const stairsCount = activeRoute?.steps.filter((s) => s.connector && s.connector.kind !== "elevator").length ?? 0;
+    return computePlatformWait({
+      route: activeLine,
+      streetDistM: dist >= 30 && dist <= 3000 ? dist : 0,
+      indoorDistM: graphResult?.distanceM ?? 0,
+      elevatorsCount,
+      stairsCount,
+      arrivalTimesSec: arrivals,
+      nowSec,
+    });
+  }, [mode, activeLine, stopIds, transitData.subway?.live, nowSec, platformDir, activeRoute, dist, graphResult?.distanceM]);
+  const liveNotice = walkNotices.skipNotice ?? walkNotices.platformNotice;
+  const announcedDoneRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!done) {
+      announcedDoneRef.current = null;
+      return;
+    }
+    if (!voiceOn || exploring || !waitInfo || !activeRoute) return;
+    const key = `${activeRoute.id}|${waitInfo.shortWait}`;
+    if (announcedDoneRef.current === key) return;
+    announcedDoneRef.current = key;
+    return say(waitInfo.arrivalSpeech, appLang, () => undefined, true);
+  }, [done, voiceOn, exploring, waitInfo, activeRoute, appLang]);
   const navBtn = "inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-full px-2.5 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500]";
   const ctrlBtn = "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-[#262626] bg-[#1a1a1a] px-2.5 text-xs font-semibold text-white hover:bg-[#262626] disabled:opacity-40";
 
@@ -487,6 +559,17 @@ export function StationSchematicOverlay({
                 ? "Arrived"
                 : `${graphResult?.stepFree ? "Step-free · " : ""}Step ${step + 1} of ${Math.max(1, steps.length - 1)}`}
           </p>
+          {!exploring && liveNotice ? (
+            <div data-testid="schematic-mta-notice" role="status" className="mt-1.5 flex items-start gap-1.5 rounded-lg border border-amber-400/45 bg-amber-500/15 px-2 py-1 text-[11px] font-medium leading-snug text-amber-100">
+              <AlertTriangle size={13} className="mt-0.5 shrink-0 text-amber-300" aria-hidden />
+              <span>{liveNotice}</span>
+            </div>
+          ) : null}
+          {!exploring && waitInfo ? (
+            <p data-testid="schematic-platform-wait" className="mt-1 truncate text-[11px] font-semibold text-[#F7B500]">
+              {done ? `Arrived · ${waitInfo.shortWait}` : waitInfo.summary}
+            </p>
+          ) : null}
           {!exploring && mode === "board" && entranceLabel ? (
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-neutral-300">
               <span data-testid="active-entrance" className="min-w-0 truncate">
