@@ -11,7 +11,7 @@
     "layout_reference": "Project Subway NYC (projectsubwaynyc.com)",
     "exit_reference": "OpenStreetMap contributors",
     "pathway_reference": "MTA GTFS-Pathways & ENE equipment",
-    "alignment": "The three islands follow the mapped platform axes. Widths, stair runs, interior turns and depths are approximate. The Park Place elevator has no equipment number or confirmed step-free platform link in the supplied pathways. Step-free trips from Park Place follow the sidewalk to EL23X at Vesey Street. The additional Broadway and Dey entrance reaches the E via EL728X, the Dey Street passage, EL726X and the downtown R/W platform."
+    "alignment": "The three islands follow the mapped platform axes. Widths, stair runs, interior turns and depths are approximate. The supplied pathways identify Park Place elevator EL326 but do not confirm a step-free link to the platform. Step-free trips from Park Place follow the sidewalk to EL23X at Vesey Street. The additional Broadway and Dey entrance reaches the E via EL728X, the Dey Street passage, EL726X and the downtown R/W platform."
   },
   "levels": [
     {
@@ -210,7 +210,7 @@
     {"id":"park-southeast","kind":"stairs","from_level":"S0","to_level":"B1","from":[2.28,-20.67],"to":[-3.03,-17.53],"width_m":2.5},
     {"id":"170-O-S10","kind":"stairs","from_level":"S0","to_level":"B1","from":[3.97,12.49],"to":[0.93,7.6],"width_m":2.5},
     {"id":"331-O-S1","kind":"stairs","from_level":"S0","to_level":"B1","from":[110.28,-59.36],"to":[103.68,-58.49],"width_m":2.5},
-    {"id":"park-street-lift","kind":"elevator","from_level":"S0","to_level":"B1","at":[-4.47,-16.25],"width_m":2.5},
+    {"id":"park-street-lift","kind":"elevator","from_level":"S0","to_level":"B1","at":[-4.47,-16.25],"width_m":2.5,"equipment_id":"EL326"},
     {"id":"170-P-P11","kind":"stairs","from_level":"B1","to_level":"B2","from":[-4.15,34.17],"to":[-6.99,29.81],"width_m":2.15},
     {"id":"170-P-P12","kind":"stairs","from_level":"B1","to_level":"B2","from":[5.34,50.05],"to":[2.35,45.43],"width_m":2.15},
     {"id":"170-P-P13","kind":"stairs","from_level":"B1","to_level":"B2","from":[23.1,79.75],"to":[20.16,75.22],"width_m":2.15},
@@ -436,7 +436,7 @@
       {"from":"ent-E01-16","to":"foot-16","kind":"stairs","step_free":false,"cue":"Take the stairs down to the Park Pl mezzanine","reverse_cue":"Go up the stairs to Park Pl & Church St (SE stairs)","connector_id":"park-southeast"},
       {"from":"ent-E01-17","to":"foot-17","kind":"stairs","step_free":false,"cue":"Take the stairs down to the Park Pl mezzanine","reverse_cue":"Go up the stairs to Park Pl & Church St (NE)","connector_id":"170-O-S10"},
       {"from":"ent-228-21","to":"foot-21","kind":"stairs","step_free":false,"cue":"Take the stairs down to the Broadway mezzanine","reverse_cue":"Go up the stairs to Park Pl & Broadway (NW)","connector_id":"331-O-S1"},
-      {"from":"ent-E01-18","to":"park-lift","kind":"elevator","step_free":true,"cue":"Take the Park Pl elevator down to the mezzanine","reverse_cue":"Take the elevator up to Park Pl & Church St","connector_id":"park-street-lift"},
+      {"from":"ent-E01-18","to":"park-lift","kind":"elevator","step_free":true,"cue":"Take the Park Pl elevator down to the mezzanine","reverse_cue":"Take the elevator up to Park Pl & Church St","connector_id":"park-street-lift","equipment_id":"EL326"},
       {"from":"foot-6","to":"chambers-west","kind":"walk","step_free":true,"cue":"Follow the passage to the Chambers St gates","reverse_cue":"Head for the stairs to Chambers St & Church St (SW)"},
       {"from":"foot-7","to":"chambers-west","kind":"walk","step_free":true,"cue":"Follow the passage to the Chambers St gates","reverse_cue":"Head for the stairs to Chambers St & Church St (NW)"},
       {"from":"foot-8","to":"chambers-east","kind":"walk","step_free":true,"cue":"Follow the passage to the Chambers St gates","reverse_cue":"Head for the stairs to Chambers St & Church St (SE)"},

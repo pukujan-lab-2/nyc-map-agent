@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { stationRows, subwayCountdown, directionLabel, estimateTrain, minutesUntil, stationOf, SYSTEM_LABELS, type LiveSystem, type StaticSystem, type SystemId, type Vehicle } from "./model";
 import { useAlerts, useBusRoute, useBusTrip, useNow, useStarred, useTransitData, type Outage, type TransitAlert } from "./hooks";
 import { setFollowed, stopFollowing, useBoardedOnFoot, useFollowed } from "./follow";
-import { sharedCoords, useSharedLocation } from "@/lib/geo/sharedLocation";
+import { sharedCoords, startSharing, useSharedLocation } from "@/lib/geo/sharedLocation";
 import { getXray, setXray, useXray } from "./xray";
 import { AlertRow, presentAlert, StationNotice } from "./AlertCard";
 import { lineOf, setSelectedLine, useSelectedLine } from "@/lib/transit/selectedLine";
@@ -158,6 +158,7 @@ export function StationDetails({ system, id }: { system: SystemId; id: string })
     if (!schematicMatch) return;
     unlockAudio();
     const me = sharedCoords();
+    if (!me) void startSharing();
     openStationSchematic({
       schematicId: schematicMatch.id, mode: "board", targetStopId: id, targetRoute, direction,
       nearGeo: me ? [me.lon, me.lat] : undefined, stepFree, autoPlay: true,
@@ -288,7 +289,7 @@ export function StationDetails({ system, id }: { system: SystemId; id: string })
       {doors.length ? (
         <details open={doorsOpen} onToggle={(e) => setDoorsOpen(e.currentTarget.open)} className="group rounded-md border px-2 py-1.5">
           <summary className="flex cursor-pointer list-none items-center gap-2 font-medium">
-            Entrances <span className="text-xs font-normal text-muted-foreground">{schematicMatch ? "Tap an entrance for 3D" : doorKinds.map(([k, n]) => (n > 1 ? `${k} ×${n}` : k)).join(" · ")}</span>
+            Entrances <span className="text-xs font-normal text-muted-foreground">{doorKinds.map(([k, n]) => (n > 1 ? `${k} ×${n}` : k)).join(" · ")}</span>
             <ChevronDown className="ml-auto h-4 w-4 transition-transform group-open:rotate-180" aria-hidden />
           </summary>
           {doorsOpen ? (
@@ -296,31 +297,7 @@ export function StationDetails({ system, id }: { system: SystemId; id: string })
               {doors.map((d, i) => {
                 const label = d.properties.name || "Entrance";
                 const kind = d.properties.kind ? doorKind(d.properties.kind) : null;
-                const coords = d.geometry.type === "Point" ? (d.geometry.coordinates as [number, number]) : undefined;
-                return schematicMatch && coords ? (
-                  <li key={i}>
-                    <button
-                      type="button"
-                      data-testid="entrance-3d"
-                      onClick={() =>
-                        openStationSchematic({
-                          schematicId: schematicMatch.id,
-                          mode: "board",
-                          nearGeo: coords,
-                          targetStopId: id,
-                          targetRoute: only ?? undefined,
-                          outOfServiceEquipment: outages.map((o) => o.id),
-                        })
-                      }
-                      className="flex min-h-9 w-full items-center justify-between gap-2 rounded-md border border-border/70 px-2 py-1 text-left text-xs hover:border-sky-400/70 hover:bg-sky-500/10"
-                    >
-                      <span className="min-w-0 truncate">{label}{kind ? <span className="text-muted-foreground"> · {kind}</span> : null}</span>
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-sky-500/20 px-2 py-0.5 text-[10px] font-bold text-sky-200">
-                        <Box className="h-3 w-3" aria-hidden />3D
-                      </span>
-                    </button>
-                  </li>
-                ) : (
+                return (
                   <li key={i}>{label}{kind ? <span className="text-muted-foreground"> · {kind}</span> : null}</li>
                 );
               })}
