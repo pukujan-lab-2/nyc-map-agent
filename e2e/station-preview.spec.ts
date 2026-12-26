@@ -21,9 +21,40 @@ for (const { name, width, height } of SIZES) {
     await expect(page.getByPlaceholder("Ask anything…")).toBeVisible({ timeout: 15000 });
     await expect(page.getByRole("button", { name: "Back to map" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Explore" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Step-free route" })).toBeVisible();
+    await expect(page.getByLabel("Preview progress")).toBeVisible();
     await expect(page.getByTestId("schematic-rider-marker")).toBeVisible({ timeout: 15000 });
     await expectLayout(page);
+
+    if (width < 640) {
+      const strip = page.getByTestId("depth-strip-toggle");
+      await expect(strip).toBeVisible();
+      const stripBox = await strip.boundingBox();
+      expect(stripBox?.width ?? 999).toBeLessThanOrEqual(64);
+      const riderPill = page.getByTestId("schematic-rider-marker").locator("[data-rider-pill]");
+      const riderBox = await riderPill.boundingBox();
+      if (stripBox && riderBox) {
+        const intersects =
+          stripBox.x < riderBox.x + riderBox.width &&
+          stripBox.x + stripBox.width > riderBox.x &&
+          stripBox.y < riderBox.y + riderBox.height &&
+          stripBox.y + stripBox.height > riderBox.y;
+        expect(intersects).toBe(false);
+      }
+
+      await strip.click();
+      await expect(page.getByTestId("depth-strip-expanded")).toBeVisible();
+      await expectLayout(page);
+      await page.getByTestId("depth-strip-close").click();
+      await expect(page.getByTestId("depth-strip-expanded")).toHaveCount(0);
+
+      await page.getByTestId("sheet-grip").click();
+      await expect(page.getByRole("button", { name: "Step-free route" })).toBeVisible();
+      await expectLayout(page);
+    } else {
+      await expect(page.getByTestId("station-depth-stack")).toBeVisible();
+      await expect(page.getByTestId("depth-strip-toggle")).toHaveCount(0);
+      await expect(page.getByRole("button", { name: "Step-free route" })).toBeVisible();
+    }
 
     const nextStep = page.getByRole("button", { name: "Next step" });
     if (await nextStep.isEnabled().catch(() => false)) {
@@ -141,9 +172,26 @@ for (const { name, width, height } of [
     );
     await page.goto("/station-map?station=elmhurst-av");
     await expect(page.getByTestId("station-schematic-sheet")).toBeVisible({ timeout: 15000 });
+    if (width < 640) {
+      await page.getByTestId("sheet-grip").click();
+    }
     await page.getByRole("button", { name: "R train" }).click();
     await expect(page.getByTestId("schematic-mta-notice")).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId("schematic-platform-wait")).toBeVisible({ timeout: 15000 });
+    await page.getByTestId("schematic-mta-notice").click();
+    await expect(page.getByTestId("schematic-mta-notice-detail")).toBeVisible();
+    await expectLayout(page);
+    await page.getByRole("button", { name: "Close service notice" }).click();
+    await expect(page.getByTestId("schematic-mta-notice-detail")).toHaveCount(0);
+    if (width < 640) {
+      // Collapse pull sheet from level 1 -> 2 -> 0 and check compact peek bar + slim strip together.
+      await page.getByTestId("sheet-grip").click();
+      await page.getByTestId("sheet-grip").click();
+      await expect(page.getByTestId("station-schematic-sheet")).toHaveAttribute("data-level", "0");
+      await expect(page.getByTestId("depth-strip-toggle")).toBeVisible();
+      await expect(page.getByTestId("schematic-mta-notice")).toBeVisible();
+      await expect(page.getByTestId("schematic-platform-wait")).toBeVisible();
+    }
     await expectLayout(page);
   });
 }

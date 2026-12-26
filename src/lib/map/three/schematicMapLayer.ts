@@ -30,6 +30,7 @@ export type SchematicMapController = {
   setCameraMode: (mode: SchematicCameraMode) => void;
   setNorth: (north: boolean) => void;
   setExpanded: (expanded: boolean) => void;
+  setPlatformNoticeTag: (tag: string | null) => void;
   dispose: () => void;
 };
 
@@ -71,12 +72,12 @@ function cameraPadding() {
     return {
       left: Math.min(410, Math.round(w * 0.44)) + 20,
       top: 80,
-      right: 80,
-      bottom: 56,
+      right: 140,
+      bottom: 76,
     };
   }
   const h = typeof window !== "undefined" ? window.innerHeight : 800;
-  return { left: 28, top: 68, right: 40, bottom: Math.min(260, Math.round(h * 0.36)) };
+  return { left: 20, top: 78, right: w < 360 ? 84 : 74, bottom: Math.min(220, Math.round(h * 0.30)) };
 }
 
 function routeMetrics(route: NormalizedRoute) {
@@ -272,9 +273,11 @@ export function mountSchematicOnMap(
     el.appendChild(span);
     return el;
   };
-  const makeLinesPill = (routes: string[], suffix?: string) => {
+  const makeLinesPill = (routes: string[], suffix?: string, noticeHighlight = false) => {
     const el = document.createElement("div");
-    el.className = "flex items-center gap-1 whitespace-nowrap rounded-full border border-white/90 bg-[#0B0B0B]/95 px-2 py-0.5 text-[11px] font-bold text-white shadow-md";
+    el.className = noticeHighlight
+      ? "flex items-center gap-1 whitespace-nowrap rounded-full border-[1.5px] border-[#fbbf24] bg-[#2a1f05]/95 px-2 py-0.5 text-[11px] font-bold text-[#fde68a] shadow-md"
+      : "flex items-center gap-1 whitespace-nowrap rounded-full border border-white/90 bg-[#0B0B0B]/95 px-2 py-0.5 text-[11px] font-bold text-white shadow-md";
     for (const r of routes) {
       const b = document.createElement("span");
       b.className = "grid h-4 min-w-4 place-items-center rounded-full px-1 text-[9px] font-bold";
@@ -324,6 +327,7 @@ export function mountSchematicOnMap(
     expanded: true,
     cameraMode: (opts.passive || !opts.initialRoute ? "north" : "follow") as SchematicCameraMode,
     route: opts.initialRoute,
+    platformNoticeTag: null as string | null,
   };
 
   built.setSpread(st.spread);
@@ -436,7 +440,8 @@ export function mountSchematicOnMap(
             youEl.style.visibility = "visible";
             const pillW = pill?.offsetWidth || (activeConn ? 190 : 44);
             const idealLeft = rx - pillW / 2;
-            const clampedLeft = Math.max(8, Math.min(width - 8 - pillW, idealLeft));
+            const maxRightEdge = width - (opts.isCompact ? 74 : 8);
+            const clampedLeft = Math.max(8, Math.min(maxRightEdge - pillW, idealLeft));
             if (pill) {
               const shiftX = Math.round(clampedLeft - idealLeft);
               pill.style.transform = shiftX ? `translateX(${shiftX}px)` : "";
@@ -466,21 +471,22 @@ export function mountSchematicOnMap(
       const x = (ndcX + 1) * (width / 2);
       const y = (1 - ndcY) * (height / 2);
       const minL = opts.isCompact ? 8 : Math.min(410, Math.round(width * 0.44)) + 20;
-      const maxR = width - (opts.isCompact ? 62 : 76);
+      const maxR = width - (opts.isCompact ? 74 : 76);
       if (x < (opts.isCompact ? 0 : minL - 60) || x > width || y < 0 || y > height) return;
       const w = el.offsetWidth || 64;
       const h = el.offsetHeight || 22;
-      // Keep floating 3D labels strictly inside the open map area (clear of left dock on wide screens & right floor rail).
+      // Keep floating 3D labels strictly inside the open map area (clear of left dock on wide screens & right strip).
       const l = Math.max(minL, Math.min(Math.max(minL, maxR - w), x - w / 2));
-      const maxT = height - (opts.isCompact ? 176 : 48) - h;
-      let t = Math.max(66, Math.min(maxT, y - h - 10));
+      const minT = st.platformNoticeTag ? 98 : 68;
+      const maxT = height - (opts.isCompact ? 156 : 48) - h;
+      let t = Math.max(minT, Math.min(maxT, y - h - 10));
       const overlaps = (top: number) =>
         occupied.some((o) => o.l < l + w + 6 && o.r + 6 > l && o.t < top + h + 4 && o.b + 4 > top);
       if (overlaps(t)) {
         if (!priority) return;
         let placed = false;
         for (const delta of [-30, 30, -60, 60, -90, 90, -120, 120]) {
-          const cand = Math.max(66, Math.min(maxT, t + delta));
+          const cand = Math.max(minT, Math.min(maxT, t + delta));
           if (!overlaps(cand)) {
             t = cand;
             placed = true;
@@ -528,7 +534,9 @@ export function mountSchematicOnMap(
         const destLines = [...new Set((endPlat?.routes ?? []).map((r) => r.replace(/X$/, "")))].slice(0, 4);
         const dirTxt = endPlat?.direction === "N" ? "Uptown" : endPlat?.direction === "S" ? "Downtown" : "Train";
         if (destLines.length) {
-          place("route-end", last.x, last.y, last.z * spread + 2.9, () => makeLinesPill(destLines, dirTxt), true);
+          const tagSuffix = st.platformNoticeTag || dirTxt;
+          const highlighted = Boolean(st.platformNoticeTag);
+          place("route-end", last.x, last.y, last.z * spread + 2.9, () => makeLinesPill(destLines, tagSuffix, highlighted), true);
         } else if (endEnt?.name) {
           const exitLabel = `Exit · ${clip(endEnt.name, 42)}`;
           place("route-end", last.x, last.y, last.z * spread + 2.9, () => makePill(exitLabel, "#e11d74", "#fff", ENTRANCE_SVG), true);
@@ -864,6 +872,16 @@ export function mountSchematicOnMap(
       if (st.cameraMode !== "follow") {
         st.spread = expanded ? 2.6 : 1;
         built.setSpread(st.spread);
+      }
+      map.triggerRepaint();
+    },
+    setPlatformNoticeTag(tag) {
+      if (st.platformNoticeTag === tag) return;
+      st.platformNoticeTag = tag;
+      const old = tagNodes.get("route-end");
+      if (old) {
+        old.remove();
+        tagNodes.delete("route-end");
       }
       map.triggerRepaint();
     },
