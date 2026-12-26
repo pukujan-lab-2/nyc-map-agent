@@ -2,7 +2,7 @@ import { WhenControl } from "./WhenControl";
 import { whenOfTrip } from "./tripWhen";
 import "@/components/task-screens.css";
 import { BellRing, ChevronDown, ChevronLeft, ChevronRight, Clock, MapPin, Navigation, PartyPopper, Play, TriangleAlert, X } from "lucide-react";
-import { useEffect, useState, type ReactNode } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
 import { useColumnWide } from "@/lib/sheet/sheet";
 import { toast } from "sonner";
 import { PullSheet } from "@/components/PullSheet";
@@ -70,11 +70,11 @@ export function TripPreview(p: {
   const wide = useColumnWide();
   const [level, setLevel] = useState<SheetLevel>(0);
   // Playing, the sheet drops to its one bar so the walk has the screen (owner, 2026-11-10: the panel hid half the station).
-  useEffect(() => { if (state.playing) setLevel(0); }, [state.playing]);
+  useLayoutEffect(() => { if (state.playing) setLevel(0); }, [state.playing]);
   // Before the preview the sheet opens half way, so the routes and steps show under Go and Preview.
   // Nothing plays by itself (owner, 2026-11-29: "It started the simulation immediately").
   const planning = state.status === "ready";
-  useEffect(() => { if (planning) setLevel(1); }, [planning, state.tripId]);
+  useLayoutEffect(() => { if (planning) setLevel(1); }, [planning, state.tripId]);
   const close = <button type="button" className="task-action task-close" aria-label="Close trip" onClick={p.onClose}><X size={18} /></button>;
   // The speed sits on the bar's row, always in view (owner, 2026-11-29), in one row with no wrap down to 320 px.
   const speeds = <div className="flex shrink-0 gap-0.5 rounded-[10px] bg-slate-900/50 p-0.5" role="group" aria-label="Playback speed" data-testid="trip-speed">
@@ -158,7 +158,7 @@ export function TripPreview(p: {
 
     <div className="grid grid-cols-2 gap-2">
       <button type="button" className="task-action flex items-center justify-center gap-1.5" data-testid="trip-go" onClick={p.onUse}><Navigation size={16} aria-hidden />Go</button>
-      <button type="button" className="task-action task-secondary flex items-center justify-center gap-1.5" data-testid="trip-preview-start" onClick={p.onPlay}><Play size={16} aria-hidden />Preview</button>
+      <button type="button" className="task-action task-secondary flex items-center justify-center gap-1.5" data-testid="trip-preview-start" onClick={() => { setLevel(0); p.onPlay(); }}><Play size={16} aria-hidden />Preview</button>
     </div>
   </div>;
   const plan = <div className="flex flex-col gap-2.5" data-testid="trip-plan">
