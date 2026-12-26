@@ -50,6 +50,7 @@ html.theme-mta .task-panel:not(.side-card) {
   z-index: 40;
 }
 .task-top { top: calc(env(safe-area-inset-top) + 76px); }
+.task-top[data-testid="schematic-banner"] { top: calc(env(safe-area-inset-top) + var(--topbar-h, 0px) + 12px); }
 .task-bottom {
   bottom: calc(env(safe-area-inset-bottom) + 104px);
   width: min(460px, calc(100% - 24px));

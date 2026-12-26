@@ -10,7 +10,7 @@ import { Accessibility, AlertTriangle, ArrowLeft, Compass, Layers, Pause, Play, 
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { PullSheet } from "@/components/PullSheet";
 import type { SheetLevel } from "@/components/sheetSwipe";
-import { startSharing, useSharedLocation } from "@/lib/geo/sharedLocation";
+import { useSharedLocation } from "@/lib/geo/sharedLocation";
 import { useAppLang } from "@/lib/i18n/appLang";
 import { unlockAudio } from "@/lib/voice/audioUnlock";
 import { say } from "@/lib/voice/say";
@@ -98,7 +98,6 @@ export function StationSchematicOverlay({
 
   const labelsRef = useRef<HTMLDivElement | null>(null);
   const ctrlRef = useRef<SchematicMapController | null>(null);
-  const manualEntranceRef = useRef(false);
 
   // User location fallback when no planned trip coordinates or explicit entrance were supplied.
   const shared = useSharedLocation();
@@ -115,7 +114,6 @@ export function StationSchematicOverlay({
 
   useEffect(() => {
     autoPlayedRef.current = false;
-    manualEntranceRef.current = false;
     setEntranceId(request.entranceId ?? "");
     setTargetRoute(request.targetRoute ?? "");
     setDirection(request.direction ?? "");
@@ -174,7 +172,6 @@ export function StationSchematicOverlay({
       setStepFree(false);
       return;
     }
-    if (manualEntranceRef.current) return;
     const explicit = request.entranceId && entrances.find((e) => e.id === request.entranceId);
     const near = effectiveGeo ? nearestEntrance(schematic, effectiveGeo, { stepFree }) : null;
     const fallback = entrances.find((e) => !stepFree || (e.accessibility !== "stairs" && e.accessibility !== "escalator")) ?? entrances[0];
@@ -316,7 +313,6 @@ export function StationSchematicOverlay({
   const toggleStepFree = () => {
     const next = !stepFree;
     setStepFree(next);
-    manualEntranceRef.current = false;
     if (schematic && hasGraph) {
       const explicit = !next && request.entranceId ? entrances.find((e) => e.id === request.entranceId) : null;
       const near = effectiveGeo ? nearestEntrance(schematic, effectiveGeo, { stepFree: next }) : null;
@@ -325,20 +321,6 @@ export function StationSchematicOverlay({
         : entrances[0];
       setEntranceId(explicit ? explicit.id : near?.id ?? fallback?.id ?? "");
     }
-  };
-
-  const switchEntrance = () => {
-    if (entrances.length < 2) return;
-    const currentId = graphResult?.entranceId ?? entranceId;
-    const idx = entrances.findIndex((e) => e.id === currentId);
-    const next = entrances[(idx + 1) % entrances.length];
-    if (!next) return;
-    manualEntranceRef.current = true;
-    setEntranceId(next.id);
-    setPlaying(false);
-    setProgress(0);
-    setCameraMode("follow");
-    setManual(false);
   };
 
   const pickLine = (line: string) => {
@@ -407,7 +389,7 @@ export function StationSchematicOverlay({
                   {activeLine}
                 </span>
               ) : null}
-              <span className="truncate text-xs font-semibold text-neutral-100">
+              <span className="shrink-0 whitespace-nowrap text-xs font-semibold text-neutral-100">
                 {exploring ? "All floors" : dirLabel || "Route"}
               </span>
             </>
@@ -435,7 +417,7 @@ export function StationSchematicOverlay({
 
         <div className="flex shrink-0 items-center gap-1.5">
           {graphResult ? (
-            <span className="text-[11px] font-semibold tabular-nums text-neutral-300">
+            <span className={`text-[11px] font-semibold tabular-nums text-neutral-300 ${mode === "transfer" ? "max-[420px]:hidden" : ""}`}>
               ~{Math.round(graphResult.distanceM)} m
             </span>
           ) : null}
@@ -509,28 +491,10 @@ export function StationSchematicOverlay({
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-neutral-300">
               <span data-testid="active-entrance" className="min-w-0 truncate">
                 From {entranceLabel}
-                {effectiveGeo && !manualEntranceRef.current ? " (nearest)" : ""}
+                {effectiveGeo ? " (nearest)" : ""}
               </span>
               {dist >= 30 && dist <= 3000 ? (
                 <span>(~{Math.max(1, Math.round((dist * 1.25) / 80))} min walk)</span>
-              ) : null}
-              {!effectiveGeo && shared.status !== "asking" ? (
-                <button
-                  type="button"
-                  onClick={() => void startSharing()}
-                  className="inline-flex min-h-6 shrink-0 items-center font-semibold text-[#F7B500] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500]"
-                >
-                  Use my location
-                </button>
-              ) : null}
-              {entrances.length > 1 ? (
-                <button
-                  type="button"
-                  onClick={switchEntrance}
-                  className="inline-flex min-h-6 shrink-0 items-center font-semibold text-[#F7B500] underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500]"
-                >
-                  Switch entrance
-                </button>
               ) : null}
             </div>
           ) : null}
@@ -670,7 +634,7 @@ export function StationSchematicOverlay({
             </button>
           ) : null}
 
-          {sortedLevels.length > 1 ? (
+          {exploring && sortedLevels.length > 1 ? (
             <div
               aria-label="Station levels"
               data-map-cover
@@ -711,7 +675,7 @@ export function StationSchematicOverlay({
       ) : null}
 
       {schematic && !failed ? (
-        <div className="corner-mini pointer-events-none fixed z-30">
+        <div className="corner-mini pointer-events-none fixed z-[15]">
           <StationMiniMap schematic={schematic} route={activeRoute} rider={rider} />
         </div>
       ) : null}

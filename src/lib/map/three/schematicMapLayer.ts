@@ -11,6 +11,7 @@ import {
   advanceWalk,
   buildSchematicScene,
   sampleRouteAt,
+  walkCamera,
   type NormalizedRoute,
   type SampledRider,
   type StationSchematic,
@@ -59,8 +60,9 @@ function clip(s: string, max = 42): string {
 
 function zoomForSpan(spanM: number): number {
   const w = typeof window !== "undefined" ? window.innerWidth : 1280;
-  const base = 20.4 - Math.log2(Math.max(24, spanM) / 22) - (w < 640 ? 1.35 : 0);
-  return Math.max(15.6, Math.min(20.0, base));
+  const usable = w >= 640 ? Math.max(320, w - Math.min(410, Math.round(w * 0.44)) - 100) : Math.max(180, w - 96);
+  const base = 19.6 + Math.log2(usable / 600) - Math.log2(Math.max(24, spanM) / 28);
+  return Math.max(15.4, Math.min(20.0, base));
 }
 
 function cameraPadding() {
@@ -73,7 +75,8 @@ function cameraPadding() {
       bottom: 56,
     };
   }
-  return { left: 32, top: 145, right: 64, bottom: 260 };
+  const h = typeof window !== "undefined" ? window.innerHeight : 800;
+  return { left: 28, top: 68, right: 40, bottom: Math.min(260, Math.round(h * 0.36)) };
 }
 
 function routeMetrics(route: NormalizedRoute) {
@@ -429,7 +432,7 @@ export function mountSchematicOnMap(
                 pill.textContent = "You";
               }
             }
-            youEl.style.transform = `translate(${Math.round(rx)}px,${Math.round(ry)}px)`;
+            youEl.style.transform = `translate3d(${rx.toFixed(2)}px,${ry.toFixed(2)}px,0)`;
             youEl.style.visibility = "visible";
             const pillW = pill?.offsetWidth || (activeConn ? 190 : 44);
             const idealLeft = rx - pillW / 2;
@@ -487,7 +490,7 @@ export function mountSchematicOnMap(
         if (!placed && !keyName.startsWith("route-")) return;
       }
       occupied.push({ l, r: l + w, t, b: t + h });
-      el.style.transform = `translate(${Math.round(l)}px,${Math.round(t)}px)`;
+      el.style.transform = `translate3d(${l.toFixed(1)}px,${t.toFixed(1)}px,0)`;
       el.style.visibility = "visible";
     };
 
@@ -711,6 +714,7 @@ export function mountSchematicOnMap(
   let camBearing = 0;
   let camSeeded = false;
   const seedCamera = () => {
+    map.stop();
     const c = map.getCenter();
     camLng = c.lng;
     camLat = c.lat;
@@ -720,7 +724,7 @@ export function mountSchematicOnMap(
   };
   const tick = (now: number) => {
     if (disposed) return;
-    const dt = Math.min(0.1, (now - lastTick) / 1000);
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTick) / 1000));
     lastTick = now;
 
     if (st.playing && st.route && st.cameraMode === "follow") {
@@ -730,13 +734,20 @@ export function mountSchematicOnMap(
         if (!camSeeded) seedCamera();
         const [targetLng, targetLat] = toLngLat(rider.x, rider.y);
         const targetZoom = 19.2;
-        const targetBearing = st.north ? 0 : (rider.heading * 180) / Math.PI;
-        const alpha = 1 - Math.exp(-4.5 * dt);
-        camLng += (targetLng - camLng) * alpha;
-        camLat += (targetLat - camLat) * alpha;
-        camZoom += (targetZoom - camZoom) * alpha;
+        const onConn = Boolean(st.route.steps[rider.step]?.connector);
+        const targetBearing = st.north
+          ? 0
+          : onConn
+            ? camBearing
+            : (walkCamera(st.route, rider).yaw * 180) / Math.PI;
+        const alphaPos = 1 - Math.exp(-3.2 * dt);
+        const alphaRot = 1 - Math.exp(-2.0 * dt);
+        const alphaZoom = 1 - Math.exp(-2.5 * dt);
+        camLng += (targetLng - camLng) * alphaPos;
+        camLat += (targetLat - camLat) * alphaPos;
+        camZoom += (targetZoom - camZoom) * alphaZoom;
         const dBearing = ((targetBearing - camBearing + 540) % 360) - 180;
-        camBearing += dBearing * alpha;
+        camBearing += dBearing * alphaRot;
         map.jumpTo({
           center: [camLng, camLat],
           bearing: camBearing,
@@ -837,12 +848,14 @@ export function mountSchematicOnMap(
     },
     setNorth(north) {
       st.north = north;
-      if (north) map.easeTo({ bearing: 0, duration: 350 });
-      else if (st.route) {
-        const { heading } = sampleRouteAt(st.route, st.progress, st.spread);
-        map.easeTo({ bearing: (heading * 180) / Math.PI, duration: 350 });
+      if (!(st.playing && st.cameraMode === "follow")) {
+        if (north) map.easeTo({ bearing: 0, duration: 350 });
+        else if (st.route) {
+          const rider = sampleRouteAt(st.route, st.progress, st.spread);
+          map.easeTo({ bearing: (walkCamera(st.route, rider).yaw * 180) / Math.PI, duration: 350 });
+        }
+        camSeeded = false;
       }
-      camSeeded = false;
       opts.onNorthChange(north);
       map.triggerRepaint();
     },

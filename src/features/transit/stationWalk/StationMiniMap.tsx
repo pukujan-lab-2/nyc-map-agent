@@ -1,9 +1,70 @@
 /**
- * Lightweight pure-SVG North-up top-down underground minimap for the 3D station simulator.
- * Zero WebGL overhead — tracks the rider across floors in real time with brand colors.
+ * Static visual 3D depth stack for inside-station orientation (pure SVG, zero WebGL).
+ * Shows how many levels sit above and below street level, marks the ground line,
+ * and moves a glowing rider marker vertically as you take stairs, escalators, or elevators.
  */
 import { useMemo } from "react";
 import type { NormalizedRoute, SampledRider, StationSchematic } from "@/lib/map/three/schematicStation";
+
+type DepthBand = {
+  id: string;
+  depth: number;
+  label: string;
+  levelIds: string[];
+};
+
+function shortLevelLabel(name: string | undefined, depth: number): string {
+  if (Math.abs(depth) <= 0.5) return "Street";
+  const n = name ?? "";
+  if (/mezzanine|concourse/i.test(n)) return /\b7\b/.test(n) ? "7 Mezz" : "Mezzanine";
+  if (/overpass/i.test(n)) return "Overpass";
+  if (/fare control/i.test(n)) return "Fare gate";
+  if (/transfer/i.test(n)) return "Transfer";
+  if (/landing/i.test(n)) return "Landing";
+  if (/platform/i.test(n)) {
+    if (/\b7\b/.test(n)) return "7 Plat";
+    if (/\(L\)/.test(n)) return "L Plat";
+    if (/E\s+F/.test(n)) return "E/F/M/R";
+    return "Platform";
+  }
+  const clean = n.split(/[·,(]/)[0]?.trim() ?? "";
+  return clean.length > 0 && clean.length <= 11 ? clean : depth > 0 ? "Upper" : "Lower";
+}
+
+function zoneColors(depth: number, active: boolean) {
+  if (depth > 0.5) {
+    return {
+      fill: active ? "rgba(167,139,250,0.50)" : "rgba(167,139,250,0.20)",
+      stroke: active ? "#ddd6fe" : "#a78bfa",
+      text: active ? "#ede9fe" : "#c4b5fd",
+    };
+  }
+  if (Math.abs(depth) <= 0.5) {
+    return {
+      fill: active ? "rgba(96,165,250,0.48)" : "rgba(96,165,250,0.22)",
+      stroke: active ? "#dbeafe" : "#60a5fa",
+      text: active ? "#eff6ff" : "#93c5fd",
+    };
+  }
+  if (depth > -7) {
+    return {
+      fill: active ? "rgba(52,211,153,0.48)" : "rgba(52,211,153,0.20)",
+      stroke: active ? "#d1fae5" : "#34d399",
+      text: active ? "#ecfdf5" : "#6ee7b7",
+    };
+  }
+  return {
+    fill: active ? "rgba(251,191,36,0.50)" : "rgba(251,191,36,0.22)",
+    stroke: active ? "#fef3c7" : "#fbbf24",
+    text: active ? "#fffbeb" : "#fde68a",
+  };
+}
+
+function formatDepth(depth: number): string {
+  if (Math.abs(depth) <= 0.5) return "";
+  const r = Math.round(depth);
+  return r > 0 ? `+${r} m` : `${r} m`;
+}
 
 export function StationMiniMap({
   schematic,
@@ -14,100 +75,166 @@ export function StationMiniMap({
   route: NormalizedRoute | null;
   rider: SampledRider | null;
 }) {
-  const geom = useMemo(() => {
-    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
-    for (const lv of schematic.levels) {
-      for (const fl of lv.floors ?? lv.floor_polygons ?? []) {
-        for (const [x, y] of fl.points) {
-          minX = Math.min(minX, x);
-          maxX = Math.max(maxX, x);
-          minY = Math.min(minY, y);
-          maxY = Math.max(maxY, y);
-        }
+  const stack = useMemo(() => {
+    const sorted = [...schematic.levels].sort((a, b) => a.depth_m - b.depth_m);
+    if (!sorted.length) return null;
+
+    // Merge levels sitting very close together so crowded hubs stay legible at phone size.
+    const mergeGap = sorted.length > 6 ? 1.85 : 0.8;
+    const bands: DepthBand[] = [];
+    for (const lv of sorted) {
+      const prev = bands[bands.length - 1];
+      if (prev && Math.abs(lv.depth_m - prev.depth) < mergeGap && Math.abs(lv.depth_m) > 0.5 && Math.abs(prev.depth) > 0.5) {
+        prev.levelIds.push(lv.id);
+        prev.depth = (prev.depth + lv.depth_m) / 2;
+        if (/mezzanine|concourse/i.test(lv.name ?? "")) prev.label = shortLevelLabel(lv.name, prev.depth);
+      } else {
+        bands.push({
+          id: lv.id,
+          depth: lv.depth_m,
+          label: shortLevelLabel(lv.name, lv.depth_m),
+          levelIds: [lv.id],
+        });
       }
     }
-    if (!Number.isFinite(minX)) return null;
-    const pad = Math.max(10, Math.max(maxX - minX, maxY - minY) * 0.1);
-    const x0 = minX - pad;
-    const w = Math.max(20, maxX - minX + pad * 2);
-    const h = Math.max(20, maxY - minY + pad * 2);
-    // SVG y goes down, blueprint y goes north (+up)
-    const tx = (x: number) => ((x - x0) / w) * 100;
-    const ty = (y: number) => ((maxY + pad - y) / h) * 100;
-    const poly = (pts: Array<[number, number]>) => pts.map(([x, y]) => `${tx(x).toFixed(1)},${ty(y).toFixed(1)}`).join(" ");
-    return { tx, ty, poly };
+
+    const n = bands.length;
+    const svgH = Math.max(92, Math.min(134, 24 + n * 18));
+    const bottomY = svgH - 14;
+    const topY = 16;
+    const sliceY = (idx: number) => (n === 1 ? svgH / 2 : bottomY - (idx / (n - 1)) * (bottomY - topY));
+    const aboveCount = bands.filter((b) => b.depth > 0.5).length;
+    const belowCount = bands.filter((b) => b.depth < -0.5).length;
+    const summary =
+      aboveCount && belowCount
+        ? `${aboveCount} up · ${belowCount} down`
+        : belowCount
+          ? `${belowCount} underground`
+          : aboveCount
+            ? `${aboveCount} above ground`
+            : "Street level";
+
+    const yForZ = (z: number): number => {
+      if (n === 1) return sliceY(0);
+      if (z <= bands[0].depth) return sliceY(0);
+      if (z >= bands[n - 1].depth) return sliceY(n - 1);
+      for (let i = 0; i < n - 1; i++) {
+        const a = bands[i];
+        const b = bands[i + 1];
+        if (z >= a.depth && z <= b.depth) {
+          const u = (z - a.depth) / (b.depth - a.depth || 1);
+          return sliceY(i) + u * (sliceY(i + 1) - sliceY(i));
+        }
+      }
+      return sliceY(0);
+    };
+
+    return { bands, svgH, sliceY, yForZ, summary };
   }, [schematic]);
 
-  if (!geom) return null;
+  if (!stack) return null;
+  const { bands, svgH, sliceY, yForZ, summary } = stack;
   const activeLevel = rider?.level ?? schematic.levels[0]?.id;
-  const streetLevel = schematic.levels.find((l) => l.depth_m === 0);
-  const currentLevel = schematic.levels.find((l) => l.id === activeLevel);
-  const entrances = (schematic.graph?.nodes ?? []).filter((n) => n.kind === "entrance");
+  const routeZs = route?.points.map((p) => p.z) ?? [];
+  const hasRoute = routeZs.length > 1;
+  const routeMinY = hasRoute ? yForZ(Math.max(...routeZs)) : null;
+  const routeMaxY = hasRoute ? yForZ(Math.min(...routeZs)) : null;
+  const riderY = rider ? yForZ(rider.z) : null;
+  const pinX = 48;
 
   return (
     <div
-      aria-label="Station minimap"
+      aria-label={`Station depth: ${bands.length} levels, ${summary}`}
       data-map-cover
-      className="pointer-events-none relative hidden overflow-hidden rounded-2xl border border-[#262626] bg-[#0B0B0B]/95 shadow-lg backdrop-blur min-[360px]:block h-24 w-24 lg:h-36 lg:w-36"
+      className="pointer-events-none relative hidden overflow-hidden rounded-2xl border border-[#262626] bg-[#0B0B0B]/95 px-1.5 py-1 shadow-lg backdrop-blur min-[375px]:block w-[144px] sm:w-[186px] lg:w-[210px]"
     >
-      <svg viewBox="0 0 100 100" className="h-full w-full">
-        {/* Faint street reference slabs */}
-        {(streetLevel?.floors ?? streetLevel?.floor_polygons ?? []).map((fl) => (
-          <polygon key={`s-${fl.id}`} points={geom.poly(fl.points)} fill="rgba(255,255,255,0.12)" />
-        ))}
-        {/* Active level floors */}
-        {(currentLevel?.floors ?? currentLevel?.floor_polygons ?? []).map((fl) => (
-          <polygon key={`c-${fl.id}`} points={geom.poly(fl.points)} fill="rgba(255,255,255,0.34)" stroke="rgba(255,255,255,0.22)" strokeWidth="0.8" />
-        ))}
-        {/* Tracks on active level */}
-        {(currentLevel?.lines ?? [])
-          .filter((l) => l.kind === "track")
-          .map((l) => (
-            <line
-              key={l.id}
-              x1={geom.tx(l.from[0])}
-              y1={geom.ty(l.from[1])}
-              x2={geom.tx(l.to[0])}
-              y2={geom.ty(l.to[1])}
-              stroke="rgba(255,255,255,0.52)"
-              strokeWidth="1.4"
-            />
-          ))}
-        {/* Entrance pins */}
-        {entrances.map((e) => (
-          <circle
-            key={e.id}
-            cx={geom.tx(e.at[0])}
-            cy={geom.ty(e.at[1])}
-            r="2"
-            fill={e.accessibility === "elevator" || e.accessibility === "ramp" ? "#006B3F" : "#38bdf8"}
-          />
-        ))}
-        {/* Full brand-yellow continuous route polyline */}
-        {route && route.points.length > 1 ? (
-          <polyline
-            points={route.points.map((p) => `${geom.tx(p.x).toFixed(1)},${geom.ty(p.y).toFixed(1)}`).join(" ")}
-            fill="none"
+      <div className="mb-0.5 flex items-baseline justify-between gap-1 px-0.5">
+        <span className="text-[10px] font-extrabold tracking-tight text-[#F7B500]">
+          {bands.length} levels
+        </span>
+        <span className="truncate text-[9px] font-semibold text-neutral-300">
+          {summary}
+        </span>
+      </div>
+
+      <svg viewBox={`0 0 184 ${svgH}`} className="block h-auto w-full">
+        {/* Static stacked 3D depth plates from deepest (bottom) to highest (top) */}
+        {bands.map((b, i) => {
+          const y = sliceY(i);
+          const isStreet = Math.abs(b.depth) <= 0.5;
+          const active = b.levelIds.includes(activeLevel ?? "");
+          const col = zoneColors(b.depth, active);
+          const depthTxt = formatDepth(b.depth);
+          return (
+            <g key={b.id}>
+              {isStreet ? (
+                <line
+                  x1="4"
+                  x2="180"
+                  y1={y + 1}
+                  y2={y + 1}
+                  stroke="rgba(96,165,250,0.42)"
+                  strokeWidth="0.9"
+                  strokeDasharray="3 2.5"
+                />
+              ) : null}
+              <polygon
+                points={`14,${(y - 4.5).toFixed(1)} 69,${(y - 8).toFixed(1)} 82,${(y + 4.5).toFixed(1)} 27,${(y + 8).toFixed(1)}`}
+                fill={col.fill}
+                stroke={col.stroke}
+                strokeWidth={active ? "1.6" : "0.85"}
+              />
+              {active ? (
+                <circle cx="88.5" cy={y} r="2.2" fill="#FFFFFF" />
+              ) : null}
+              <text
+                x="94"
+                y={y + 3}
+                fontSize="8.8"
+                fontWeight={active ? "800" : "600"}
+                fill={col.text}
+              >
+                {b.label}
+                {depthTxt ? (
+                  <tspan fill={active ? "#FFFFFF" : "rgba(226,232,240,0.72)"} fontWeight="600">
+                    {" "}
+                    {depthTxt}
+                  </tspan>
+                ) : null}
+              </text>
+            </g>
+          );
+        })}
+
+        {/* Vertical guide axis + route elevation span */}
+        <line
+          x1={pinX}
+          x2={pinX}
+          y1={sliceY(bands.length - 1)}
+          y2={sliceY(0)}
+          stroke="rgba(255,255,255,0.18)"
+          strokeWidth="1.2"
+        />
+        {routeMinY !== null && routeMaxY !== null && Math.abs(routeMaxY - routeMinY) > 1 ? (
+          <line
+            x1={pinX}
+            x2={pinX}
+            y1={routeMinY}
+            y2={routeMaxY}
             stroke="#F7B500"
-            strokeWidth="2.8"
+            strokeWidth="2.4"
             strokeLinecap="round"
-            strokeLinejoin="round"
           />
         ) : null}
-        {/* Live rider dot */}
-        {rider ? (
+
+        {/* Live rider depth pin */}
+        {riderY !== null ? (
           <g>
-            <circle cx={geom.tx(rider.x)} cy={geom.ty(rider.y)} r="5.5" fill="rgba(59,130,246,0.32)" />
-            <circle cx={geom.tx(rider.x)} cy={geom.ty(rider.y)} r="3.1" fill="#3b82f6" stroke="#FFFFFF" strokeWidth="1.2" />
+            <circle cx={pinX} cy={riderY} r="6.5" fill="rgba(59,130,246,0.34)" />
+            <circle cx={pinX} cy={riderY} r="3.4" fill="#2563eb" stroke="#FFFFFF" strokeWidth="1.4" />
           </g>
         ) : null}
       </svg>
-      <span className="absolute right-1.5 top-1 text-[9px] font-bold tracking-wider text-white/75">N</span>
-      {activeLevel ? (
-        <span className="absolute bottom-1 left-1.5 rounded bg-[#F7B500] px-1 py-0.2 text-[9px] font-extrabold text-[#0B0B0B]">
-          {activeLevel}
-        </span>
-      ) : null}
     </div>
   );
 }

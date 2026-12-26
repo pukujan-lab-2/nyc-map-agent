@@ -13,6 +13,10 @@ for (const { name, width, height } of SIZES) {
     await expect(mapCanvas).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId("map-chrome")).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId("schematic-banner")).toBeVisible({ timeout: 15000 });
+    if (width < 640) {
+      const box = await page.getByTestId("schematic-banner").boundingBox();
+      expect(box?.y ?? 999).toBeLessThan(36);
+    }
     await expect(page.getByTestId("station-schematic-sheet")).toBeVisible({ timeout: 15000 });
     await expect(page.getByPlaceholder("Ask anything…")).toBeVisible({ timeout: 15000 });
     await expect(page.getByRole("button", { name: "Back to map" })).toBeVisible();
@@ -70,7 +74,7 @@ test("Station card opens 3D inside layer on the live map for indexed hub", async
   await expect(page.getByTestId("schematic-banner")).toHaveCount(0);
 });
 
-test("Stairs-only station shows no-elevator badge and lets riders switch starting entrance", async ({ page }) => {
+test("Stairs-only station shows no-elevator badge without confusing entrance switcher controls", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.emulateMedia({ reducedMotion: "reduce" });
   await mockNetwork(page);
@@ -79,11 +83,8 @@ test("Stairs-only station shows no-elevator badge and lets riders switch startin
   await expect(page.getByTestId("station-schematic-sheet")).toBeVisible({ timeout: 15000 });
   await expect(page.getByTestId("no-elevator-badge")).toHaveText("No elevator");
   await expect(page.getByRole("button", { name: "Step-free route" })).toHaveCount(0);
-  const entrance = page.getByTestId("active-entrance");
-  await expect(entrance).toBeVisible();
-  const before = (await entrance.innerText()).trim();
-  await expect(page.getByRole("button", { name: "Use my location" })).toBeVisible();
-  await page.getByRole("button", { name: "Switch entrance" }).click();
-  await expect(entrance).not.toHaveText(before);
+  await expect(page.getByTestId("active-entrance")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Use my location" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Switch entrance" })).toHaveCount(0);
   await expectLayout(page);
 });
