@@ -101,6 +101,7 @@ export function StationSchematicOverlay({
   const [expanded, setExpanded] = useState(true);
   const [manual, setManual] = useState(false);
   const [sheetLevel, setSheetLevel] = useState<SheetLevel>(0);
+  const [noticeExpanded, setNoticeExpanded] = useState(false);
 
   const labelsRef = useRef<HTMLDivElement | null>(null);
   const ctrlRef = useRef<SchematicMapController | null>(null);
@@ -128,6 +129,7 @@ export function StationSchematicOverlay({
     setProgress(0);
     setCameraMode("follow");
     setManual(false);
+    setNoticeExpanded(false);
   }, [request.schematicId, request.entranceId, request.mode, request.targetRoute, request.direction, request.stepFree]);
 
   useEffect(() => {
@@ -337,7 +339,10 @@ export function StationSchematicOverlay({
     ctrlRef.current?.setCameraMode(next);
     setCameraMode(next);
     setManual(false);
-    if (next !== "follow") setPlaying(false);
+    if (next !== "follow") {
+      setPlaying(false);
+      setSheetLevel(0);
+    }
   };
 
   const seek = (value: number) => {
@@ -431,6 +436,60 @@ export function StationSchematicOverlay({
     });
   }, [mode, activeLine, stopIds, transitData.subway?.live, nowSec, platformDir, activeRoute, dist, graphResult?.distanceM]);
   const liveNotice = walkNotices.skipNotice ?? walkNotices.platformNotice;
+  const platformChanged = Boolean(walkNotices.platformNotice && walkNotices.effectiveDirection);
+  const shortNotice = exploring
+    ? null
+    : blockedByOutage
+      ? "Elevator out · tap accessibility for stairs"
+      : walkNotices.skipNotice
+        ? walkNotices.skipNotice
+        : platformChanged
+          ? `${activeLine || "Train"} · Boards ${walkNotices.effectiveDirection === "N" ? "Uptown" : "Downtown"} plat`
+          : liveNotice;
+  const fullNotice = blockedByOutage
+    ? "An elevator outage blocks this step-free path. Open the drawer and tap the accessibility button to preview stairs."
+    : liveNotice;
+  const platformTag =
+    !exploring && !walkNotices.skipNotice && platformChanged && activeLine
+      ? `${walkNotices.effectiveDirection === "N" ? "Uptown" : "Downtown"} · ${
+          direction && direction !== walkNotices.effectiveDirection
+            ? `${direction === "S" ? "Downtown" : "Uptown"} `
+            : ""
+        }${activeLine} here`
+      : null;
+
+  useEffect(() => {
+    ctrlRef.current?.setPlatformNoticeTag(platformTag);
+  }, [platformTag, map, schematic, isCompact]);
+
+  const activeFloorTitle = useMemo(() => {
+    if (!rider?.level || !schematic) return "";
+    const lv = schematic.levels.find((l) => l.id === rider.level);
+    if (!lv) return "";
+    if (Math.abs(lv.depth_m) <= 0.5) return "Street";
+    const n = lv.name ?? "";
+    if (/mezzanine|concourse/i.test(n)) return "Mezzanine";
+    if (/overpass/i.test(n)) return "Overpass";
+    if (/fare control/i.test(n)) return "Fare gate";
+    if (/transfer/i.test(n)) return "Transfer";
+    if (/landing/i.test(n)) return "Landing";
+    if (/platform/i.test(n)) return "Platform";
+    return n.split(/[·,(]/)[0]?.trim() ?? "";
+  }, [rider?.level, schematic]);
+
+  const togglePlayback = () => {
+    if (!playing || done) unlockAudio();
+    if (done) {
+      setCameraMode("follow");
+      setManual(false);
+      setProgress(0);
+      setPlaying(true);
+      ctrlRef.current?.replay();
+      return;
+    }
+    setPlaying((p) => !p);
+  };
+
   const announcedDoneRef = useRef<string | null>(null);
   useEffect(() => {
     if (!done) {
@@ -444,11 +503,9 @@ export function StationSchematicOverlay({
     return say(waitInfo.arrivalSpeech, appLang, () => undefined, true);
   }, [done, voiceOn, exploring, waitInfo, activeRoute, appLang]);
   const navBtn = "inline-flex min-h-9 shrink-0 items-center justify-center gap-1 rounded-full px-2.5 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500]";
-  const ctrlBtn = "inline-flex min-h-10 items-center justify-center gap-1.5 rounded-xl border border-[#262626] bg-[#1a1a1a] px-2.5 text-xs font-semibold text-white hover:bg-[#262626] disabled:opacity-40";
 
-  const cardContent = (
-    <div className="space-y-2.5 text-white">
-      {/* Row 1: active line / compact 1-tap line picker + single accessibility toggle */}
+  const secondaryControls = (
+    <div className="space-y-2 text-white">
       <div className="flex items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-1">
           {lockedByTrip || mode !== "board" || lineChips.length <= 1 ? (
@@ -541,98 +598,123 @@ export function StationSchematicOverlay({
         </div>
       </div>
 
-      {/* Row 2: current step or outage notice */}
-      {blockedByOutage ? (
-        <div role="alert" className="flex items-start gap-2 rounded-xl border border-amber-400/50 bg-amber-500/15 p-2.5 text-xs text-amber-100">
-          <AlertTriangle size={15} className="mt-0.5 shrink-0" />
-          <span>An elevator outage blocks this step-free path. Tap the accessibility button to preview stairs.</span>
-        </div>
-      ) : rider ? (
-        <div role="status" aria-live="polite">
-          <h2 className="text-sm font-bold leading-snug text-white">
-            {exploring ? "Drag to orbit · pinch to zoom" : localize(rider.stepLabel)}
-          </h2>
-          <p className="truncate text-[11px] text-neutral-300">
-            {exploring
-              ? "Simulation paused"
-              : done
-                ? "Arrived"
-                : `${graphResult?.stepFree ? "Step-free · " : ""}Step ${step + 1} of ${Math.max(1, steps.length - 1)}`}
-          </p>
-          {!exploring && liveNotice ? (
-            <div data-testid="schematic-mta-notice" role="status" className="mt-1.5 flex items-start gap-1.5 rounded-lg border border-amber-400/45 bg-amber-500/15 px-2 py-1 text-[11px] font-medium leading-snug text-amber-100">
-              <AlertTriangle size={13} className="mt-0.5 shrink-0 text-amber-300" aria-hidden />
-              <span>{liveNotice}</span>
-            </div>
-          ) : null}
-          {!exploring && waitInfo ? (
-            <p data-testid="schematic-platform-wait" className="mt-1 truncate text-[11px] font-semibold text-[#F7B500]">
-              {done ? `Arrived · ${waitInfo.shortWait}` : waitInfo.summary}
-            </p>
-          ) : null}
-          {!exploring && mode === "board" && entranceLabel ? (
-            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-neutral-300">
-              <span data-testid="active-entrance" className="min-w-0 truncate">
-                From {entranceLabel}
-                {effectiveGeo ? " (nearest)" : ""}
-              </span>
-              {dist >= 30 && dist <= 3000 ? (
-                <span>(~{Math.max(1, Math.round((dist * 1.25) / 80))} min walk)</span>
-              ) : null}
-            </div>
+      {!exploring && mode === "board" && entranceLabel ? (
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-neutral-300">
+          <span data-testid="active-entrance" className="min-w-0 truncate">
+            From {entranceLabel}
+            {effectiveGeo ? " (nearest)" : ""}
+          </span>
+          {dist >= 30 && dist <= 3000 ? (
+            <span>(~{Math.max(1, Math.round((dist * 1.25) / 80))} min walk)</span>
           ) : null}
         </div>
       ) : null}
+    </div>
+  );
 
-      {/* Row 3: single playback bar */}
-      {exploring ? (
-        <button
-          type="button"
-          className="flex min-h-10 w-full items-center justify-center rounded-xl bg-[#F7B500] text-xs font-bold text-[#0B0B0B] hover:brightness-105"
-          onClick={() => setView("follow")}
-        >
-          Back to route
-        </button>
-      ) : rider ? (
-        <>
-          <input
-            type="range"
-            min={0}
-            max={1000}
-            value={Math.round(progress * 1000)}
-            aria-label="Preview progress"
-            className="block h-6 w-full accent-[#F7B500]"
-            onChange={(e) => seek(Number(e.target.value) / 1000)}
-          />
-          <div className="flex items-center gap-1">
-            <button type="button" aria-label="Previous step" disabled={!step} className={ctrlBtn} onClick={() => seek(steps[step - 1].progress)}>
-              <SkipBack size={16} />
+  const stepSummaryInner = (
+    <>
+      <h2 className="truncate text-sm font-bold leading-snug text-white">
+        {exploring ? "Drag to orbit · pinch to zoom" : rider ? localize(rider.stepLabel) : schematic?.station ?? ""}
+      </h2>
+      {!exploring && waitInfo ? (
+        <p data-testid="schematic-platform-wait" className="truncate text-[11px] font-semibold text-[#F7B500]">
+          {activeFloorTitle ? `${activeFloorTitle} · ` : ""}
+          {done ? `Arrived · ${waitInfo.shortWait}` : waitInfo.summary}
+        </p>
+      ) : (
+        <p className="truncate text-[11px] text-neutral-300">
+          {exploring
+            ? "Simulation paused"
+            : done
+              ? `${activeFloorTitle ? `${activeFloorTitle} · ` : ""}Arrived`
+              : `${activeFloorTitle ? `${activeFloorTitle} · ` : ""}${graphResult?.stepFree ? "Step-free · " : ""}Step ${step + 1} of ${Math.max(1, steps.length - 1)}`}
+        </p>
+      )}
+    </>
+  );
+
+  const compactWalkBar = (
+    <div className="text-white">
+      <div className="flex items-center gap-2">
+        {!wide ? (
+          <button
+            type="button"
+            onClick={() => setSheetLevel((lv) => (lv === 0 ? 1 : 0))}
+            className="min-h-10 min-w-0 flex-1 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500]"
+          >
+            {stepSummaryInner}
+          </button>
+        ) : (
+          <div role="status" aria-live="polite" className="min-w-0 flex-1">
+            {stepSummaryInner}
+          </div>
+        )}
+
+        {exploring ? (
+          <button
+            type="button"
+            className="inline-flex min-h-9 shrink-0 items-center justify-center rounded-full bg-[#F7B500] px-3 text-xs font-bold text-[#0B0B0B] hover:brightness-105"
+            onClick={() => setView("follow")}
+          >
+            Back to route
+          </button>
+        ) : rider ? (
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              aria-label="Previous step"
+              disabled={!step}
+              onClick={() => seek(steps[step - 1].progress)}
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[#303030] bg-[#1a1a1a] text-white hover:bg-[#262626] disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500]"
+            >
+              <SkipBack size={14} />
             </button>
             <button
               type="button"
-              className="flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#F7B500] px-3 text-xs font-bold text-[#0B0B0B] hover:brightness-105"
-              onClick={() => {
-                if (!playing || done) unlockAudio();
-                if (done) {
-                  setCameraMode("follow");
-                  setManual(false);
-                  setProgress(0);
-                  setPlaying(true);
-                  ctrlRef.current?.replay();
-                  return;
-                }
-                setPlaying((p) => !p);
-              }}
+              aria-label={done ? "Replay" : playing ? "Pause" : progress ? "Resume" : "Simulate"}
+              onClick={togglePlayback}
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#F7B500] text-[#0B0B0B] shadow hover:brightness-105 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500]"
             >
               {done ? <RotateCcw size={15} /> : playing ? <Pause size={15} /> : <Play size={15} />}
-              {done ? "Replay" : playing ? "Pause" : progress ? "Resume" : "Simulate"}
             </button>
-            <button type="button" aria-label="Next step" disabled={done || !steps[step + 1]} className={ctrlBtn} onClick={() => seek(steps[step + 1].progress)}>
-              <SkipForward size={16} />
+            <button
+              type="button"
+              aria-label="Next step"
+              disabled={done || !steps[step + 1]}
+              onClick={() => seek(steps[step + 1].progress)}
+              className="grid h-8 w-8 shrink-0 place-items-center rounded-full border border-[#303030] bg-[#1a1a1a] text-white hover:bg-[#262626] disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500]"
+            >
+              <SkipForward size={14} />
             </button>
           </div>
-        </>
+        ) : null}
+      </div>
+
+      {!exploring && rider ? (
+        <input
+          type="range"
+          min={0}
+          max={1000}
+          value={Math.round(progress * 1000)}
+          aria-label="Preview progress"
+          className="mt-1 block h-6 w-full accent-[#F7B500]"
+          onChange={(e) => seek(Number(e.target.value) / 1000)}
+        />
       ) : null}
+    </div>
+  );
+
+  const desktopCardContent = (
+    <div className="space-y-2.5 text-white">
+      {secondaryControls}
+      <div className="border-t border-white/10 pt-2.5">{compactWalkBar}</div>
+    </div>
+  );
+
+  const mobileDrawerDetails = (
+    <div className="pull-sheet-body mt-2 space-y-2 border-t border-white/10 pt-2">
+      {secondaryControls}
     </div>
   );
 
@@ -685,6 +767,45 @@ export function StationSchematicOverlay({
         </nav>
       ) : null}
 
+      {schematic && !failed && shortNotice ? (
+        <div
+          className="pointer-events-auto fixed left-3 z-30 max-w-[calc(100vw-88px)] sm:max-w-[420px]"
+          style={{
+            top: "calc(env(safe-area-inset-top) + var(--topbar-h, 0px) + var(--task-top-h, 58px) + 4px)",
+          }}
+        >
+          <button
+            type="button"
+            data-testid="schematic-mta-notice"
+            data-map-cover
+            aria-expanded={noticeExpanded}
+            onClick={() => setNoticeExpanded((v) => !v)}
+            className="inline-flex min-h-7 max-w-full items-center gap-1.5 rounded-full border border-amber-400/55 bg-[#241a04]/95 px-2.5 py-1 text-[11px] font-bold text-amber-100 shadow-lg backdrop-blur hover:bg-[#332506] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500]"
+          >
+            <AlertTriangle size={13} className="shrink-0 text-amber-300" aria-hidden />
+            <span className="truncate">{shortNotice}</span>
+          </button>
+          {noticeExpanded && fullNotice ? (
+            <div
+              data-testid="schematic-mta-notice-detail"
+              data-map-cover
+              role="status"
+              className="mt-1.5 flex items-start gap-2 rounded-xl border border-amber-400/50 bg-[#1a1304]/95 px-2.5 py-2 text-xs leading-snug text-amber-100 shadow-2xl backdrop-blur"
+            >
+              <span className="min-w-0 flex-1">{fullNotice}</span>
+              <button
+                type="button"
+                aria-label="Close service notice"
+                onClick={() => setNoticeExpanded(false)}
+                className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-sm font-bold text-amber-200 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#F7B500]"
+              >
+                ×
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+
       {schematic && !failed ? (
         <div
           className="pointer-events-auto fixed right-4 z-30 flex flex-col items-end gap-1.5"
@@ -715,6 +836,10 @@ export function StationSchematicOverlay({
             >
               Recenter
             </button>
+          ) : null}
+
+          {isCompact && !exploring && sheetLevel === 0 ? (
+            <StationMiniMap compact schematic={schematic} route={activeRoute} rider={rider} />
           ) : null}
 
           {exploring && sortedLevels.length > 1 ? (
@@ -758,7 +883,7 @@ export function StationSchematicOverlay({
       ) : null}
 
       {schematic && !failed ? (
-        <div className="corner-mini pointer-events-none fixed z-[15]">
+        <div className="corner-mini pointer-events-none fixed z-[15] hidden sm:block">
           <StationMiniMap schematic={schematic} route={activeRoute} rider={rider} />
         </div>
       ) : null}
@@ -775,7 +900,7 @@ export function StationSchematicOverlay({
             aria-label="Station route controls"
             className="task-panel fixed bottom-3 left-3 z-40 w-80"
           >
-            {cardContent}
+            {desktopCardContent}
           </aside>
         ) : (
           <PullSheet
@@ -783,10 +908,12 @@ export function StationSchematicOverlay({
             onLevel={setSheetLevel}
             testId="station-schematic-sheet"
             label="Station route controls"
-            header={cardContent}
+            header={wide ? desktopCardContent : compactWalkBar}
             onClose={onClose}
             ownBack
-          />
+          >
+            {wide ? null : mobileDrawerDetails}
+          </PullSheet>
         )
       ) : null}
     </>
