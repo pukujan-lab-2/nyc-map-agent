@@ -7,14 +7,15 @@ describe("needsSharedOrigin", () => {
     expect(needsSharedOrigin("how do i get from my place to rockaway beach")).toBe(true);
     expect(needsSharedOrigin("what's near where I am")).toBe(true);
     expect(needsSharedOrigin("can u help me get there ?")).toBe(true);
-    expect(needsSharedOrigin("get me to the airport")).toBe(true);
-    expect(needsSharedOrigin("how do i get to LaGuardia")).toBe(true);
+    expect(needsSharedOrigin("how do i get there")).toBe(true);
   });
 
   it("leaves a named start alone", () => {
     expect(needsSharedOrigin("Walk me from Union Square to Washington Square Park")).toBe(false);
     expect(needsSharedOrigin("how do i get from union square to rockaway beach")).toBe(false);
     expect(needsSharedOrigin("how do i get from union square to jfk")).toBe(false);
+    expect(needsSharedOrigin("How do I get to Times Square?")).toBe(false);
+    expect(needsSharedOrigin("Get me to Fulton St")).toBe(false);
   });
 });
 

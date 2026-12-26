@@ -6,7 +6,7 @@ export const ORIGIN_PROMPT = "I need your location to plan this from here. Tap U
 
 const EXPLICIT_OTHER_ORIGIN = /\bfrom\s+(?!here\b|my\b|where\s+i\s+am\b)\S/i;
 const IMPLICIT_ORIGIN_TRIP =
-  /\b(?:get me|take me|help me get|bring me|route me|navigate(?: me)?|directions)\s+(?:there\b|to\b)|\bhow (?:do|can) i get (?:there\b|to\b)/i;
+  /\b(?:get me|take me|help me get|bring me|route me|navigate(?: me)?|how (?:do|can) i get)\s+there\b/i;
 
 /**
  * The question uses the person's own position as the start ("from here",
