@@ -25,6 +25,10 @@ export type StationSchematicOpen = {
   stepFree?: boolean;
   autoPlay?: boolean;
   approachLabel?: string;
+  /** Real multi-turn sidewalk-and-crosswalk coordinates `[lon, lat]` from OpenTripPlanner. */
+  approachPath?: Array<[number, number]>;
+  /** Full outdoor walking distance (meters) from OpenTripPlanner for wait-time estimates. */
+  approachDistanceM?: number;
   outOfServiceEquipment?: string[];
   /** Show the station switcher dropdown inside the top banner (used on `/station-map`). */
   showStationPicker?: boolean;

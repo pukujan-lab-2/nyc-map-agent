@@ -14,17 +14,21 @@ function simulateTarget(
   leg: Leg,
   nextRide?: Extract<Leg, { kind: "ride" }>,
   prevRide?: Extract<Leg, { kind: "ride" }>,
+  prevLeg?: Leg,
 ): StationSchematicOpen {
   if (!entries.length) return null;
   const playback = { autoPlay: true, outOfServiceEquipment };
   if (leg.kind === "enter") {
     const match = matchSchematicEntry(entries, leg.station.id, leg.station.name);
     if (!match) return null;
+    const walkIn = prevLeg?.kind === "walk" && prevLeg.coords.length >= 2 ? prevLeg : undefined;
     return {
       ...playback,
       schematicId: match.id,
       mode: "board",
       nearGeo: [leg.portal.lon, leg.portal.lat],
+      approachPath: walkIn?.coords,
+      approachDistanceM: walkIn?.distanceM,
       targetRoute: nextRide?.mode === "subway" ? nextRide.route : undefined,
       stepFree: Boolean(leg.portal.stepFree || leg.portal.elevatorOnly),
     };
@@ -98,7 +102,8 @@ export function TripRoutes({ trip, onPick, onLeg }: { trip: Trip; onPick?: (t: T
       {steps.map((s, i) => {
         const nextRide = steps.slice(i + 1).find((st) => st.leg.kind === "ride")?.leg as Extract<Leg, { kind: "ride" }> | undefined;
         const prevRide = [...steps.slice(0, i)].reverse().find((st) => st.leg.kind === "ride")?.leg as Extract<Leg, { kind: "ride" }> | undefined;
-        const sim = simulateTarget(schematics, equipment, s.leg, nextRide, prevRide);
+        const prevLeg = i > 0 ? steps[i - 1]?.leg : undefined;
+        const sim = simulateTarget(schematics, equipment, s.leg, nextRide, prevRide, prevLeg);
         return <li key={i} className="min-w-0">
           <div className="flex items-start gap-1">
             <button type="button" data-testid="trip-step-row" disabled={!onLeg} onClick={() => onLeg?.(s.leg)}

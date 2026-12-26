@@ -106,12 +106,22 @@ export function auditSchematic(
     }
   }
 
-  // 3. Named geolocated entrances
+  // 3. Named geolocated entrances + geo↔local 3D door alignment (prevents street-to-stairs jumps)
   const entrances = listEntrances(schematic);
   if (!entrances.length) errors.push("no entrance nodes");
+  const cosLat = inNyc(schematic.origin) ? Math.cos((schematic.origin[1] * Math.PI) / 180) : 1;
   for (const ent of entrances) {
     if (!ent.name?.trim()) errors.push(`entrance ${ent.id} missing street corner name`);
-    if (!inNyc(ent.geo)) errors.push(`entrance ${ent.id} missing valid NYC geo coordinates`);
+    if (!inNyc(ent.geo)) {
+      errors.push(`entrance ${ent.id} missing valid NYC geo coordinates`);
+    } else if (inNyc(schematic.origin)) {
+      const gx = (ent.geo[0] - schematic.origin[0]) * 111320 * cosLat;
+      const gy = (ent.geo[1] - schematic.origin[1]) * 111320;
+      const delta = Math.hypot(gx - ent.at[0], gy - ent.at[1]);
+      if (delta > 15) {
+        errors.push(`entrance ${ent.id} geo/local mismatch (${Math.round(delta)}m > 15m)`);
+      }
+    }
   }
 
   // 4. Every serving (line, direction) must be reachable from a street entrance
@@ -241,6 +251,7 @@ export function runAudit(repoRoot: string): {
           .replace(/\bconnector \S+/, "connector")
           .replace(/\bentrance \S+/, "entrance")
           .replace(/\blevel \S+/, "level")
+          .replace(/\(\d+m > 15m\)/, "(>15m)")
           .replace(/to \S+ \([NS]\)/, "to line (dir)")
           .replace(/from \S+ to \S+/, "from line to line");
         counts[bucket] = (counts[bucket] ?? 0) + 1;
