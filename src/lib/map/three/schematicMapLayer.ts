@@ -521,7 +521,8 @@ export function mountSchematicOnMap(
       }
 
       if (streetApproach) {
-        const entPt = st.route.points[1];
+        const entIdx = st.route.steps[0]?.end ?? 1;
+        const entPt = st.route.points[entIdx] ?? st.route.points[1];
         const entNode = findGraphNode(entPt.x, entPt.y, entPt.level, "entrance");
         const accessible = entNode?.accessibility === "elevator" || entNode?.accessibility === "ramp";
         const entLabel = entNode?.name

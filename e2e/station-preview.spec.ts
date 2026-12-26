@@ -195,3 +195,48 @@ for (const { name, width, height } of [
     await expectLayout(page);
   });
 }
+
+for (const { name, width, height } of [
+  { name: "small phone", width: 320, height: 568 },
+  { name: "tall phone", width: 390, height: 844 },
+  { name: "desktop", width: 1280, height: 800 },
+]) {
+  test(`Multi-turn sidewalk approach stays on real streets before entering 3D station on ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await mockNetwork(page);
+    await page.route("**/route/v1/foot/**", (r) =>
+      r.fulfill({
+        json: {
+          code: "Ok",
+          routes: [
+            {
+              distance: 215,
+              duration: 165,
+              geometry: {
+                type: "LineString",
+                coordinates: [
+                  [-73.9895, 40.7336],
+                  [-73.9895, 40.7341],
+                  [-73.9899, 40.7341],
+                  [-73.9899, 40.7347],
+                  [-73.9901, 40.7347],
+                ],
+              },
+            },
+          ],
+        },
+      }),
+    );
+    await page.goto("/station-map?station=union-sq&stepFree=1&near=-73.9895,40.7336");
+    await expect(page.getByTestId("station-schematic-sheet")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("schematic-rider-marker")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole("heading", { name: /Walk from/i })).toBeVisible({ timeout: 15000 });
+    await expectLayout(page);
+
+    // Advance from the multi-corner street walk into the station entrance cutaway.
+    await page.getByRole("button", { name: "Next step" }).click();
+    await expect(page.getByRole("heading", { name: /Walk from/i })).toHaveCount(0);
+    await expectLayout(page);
+  });
+}

@@ -32,17 +32,22 @@ import {
   type NormalizedRoute,
   type StationSchematic,
 } from "@/lib/map/three/schematicStation";
+import { useWalkingRoute } from "@/lib/api/routing";
 import {
-  computeStationRoute,
   haversineM,
-  isRouteBlockedByOutage,
   listEntrances,
   listPlatforms,
   nearestEntrance,
-  type StationRouteQuery,
 } from "@/lib/map/three/stationGraphRouter";
 import { StationMiniMap } from "./StationMiniMap";
-import { computePlatformWait, resolveWalkNotices } from "./liveWalkContext";
+import { resolveWalkNotices } from "./liveWalkContext";
+import {
+  buildJourneyPlan,
+  OUTDOOR_MAX_M,
+  OUTDOOR_MIN_M,
+  resolveWorkingEntrance,
+  type StreetApproachSource,
+} from "./journeyContract";
 import { useAlerts, useNow, useTransitData } from "../hooks";
 import { stationOf, stationRows } from "../model";
 
@@ -236,61 +241,135 @@ export function StationSchematicOverlay({
 
   const legacyRoutes = useMemo(() => (schematic && !hasGraph ? extractRoutes(schematic) : []), [schematic, hasGraph]);
 
-  const routeQuery: StationRouteQuery = useMemo(
-    () => ({
+  const explicitEntranceId = request.entranceId || (entranceId && request.entranceId ? entranceId : undefined);
+  const entPreview = useMemo(
+    () =>
+      schematic && hasGraph
+        ? resolveWorkingEntrance(schematic, {
+            mode,
+            explicitEntranceId: explicitEntranceId || (entranceId && !effectiveGeo ? entranceId : undefined),
+            nearGeo: effectiveGeo,
+            targetRoute: mode === "exit" ? undefined : targetRoute || undefined,
+            direction: mode === "exit" ? undefined : (effectiveDirection || undefined),
+            targetStopId: mode === "exit" ? undefined : request.targetStopId,
+            fromRoute: mode === "board" ? undefined : (mode === "exit" ? targetRoute || undefined : request.fromRoute),
+            fromDirection: mode === "board" ? undefined : (mode === "exit" ? (effectiveDirection || undefined) : request.fromDirection),
+            fromStopId: mode === "transfer" ? request.fromStopId : undefined,
+            stepFree,
+            outages,
+          })
+        : null,
+    [schematic, hasGraph, mode, explicitEntranceId, entranceId, effectiveGeo, targetRoute, effectiveDirection, request.targetStopId, request.fromRoute, request.fromDirection, request.fromStopId, stepFree, outages],
+  );
+
+  const previewEntranceGeo = entPreview?.entrance?.geo;
+  const straightDist = effectiveGeo && previewEntranceGeo ? haversineM(effectiveGeo, previewEntranceGeo) : 0;
+  const hasOtpPath = Boolean(request.approachPath && request.approachPath.length >= 2);
+  const shouldFetchWalk = Boolean(
+    mode === "board" &&
+      !hasOtpPath &&
+      effectiveGeo &&
+      previewEntranceGeo &&
+      straightDist >= OUTDOOR_MIN_M &&
+      straightDist <= OUTDOOR_MAX_M,
+  );
+  const walkQuery = useWalkingRoute(
+    shouldFetchWalk && effectiveGeo ? { lon: effectiveGeo[0], lat: effectiveGeo[1] } : null,
+    shouldFetchWalk && previewEntranceGeo ? { lon: previewEntranceGeo[0], lat: previewEntranceGeo[1] } : null,
+  );
+
+  const approachSource: StreetApproachSource = hasOtpPath
+    ? "otp"
+    : shouldFetchWalk && walkQuery.data?.coordinates && walkQuery.data.coordinates.length >= 2
+      ? "osrm"
+      : "none";
+  const approachCoords = hasOtpPath
+    ? request.approachPath
+    : approachSource === "osrm"
+      ? walkQuery.data?.coordinates
+      : undefined;
+  const fullWalkDistanceM = hasOtpPath
+    ? request.approachDistanceM
+    : approachSource === "osrm"
+      ? walkQuery.data?.distanceMeters
+      : undefined;
+
+  const activeLine = (targetRoute || "").replace(/X$/, "");
+  const arrivalTimes = useMemo(() => {
+    if (mode === "exit" || !activeLine || !stopIds.length) return [];
+    const targetDir = effectiveDirection || platforms.find((node) => node.id === entPreview?.graphResult?.platformNodeId)?.direction;
+    const out: number[] = [];
+    for (const sid of stopIds) {
+      for (const row of stationRows("subway", transitData.subway?.live, sid, nowSec)) {
+        if (row.route.replace(/X$/, "") !== activeLine) continue;
+        if (targetDir && row.stopDir && row.stopDir !== targetDir) continue;
+        for (const call of row.calls) out.push(call.time);
+      }
+    }
+    return out;
+  }, [mode, activeLine, stopIds, effectiveDirection, platforms, entPreview?.graphResult?.platformNodeId, transitData.subway?.live, nowSec]);
+
+  const journeyPlan = useMemo(
+    () =>
+      schematic
+        ? buildJourneyPlan({
+            schematic,
+            legacyRoute: legacyRoutes[0] ?? null,
+            mode,
+            explicitEntranceId: explicitEntranceId || (entranceId && !effectiveGeo ? entranceId : undefined),
+            nearGeo: effectiveGeo,
+            targetRoute,
+            direction,
+            targetStopId: request.targetStopId,
+            fromRoute: request.fromRoute,
+            fromDirection: request.fromDirection,
+            fromStopId: request.fromStopId,
+            stepFree,
+            outages,
+            alerts: alertsData?.alerts ?? [],
+            stat: transitData.subway?.stat,
+            stopIds,
+            approachCoords,
+            approachSource,
+            fullWalkDistanceM,
+            approachLabel: request.approachLabel,
+            arrivalTimesSec: arrivalTimes,
+            nowSec,
+            exploring: cameraMode !== "follow",
+          })
+        : null,
+    [
+      schematic,
+      legacyRoutes,
       mode,
-      entranceId: entranceId || undefined,
-      nearGeo: entranceId ? undefined : effectiveGeo,
-      targetRoute: mode === "exit" ? undefined : targetRoute || undefined,
-      direction: mode === "exit" ? undefined : (effectiveDirection || undefined),
-      targetStopId: mode === "exit" ? undefined : request.targetStopId,
-      fromRoute: mode === "board" ? undefined : (mode === "exit" ? targetRoute || undefined : request.fromRoute),
-      fromDirection: mode === "board" ? undefined : (mode === "exit" ? (effectiveDirection || undefined) : request.fromDirection),
-      fromStopId: mode === "transfer" ? request.fromStopId : undefined,
+      explicitEntranceId,
+      entranceId,
+      effectiveGeo,
+      targetRoute,
+      direction,
+      request.targetStopId,
+      request.fromRoute,
+      request.fromDirection,
+      request.fromStopId,
       stepFree,
-      outOfServiceEquipment: outages.size ? outages : undefined,
-    }),
-    [mode, entranceId, effectiveGeo, request.targetStopId, request.fromStopId, request.fromRoute, request.fromDirection, targetRoute, effectiveDirection, stepFree, outages],
+      outages,
+      alertsData?.alerts,
+      transitData.subway?.stat,
+      stopIds,
+      approachCoords,
+      approachSource,
+      fullWalkDistanceM,
+      request.approachLabel,
+      arrivalTimes,
+      nowSec,
+      cameraMode,
+    ],
   );
 
-  const graphResult = useMemo(
-    () => (schematic && hasGraph ? computeStationRoute(schematic, routeQuery) : null),
-    [schematic, hasGraph, routeQuery],
-  );
-
-  const blockedByOutage = useMemo(
-    () => (schematic && hasGraph && !graphResult ? isRouteBlockedByOutage(schematic, routeQuery) : false),
-    [schematic, hasGraph, graphResult, routeQuery],
-  );
-
-  const resolvedEntranceId = graphResult?.entranceId ?? entranceId;
-  const activeEntrance = entrances.find((e) => e.id === resolvedEntranceId);
-  const entranceLabel = activeEntrance?.name || (activeEntrance ? "Street entrance" : undefined);
-
-  const dist = effectiveGeo && activeEntrance?.geo ? haversineM(effectiveGeo, activeEntrance.geo) : 0;
-  const activeRoute = useMemo<NormalizedRoute | null>(() => {
-    const route = hasGraph ? graphResult?.route ?? null : legacyRoutes[0] ?? null;
-    if (!route || mode !== "board" || !effectiveGeo || !schematic?.origin || dist < 20 || dist > 1200) return route;
-    const [oLon, oLat] = schematic.origin;
-    const start = {
-      x: (effectiveGeo[0] - oLon) * 111320 * Math.cos(oLat * Math.PI / 180),
-      y: (effectiveGeo[1] - oLat) * 111320,
-      z: 0,
-      level: route.points[0].level,
-      label: `Walk from ${request.approachLabel || "your location"} to ${entranceLabel || "the entrance"}`,
-    };
-    // Playback uses equal progress intervals and includes a final arrival cue.
-    return {
-      ...route,
-      points: [start, ...route.points],
-      steps: [
-        { start: 0, end: 1, progress: 0 },
-        ...route.steps.map((cue, i) => ({
-          ...cue, start: cue.start + 1, end: cue.end + 1, progress: (i + 1) / route.steps.length,
-        })),
-      ],
-    };
-  }, [hasGraph, graphResult, legacyRoutes, mode, effectiveGeo, schematic, dist, request.approachLabel, entranceLabel]);
+  const graphResult = journeyPlan?.graphResult ?? null;
+  const entranceLabel = journeyPlan?.entranceLabel;
+  const activeRoute: NormalizedRoute | null = journeyPlan?.route ?? null;
+  const dist = journeyPlan?.streetDistanceM ?? 0;
 
   useEffect(() => {
     if (!map || !schematic) return;
@@ -318,18 +397,24 @@ export function StationSchematicOverlay({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [map, schematic, isCompact, request.approachLabel]);
 
+  const activeRouteRef = useRef(activeRoute);
+  activeRouteRef.current = activeRoute;
+  const routeKey = activeRoute
+    ? `${activeRoute.id}|${activeRoute.points.length}|${activeRoute.points[0]?.x.toFixed(1)},${activeRoute.points[0]?.y.toFixed(1)}|${activeRoute.points[activeRoute.points.length - 1]?.x.toFixed(1)},${activeRoute.points[activeRoute.points.length - 1]?.y.toFixed(1)}`
+    : "";
   useEffect(() => {
-    ctrlRef.current?.setRoute(activeRoute);
+    ctrlRef.current?.setRoute(activeRouteRef.current);
     setProgress(0);
-  }, [activeRoute]);
+  }, [routeKey]);
 
   useEffect(() => {
     if (!request.autoPlay || !activeRoute || autoPlayedRef.current || !ctrlRef.current) return;
+    if (shouldFetchWalk && walkQuery.fetchStatus === "fetching") return;
     autoPlayedRef.current = true;
     ctrlRef.current.setCameraMode("follow");
     setCameraMode("follow");
     setPlaying(true);
-  }, [request.autoPlay, activeRoute, map]);
+  }, [request.autoPlay, activeRoute, map, shouldFetchWalk, walkQuery.fetchStatus]);
 
   useEffect(() => {
     ctrlRef.current?.setPlaying(playing);
@@ -410,53 +495,12 @@ export function StationSchematicOverlay({
   );
 
   const lockedByTrip = Boolean(request.targetRoute && !request.showStationPicker);
-  const activeLine = (targetRoute || "").replace(/X$/, "");
-  const platformDir = effectiveDirection || platforms.find((node) => node.id === graphResult?.platformNodeId)?.direction;
+  const platformDir = journeyPlan?.platformDir;
   const dirLabel = mode === "exit" ? "To street" : mode === "transfer" ? "Transfer" : platformDir === "N" ? "Uptown" : platformDir === "S" ? "Downtown" : "";
-  const waitInfo = useMemo(() => {
-    if (mode === "exit" || !activeLine || !stopIds.length) return null;
-    const arrivals: number[] = [];
-    for (const sid of stopIds) {
-      for (const row of stationRows("subway", transitData.subway?.live, sid, nowSec)) {
-        if (row.route.replace(/X$/, "") !== activeLine) continue;
-        if (platformDir && row.stopDir && row.stopDir !== platformDir) continue;
-        for (const call of row.calls) arrivals.push(call.time);
-      }
-    }
-    const elevatorsCount = activeRoute?.steps.filter((s) => s.connector?.kind === "elevator").length ?? 0;
-    const stairsCount = activeRoute?.steps.filter((s) => s.connector && s.connector.kind !== "elevator").length ?? 0;
-    return computePlatformWait({
-      route: activeLine,
-      streetDistM: dist >= 30 && dist <= 3000 ? dist : 0,
-      indoorDistM: graphResult?.distanceM ?? 0,
-      elevatorsCount,
-      stairsCount,
-      arrivalTimesSec: arrivals,
-      nowSec,
-    });
-  }, [mode, activeLine, stopIds, transitData.subway?.live, nowSec, platformDir, activeRoute, dist, graphResult?.distanceM]);
-  const liveNotice = walkNotices.skipNotice ?? walkNotices.platformNotice;
-  const platformChanged = Boolean(walkNotices.platformNotice && walkNotices.effectiveDirection);
-  const shortNotice = exploring
-    ? null
-    : blockedByOutage
-      ? "Elevator out · tap accessibility for stairs"
-      : walkNotices.skipNotice
-        ? walkNotices.skipNotice
-        : platformChanged
-          ? `${activeLine || "Train"} · Boards ${walkNotices.effectiveDirection === "N" ? "Uptown" : "Downtown"} plat`
-          : liveNotice;
-  const fullNotice = blockedByOutage
-    ? "An elevator outage blocks this step-free path. Open the drawer and tap the accessibility button to preview stairs."
-    : liveNotice;
-  const platformTag =
-    !exploring && !walkNotices.skipNotice && platformChanged && activeLine
-      ? `${walkNotices.effectiveDirection === "N" ? "Uptown" : "Downtown"} · ${
-          direction && direction !== walkNotices.effectiveDirection
-            ? `${direction === "S" ? "Downtown" : "Uptown"} `
-            : ""
-        }${activeLine} here`
-      : null;
+  const waitInfo = journeyPlan?.waitInfo ?? null;
+  const shortNotice = journeyPlan?.shortNotice ?? null;
+  const fullNotice = journeyPlan?.fullNotice ?? null;
+  const platformTag = journeyPlan?.platformTag ?? null;
 
   useEffect(() => {
     ctrlRef.current?.setPlatformNoticeTag(platformTag);
