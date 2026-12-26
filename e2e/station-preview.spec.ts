@@ -248,3 +248,33 @@ for (const { name, width, height } of [
     await expectLayout(page);
   });
 }
+
+for (const { name, width, height } of [
+  { name: "desktop", width: 1280, height: 800 },
+  { name: "tall phone", width: 390, height: 844 },
+]) {
+  test(`Opening a 3D station walk from Street View closes Street View cleanly on ${name}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await mockNetwork(page);
+    await page.goto("/?at=-73.91333,40.75631,1");
+    await page.waitForFunction(() => Boolean((window as unknown as { __map?: unknown }).__map), null, { timeout: 15000 });
+    await page.getByTestId("map-style-button").click();
+    await page.getByTestId("map-view-switch").getByRole("radio", { name: "Street", exact: true }).click();
+    await expect(page.getByTestId("street-minimap")).toBeVisible({ timeout: 15000 });
+
+    type TestWindow = Window & {
+      __openStation: (system: string, id: string, name: string) => void;
+    };
+    await page.waitForFunction(() => typeof (window as unknown as TestWindow).__openStation === "function");
+    await page.evaluate(() => (window as unknown as TestWindow).__openStation("subway", "G18", "46 St"));
+    await expect(page.getByTestId("schematic-inside")).toBeVisible({ timeout: 10000 });
+    await page.getByTestId("schematic-inside").click();
+
+    await expect(page.getByTestId("station-schematic-sheet")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("schematic-banner")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("street-minimap")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Leave", exact: true })).toHaveCount(0);
+    await expectLayout(page);
+  });
+}

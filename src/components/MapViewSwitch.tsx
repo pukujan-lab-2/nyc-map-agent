@@ -8,6 +8,7 @@ import { useMapState } from "@/lib/store/MapStateContext";
 import { riderHeading } from "@/lib/geo/riderHeading";
 import { walkFollow } from "@/lib/map/walkFollow";
 import { useLeftChips } from "@/lib/sheet/sheet";
+import { useStationSchematic } from "@/lib/map/schematicStore";
 
 /** Tilted past this, the map counts as 3D. */
 const TILTED_DEG = 20;
@@ -66,7 +67,8 @@ export function BackToStreet() {
   const map = useMap();
   const { walking } = useMapState();
   const spot = useStreetSpot();
-  const show = !walking && spot !== null;
+  const schematic = useStationSchematic();
+  const show = !walking && !schematic && spot !== null;
   const row = useLeftChips();
 
   useEffect(() => {

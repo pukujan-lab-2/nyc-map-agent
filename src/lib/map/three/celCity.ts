@@ -23,7 +23,7 @@ import type { BaseBuffers, DetailBuffers, InkArrays, MeshArrays, PieceArrays } f
 import { CITY_Z, ROAD_Z, tileKey, type TileId } from "../celTileIds";
 import type { PlanReply, PlanRequest, RawTile, WarmRequest } from "../celWorker";
 import { MercatorCoordinate, type MapLibreMap, LEGACY_LIGHT, sharedRenderer } from "./core";
-import { CEL_REPLACES, setCelActive } from "../celActive";
+import { CEL_REPLACES, celSuppressed, onCelSuppressed, setCelActive } from "../celActive";
 import { CEL_KERB_H, setCelGround } from "../celWalls";
 import { buildWalkRibbonGeometry, getWalkRibbonSegments, onWalkRibbon } from "../walkRibbon";
 import { hideRoadNames } from "./roadNames";
@@ -344,6 +344,7 @@ export function createCelCityLayer(): CustomLayerInterface {
   const ribbonMat = new THREE.MeshBasicMaterial({ color: 0xf7b500, transparent: true, opacity: 0.82, depthTest: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const chevronMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthTest: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 });
   let stopRibbonSub: (() => void) | null = null;
+  let offSuppress: (() => void) | null = null;
   const rebuildRibbon = () => {
     clear(ribbonGroup);
     if (!drawnAt) return;
@@ -734,7 +735,7 @@ export function createCelCityLayer(): CustomLayerInterface {
   const check = () => {
     if (!map) return;
     const c = map.getCenter();
-    const want = map.getZoom() >= MIN_ZOOM && inCelCoverage(c.lng, c.lat);
+    const want = !celSuppressed() && map.getZoom() >= MIN_ZOOM && inCelCoverage(c.lng, c.lat);
     if (want !== stats.active) {
       stats.active = want;
       // Today's buildings and ground stay until cartoon content is drawn here: switched off any sooner,
@@ -780,6 +781,7 @@ export function createCelCityLayer(): CustomLayerInterface {
       map.on("moveend", check);
       map.on("idle", check);
       stopRibbonSub = onWalkRibbon(() => { rebuildRibbon(); map?.triggerRepaint(); });
+      offSuppress = onCelSuppressed(() => check());
       if (import.meta.env.DEV || import.meta.env.VITE_E2E) {
         (window as unknown as { __celCity?: unknown }).__celCity = { stats, setTier,
           // A tier picked by hand (measurements, screenshots) stays: the governor stops judging.
@@ -810,6 +812,8 @@ export function createCelCityLayer(): CustomLayerInterface {
       map.off("idle", check);
       stopRibbonSub?.();
       stopRibbonSub = null;
+      offSuppress?.();
+      offSuppress = null;
       worker?.terminate();
       worker = null;
       if (stats.active) {

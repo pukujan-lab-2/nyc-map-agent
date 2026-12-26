@@ -79,6 +79,7 @@ import { fetchNearestStreet, type WalkingRoute } from "@/lib/api/routing";
 import { useDataView } from "@/lib/store/DataViewContext";
 import type { CameraOptions, Map as MaplibreMapInstance } from "maplibre-gl";
 import { sendCamera } from "@/lib/map/cameraMode";
+import { isStationSchematicOpen } from "@/lib/map/schematicStore";
 import { setStreetSpot, showView, useViewRequest, type ViewRequest } from "@/lib/map/viewChange";
 import {
   approachBearing,
@@ -1478,6 +1479,9 @@ export function MapView({
     // stayed on after a restroom answer was closed (owner, 2026-10-28). Shops were only on because you walked.
     const asked = exitView.current;
     exitView.current = null;
+    // Opening a 3D station cutaway leaves Street View so its chrome and buildings clear,
+    // while letting the station cutaway keep control of the camera without easing back to pitch 0.
+    if (isStationSchematicOpen()) return;
     const at = asked?.place ?? (eye ? { lon: eye.lon, lat: eye.lat } : null);
     const duration = reducedMotion ? 0 : 700;
     // Mid-way, a "moveend" would still read the walk's pitch as a tilt, and the tilt
