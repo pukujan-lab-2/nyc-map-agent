@@ -1,7 +1,7 @@
 import type { GeoJSONSource, Map as MapLibreMap } from "maplibre-gl";
 import type { LngLatTuple, MapPoint, Trip } from "./schema";
 import { getAppLang, tr } from "@/lib/i18n/appLang";
-import { celActive, onCelActive } from "@/lib/map/celActive";
+import { celActive, onCelActive, setCelGhost } from "@/lib/map/celActive";
 import { walkEye } from "@/lib/map/walkEye";
 import { setWalkRibbonSegments } from "@/lib/map/walkRibbon";
 
@@ -10,6 +10,10 @@ const SRC = "agent-trip";
 const MARKER = "agent-marker";
 /** The trip's own bus, a box on the road: pulling in to the stop, then carrying the rider. */
 const VEHICLE = "agent-vehicle";
+/** Point anchor carrying the arriving bus badge above 3D buildings. */
+const VEHICLE_PIN = "agent-vehicle-pin";
+const VEHICLE_BADGE = "agent-vehicle-badge";
+const MARKER_LABEL = "agent-marker-label";
 /** The stops of the ride on screen, named, the ones passed faded (owner, 2026-11-29). */
 const RIDE_STOPS = "agent-ride-stops";
 
@@ -25,16 +29,26 @@ const syncAgentWalk = (map: MapLibreMap, on = celActive()) => {
   if (map.getLayer("agent-walk")) map.setLayoutProperty("agent-walk", "visibility", on ? "none" : "visible");
 };
 
+const raisePreviewActors = (map: MapLibreMap) => {
+  for (const id of [VEHICLE, VEHICLE_BADGE, "agent-marker", MARKER_LABEL]) {
+    if (map.getLayer(id)) map.moveLayer(id);
+  }
+};
+
 function ensure(map: MapLibreMap): void {
   if (map.getSource(SRC)) { syncAgentWalk(map); return; }
   map.addSource(SRC, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   map.addSource(MARKER, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   map.addSource(VEHICLE, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+  map.addSource(VEHICLE_PIN, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   map.addSource(RIDE_STOPS, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
   map.addLayer({ id: "agent-walk", type: "line", source: SRC, filter: ["==", ["get", "kind"], "walk"], layout: { visibility: celActive() ? "none" : "visible" }, paint: { "line-color": "#2563eb", "line-width": 4, "line-dasharray": [1, 1.5] } });
   if (!celSubs.has(map)) {
     celSubs.add(map);
-    onCelActive((on) => syncAgentWalk(map, on));
+    onCelActive((on) => {
+      syncAgentWalk(map, on);
+      raisePreviewActors(map);
+    });
   }
   map.addLayer({ id: "agent-drive", type: "line", source: SRC, filter: ["==", ["get", "kind"], "drive"], paint: { "line-color": "#2563eb", "line-width": 6, "line-opacity": 0.85 } });
   map.addLayer({ id: "agent-ride", type: "line", source: SRC, filter: ["==", ["get", "kind"], "ride"], paint: { "line-color": ["get", "color"], "line-width": 6 } });
@@ -45,7 +59,9 @@ function ensure(map: MapLibreMap): void {
   map.addLayer({ id: `${RIDE_STOPS}-dot`, type: "circle", source: RIDE_STOPS, paint: { "circle-radius": 5, "circle-color": "#ffffff", "circle-stroke-color": ["get", "color"], "circle-stroke-width": 3, "circle-opacity": ["case", ["get", "passed"], 0.45, 1], "circle-stroke-opacity": ["case", ["get", "passed"], 0.45, 1] } });
   map.addLayer({ id: `${RIDE_STOPS}-label`, type: "symbol", source: RIDE_STOPS, layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Bold"], "text-size": 12, "text-anchor": "left", "text-offset": [0.9, 0], "text-max-width": 12, "text-optional": true }, paint: { "text-color": "#111827", "text-halo-color": "#ffffff", "text-halo-width": 1.8, "text-opacity": ["case", ["get", "passed"], 0.5, 1] } });
   map.addLayer({ id: VEHICLE, type: "fill-extrusion", source: VEHICLE, paint: { "fill-extrusion-color": ["get", "color"], "fill-extrusion-height": 3.2, "fill-extrusion-base": 0.35, "fill-extrusion-opacity": 0.95 } });
+  map.addLayer({ id: VEHICLE_BADGE, type: "symbol", source: VEHICLE_PIN, layout: { "text-field": ["get", "label"], "text-font": ["Noto Sans Bold"], "text-size": 12, "text-allow-overlap": true, "text-ignore-placement": true, "text-offset": [0, -1.3] }, paint: { "text-color": "#ffffff", "text-halo-color": ["get", "color"], "text-halo-width": 4 } });
   map.addLayer({ id: "agent-marker", type: "circle", source: MARKER, paint: { "circle-radius": 8, "circle-color": ["coalesce", ["get", "color"], "#2563eb"], "circle-stroke-color": "#ffffff", "circle-stroke-width": 3 } });
+  map.addLayer({ id: MARKER_LABEL, type: "symbol", source: MARKER, layout: { "text-field": "You", "text-font": ["Noto Sans Bold"], "text-size": 11, "text-allow-overlap": true, "text-ignore-placement": true, "text-offset": [0, -1.4] }, paint: { "text-color": "#ffffff", "text-halo-color": "#2563eb", "text-halo-width": 3 } });
 }
 
 export function tripToGeoJson(trip: Trip): GeoJSON.FeatureCollection {
@@ -96,6 +112,7 @@ export function setMarker(map: MapLibreMap, at: LngLatTuple | null, route?: stri
     type: "FeatureCollection",
     features: at ? [{ type: "Feature", properties: { color: route ? ROUTE_COLOR[route] ?? null : null }, geometry: { type: "Point", coordinates: at } }] : [],
   });
+  if (at) raisePreviewActors(map);
 }
 
 /** Name a ride's stops on the map, those behind the train faded; null takes them away. */
@@ -118,12 +135,17 @@ export function busFootprint(at: LngLatTuple, heading: number): GeoJSON.Polygon 
   const [l, w] = [BUS[0] / 2, BUS[1] / 2];
   return { type: "Polygon", coordinates: [[pt(l, -w), pt(l, w), pt(-l, w), pt(-l, -w), pt(l, -w)]] };
 }
-export function setTripBus(map: MapLibreMap, bus: { at: LngLatTuple; heading: number; color: string } | null): void {
+export function setTripBus(map: MapLibreMap, bus: { at: LngLatTuple; heading: number; color: string; route?: string } | null): void {
   ensure(map);
   void (map.getSource(VEHICLE) as GeoJSONSource).setData({
     type: "FeatureCollection",
     features: bus ? [{ type: "Feature", properties: { color: bus.color }, geometry: busFootprint(bus.at, bus.heading) }] : [],
   });
+  void (map.getSource(VEHICLE_PIN) as GeoJSONSource).setData({
+    type: "FeatureCollection",
+    features: bus ? [{ type: "Feature", properties: { color: bus.color, label: bus.route ? `${bus.route} bus` : "Bus" }, geometry: { type: "Point", coordinates: bus.at } }] : [],
+  });
+  if (bus) raisePreviewActors(map);
 }
 
 /** Route colour by line id; grey for an unknown line. */
@@ -159,6 +181,7 @@ export function clearPoints(map: MapLibreMap): void {
 const saved = new Map<string, unknown>();
 /** Ghost / x-ray: fade every extruded-building layer while the preview is underground. */
 export function setXray(map: MapLibreMap, on: boolean): void {
+  setCelGhost(on);
   const ids = (map.getStyle()?.layers ?? []).filter((l) => l.type === "fill-extrusion" && /building/i.test(l.id)).map((l) => l.id);
   for (const id of ids) {
     if (on) {

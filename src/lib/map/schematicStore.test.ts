@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getCameraMode, resetCameraModeForTests, sendCamera } from "./cameraMode";
-import { celSuppressed, onCelSuppressed, setCelSuppressed } from "./celActive";
+import { celGhost, celSuppressed, onCelGhost, onCelSuppressed, setCelGhost, setCelSuppressed } from "./celActive";
 import { closeStationSchematic, isStationSchematicOpen, openStationSchematic } from "./schematicStore";
 
 afterEach(() => {
@@ -37,5 +37,22 @@ describe("schematicStore Street View coordination", () => {
 
     expect(seen).toEqual([true, false]);
     expect(celSuppressed()).toBe(true);
+  });
+
+  it("publishes cartoon city ghost-mode updates without duplicate calls", () => {
+    const seen: boolean[] = [];
+    const listener = vi.fn((on: boolean) => seen.push(on));
+    const off = onCelGhost(listener);
+
+    expect(celGhost()).toBe(false);
+    setCelGhost(true);
+    setCelGhost(true);
+    setCelGhost(false);
+    off();
+    setCelGhost(true);
+
+    expect(seen).toEqual([true, false]);
+    expect(celGhost()).toBe(true);
+    setCelGhost(false);
   });
 });

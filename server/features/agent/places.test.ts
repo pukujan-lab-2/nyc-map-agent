@@ -115,3 +115,22 @@ describe("neighbourhood names", () => {
     expect(matchLandmark("Flushing-Main St")).toBeNull();
   });
 });
+
+describe("airport terminal pins", () => {
+  it("points LaGuardia and JFK defaults to terminal curbs and supports explicit terminals", () => {
+    const lga = matchLandmark("LaGuardia");
+    expect(lga?.label).toBe("LaGuardia Airport (Terminal B)");
+    expect(lga?.at).toEqual([-73.8726, 40.7734]);
+    expect(matchLandmark("LGA")?.at).toEqual([-73.8726, 40.7734]);
+    expect(matchLandmark("LaGuardia Terminal A")?.at).toEqual([-73.8860, 40.7728]);
+    expect(matchLandmark("LaGuardia Terminal C")?.at).toEqual([-73.8648, 40.7706]);
+
+    const jfk = matchLandmark("JFK");
+    expect(jfk?.label).toBe("JFK Airport (Terminal 4)");
+    expect(jfk?.at).toEqual([-73.7824, 40.6437]);
+    expect(matchLandmark("JFK Terminal 1")?.at).toEqual([-73.7900, 40.6429]);
+    expect(matchLandmark("JFK Terminal 5")?.at).toEqual([-73.7766, 40.6459]);
+    expect(matchLandmark("JFK Terminal 7")?.at).toEqual([-73.7819, 40.6485]);
+    expect(matchLandmark("JFK Terminal 8")?.at).toEqual([-73.7888, 40.6470]);
+  });
+});

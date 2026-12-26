@@ -530,8 +530,9 @@ export function usePlayer(onCallout?: (text: string) => void) {
         // getStyle() serialises the whole style: once per leg, never per frame.
         styledSeg.current = s.seg;
         setPreviewDim(map, true);
-        // Inside a station walked at eye level the walls show the way, not an x-ray (owner, 2026-11-08).
-        setXray(map, seg.underground && seg.kind !== "walk" && !seg.inside);
+        // Keep street buildings see-through throughout the preview (except inside a 3D station walk
+        // where the station's own walls show the way).
+        setXray(map, !seg.inside);
         showStairs(seg.depths && seg.station && !seg.inside ? seg.station : null);
       }
       // The walk through the station can arrive after its leg has started.
@@ -639,7 +640,7 @@ export function usePlayer(onCallout?: (text: string) => void) {
         setRideStops(map, stops.length ? stops.map((x) => ({ at: x.at, name: inLang(x.name), passed: x.f <= fm })) : null, seg.route);
       }
       // The bus: coming up to the stop, then carrying the rider along the route.
-      if (bus) setTripBus(map, { at: board ? board.bus : mark, heading: board ? board.heading : pose.bearing, color: seg.color ?? BUS_BLUE });
+      if (bus) setTripBus(map, { at: board ? board.bus : mark, heading: board ? board.heading : pose.bearing, color: seg.color ?? BUS_BLUE, route: seg.route });
       else if (busShown.current) setTripBus(map, null);
       busShown.current = bus;
       setMarker(map, mark, seg.route);
