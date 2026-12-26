@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { Map as MapLibreMap } from "maplibre-gl";
 import { headingSpread } from "@/lib/compass/heading";
 import { useHeading } from "@/lib/compass/useHeading";
-import { startSharing, useSharedLocation } from "@/lib/geo/sharedLocation";
+import { startSharing, useSharedLocation, watchPermissionGrant } from "@/lib/geo/sharedLocation";
+import { remembers } from "@/lib/memory/memory";
 import { simRequested } from "@/lib/geo/simWalk";
 import { setYouCamera, useYouCamera, youCamera, YOU_MOVE } from "@/lib/geo/youCamera";
 import { guidePuckShown, pickRiderHeading, ROUTE_SPREAD, setRiderHeading, useWalkRouteBearing } from "@/lib/geo/riderHeading";
@@ -52,6 +53,9 @@ export function YouMarker() {
   const foreign = useRef(false);
   const live = useRef({ heading, spread, accuracy: shared.accuracy ?? null, camera });
   live.current = { heading, spread, accuracy: shared.accuracy ?? null, camera };
+
+  // Catch browser Allow permission transitions immediately (and auto-start if Exact location is on).
+  useEffect(() => watchPermissionGrant({ autoStartIfGranted: remembers("exactLocation") }), []);
 
   // The pretend trip shares and follows on its own: nothing to tap.
   useEffect(() => {

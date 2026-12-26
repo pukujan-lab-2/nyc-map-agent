@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { sharedCoords, startSharing, stopSharing, useSharedLocation } from "./sharedLocation";
+import { resetLocationForTests, sharedCoords, startSharing, stopSharing, useSharedLocation, watchPermissionGrant } from "./sharedLocation";
 
 type Ok = (p: { coords: { longitude: number; latitude: number } }) => void;
 type Fail = (e?: { code: number }) => void;
@@ -15,7 +15,7 @@ function fakeGeo() {
 }
 
 describe("shared location", () => {
-  afterEach(() => stopSharing(null));
+  afterEach(() => resetLocationForTests());
 
   it("asks nothing until started, then shares the exact position", async () => {
     const f = fakeGeo();
@@ -62,14 +62,62 @@ describe("shared location", () => {
     expect(sharedCoords()).toBeNull();
   });
 
-  it("keeps the watch alive on a first-fix timeout and does not mark denied (#380)", async () => {
-    const f = fakeGeo();
-    const p = startSharing(f.g as unknown as Geolocation);
-    f.fail(3); // TIMEOUT before first fix
-    await expect(p).resolves.toBeNull();
-    expect(f.g.clearWatch).not.toHaveBeenCalled();
+  it("keeps the watch alive on a first-fix timeout and falls back to lower accuracy (#380)", async () => {
+    const callbacks: Array<{ ok: Ok; fail: Fail; opts?: PositionOptions }> = [];
+    let nextId = 1;
+    const g = {
+      watchPosition: vi.fn((a: Ok, b: Fail, opts?: PositionOptions) => {
+        callbacks.push({ ok: a, fail: b, opts });
+        return nextId++;
+      }),
+      clearWatch: vi.fn(),
+    };
+    const p = startSharing(g as unknown as Geolocation);
+    expect(callbacks[0].opts?.enableHighAccuracy).toBe(true);
+    callbacks[0].fail({ code: 3 }); // high-accuracy TIMEOUT triggers one low-accuracy fallback
+    expect(g.clearWatch).toHaveBeenCalledWith(1);
+    expect(callbacks[1].opts?.enableHighAccuracy).toBe(false);
+    callbacks[1].ok({ coords: { longitude: -73.98, latitude: 40.75 } });
+    await expect(p).resolves.toEqual({ lon: -73.98, lat: 40.75 });
     expect(useSharedLocation).toBeDefined();
-    f.ok(-73.98, 40.75);
     expect(sharedCoords()).toEqual({ lon: -73.98, lat: 40.75 });
+  });
+
+  it("lets concurrent callers while asking await the first fix", async () => {
+    const f = fakeGeo();
+    const p1 = startSharing(f.g as unknown as Geolocation);
+    const p2 = startSharing(f.g as unknown as Geolocation);
+    expect(f.g.watchPosition).toHaveBeenCalledTimes(1);
+    f.ok(-73.91, 40.75);
+    await expect(Promise.all([p1, p2])).resolves.toEqual([
+      { lon: -73.91, lat: 40.75 },
+      { lon: -73.91, lat: 40.75 },
+    ]);
+  });
+
+  it("starts sharing when browser permission transitions to granted and respects manual stop", async () => {
+    const f = fakeGeo();
+    const changeListeners: Array<() => void> = [];
+    const perm = {
+      state: "prompt" as PermissionState,
+      addEventListener: vi.fn((_ev: string, fn: () => void) => { changeListeners.push(fn); }),
+      removeEventListener: vi.fn(),
+    };
+    const perms = { query: vi.fn(() => Promise.resolve(perm as unknown as PermissionStatus)) };
+    const off = watchPermissionGrant({ permissions: perms, geo: f.g as unknown as Geolocation });
+    await Promise.resolve();
+    expect(f.g.watchPosition).not.toHaveBeenCalled();
+
+    perm.state = "granted";
+    changeListeners.forEach((fn) => fn());
+    expect(f.g.watchPosition).toHaveBeenCalledTimes(1);
+    f.ok(-73.99, 40.73);
+    expect(sharedCoords()).toEqual({ lon: -73.99, lat: 40.73 });
+
+    stopSharing(f.g as unknown as Geolocation);
+    changeListeners.forEach((fn) => fn());
+    expect(f.g.watchPosition).toHaveBeenCalledTimes(1);
+    off();
+    expect(perm.removeEventListener).toHaveBeenCalled();
   });
 });
