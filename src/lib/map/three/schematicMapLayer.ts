@@ -6,6 +6,7 @@
  */
 import * as THREE from "three";
 import type { CustomLayerInterface } from "maplibre-gl";
+import { setCelSuppressed } from "../celActive";
 import { LEGACY_LIGHT, MercatorCoordinate, sharedRenderer, type MapLibreMap } from "./core";
 import {
   advanceWalk,
@@ -183,12 +184,23 @@ export function mountSchematicOnMap(
       // Ignore if layer is mid-transition.
     }
   };
+  const isCutawayHiddenLayer = (l: { id: string; type?: string }): boolean =>
+    l.type === "fill-extrusion" ||
+    l.id === "three-vehicles" ||
+    l.id === "transit-viaduct" ||
+    l.id === "transit-pier" ||
+    l.id === "storefronts-3d" ||
+    (l.id.startsWith("city3d-") && !l.id.startsWith("city3d-keep-") && l.id !== "city3d-schools");
   const setCutawayMode = (active: boolean) => {
     if (cutawayActive === active) {
       if (active) {
-        hideExtraIfMounted("three-vehicles");
-        hideExtraIfMounted("transit-viaduct");
-        hideExtraIfMounted("transit-pier");
+        try {
+          for (const l of map.getStyle()?.layers ?? []) {
+            if (isCutawayHiddenLayer(l)) hideExtraIfMounted(l.id);
+          }
+        } catch {
+          // Style may not be ready yet during early teardown or reload.
+        }
       }
       return;
     }
@@ -196,23 +208,30 @@ export function mountSchematicOnMap(
     if (veilMesh) veilMesh.visible = active;
     try {
       const style = map.getStyle();
-      if (!style?.layers) return;
-      if (active && !hiddenLayers) {
-        hiddenLayers = [];
-        for (const l of style.layers) {
-          if (l.type !== "fill-extrusion" && l.id !== "three-vehicles") continue;
-          const prev = (map.getLayoutProperty(l.id, "visibility") ?? "visible") as "visible" | "none";
-          hiddenLayers.push([l.id, prev]);
-          map.setLayoutProperty(l.id, "visibility", "none");
+      if (active) {
+        // Suppress the cartoon 3D city first so its own cleanup restores flat ground and
+        // street labels before we record and hide fill-extrusion and city3d layers.
+        setCelSuppressed(true);
+        if (style?.layers && !hiddenLayers) {
+          hiddenLayers = [];
+          for (const l of style.layers) {
+            if (!isCutawayHiddenLayer(l)) continue;
+            const prev = (map.getLayoutProperty(l.id, "visibility") ?? "visible") as "visible" | "none";
+            hiddenLayers.push([l.id, prev]);
+            map.setLayoutProperty(l.id, "visibility", "none");
+          }
         }
-      } else if (!active && hiddenLayers) {
-        for (const [id, prev] of hiddenLayers) {
-          if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", prev);
+      } else {
+        if (hiddenLayers) {
+          for (const [id, prev] of hiddenLayers) {
+            if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", prev);
+          }
+          hiddenLayers = null;
         }
-        hiddenLayers = null;
+        setCelSuppressed(false);
       }
     } catch {
-      // Style may not be ready yet during early teardown or reload.
+      if (!active) setCelSuppressed(false);
     }
   };
 

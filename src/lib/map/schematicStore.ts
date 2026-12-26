@@ -3,6 +3,7 @@
  * from any feature (station cards in transit, planned trip steps in agent).
  */
 import { useEffect, useSyncExternalStore, useState } from "react";
+import { sendCamera } from "./cameraMode";
 import {
   getCachedSchematicIndex,
   loadSchematicIndex,
@@ -42,7 +43,14 @@ const emit = () => {
 
 export function openStationSchematic(opts: NonNullable<StationSchematicOpen>): void {
   state = opts;
+  // Leaving Street View before emitting ensures Street View chrome (banner, D-pad, mini-map)
+  // and 3D street-level mode never collide with the 3D station cutaway.
+  sendCamera({ type: "leave-street" });
   emit();
+}
+
+export function isStationSchematicOpen(): boolean {
+  return state !== null;
 }
 
 export function closeStationSchematic(): void {
