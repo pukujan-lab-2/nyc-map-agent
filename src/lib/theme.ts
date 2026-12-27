@@ -185,3 +185,11 @@ export function applyMapTheme(map: MapLibreMap, t: Palette): void {
     if (target) map.setPaintProperty(l.id, target.prop, t[target.key]);
   }
 }
+
+/** True when the style's background layer still shows the raw basemap color instead of `t.land`. */
+export function themeStale(map: MapLibreMap, t: Palette): boolean {
+  const layers = (map.getStyle()?.layers ?? []) as Layer[];
+  const bg = layers.find((l) => l.type === "background");
+  if (!bg) return false;
+  return map.getPaintProperty(bg.id, "background-color") !== t.land;
+}

@@ -15,6 +15,7 @@ export type PlatformWaitResult = {
   waitMin: number;
   missedMin: number | null;
   summary: string;
+  compactSummary: string;
   shortWait: string;
   arrivalSpeech: string;
 };
@@ -53,6 +54,12 @@ export function computePlatformWait(input: {
   const missedMin = missedSec !== null ? Math.max(1, Math.round((missedSec - nowSec) / 60)) : null;
 
   const shortWait = waitMin === 0 ? `${route} arriving` : `~${waitMin} min wait for ${route}`;
+  const compactSummary =
+    missedMin !== null
+      ? `Misses ${missedMin}m ${route} · ~${waitMin}m wait`
+      : waitMin === 0
+        ? `~${walkMin}m walk · ${route} arriving`
+        : `~${walkMin}m walk · ~${waitMin}m wait`;
   const summary =
     missedMin !== null
       ? `Misses ${missedMin} min ${route} · ~${waitMin} min wait for next`
@@ -64,7 +71,7 @@ export function computePlatformWait(input: {
       ? `You've reached the platform. Your ${route} train is arriving now.`
       : `You've reached the platform. About a ${waitMin} minute wait for the ${route} train.`;
 
-  return { walkMin, waitMin, missedMin, summary, shortWait, arrivalSpeech };
+  return { walkMin, waitMin, missedMin, summary, compactSummary, shortWait, arrivalSpeech };
 }
 
 export type WalkNoticeResult = {

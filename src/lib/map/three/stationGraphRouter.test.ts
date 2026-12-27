@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Box3, Mesh } from "three";
 import {
@@ -106,6 +108,20 @@ describe("station graph routing", () => {
     expect(isRouteBlockedByOutage(s, { ...outage, targetRoute: "Q" })).toBe(false);
     expect(isRouteBlockedByOutage(s, { ...outage, stepFree: false })).toBe(false);
     expect(computeStationRoute({ ...s, graph: undefined }, board)).toBeNull();
+  });
+
+  it("pairs two distinct lines when transfer omits fromRoute at a multi-line hub", () => {
+    const bj = JSON.parse(
+      readFileSync(resolve(process.cwd(), "public/transit/schematics/broadway-junction.json"), "utf8"),
+    ) as StationSchematic;
+    const res = computeStationRoute(bj, { mode: "transfer", targetRoute: "J" })!;
+    expect(res).not.toBeNull();
+    const nodes = new Map(bj.graph!.nodes.map((n) => [n.id, n]));
+    const from = nodes.get(res.fromPlatformNodeId!)!;
+    const to = nodes.get(res.platformNodeId!)!;
+    expect(from.id).not.toBe(to.id);
+    expect(from.routes ?? []).not.toContain("J");
+    expect(to.routes ?? []).toContain("J");
   });
 
   it("keeps playback finite through coincident gate coordinates and a vertical ride", () => {

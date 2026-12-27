@@ -278,3 +278,28 @@ for (const { name, width, height } of [
     await expectLayout(page);
   });
 }
+
+test("St George uses Staten Island Railway blue on collapsed phone badge", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await mockNetwork(page);
+  await page.goto("/station-map?station=st-george");
+
+  const badge = page.getByTestId("active-line-badge");
+  await expect(badge).toBeVisible({ timeout: 15000 });
+  await expect(badge).toHaveCSS("background-color", "rgb(0, 57, 166)");
+  await expectLayout(page);
+});
+
+test("Deep shaft and multi-line transfer views pass layout checks on phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await mockNetwork(page);
+  await page.goto("/station-map?station=34-st-hudson-yards");
+  await expect(page.getByTestId("station-schematic-sheet")).toBeVisible({ timeout: 15000 });
+  await expectLayout(page);
+
+  await page.goto("/station-map?station=broadway-junction&mode=transfer&route=J");
+  await expect(page.getByTestId("station-schematic-sheet")).toBeVisible({ timeout: 15000 });
+  await expectLayout(page);
+});

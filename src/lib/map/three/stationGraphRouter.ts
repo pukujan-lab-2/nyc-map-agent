@@ -159,12 +159,37 @@ export function computeStationRoute(s: StationSchematic, query: StationRouteQuer
   const entrance = query.entranceId !== undefined ? entrances.find(n => n.id === query.entranceId)
     : query.nearGeo ? nearestEntrance(s, query.nearGeo, query) : null;
   if (query.mode !== "transfer" && query.entranceId !== undefined && !entrance) return null;
-  const starts = query.mode === "transfer" ? matching(query.fromRoute, query.fromDirection, query.fromStopId)
+  const routeKey = (node: Node) =>
+    [...(node.routes ?? [])].map((r) => r.replace(/X$/, "")).sort().join(",");
+  let starts = query.mode === "transfer" ? matching(query.fromRoute, query.fromDirection, query.fromStopId)
     : query.mode === "exit" ? platforms : entrance ? [entrance] : entrances;
-  const targets = new Set(query.mode === "exit" ? (entrance ? [entrance] : entrances) : platforms);
+  if (query.mode === "transfer" && !query.fromRoute && query.targetRoute) {
+    const targetRoot = query.targetRoute.replace(/X$/, "");
+    const otherLineStarts = starts.filter(
+      (n) => !(n.routes ?? []).some((r) => r.replace(/X$/, "") === targetRoot),
+    );
+    if (otherLineStarts.length) starts = otherLineStarts;
+  }
+  const baseTargets = query.mode === "exit" ? (entrance ? [entrance] : entrances) : platforms;
+  const targets = new Set(baseTargets);
   let best: Path | null = null;
   for (const start of starts) {
-    const path = shortest(start, targets, adjacency);
+    let runTargets = targets;
+    if (query.mode === "transfer") {
+      const candidates = baseTargets.filter((t) => t !== start);
+      if (!query.fromRoute) {
+        const startKey = routeKey(start);
+        const distinct = candidates.filter((t) =>
+          (t.stop_id && start.stop_id && t.stop_id !== start.stop_id) ||
+          routeKey(t) !== startKey,
+        );
+        runTargets = new Set(distinct.length ? distinct : candidates);
+      } else {
+        runTargets = new Set(candidates);
+      }
+      if (!runTargets.size) continue;
+    }
+    const path = shortest(start, runTargets, adjacency);
     if (path && (!best || path.cost < best.cost)) best = path;
     if (best && query.mode === "board") break;
   }

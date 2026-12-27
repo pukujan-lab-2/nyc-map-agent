@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CHOICES, DAY, NIGHT, THEMES, autoPalette, mixHex, readTheme, themeTarget } from "./theme";
+import { CHOICES, DAY, NIGHT, THEMES, autoPalette, mixHex, readTheme, themeStale, themeTarget } from "./theme";
 
 describe("themes", () => {
   it("default to Auto and drop unknown names", () => {
@@ -31,5 +31,19 @@ describe("themes", () => {
     expect(autoPalette(new Date("2026-10-22T07:05:00-04:00")).phase).toBe("dawn");
     // Reduced motion steps instead of fading.
     expect([DAY.land, "#EDE3D6"]).toContain(autoPalette(new Date("2026-10-21T17:50:00-04:00"), undefined, true).palette.land);
+  });
+  it("detects when the basemap background still shows the raw style color", () => {
+    const bg = (color: string) => ({
+      getStyle: () => ({ layers: [{ id: "background", type: "background" }] }),
+      getPaintProperty: () => color,
+    });
+    expect(themeStale(bg("#f8f4f0") as never, DAY)).toBe(DAY.land !== "#f8f4f0");
+    expect(themeStale(bg(DAY.land) as never, DAY)).toBe(false);
+    expect(
+      themeStale(
+        { getStyle: () => ({ layers: [] }), getPaintProperty: () => undefined } as never,
+        DAY,
+      ),
+    ).toBe(false);
   });
 });
