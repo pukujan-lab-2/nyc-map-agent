@@ -1,0 +1,488 @@
+{
+  "schema": "nyc-station-schematic.v2",
+  "id": "laguardia-terminal-a",
+  "station": "LaGuardia Airport · Terminal A (Marine Air)",
+  "stop_id": "LGA-A",
+  "origin": [
+    -73.886,
+    40.7728
+  ],
+  "lines": [
+    [
+      "TA",
+      "#0284c7"
+    ],
+    [
+      "Q70",
+      "#0078c6"
+    ]
+  ],
+  "provenance": {
+    "layout_reference": "Port Authority public terminal maps",
+    "exit_reference": "OpenStreetMap contributors",
+    "alignment": "Simplified multi-level terminal cutaway anchored at the terminal curb."
+  },
+  "levels": [
+    {
+      "id": "L0",
+      "name": "Arrivals, Rotunda & Bus Curb",
+      "depth_m": 0,
+      "floors": [
+        {
+          "id": "curb-road",
+          "kind": "street",
+          "points": [
+            [
+              -30,
+              -18
+            ],
+            [
+              30,
+              -18
+            ],
+            [
+              30,
+              -8
+            ],
+            [
+              -30,
+              -8
+            ]
+          ]
+        },
+        {
+          "id": "rotunda",
+          "kind": "concourse",
+          "points": [
+            [
+              -22,
+              -8
+            ],
+            [
+              22,
+              -8
+            ],
+            [
+              22,
+              10
+            ],
+            [
+              -22,
+              10
+            ]
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "bus-lane-n",
+          "kind": "track",
+          "from": [
+            -30,
+            -13
+          ],
+          "to": [
+            30,
+            -13
+          ]
+        }
+      ],
+      "points": [
+        {
+          "id": "rotunda-sign",
+          "kind": "sign",
+          "at": [
+            0,
+            -8
+          ],
+          "text": "Marine Air Terminal · Bus Curb"
+        }
+      ]
+    },
+    {
+      "id": "L1",
+      "name": "Departures Security & Gates A1–A6",
+      "depth_m": 5,
+      "floors": [
+        {
+          "id": "concourse-deck",
+          "kind": "platform",
+          "points": [
+            [
+              -24,
+              2
+            ],
+            [
+              24,
+              2
+            ],
+            [
+              24,
+              22
+            ],
+            [
+              -24,
+              22
+            ]
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "tsa-lanes",
+          "kind": "fare_gates",
+          "from": [
+            -8,
+            8
+          ],
+          "to": [
+            3,
+            8
+          ]
+        },
+        {
+          "id": "tsa-wide",
+          "kind": "wide_gate",
+          "from": [
+            4,
+            8
+          ],
+          "to": [
+            8,
+            8
+          ]
+        },
+        {
+          "id": "concourse-track",
+          "kind": "track",
+          "from": [
+            -24,
+            20
+          ],
+          "to": [
+            24,
+            20
+          ]
+        }
+      ],
+      "points": [
+        {
+          "id": "gates-sign",
+          "kind": "sign",
+          "at": [
+            0,
+            15
+          ],
+          "text": "Gates A1–A6"
+        }
+      ]
+    }
+  ],
+  "connectors": [
+    {
+      "id": "EL-LGA-A1",
+      "kind": "elevator",
+      "equipment_id": "EL-LGA-A1",
+      "from_level": "L0",
+      "to_level": "L1",
+      "at": [
+        -4,
+        4
+      ],
+      "width_m": 2.4
+    },
+    {
+      "id": "st-0-1",
+      "kind": "stairs",
+      "from_level": "L0",
+      "to_level": "L1",
+      "from": [
+        8,
+        2
+      ],
+      "to": [
+        8,
+        6
+      ],
+      "width_m": 2
+    }
+  ],
+  "graph": {
+    "nodes": [
+      {
+        "id": "ent-bus-curb",
+        "kind": "entrance",
+        "level": "L0",
+        "at": [
+          -10,
+          -10
+        ],
+        "geo": [
+          -73.886119,
+          40.77271
+        ],
+        "stop_id": "LGA-A",
+        "name": "Q70 Bus Curb",
+        "accessibility": "elevator"
+      },
+      {
+        "id": "ent-dropoff",
+        "kind": "entrance",
+        "level": "L0",
+        "at": [
+          14,
+          -10
+        ],
+        "geo": [
+          -73.885834,
+          40.77271
+        ],
+        "stop_id": "LGA-A",
+        "name": "Departures Drop-Off Curb",
+        "accessibility": "elevator"
+      },
+      {
+        "id": "gate-plat",
+        "kind": "platform",
+        "level": "L1",
+        "at": [
+          0,
+          16
+        ],
+        "stop_id": "LGA-A-GATES",
+        "routes": [
+          "TA"
+        ],
+        "direction": "N",
+        "toward": "Gates A1–A6",
+        "name": "Gates A1–A6"
+      },
+      {
+        "id": "bus-plat",
+        "kind": "platform",
+        "level": "L0",
+        "at": [
+          -18,
+          -14
+        ],
+        "stop_id": "LGA-A-BUS",
+        "routes": [
+          "Q70"
+        ],
+        "direction": "S",
+        "toward": "Subway / Jackson Heights",
+        "name": "Q70 bus stop"
+      },
+      {
+        "id": "lobby-w",
+        "kind": "junction",
+        "level": "L0",
+        "at": [
+          -10,
+          -2
+        ]
+      },
+      {
+        "id": "lobby-e",
+        "kind": "junction",
+        "level": "L0",
+        "at": [
+          14,
+          -2
+        ]
+      },
+      {
+        "id": "lobby-c",
+        "kind": "junction",
+        "level": "L0",
+        "at": [
+          0,
+          2
+        ]
+      },
+      {
+        "id": "l0-el",
+        "kind": "landing",
+        "level": "L0",
+        "at": [
+          -4,
+          4
+        ]
+      },
+      {
+        "id": "l1-el",
+        "kind": "landing",
+        "level": "L1",
+        "at": [
+          -4,
+          4
+        ]
+      },
+      {
+        "id": "l1-st",
+        "kind": "landing",
+        "level": "L1",
+        "at": [
+          8,
+          6
+        ]
+      },
+      {
+        "id": "l1-pre",
+        "kind": "junction",
+        "level": "L1",
+        "at": [
+          0,
+          5
+        ]
+      },
+      {
+        "id": "tsa-std",
+        "kind": "gate",
+        "level": "L1",
+        "at": [
+          -2,
+          8
+        ]
+      },
+      {
+        "id": "tsa-wide",
+        "kind": "gate",
+        "level": "L1",
+        "at": [
+          6,
+          8
+        ]
+      },
+      {
+        "id": "l1-post",
+        "kind": "junction",
+        "level": "L1",
+        "at": [
+          2,
+          12
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "from": "ent-bus-curb",
+        "to": "bus-plat",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the Q70 bus curb",
+        "reverse_cue": "Enter the terminal from the bus curb"
+      },
+      {
+        "from": "ent-bus-curb",
+        "to": "lobby-w",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Enter the Arrivals lobby",
+        "reverse_cue": "Exit to the Q70 bus curb"
+      },
+      {
+        "from": "ent-dropoff",
+        "to": "lobby-e",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Enter the terminal lobby",
+        "reverse_cue": "Exit to the departures drop-off curb"
+      },
+      {
+        "from": "lobby-w",
+        "to": "lobby-c",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the central elevators and escalators",
+        "reverse_cue": "Head toward the bus curb exit"
+      },
+      {
+        "from": "lobby-e",
+        "to": "lobby-c",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the central elevators and escalators",
+        "reverse_cue": "Head toward the drop-off curb"
+      },
+      {
+        "from": "lobby-c",
+        "to": "l0-el",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the rotunda elevator"
+      },
+      {
+        "from": "l0-el",
+        "to": "l1-el",
+        "kind": "elevator",
+        "step_free": true,
+        "equipment_id": "EL-LGA-A1",
+        "connector_id": "EL-LGA-A1",
+        "cue": "Take elevator EL-LGA-A1 up to Security",
+        "reverse_cue": "Take elevator EL-LGA-A1 down to the Rotunda"
+      },
+      {
+        "from": "lobby-c",
+        "to": "l1-st",
+        "kind": "stairs",
+        "step_free": false,
+        "connector_id": "st-0-1",
+        "cue": "Take the stairs up to Security",
+        "reverse_cue": "Take the stairs down to the Rotunda"
+      },
+      {
+        "from": "l1-el",
+        "to": "l1-pre",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the TSA security checkpoint"
+      },
+      {
+        "from": "l1-st",
+        "to": "l1-pre",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the TSA security checkpoint"
+      },
+      {
+        "from": "l1-pre",
+        "to": "tsa-std",
+        "kind": "gate",
+        "step_free": false,
+        "cue": "Pass through TSA security checkpoint",
+        "reverse_cue": "Exit toward the Rotunda"
+      },
+      {
+        "from": "tsa-std",
+        "to": "l1-post",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow signs to Gates A1–A6"
+      },
+      {
+        "from": "l1-pre",
+        "to": "tsa-wide",
+        "kind": "wide_gate",
+        "step_free": true,
+        "cue": "Pass through the accessible TSA security lane",
+        "reverse_cue": "Exit through the accessible lane"
+      },
+      {
+        "from": "tsa-wide",
+        "to": "l1-post",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow signs to Gates A1–A6"
+      },
+      {
+        "from": "l1-post",
+        "to": "gate-plat",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Continue to Gates A1–A6",
+        "reverse_cue": "Walk back to the exit"
+      }
+    ]
+  }
+}

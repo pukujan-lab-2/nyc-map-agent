@@ -1,0 +1,749 @@
+{
+  "schema": "nyc-station-schematic.v2",
+  "id": "jfk-terminal-7",
+  "station": "JFK Airport · Terminal 7 & AirTrain",
+  "stop_id": "JFK-T7",
+  "origin": [
+    -73.7819,
+    40.6485
+  ],
+  "lines": [
+    [
+      "AT",
+      "#0078c6"
+    ],
+    [
+      "T7",
+      "#0284c7"
+    ]
+  ],
+  "provenance": {
+    "layout_reference": "Port Authority public terminal maps",
+    "exit_reference": "OpenStreetMap contributors",
+    "alignment": "Simplified multi-level terminal & AirTrain cutaway anchored at the terminal."
+  },
+  "levels": [
+    {
+      "id": "L0",
+      "name": "Arrivals & Baggage Claim",
+      "depth_m": 0,
+      "floors": [
+        {
+          "id": "curb-road",
+          "kind": "street",
+          "points": [
+            [
+              -40,
+              -20
+            ],
+            [
+              40,
+              -20
+            ],
+            [
+              40,
+              -10
+            ],
+            [
+              -40,
+              -10
+            ]
+          ]
+        },
+        {
+          "id": "arrivals-hall",
+          "kind": "concourse",
+          "points": [
+            [
+              -32,
+              -10
+            ],
+            [
+              32,
+              -10
+            ],
+            [
+              32,
+              8
+            ],
+            [
+              -32,
+              8
+            ]
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "curb-lane",
+          "kind": "track",
+          "from": [
+            -40,
+            -15
+          ],
+          "to": [
+            40,
+            -15
+          ]
+        }
+      ],
+      "points": [
+        {
+          "id": "arr-sign",
+          "kind": "sign",
+          "at": [
+            0,
+            -8
+          ],
+          "text": "Arrivals & Ground Transportation"
+        }
+      ]
+    },
+    {
+      "id": "L1",
+      "name": "Departures Check-In & Security",
+      "depth_m": 5,
+      "floors": [
+        {
+          "id": "departures-hall",
+          "kind": "concourse",
+          "points": [
+            [
+              -34,
+              -8
+            ],
+            [
+              34,
+              -8
+            ],
+            [
+              34,
+              18
+            ],
+            [
+              -34,
+              18
+            ]
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "tsa-lanes",
+          "kind": "fare_gates",
+          "from": [
+            -10,
+            8
+          ],
+          "to": [
+            4,
+            8
+          ]
+        },
+        {
+          "id": "tsa-wide",
+          "kind": "wide_gate",
+          "from": [
+            5,
+            8
+          ],
+          "to": [
+            9,
+            8
+          ]
+        }
+      ],
+      "points": [
+        {
+          "id": "dep-sign",
+          "kind": "sign",
+          "at": [
+            0,
+            6
+          ],
+          "text": "TSA Security · Terminal 7 Gates"
+        }
+      ]
+    },
+    {
+      "id": "L2",
+      "name": "AirTrain Station & Skybridge",
+      "depth_m": 11,
+      "floors": [
+        {
+          "id": "airtrain-plat",
+          "kind": "platform",
+          "points": [
+            [
+              -36,
+              -24
+            ],
+            [
+              36,
+              -24
+            ],
+            [
+              36,
+              -12
+            ],
+            [
+              -36,
+              -12
+            ]
+          ]
+        },
+        {
+          "id": "skybridge",
+          "kind": "passage",
+          "points": [
+            [
+              -10,
+              -12
+            ],
+            [
+              10,
+              -12
+            ],
+            [
+              10,
+              4
+            ],
+            [
+              -10,
+              4
+            ]
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "airtrain-n",
+          "kind": "track",
+          "from": [
+            -40,
+            -23
+          ],
+          "to": [
+            40,
+            -23
+          ]
+        },
+        {
+          "id": "airtrain-s",
+          "kind": "track",
+          "from": [
+            -40,
+            -13
+          ],
+          "to": [
+            40,
+            -13
+          ]
+        }
+      ],
+      "points": [
+        {
+          "id": "at-sign",
+          "kind": "sign",
+          "at": [
+            0,
+            -18
+          ],
+          "text": "AirTrain JFK · All Terminals / Jamaica / Howard Beach"
+        }
+      ]
+    }
+  ],
+  "connectors": [
+    {
+      "id": "EL-JFK-T7A",
+      "kind": "elevator",
+      "equipment_id": "EL-JFK-T7A",
+      "from_level": "L0",
+      "to_level": "L1",
+      "at": [
+        -8,
+        0
+      ],
+      "width_m": 2.6
+    },
+    {
+      "id": "EL-JFK-T7B",
+      "kind": "elevator",
+      "equipment_id": "EL-JFK-T7B",
+      "from_level": "L1",
+      "to_level": "L2",
+      "at": [
+        -8,
+        -6
+      ],
+      "width_m": 2.6
+    },
+    {
+      "id": "esc-0-1",
+      "kind": "escalator",
+      "from_level": "L0",
+      "to_level": "L1",
+      "from": [
+        8,
+        -2
+      ],
+      "to": [
+        8,
+        4
+      ],
+      "width_m": 2
+    },
+    {
+      "id": "esc-1-2",
+      "kind": "escalator",
+      "from_level": "L1",
+      "to_level": "L2",
+      "from": [
+        8,
+        -4
+      ],
+      "to": [
+        8,
+        -12
+      ],
+      "width_m": 2
+    },
+    {
+      "id": "st-1-2",
+      "kind": "stairs",
+      "from_level": "L1",
+      "to_level": "L2",
+      "from": [
+        14,
+        -4
+      ],
+      "to": [
+        14,
+        -12
+      ],
+      "width_m": 2
+    }
+  ],
+  "graph": {
+    "nodes": [
+      {
+        "id": "ent-curb",
+        "kind": "entrance",
+        "level": "L0",
+        "at": [
+          -12,
+          -10
+        ],
+        "geo": [
+          -73.782042,
+          40.64841
+        ],
+        "stop_id": "JFK-T7",
+        "name": "Arrivals Curb & Rideshare",
+        "accessibility": "elevator"
+      },
+      {
+        "id": "ent-airtrain",
+        "kind": "entrance",
+        "level": "L0",
+        "at": [
+          12,
+          -10
+        ],
+        "geo": [
+          -73.781758,
+          40.64841
+        ],
+        "stop_id": "JFK-T7",
+        "name": "AirTrain Plaza Entrance",
+        "accessibility": "elevator"
+      },
+      {
+        "id": "lobby-w",
+        "kind": "junction",
+        "level": "L0",
+        "at": [
+          -12,
+          -2
+        ]
+      },
+      {
+        "id": "lobby-e",
+        "kind": "junction",
+        "level": "L0",
+        "at": [
+          12,
+          -2
+        ]
+      },
+      {
+        "id": "l0-c",
+        "kind": "junction",
+        "level": "L0",
+        "at": [
+          0,
+          0
+        ]
+      },
+      {
+        "id": "l0-el",
+        "kind": "landing",
+        "level": "L0",
+        "at": [
+          -8,
+          0
+        ]
+      },
+      {
+        "id": "l1-el",
+        "kind": "landing",
+        "level": "L1",
+        "at": [
+          -8,
+          0
+        ]
+      },
+      {
+        "id": "l1-esc",
+        "kind": "landing",
+        "level": "L1",
+        "at": [
+          8,
+          4
+        ]
+      },
+      {
+        "id": "l1-pre",
+        "kind": "junction",
+        "level": "L1",
+        "at": [
+          0,
+          3
+        ]
+      },
+      {
+        "id": "tsa-std",
+        "kind": "gate",
+        "level": "L1",
+        "at": [
+          -2,
+          8
+        ]
+      },
+      {
+        "id": "tsa-wide",
+        "kind": "gate",
+        "level": "L1",
+        "at": [
+          7,
+          8
+        ]
+      },
+      {
+        "id": "l1-post",
+        "kind": "junction",
+        "level": "L1",
+        "at": [
+          2,
+          12
+        ]
+      },
+      {
+        "id": "term-plat",
+        "kind": "platform",
+        "level": "L1",
+        "at": [
+          0,
+          15
+        ],
+        "stop_id": "JFK-T7-TERM",
+        "routes": [
+          "T7"
+        ],
+        "direction": "N",
+        "toward": "Terminal 7 Gates",
+        "name": "Terminal 7 Gates"
+      },
+      {
+        "id": "l1-sb",
+        "kind": "junction",
+        "level": "L1",
+        "at": [
+          0,
+          -4
+        ]
+      },
+      {
+        "id": "l1-el-at",
+        "kind": "landing",
+        "level": "L1",
+        "at": [
+          -8,
+          -6
+        ]
+      },
+      {
+        "id": "l2-el-at",
+        "kind": "landing",
+        "level": "L2",
+        "at": [
+          -8,
+          -6
+        ]
+      },
+      {
+        "id": "l2-esc-at",
+        "kind": "landing",
+        "level": "L2",
+        "at": [
+          8,
+          -12
+        ]
+      },
+      {
+        "id": "l2-st-at",
+        "kind": "landing",
+        "level": "L2",
+        "at": [
+          14,
+          -12
+        ]
+      },
+      {
+        "id": "l2-sb",
+        "kind": "junction",
+        "level": "L2",
+        "at": [
+          0,
+          -14
+        ]
+      },
+      {
+        "id": "at-n",
+        "kind": "platform",
+        "level": "L2",
+        "at": [
+          -14,
+          -18
+        ],
+        "stop_id": "JFK-T7-AT",
+        "routes": [
+          "AT"
+        ],
+        "direction": "N",
+        "toward": "Jamaica / Howard Beach",
+        "name": "AirTrain to Jamaica & Howard Beach"
+      },
+      {
+        "id": "at-s",
+        "kind": "platform",
+        "level": "L2",
+        "at": [
+          14,
+          -18
+        ],
+        "stop_id": "JFK-T7-AT",
+        "routes": [
+          "AT"
+        ],
+        "direction": "S",
+        "toward": "All Terminals Loop",
+        "name": "AirTrain All Terminals Loop"
+      }
+    ],
+    "edges": [
+      {
+        "from": "ent-curb",
+        "to": "lobby-w",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Enter the Arrivals hall",
+        "reverse_cue": "Exit to Arrivals Curb"
+      },
+      {
+        "from": "ent-airtrain",
+        "to": "lobby-e",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Enter from AirTrain Plaza",
+        "reverse_cue": "Exit to AirTrain Plaza"
+      },
+      {
+        "from": "lobby-w",
+        "to": "l0-c",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk toward the Departures lifts"
+      },
+      {
+        "from": "lobby-e",
+        "to": "l0-c",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk toward the Departures lifts"
+      },
+      {
+        "from": "l0-c",
+        "to": "l0-el",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the terminal elevator"
+      },
+      {
+        "from": "l0-el",
+        "to": "l1-el",
+        "kind": "elevator",
+        "step_free": true,
+        "equipment_id": "EL-JFK-T7A",
+        "connector_id": "EL-JFK-T7A",
+        "cue": "Take elevator EL-JFK-T7A up to Departures",
+        "reverse_cue": "Take elevator EL-JFK-T7A down to Baggage Claim"
+      },
+      {
+        "from": "l0-c",
+        "to": "l1-esc",
+        "kind": "escalator",
+        "step_free": false,
+        "connector_id": "esc-0-1",
+        "cue": "Take the escalator up to Departures",
+        "reverse_cue": "Take the escalator down to Baggage Claim"
+      },
+      {
+        "from": "l1-el",
+        "to": "l1-pre",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Head to the Check-In & TSA hall"
+      },
+      {
+        "from": "l1-esc",
+        "to": "l1-pre",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Head to the Check-In & TSA hall"
+      },
+      {
+        "from": "l1-pre",
+        "to": "tsa-std",
+        "kind": "gate",
+        "step_free": false,
+        "cue": "Pass through TSA security checkpoint",
+        "reverse_cue": "Exit toward Departures & AirTrain"
+      },
+      {
+        "from": "tsa-std",
+        "to": "l1-post",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow signs to Terminal 7 Gates"
+      },
+      {
+        "from": "l1-pre",
+        "to": "tsa-wide",
+        "kind": "wide_gate",
+        "step_free": true,
+        "cue": "Pass through the accessible TSA security lane",
+        "reverse_cue": "Exit through the accessible lane"
+      },
+      {
+        "from": "tsa-wide",
+        "to": "l1-post",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow signs to Terminal 7 Gates"
+      },
+      {
+        "from": "l1-post",
+        "to": "term-plat",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Continue to Terminal 7 Gates",
+        "reverse_cue": "Walk back to the security exit"
+      },
+      {
+        "from": "l1-pre",
+        "to": "l1-sb",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow signs to the AirTrain skybridge",
+        "reverse_cue": "Walk back to Departures & TSA"
+      },
+      {
+        "from": "l1-sb",
+        "to": "l1-el-at",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the AirTrain elevator"
+      },
+      {
+        "from": "l1-el-at",
+        "to": "l2-el-at",
+        "kind": "elevator",
+        "step_free": true,
+        "equipment_id": "EL-JFK-T7B",
+        "connector_id": "EL-JFK-T7B",
+        "cue": "Take elevator EL-JFK-T7B up to the AirTrain skybridge",
+        "reverse_cue": "Take elevator EL-JFK-T7B down to Departures"
+      },
+      {
+        "from": "l1-sb",
+        "to": "l2-esc-at",
+        "kind": "escalator",
+        "step_free": false,
+        "connector_id": "esc-1-2",
+        "cue": "Take the escalator up to AirTrain",
+        "reverse_cue": "Take the escalator down to Departures"
+      },
+      {
+        "from": "l1-sb",
+        "to": "l2-st-at",
+        "kind": "stairs",
+        "step_free": false,
+        "connector_id": "st-1-2",
+        "cue": "Take the stairs up to AirTrain",
+        "reverse_cue": "Take the stairs down to Departures"
+      },
+      {
+        "from": "l2-el-at",
+        "to": "l2-sb",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Cross the skybridge to the AirTrain platform",
+        "reverse_cue": "Cross the skybridge to the terminal"
+      },
+      {
+        "from": "l2-esc-at",
+        "to": "l2-sb",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Cross the skybridge to the AirTrain platform",
+        "reverse_cue": "Cross the skybridge to the terminal"
+      },
+      {
+        "from": "l2-st-at",
+        "to": "l2-sb",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Cross the skybridge to the AirTrain platform",
+        "reverse_cue": "Cross the skybridge to the terminal"
+      },
+      {
+        "from": "l2-sb",
+        "to": "at-n",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Board AirTrain toward Jamaica or Howard Beach",
+        "reverse_cue": "Walk toward the terminal skybridge"
+      },
+      {
+        "from": "l2-sb",
+        "to": "at-s",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Board the All Terminals Loop AirTrain",
+        "reverse_cue": "Walk toward the terminal skybridge"
+      }
+    ]
+  }
+}

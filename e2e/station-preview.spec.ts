@@ -303,3 +303,21 @@ test("Deep shaft and multi-line transfer views pass layout checks on phone", asy
   await expect(page.getByTestId("station-schematic-sheet")).toBeVisible({ timeout: 15000 });
   await expectLayout(page);
 });
+
+for (const { label, station, width, height } of [
+  { label: "LaGuardia Terminal B desktop", station: "laguardia-terminal-b", width: 1280, height: 800 },
+  { label: "LaGuardia Terminal B phone", station: "laguardia-terminal-b", width: 390, height: 844 },
+  { label: "JFK Terminal 4 desktop", station: "jfk-terminal-4", width: 1280, height: 800 },
+  { label: "JFK Terminal 4 phone", station: "jfk-terminal-4", width: 390, height: 844 },
+]) {
+  test(`Airport 3D cutaway renders cleanly for ${label}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await mockNetwork(page);
+    await page.goto(`/station-map?station=${station}&stepFree=1`);
+
+    await expect(page.getByTestId("station-schematic-sheet")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("schematic-rider-marker")).toBeVisible({ timeout: 15000 });
+    await expectLayout(page);
+  });
+}

@@ -514,9 +514,16 @@ export function StationSchematicOverlay({
     if (!rider?.level || !schematic) return "";
     const lv = schematic.levels.find((l) => l.id === rider.level);
     if (!lv) return "";
-    if (Math.abs(lv.depth_m) <= 0.5) return "Street";
     const n = lv.name ?? "";
-    if (/mezzanine|concourse/i.test(n)) return "Mezzanine";
+    if (/airtrain/i.test(n)) return "AirTrain";
+    if (/departures|check-in/i.test(n)) return "Departures";
+    if (/security/i.test(n)) return "Security";
+    if (/arrivals/i.test(n)) return "Arrivals";
+    if (/baggage/i.test(n)) return "Baggage";
+    if (/skybridge/i.test(n)) return "Skybridge";
+    if (/concourse/i.test(n)) return /gates/i.test(n) ? "Concourse" : "Mezzanine";
+    if (Math.abs(lv.depth_m) <= 0.5) return "Street";
+    if (/mezzanine/i.test(n)) return "Mezzanine";
     if (/overpass/i.test(n)) return "Overpass";
     if (/fare control/i.test(n)) return "Fare gate";
     if (/transfer/i.test(n)) return "Transfer";

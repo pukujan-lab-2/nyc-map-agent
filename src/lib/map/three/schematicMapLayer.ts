@@ -593,7 +593,14 @@ export function mountSchematicOnMap(
         const endPlat = findGraphNode(last.x, last.y, last.level, "platform");
         const endEnt = findGraphNode(last.x, last.y, last.level, "entrance");
         const destLines = [...new Set((endPlat?.routes ?? []).map((r) => r.replace(/X$/, "")))].slice(0, 4);
-        const dirTxt = endPlat?.direction === "N" ? "Uptown" : endPlat?.direction === "S" ? "Downtown" : "Train";
+        const isAirportPlat = Boolean(endPlat?.stop_id && /^(LGA|JFK)-/.test(endPlat.stop_id));
+        const dirTxt = isAirportPlat && endPlat?.toward
+          ? endPlat.toward
+          : endPlat?.direction === "N"
+            ? "Uptown"
+            : endPlat?.direction === "S"
+              ? "Downtown"
+              : "Train";
         if (destLines.length) {
           const tagSuffix = st.platformNoticeTag || dirTxt;
           const highlighted = Boolean(st.platformNoticeTag);

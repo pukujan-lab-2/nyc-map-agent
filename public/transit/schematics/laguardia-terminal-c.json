@@ -1,0 +1,639 @@
+{
+  "schema": "nyc-station-schematic.v2",
+  "id": "laguardia-terminal-c",
+  "station": "LaGuardia Airport · Terminal C",
+  "stop_id": "LGA-C",
+  "origin": [
+    -73.8648,
+    40.7706
+  ],
+  "lines": [
+    [
+      "TC",
+      "#0284c7"
+    ],
+    [
+      "Q70",
+      "#0078c6"
+    ],
+    [
+      "M60",
+      "#0078c6"
+    ]
+  ],
+  "provenance": {
+    "layout_reference": "Port Authority public terminal maps",
+    "exit_reference": "OpenStreetMap contributors",
+    "alignment": "Simplified multi-level terminal cutaway anchored at the terminal curb."
+  },
+  "levels": [
+    {
+      "id": "L0",
+      "name": "Arrivals & Q70/M60 Bus Curb",
+      "depth_m": 0,
+      "floors": [
+        {
+          "id": "curb-road",
+          "kind": "street",
+          "points": [
+            [
+              -40,
+              -20
+            ],
+            [
+              40,
+              -20
+            ],
+            [
+              40,
+              -9
+            ],
+            [
+              -40,
+              -9
+            ]
+          ]
+        },
+        {
+          "id": "arrivals-lobby",
+          "kind": "concourse",
+          "points": [
+            [
+              -30,
+              -9
+            ],
+            [
+              30,
+              -9
+            ],
+            [
+              30,
+              8
+            ],
+            [
+              -30,
+              8
+            ]
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "bus-lane-n",
+          "kind": "track",
+          "from": [
+            -40,
+            -15
+          ],
+          "to": [
+            40,
+            -15
+          ]
+        }
+      ],
+      "points": [
+        {
+          "id": "curb-sign",
+          "kind": "sign",
+          "at": [
+            -10,
+            -10
+          ],
+          "text": "Q70 / M60 · Arrivals Curb"
+        }
+      ]
+    },
+    {
+      "id": "L1",
+      "name": "Departures Check-In & Security",
+      "depth_m": 6,
+      "floors": [
+        {
+          "id": "departures-hall",
+          "kind": "concourse",
+          "points": [
+            [
+              -32,
+              -8
+            ],
+            [
+              32,
+              -8
+            ],
+            [
+              32,
+              14
+            ],
+            [
+              -32,
+              14
+            ]
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "tsa-lanes",
+          "kind": "fare_gates",
+          "from": [
+            -10,
+            5
+          ],
+          "to": [
+            4,
+            5
+          ]
+        },
+        {
+          "id": "tsa-wide",
+          "kind": "wide_gate",
+          "from": [
+            5,
+            5
+          ],
+          "to": [
+            9,
+            5
+          ]
+        }
+      ],
+      "points": [
+        {
+          "id": "sec-sign",
+          "kind": "sign",
+          "at": [
+            0,
+            4
+          ],
+          "text": "TSA Security Checkpoint"
+        }
+      ]
+    },
+    {
+      "id": "L2",
+      "name": "Concourses & Concourses D–G",
+      "depth_m": 12,
+      "floors": [
+        {
+          "id": "concourse-deck",
+          "kind": "platform",
+          "points": [
+            [
+              -36,
+              10
+            ],
+            [
+              36,
+              10
+            ],
+            [
+              36,
+              26
+            ],
+            [
+              -36,
+              26
+            ]
+          ]
+        }
+      ],
+      "lines": [
+        {
+          "id": "concourse-track",
+          "kind": "track",
+          "from": [
+            -36,
+            24
+          ],
+          "to": [
+            36,
+            24
+          ]
+        }
+      ],
+      "points": [
+        {
+          "id": "gates-sign",
+          "kind": "sign",
+          "at": [
+            0,
+            18
+          ],
+          "text": "Concourses D–G"
+        }
+      ]
+    }
+  ],
+  "connectors": [
+    {
+      "id": "EL-LGA-C1",
+      "kind": "elevator",
+      "equipment_id": "EL-LGA-C1",
+      "from_level": "L0",
+      "to_level": "L1",
+      "at": [
+        -6,
+        2
+      ],
+      "width_m": 2.6
+    },
+    {
+      "id": "EL-LGA-C2",
+      "kind": "elevator",
+      "equipment_id": "EL-LGA-C2",
+      "from_level": "L1",
+      "to_level": "L2",
+      "at": [
+        14,
+        9
+      ],
+      "width_m": 2.6
+    },
+    {
+      "id": "esc-0-1",
+      "kind": "escalator",
+      "from_level": "L0",
+      "to_level": "L1",
+      "from": [
+        6,
+        0
+      ],
+      "to": [
+        6,
+        6
+      ],
+      "width_m": 2
+    },
+    {
+      "id": "st-1-2",
+      "kind": "stairs",
+      "from_level": "L1",
+      "to_level": "L2",
+      "from": [
+        -14,
+        8
+      ],
+      "to": [
+        -14,
+        14
+      ],
+      "width_m": 2.2
+    }
+  ],
+  "graph": {
+    "nodes": [
+      {
+        "id": "ent-bus-curb",
+        "kind": "entrance",
+        "level": "L0",
+        "at": [
+          -10,
+          -10
+        ],
+        "geo": [
+          -73.864919,
+          40.77051
+        ],
+        "stop_id": "LGA-C",
+        "name": "Q70 / M60 Bus Curb",
+        "accessibility": "elevator"
+      },
+      {
+        "id": "ent-dropoff",
+        "kind": "entrance",
+        "level": "L0",
+        "at": [
+          14,
+          -10
+        ],
+        "geo": [
+          -73.864634,
+          40.77051
+        ],
+        "stop_id": "LGA-C",
+        "name": "Departures Drop-Off Curb",
+        "accessibility": "elevator"
+      },
+      {
+        "id": "gate-plat",
+        "kind": "platform",
+        "level": "L2",
+        "at": [
+          0,
+          18
+        ],
+        "stop_id": "LGA-C-GATES",
+        "routes": [
+          "TC"
+        ],
+        "direction": "N",
+        "toward": "Concourses D–G",
+        "name": "Concourses D–G"
+      },
+      {
+        "id": "bus-plat",
+        "kind": "platform",
+        "level": "L0",
+        "at": [
+          -18,
+          -14
+        ],
+        "stop_id": "LGA-C-BUS",
+        "routes": [
+          "Q70",
+          "M60"
+        ],
+        "direction": "S",
+        "toward": "Subway / Jackson Heights",
+        "name": "Q70/M60 bus stop"
+      },
+      {
+        "id": "lobby-w",
+        "kind": "junction",
+        "level": "L0",
+        "at": [
+          -10,
+          -2
+        ]
+      },
+      {
+        "id": "lobby-e",
+        "kind": "junction",
+        "level": "L0",
+        "at": [
+          14,
+          -2
+        ]
+      },
+      {
+        "id": "lobby-c",
+        "kind": "junction",
+        "level": "L0",
+        "at": [
+          0,
+          2
+        ]
+      },
+      {
+        "id": "l0-el",
+        "kind": "landing",
+        "level": "L0",
+        "at": [
+          -6,
+          2
+        ]
+      },
+      {
+        "id": "l1-el",
+        "kind": "landing",
+        "level": "L1",
+        "at": [
+          -6,
+          2
+        ]
+      },
+      {
+        "id": "l1-esc",
+        "kind": "landing",
+        "level": "L1",
+        "at": [
+          6,
+          6
+        ]
+      },
+      {
+        "id": "l1-pre",
+        "kind": "junction",
+        "level": "L1",
+        "at": [
+          0,
+          2
+        ]
+      },
+      {
+        "id": "tsa-std",
+        "kind": "gate",
+        "level": "L1",
+        "at": [
+          -2,
+          5
+        ]
+      },
+      {
+        "id": "tsa-wide",
+        "kind": "gate",
+        "level": "L1",
+        "at": [
+          7,
+          5
+        ]
+      },
+      {
+        "id": "l1-post",
+        "kind": "junction",
+        "level": "L1",
+        "at": [
+          2,
+          9
+        ]
+      },
+      {
+        "id": "l1-el2",
+        "kind": "landing",
+        "level": "L1",
+        "at": [
+          14,
+          9
+        ]
+      },
+      {
+        "id": "l2-el2",
+        "kind": "landing",
+        "level": "L2",
+        "at": [
+          14,
+          9
+        ]
+      },
+      {
+        "id": "l1-st",
+        "kind": "landing",
+        "level": "L1",
+        "at": [
+          -14,
+          8
+        ]
+      },
+      {
+        "id": "l2-st",
+        "kind": "landing",
+        "level": "L2",
+        "at": [
+          -14,
+          14
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "from": "ent-bus-curb",
+        "to": "bus-plat",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the Q70/M60 bus curb",
+        "reverse_cue": "Enter the terminal from the bus curb"
+      },
+      {
+        "from": "ent-bus-curb",
+        "to": "lobby-w",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Enter the Arrivals lobby",
+        "reverse_cue": "Exit to the Q70/M60 bus curb"
+      },
+      {
+        "from": "ent-dropoff",
+        "to": "lobby-e",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Enter the terminal lobby",
+        "reverse_cue": "Exit to the departures drop-off curb"
+      },
+      {
+        "from": "lobby-w",
+        "to": "lobby-c",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the central elevators and escalators",
+        "reverse_cue": "Head toward the bus curb exit"
+      },
+      {
+        "from": "lobby-e",
+        "to": "lobby-c",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the central elevators and escalators",
+        "reverse_cue": "Head toward the drop-off curb"
+      },
+      {
+        "from": "lobby-c",
+        "to": "l0-el",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the Departures elevator"
+      },
+      {
+        "from": "l0-el",
+        "to": "l1-el",
+        "kind": "elevator",
+        "step_free": true,
+        "equipment_id": "EL-LGA-C1",
+        "connector_id": "EL-LGA-C1",
+        "cue": "Take elevator EL-LGA-C1 up to Departures",
+        "reverse_cue": "Take elevator EL-LGA-C1 down to Arrivals"
+      },
+      {
+        "from": "lobby-c",
+        "to": "l1-esc",
+        "kind": "escalator",
+        "step_free": false,
+        "connector_id": "esc-0-1",
+        "cue": "Take the escalator up to Departures",
+        "reverse_cue": "Take the escalator down to Arrivals"
+      },
+      {
+        "from": "l1-el",
+        "to": "l1-pre",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the TSA security checkpoint"
+      },
+      {
+        "from": "l1-esc",
+        "to": "l1-pre",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the TSA security checkpoint"
+      },
+      {
+        "from": "l1-pre",
+        "to": "tsa-std",
+        "kind": "gate",
+        "step_free": false,
+        "cue": "Pass through TSA security checkpoint",
+        "reverse_cue": "Exit toward Arrivals"
+      },
+      {
+        "from": "tsa-std",
+        "to": "l1-post",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow signs to the concourse gates"
+      },
+      {
+        "from": "l1-pre",
+        "to": "tsa-wide",
+        "kind": "wide_gate",
+        "step_free": true,
+        "cue": "Pass through the accessible TSA security lane",
+        "reverse_cue": "Exit through the accessible lane"
+      },
+      {
+        "from": "tsa-wide",
+        "to": "l1-post",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow signs to the concourse gates"
+      },
+      {
+        "from": "l1-post",
+        "to": "l1-el2",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the concourse elevator"
+      },
+      {
+        "from": "l1-el2",
+        "to": "l2-el2",
+        "kind": "elevator",
+        "step_free": true,
+        "equipment_id": "EL-LGA-C2",
+        "connector_id": "EL-LGA-C2",
+        "cue": "Take elevator EL-LGA-C2 up to the concourse",
+        "reverse_cue": "Take elevator EL-LGA-C2 down to Departures"
+      },
+      {
+        "from": "l1-post",
+        "to": "l1-st",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Walk to the concourse stairs"
+      },
+      {
+        "from": "l1-st",
+        "to": "l2-st",
+        "kind": "stairs",
+        "step_free": false,
+        "connector_id": "st-1-2",
+        "cue": "Take the stairs up to the concourse",
+        "reverse_cue": "Take the stairs down to Departures"
+      },
+      {
+        "from": "l2-el2",
+        "to": "gate-plat",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow signs to Concourses D–G",
+        "reverse_cue": "Head back to Departures"
+      },
+      {
+        "from": "l2-st",
+        "to": "gate-plat",
+        "kind": "walk",
+        "step_free": true,
+        "cue": "Follow signs to Concourses D–G",
+        "reverse_cue": "Head back to Departures"
+      }
+    ]
+  }
+}

@@ -51,6 +51,29 @@ export function getCachedSchematicIndex(): SchematicIndexEntry[] | null {
 
 const normName = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 
+const AIRPORT_ALIAS_PATTERNS: Array<{ pattern: RegExp; id: string }> = [
+  { pattern: /\b(?:laguardia|lga)\b.*\b(?:terminal\s*a|term\s*a|\bt\s*a\b|marine\s*air)\b|\bmarine\s*air\s*terminal\b/, id: "laguardia-terminal-a" },
+  { pattern: /\b(?:laguardia|lga)\b.*\b(?:terminal\s*c|term\s*c|\bt\s*c\b)\b/, id: "laguardia-terminal-c" },
+  { pattern: /\b(?:laguardia|lga)\b.*\b(?:terminal\s*b|term\s*b|\bt\s*b\b)\b|\b(?:laguardia|lga)\b/, id: "laguardia-terminal-b" },
+  { pattern: /\b(?:jfk|kennedy)\b.*\b(?:terminal\s*1|term\s*1|\bt\s*1\b)\b/, id: "jfk-terminal-1" },
+  { pattern: /\b(?:jfk|kennedy)\b.*\b(?:terminal\s*5|term\s*5|\bt\s*5\b)\b/, id: "jfk-terminal-5" },
+  { pattern: /\b(?:jfk|kennedy)\b.*\b(?:terminal\s*7|term\s*7|\bt\s*7\b)\b/, id: "jfk-terminal-7" },
+  { pattern: /\b(?:jfk|kennedy)\b.*\b(?:terminal\s*8|term\s*8|\bt\s*8\b)\b/, id: "jfk-terminal-8" },
+  { pattern: /\b(?:jfk|kennedy)\b.*\b(?:terminal\s*4|term\s*4|\bt\s*4\b)\b|\b(?:jfk|kennedy)\s*(?:airport|intl|international)?\b/, id: "jfk-terminal-4" },
+];
+
+function matchAirportAlias(
+  entries: readonly SchematicIndexEntry[],
+  needle: string,
+): SchematicIndexEntry | null {
+  for (const { pattern, id } of AIRPORT_ALIAS_PATTERNS) {
+    if (!pattern.test(needle)) continue;
+    const hit = entries.find((e) => e.id === id);
+    if (hit) return hit;
+  }
+  return null;
+}
+
 export function matchSchematicEntry(
   entries: readonly SchematicIndexEntry[],
   stopId?: string | null,
@@ -64,6 +87,8 @@ export function matchSchematicEntry(
   if (stationName) {
     const needle = normName(stationName);
     if (!needle) return null;
+    const airport = matchAirportAlias(entries, needle);
+    if (airport) return airport;
     const exact = entries.find((e) => normName(e.station) === needle);
     if (exact) return exact;
     const partial = entries.find((e) => {

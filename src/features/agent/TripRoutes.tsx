@@ -8,6 +8,10 @@ import { RouteBullet } from "./TripSummary";
 import type { Leg, Trip, TripCore } from "./schema";
 import { routeOptions, tripSteps } from "./tripOptions";
 
+function isAirportSchematic(entry: SchematicIndexEntry | null): entry is SchematicIndexEntry {
+  return Boolean(entry && (entry.id.startsWith("laguardia-terminal-") || entry.id.startsWith("jfk-terminal-")));
+}
+
 function simulateTarget(
   entries: readonly SchematicIndexEntry[],
   outOfServiceEquipment: string[],
@@ -15,6 +19,9 @@ function simulateTarget(
   nextRide?: Extract<Leg, { kind: "ride" }>,
   prevRide?: Extract<Leg, { kind: "ride" }>,
   prevLeg?: Leg,
+  stepFreeTrip?: boolean,
+  isLastStep?: boolean,
+  tripDest?: string,
 ): StationSchematicOpen {
   if (!entries.length) return null;
   const playback = { autoPlay: true, outOfServiceEquipment };
@@ -52,6 +59,18 @@ function simulateTarget(
       ? { ...playback, schematicId: match.id, mode: "transfer", fromRoute: prevRide.route, targetRoute: leg.route }
       : { ...playback, schematicId: match.id, mode: "board", targetRoute: leg.route };
   }
+  if (leg.kind === "ride" && leg.toStop) {
+    const airport = matchSchematicEntry(entries, null, leg.toStop);
+    if (isAirportSchematic(airport)) {
+      return { ...playback, schematicId: airport.id, mode: "board", stepFree: Boolean(stepFreeTrip) };
+    }
+  }
+  if (leg.kind === "walk" && isLastStep) {
+    const airport = matchSchematicEntry(entries, null, leg.label) ?? (tripDest ? matchSchematicEntry(entries, null, tripDest) : null);
+    if (isAirportSchematic(airport)) {
+      return { ...playback, schematicId: airport.id, mode: "board", stepFree: Boolean(stepFreeTrip) };
+    }
+  }
   return null;
 }
 
@@ -67,6 +86,7 @@ export function TripRoutes({ trip, onPick, onLeg }: { trip: Trip; onPick?: (t: T
   const notices = [...(trip.elevators ?? []), ...(trip.impacts ?? []).map((impact) => impact.text)];
   const equipment = [...new Set(notices.join(" ").toUpperCase().match(/\bE[LS]\d+[A-Z]*\b/g) ?? [])];
   const [openIn, setOpenIn] = useState(false);
+  const pickedOption = options.find((o) => o.trip.id === trip.id);
   return <div className="flex flex-col gap-3">
     {options.length > 1 ? <div role="radiogroup" aria-label="Routes" data-testid="trip-routes" className="flex flex-col gap-1.5">
       {options.map((o) => {
@@ -103,7 +123,17 @@ export function TripRoutes({ trip, onPick, onLeg }: { trip: Trip; onPick?: (t: T
         const nextRide = steps.slice(i + 1).find((st) => st.leg.kind === "ride")?.leg as Extract<Leg, { kind: "ride" }> | undefined;
         const prevRide = [...steps.slice(0, i)].reverse().find((st) => st.leg.kind === "ride")?.leg as Extract<Leg, { kind: "ride" }> | undefined;
         const prevLeg = i > 0 ? steps[i - 1]?.leg : undefined;
-        const sim = simulateTarget(schematics, equipment, s.leg, nextRide, prevRide, prevLeg);
+        const sim = simulateTarget(
+          schematics,
+          equipment,
+          s.leg,
+          nextRide,
+          prevRide,
+          prevLeg,
+          pickedOption?.stepFree,
+          i === steps.length - 1,
+          trip.destination.label,
+        );
         return <li key={i} className="min-w-0">
           <div className="flex items-start gap-1">
             <button type="button" data-testid="trip-step-row" disabled={!onLeg} onClick={() => onLeg?.(s.leg)}
