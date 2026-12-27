@@ -35,6 +35,7 @@ describe("computePlatformWait", () => {
     expect(res!.waitMin).toBe(3);
     expect(res!.missedMin).toBeNull();
     expect(res!.summary).toBe("~3 min walk · ~3 min wait on platform");
+    expect(res!.compactSummary).toBe("~3m walk · ~3m wait");
   });
 
   it("warns when an earlier train will be missed and computes wait for the next one", () => {
@@ -52,6 +53,7 @@ describe("computePlatformWait", () => {
     expect(res!.waitMin).toBe(6);
     expect(res!.summary).toContain("Misses 2 min R");
     expect(res!.summary).toContain("~6 min wait for next");
+    expect(res!.compactSummary).toBe("Misses 2m R · ~6m wait");
   });
 
   it("returns null when no live arrivals are available", () => {

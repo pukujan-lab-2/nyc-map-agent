@@ -28,7 +28,7 @@ import { LandmarkDetails } from "@/components/LandmarkDetails";
 import { STREET_LEVEL_RANGE_M, describeGuide, pickGuideLandmarks } from "@/lib/guide/landmarkGuide";
 import { setWalkEye } from "@/lib/map/walkEye";
 import { arrivedRestroomTarget, clearRestroomPin, requestRestroomArrival } from "@/lib/store/restroomWalk";
-import { applyMapTheme, buildingEdge, setThemeCoords, usePalette } from "@/lib/theme";
+import { applyMapTheme, buildingEdge, setThemeCoords, themeStale, usePalette } from "@/lib/theme";
 import { sharedCoords } from "@/lib/geo/sharedLocation";
 
 setThemeCoords(sharedCoords);
@@ -38,7 +38,7 @@ import MapLibreMap, {
   type MapLayerMouseEvent,
   type MapRef,
 } from "react-map-gl/maplibre";
-import { LngLat, type GeoJSONSource } from "maplibre-gl";
+import { LngLat, type GeoJSONSource, type Map as MapLibreMapInstance } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import "@/lib/map/maplibreWorker";
 import { cameraTransform } from "@/lib/map/cameraTransform";
@@ -584,32 +584,75 @@ export function MapView({
   const { extrude, skyline: skylineOn, textured: texturedOn } = cityDetail({ level, flat: flatBuildings, eco, city3d, detailed: detailedCity });
   const streetLoading3d = (walking || previewEye) && celCityOn && !eco && !celReady;
   const streetSkeleton: false | "light" | "dark" = streetLoading3d ? (t.dark ? "dark" : "light") : false;
+  const [styleReady, setStyleReady] = useState(false);
+  const styleCfgRef = useRef({
+    t,
+    opts,
+    transitFocus,
+    places,
+    businesses,
+    health,
+    parksPlaces,
+    citibike,
+    analytics,
+    walking,
+    previewEye,
+  });
+  styleCfgRef.current = {
+    t,
+    opts,
+    transitFocus,
+    places,
+    businesses,
+    health,
+    parksPlaces,
+    citibike,
+    analytics,
+    walking,
+    previewEye,
+  };
+  useEffect(() => {
+    if (styleReady) return;
+    const timer = window.setTimeout(() => setStyleReady(true), 2500);
+    return () => window.clearTimeout(timer);
+  }, [styleReady]);
+  const paintStyle = useCallback((map: MapLibreMapInstance) => {
+    const layers = map.getStyle()?.layers ?? [];
+    if (!layers.length) return false;
+    const c = styleCfgRef.current;
+    applyMapTheme(map, c.t);
+    // Street view always draws the roads you walk on, even with Hide roads set (owner, 2026-10-27).
+    const roads = c.opts.roads || c.walking;
+    const streetLook = roads ? (c.opts.streets === "simple" || c.transitFocus ? "simple" : "full") : "off";
+    applyReadable(map, streetLook, { street: c.t.street, major: c.t.major, label: c.t.label_ });
+    hideShields(map);
+    // The pale look hides road casings and recolours roads; at eye level they are the sidewalks and
+    // asphalt, so the street palette goes back on top whenever this runs mid-walk (#331).
+    if (c.walking || c.previewEye) applyStreetPalette(map, true);
+    for (const l of layers) {
+      if (/^highway-name-major$/.test(l.id)) map.setLayoutProperty(l.id, "visibility", roads && c.opts.streetNames ? "visible" : "none");
+      // Transit-first open: neighbourhood / quarter names only with the analytics on.
+      if (l.id === "label_other") map.setLayoutProperty(l.id, "visibility", c.analytics ? "visible" : "none");
+      // Bus stop icons from zoom 15, names from 17. The Layers switch hides both.
+      if (l.id === "poi_transit") {
+        map.setPaintProperty(l.id, "icon-opacity", busStopIconOpacity(c.opts.busStops) as never);
+        map.setPaintProperty(l.id, "text-opacity", busStopTextOpacity(c.opts.busStops) as never);
+      }
+    }
+    const shownPlaces = withQuickPlaces(c.places, { businesses: c.businesses, health: c.health, parksPlaces: c.parksPlaces, citibike: c.citibike });
+    applyPlaces(map, shownPlaces);
+    setStyleReady(true);
+    return true;
+  }, []);
   useEffect(() => {
     const map = mapRef.current?.getMap();
     if (!map || !ready) return;
-    applyMapTheme(map, t);
-    // Street view always draws the roads you walk on, even with Hide roads set (owner, 2026-10-27).
-    const roads = opts.roads || walking;
-    const streetLook = roads ? (opts.streets === "simple" || transitFocus ? "simple" : "full") : "off";
-    applyReadable(map, streetLook, { street: t.street, major: t.major, label: t.label_ });
-    // The pale look hides road casings and recolours roads; at eye level they are the sidewalks and
-    // asphalt, so the street palette goes back on top whenever this runs mid-walk (#331).
-    if (walking || previewEye) applyStreetPalette(map, true);
-    for (const l of map.getStyle()?.layers ?? []) {
-      if (/^highway-name-major$/.test(l.id)) map.setLayoutProperty(l.id, "visibility", roads && opts.streetNames ? "visible" : "none");
-      // Transit-first open: neighbourhood / quarter names only with the analytics on.
-      if (l.id === "label_other") map.setLayoutProperty(l.id, "visibility", analytics ? "visible" : "none");
-      // Bus stop icons from zoom 15, names from 17. The Layers switch hides both.
-      if (l.id === "poi_transit") {
-        map.setPaintProperty(l.id, "icon-opacity", busStopIconOpacity(opts.busStops) as never);
-        map.setPaintProperty(l.id, "text-opacity", busStopTextOpacity(opts.busStops) as never);
-      }
-    }
+    paintStyle(map);
     const shownPlaces = withQuickPlaces(places, { businesses, health, parksPlaces, citibike });
-    applyPlaces(map, shownPlaces);
     // Block tiles and the 3D city restyle the basemap after this runs; keep
-    // its POIs to the person's choice instead of the style's defaults.
+    // its POIs and theme colors instead of the style's defaults.
     const keep = () => {
+      if (themeStale(map, t)) paintStyle(map);
       if (placesStale(map, shownPlaces)) applyPlaces(map, shownPlaces);
       hideShields(map);
       if (!analytics && map.getLayer("label_other") && map.getLayoutProperty("label_other", "visibility") !== "none") map.setLayoutProperty("label_other", "visibility", "none");
@@ -621,7 +664,7 @@ export function MapView({
     return () => {
       map.off("styledata", keep);
     };
-  }, [ready, styleEpoch, transitFocus, places, businesses, health, parksPlaces, citibike, opts, t, extrude, flatBuildings, streetSkeleton, analytics, walking, previewEye]);
+  }, [ready, styleEpoch, paintStyle, transitFocus, places, businesses, health, parksPlaces, citibike, opts, t, extrude, flatBuildings, streetSkeleton, analytics, walking, previewEye]);
 
   const loaded = useRef(false);
   const handleLoad = useCallback(() => {
@@ -654,11 +697,12 @@ export function MapView({
     // A style swap (the raster fallback) replaces every source, so the data
     // has to be re-attached and re-pushed.
     map.on("style.load", () => {
+      paintStyle(map);
       installDataLayers(map);
       setStyleEpoch((epoch) => epoch + 1);
       blockTiles();
     });
-  }, []);
+  }, [paintStyle]);
 
   /**
    * If the vector basemap cannot be fetched the map would otherwise stay
@@ -1933,7 +1977,7 @@ export function MapView({
       : null;
 
   return (
-    <div className="absolute inset-0">
+    <div className="absolute inset-0" style={{ backgroundColor: t.land }}>
       <MapLibreMap
         ref={mapRef}
         mapStyle={BASEMAP_STYLE_URL}
@@ -1965,6 +2009,9 @@ export function MapView({
         dragRotate={!walking}
         touchPitch={!walking}
         onLoad={handleLoad}
+        onStyleData={(e) => {
+          if (themeStale(e.target, styleCfgRef.current.t) || !styleReady) paintStyle(e.target);
+        }}
         onSourceData={(e) => {
           // "load" waits for a moment when every source is loaded at once, and the live trains refresh
           // every few seconds, so on a slow device it may never come: the first basemap tiles run the same
@@ -1978,7 +2025,7 @@ export function MapView({
         onMouseOut={handleMoveStart}
         onClick={handleClick}
         onMoveEnd={handleMoveEnd}
-        style={{ position: "absolute", inset: 0 }}
+        style={{ position: "absolute", inset: 0, opacity: styleReady ? 1 : 0 }}
       >
         <Suspense fallback={null}>
           {FEATURES.map((f) => (f.MapLayer ? <f.MapLayer key={f.id} /> : null))}

@@ -43,7 +43,11 @@ const ROUTE_COLORS: Record<string, string> = {
   B: "#ff6319", D: "#ff6319", F: "#ff6319", FX: "#ff6319", M: "#ff6319",
   G: "#6cbe45", J: "#996633", Z: "#996633", L: "#a7a9ac",
   N: "#fccc0a", Q: "#fccc0a", R: "#fccc0a", W: "#fccc0a",
-  S: "#808183", GS: "#808183", FS: "#808183",
+  S: "#808183", GS: "#808183", FS: "#808183", H: "#808183",
+  SI: "#0039a6", SIR: "#0039a6",
+  AT: "#0078c6", Q70: "#0078c6", M60: "#0078c6",
+  TA: "#0284c7", TB: "#0284c7", TC: "#0284c7",
+  T1: "#0284c7", T4: "#0284c7", T5: "#0284c7", T7: "#0284c7", T8: "#0284c7",
 };
 const DARK_TEXT_LINES = new Set(["N", "Q", "R", "W"]);
 
@@ -135,13 +139,28 @@ export function mountSchematicOnMap(
   const hasUnderground = schematic.levels.some((l) => l.depth_m < 0);
   let veilGeo: THREE.CircleGeometry | null = null;
   let veilMat: THREE.MeshBasicMaterial | null = null;
+  let veilTex: THREE.CanvasTexture | null = null;
   let veilMesh: THREE.Mesh | null = null;
   if (hasUnderground) {
-    veilGeo = new THREE.CircleGeometry(Math.max(45, built.bounds.radius * 1.15), 48);
+    const size = 128;
+    const canvas = document.createElement("canvas");
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext("2d");
+    if (ctx) {
+      const half = size / 2;
+      const grad = ctx.createRadialGradient(half, half, half * 0.12, half, half, half);
+      grad.addColorStop(0, "rgba(11,18,32,0.28)");
+      grad.addColorStop(0.55, "rgba(11,18,32,0.16)");
+      grad.addColorStop(1, "rgba(11,18,32,0)");
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, size, size);
+    }
+    veilTex = new THREE.CanvasTexture(canvas);
+    veilGeo = new THREE.CircleGeometry(Math.max(36, built.bounds.radius * 1.05), 48);
     veilMat = new THREE.MeshBasicMaterial({
-      color: 0x0b1220,
+      map: veilTex,
       transparent: true,
-      opacity: 0.34,
       depthWrite: false,
     });
     veilMesh = new THREE.Mesh(veilGeo, veilMat);
@@ -170,7 +189,26 @@ export function mountSchematicOnMap(
 
   // Dynamically toggle cutaway mode: keep real buildings and elevated viaducts visible outdoors on the
   // street approach, then hide them (including the city map's opaque "three-vehicles" elevated deck)
-  // while viewing or walking inside the 3D station cutaway.
+  // while viewing or walking inside the 3D station cutaway. Always suppress old corner entrance labels
+  // for the entire schematic lifetime so they never stack behind the schematic's green entrance pills.
+  const ALWAYS_HIDDEN_SCHEMATIC_LAYERS = ["transit-entrance-label", "transit-entrance-icon"];
+  const alwaysHiddenSaved = new Map<string, "visible" | "none">();
+  const hideAlwaysHiddenLayers = () => {
+    try {
+      for (const id of ALWAYS_HIDDEN_SCHEMATIC_LAYERS) {
+        if (!map.getLayer(id)) continue;
+        if (!alwaysHiddenSaved.has(id)) {
+          const prev = (map.getLayoutProperty(id, "visibility") ?? "visible") as "visible" | "none";
+          alwaysHiddenSaved.set(id, prev);
+        }
+        if (map.getLayoutProperty(id, "visibility") !== "none") {
+          map.setLayoutProperty(id, "visibility", "none");
+        }
+      }
+    } catch {
+      // Ignore if style is mid-transition.
+    }
+  };
   let hiddenLayers: Array<[string, "visible" | "none"]> | null = null;
   let cutawayActive: boolean | null = null;
   const hideExtraIfMounted = (id: string) => {
@@ -189,9 +227,12 @@ export function mountSchematicOnMap(
     l.id === "three-vehicles" ||
     l.id === "transit-viaduct" ||
     l.id === "transit-pier" ||
+    l.id === "transit-entrance" ||
+    l.id === "transit-station-label" ||
     l.id === "storefronts-3d" ||
     (l.id.startsWith("city3d-") && !l.id.startsWith("city3d-keep-") && l.id !== "city3d-schools");
   const setCutawayMode = (active: boolean) => {
+    hideAlwaysHiddenLayers();
     if (cutawayActive === active) {
       if (active) {
         try {
@@ -922,6 +963,10 @@ export function mountSchematicOnMap(
       }
       setCutawayMode(false);
       try {
+        for (const [id, prev] of alwaysHiddenSaved) {
+          if (map.getLayer(id)) map.setLayoutProperty(id, "visibility", prev);
+        }
+        alwaysHiddenSaved.clear();
         if (!opts.passive) map.setMaxZoom(prevMaxZoom);
         delete map.getCanvas().dataset.schematicView;
       } catch {
@@ -932,6 +977,7 @@ export function mountSchematicOnMap(
       built.dispose();
       veilGeo?.dispose();
       veilMat?.dispose();
+      veilTex?.dispose();
       hemi.dispose();
       key.dispose();
       fill.dispose();
