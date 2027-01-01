@@ -37,7 +37,7 @@ jobs:
           if [ "${{ steps.ch.outputs.tests }}" = "all" ]; then
             pnpm test
           else
-            pnpm vitest run --related --passWithNoTests ${{ steps.ch.outputs.tests }}
+            pnpm vitest related --run --passWithNoTests ${{ steps.ch.outputs.tests }}
           fi
       - name: Module boundaries, orphans, cycles (dependency-cruiser)
         if: steps.ch.outputs.code == 'true'
