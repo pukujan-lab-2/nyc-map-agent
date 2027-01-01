@@ -64,6 +64,50 @@ describe("which shared rows the app shows", () => {
     expect(storedFrom({ ...jollibee, latitude: 35.4 })).toBeNull();
     expect(storedFrom({ ...jollibee, restroom_confidence: "low" })).toBeNull();
   });
+  it("excludes Times Square ALDI even when marked confirmed, without touching similarly named restaurants", () => {
+    const aldi = {
+      ...jollibee,
+      natural_key: "aldi|311 w 42nd st",
+      name: "ALDI",
+      category: "Supermarket",
+      address: "311 W 42nd St",
+      latitude: 40.757784,
+      longitude: -73.990494,
+      restroom_confidence: "confirmed",
+    };
+    const grimaldis = {
+      ...jollibee,
+      natural_key: "grimaldi's pizzeria|1 front st",
+      name: "Grimaldi's Pizzeria",
+      category: "Pizza restaurant",
+      address: "1 Front St",
+      latitude: 40.7026459,
+      longitude: -73.993247,
+      restroom_confidence: "confirmed",
+    };
+    expect(storedFrom(aldi)).toBeNull();
+    expect(storedFrom(grimaldis)?.name).toBe("Grimaldi's Pizzeria");
+  });
+  it("drops untagged grocery and bodega guesses while keeping tagged non-ALDI supermarkets", () => {
+    const bodega = {
+      ...jollibee,
+      natural_key: "238 corner bodega|5818 broadway",
+      name: "238 Corner Bodega",
+      category: "Grocery store",
+      restroom_confidence: "likely",
+      amenities: [],
+    };
+    const taggedMarket = {
+      ...jollibee,
+      natural_key: "whole foods market|1095 6th ave",
+      name: "Whole Foods Market",
+      category: "Supermarket",
+      restroom_confidence: "confirmed",
+      amenities: ["Restroom"],
+    };
+    expect(storedFrom(bodega)).toBeNull();
+    expect(storedFrom(taggedMarket)?.restroom).toBe("confirmed");
+  });
   it("names the kind from Google's category", () => {
     expect(kindOf("Coffee shop")).toBe("cafe");
     expect(kindOf("Cocktail bar")).toBe("bar");

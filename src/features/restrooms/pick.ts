@@ -24,8 +24,10 @@ export interface RestroomOption {
   address: string | null;
   phone: string | null;
   website: string | null;
-  /** Walking minutes from the rider (routed when the router answers, else estimated). */
+  /** Walking minutes from the rider (routed when the router answers, else estimated). Zero when right next to you. */
   minutes: number;
+  /** Straight-line metres from the rider, used to keep a spot right beside you ahead of farther 1-minute spots. */
+  distanceM?: number;
   /** Google's place id for a business the ingest matched, for its photo and its own Google Maps page. */
   googlePlaceId?: string | null;
   /** From the shared scrape, where only the kind of place suggests a restroom: nobody has confirmed one yet. */
@@ -35,6 +37,14 @@ export interface RestroomOption {
 }
 
 export const FREE_EXTRA_MIN = 5;
+/** Within this many straight-line metres the rider is right next to or on top of the restroom. */
+export const RIGHT_HERE_M = 30;
+/** True when a restroom is right next to or under the rider's feet. */
+export const isRightHere = (o: Pick<RestroomOption, "minutes" | "distanceM">) =>
+  o.minutes === 0 || (o.distanceM !== undefined && o.distanceM <= RIGHT_HERE_M);
+/** Short walk-time label for list rows and detail cards. */
+export const formatWalkTime = (o: Pick<RestroomOption, "minutes" | "distanceM">) =>
+  isRightHere(o) ? "Right here" : `${o.minutes} min`;
 
 /** Free means a public restroom that does not charge. */
 export const isFree = (o: RestroomOption) => !o.business && o.fee !== true;
@@ -67,9 +77,19 @@ const confirmed = (a?: RankAnswer) => {
 /** Minutes as the row shows them: a whole minute. Two places in the same whole minute are a tie. */
 const wholeMinutes = (o: RestroomOption) => Math.round(o.minutes);
 
-/** Nearest first; on the same whole minute, by kind, then rider-confirmed, then name. */
-const nearest = (answers: Record<string, RankAnswer>) => (a: RestroomOption, b: RestroomOption) =>
-  wholeMinutes(a) - wholeMinutes(b) || kindRank(a) - kindRank(b) || confirmed(answers[a.id]) - confirmed(answers[b.id]) || a.name.localeCompare(b.name);
+/** Nearest first; right-here spots order by exact distance before kind or name, else ties break by kind, rider-confirmed, distance, then name. */
+const nearest = (answers: Record<string, RankAnswer>) => (a: RestroomOption, b: RestroomOption) => {
+  const minDiff = wholeMinutes(a) - wholeMinutes(b);
+  if (minDiff !== 0) return minDiff;
+  const hasDist = a.distanceM !== undefined && b.distanceM !== undefined;
+  if (wholeMinutes(a) === 0 && hasDist && a.distanceM !== b.distanceM) return a.distanceM! - b.distanceM!;
+  return (
+    kindRank(a) - kindRank(b) ||
+    confirmed(answers[a.id]) - confirmed(answers[b.id]) ||
+    (hasDist ? a.distanceM! - b.distanceM! : 0) ||
+    a.name.localeCompare(b.name)
+  );
+};
 
 export function pickRestroom(options: RestroomOption[], answers: Record<string, RankAnswer> = {}): { closest: RestroomOption | null; free: RestroomOption | null } {
   const open = options.filter((o) => o.open.status === "open" && !reported(answers[o.id])).sort(nearest(answers));

@@ -42,4 +42,10 @@ describe("the chat's restroom answer ranks what the app shows", () => {
     );
     expect((await rankedRestrooms(here, 3, night))?.[0].name).toBe("Jollibee");
   });
+  it("puts a restroom right at your feet ahead of a farther 1-minute place earlier in the alphabet", () => {
+    const rightAtFeet = place("business", "Zed Cafe", here[0] + 0.00005, here[1], { open });
+    const fartherAlpha = place("public", "Alpha Toilet", here[0] + 0.0009, here[1], { open });
+    const spots = rankRestroomPlaces([fartherAlpha, rightAtFeet], here, {}, night);
+    expect(spots.map((s) => s.name)).toEqual(["Zed Cafe", "Alpha Toilet"]);
+  });
 });

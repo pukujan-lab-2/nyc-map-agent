@@ -11,7 +11,7 @@ import { answerLine, loadAnswers, loadOptions, type AnswerSummary } from "./data
 import { useRestroomGo } from "./go";
 import { floorLine } from "@/lib/restroomFloor";
 import { metresBetween } from "./layers";
-import { accessLine, listOrder, pickable, pickHeading, pickRestroom, rowHoursLine, type RestroomOption } from "./pick";
+import { accessLine, isRightHere, listOrder, pickable, pickHeading, pickRestroom, rowHoursLine, type RestroomOption } from "./pick";
 import { clearPickOnMap, showPickOnMap } from "./pickLayer";
 import { RestroomKindIcon } from "./RestroomKindIcon";
 import { RestroomPlace } from "./RestroomPlace";
@@ -26,7 +26,7 @@ export function pickPanel(): PanelContent {
 /**
  * What the last pick found, so Back from a restroom's card shows the list at
  * once instead of asking the router again. Kept two minutes, and only while
- * the rider is within 50 m of where it was asked; never stored.
+ * the rider is within 15 m of where it was asked; never stored.
  */
 let lastPick: { here: LngLat; options: RestroomOption[]; answers: Record<string, AnswerSummary>; all: boolean; at: number } | null = null;
 const KEEP_MS = 120_000;
@@ -46,7 +46,7 @@ function Row({ o, tag, answer, onOpen, onGo, onPreview, now }: { o: RestroomOpti
           {unknown ? (
             <span className="flex items-baseline justify-between gap-1.5">
               <span className="min-w-0 truncate font-semibold text-foreground">{o.name}</span>
-              <span className="shrink-0 text-xs tabular-nums text-foreground"><b>{o.minutes}</b> min</span>
+              <span className="shrink-0 text-xs tabular-nums text-foreground">{isRightHere(o) ? <b>Right here</b> : <><b>{o.minutes}</b> min</>}</span>
             </span>
           ) : (
             <span className="block truncate font-semibold text-foreground">{o.name}</span>
@@ -56,7 +56,15 @@ function Row({ o, tag, answer, onOpen, onGo, onPreview, now }: { o: RestroomOpti
           {hours ? <span className={`block text-xs ${unknown ? "font-medium text-[#FFB000]" : "text-muted-foreground"}`}>{hours}</span> : null}
           {said ? <span className={`block text-xs ${said.warn ? "font-semibold text-[#FFB000]" : "text-emerald-300"}`}>{said.text}</span> : null}
         </span>
-        {unknown ? null : <span className={`shrink-0 self-center tabular-nums text-foreground ${tag ? "text-lg" : "text-base"}`}><b>{o.minutes}</b> min</span>}
+        {unknown ? null : (
+          <span className={`shrink-0 self-center tabular-nums text-foreground ${tag ? "text-lg" : "text-base"}`}>
+            {isRightHere(o) ? (
+              o.distanceM !== undefined && o.distanceM >= 5 ? <><b>{Math.round(o.distanceM / 5) * 5}</b> m</> : <b>Right here</b>
+            ) : (
+              <><b>{o.minutes}</b> min</>
+            )}
+          </span>
+        )}
       </button>
       {/* Verified open spots show Preview + yellow Walk; unverified spots put Google hours check + muted Walk first. */}
       {unknown ? (
@@ -121,7 +129,7 @@ function RestroomPick() {
   useEffect(() => {
     if (!at) return;
     // A kept list from somewhere else is not this rider's list.
-    if (here && metresBetween([here.lon, here.lat], [at.lon, at.lat]) <= 50) return;
+    if (here && metresBetween([here.lon, here.lat], [at.lon, at.lat]) <= 15) return;
     setHere({ lon: at.lon, lat: at.lat });
     setOptions([]);
   }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -231,7 +239,19 @@ function RestroomPick() {
               <Row
                 o={o}
                 now={now}
-                tag={all ? undefined : o === closest ? "Closest" : `Free, ${o.minutes - (closest?.minutes ?? 0)} min further`}
+                tag={
+                  all
+                    ? undefined
+                    : o === closest
+                      ? isRightHere(o)
+                        ? "Right here"
+                        : "Closest"
+                      : isRightHere(o)
+                        ? "Free · right here"
+                        : o.minutes - (closest?.minutes ?? 0) <= 0
+                          ? "Free · same distance"
+                          : `Free, ${o.minutes - (closest?.minutes ?? 0)} min further`
+                }
                 answer={answers[o.id]}
                 onOpen={() => openCard(o)}
                 onGo={() => here && walk(o, here)}

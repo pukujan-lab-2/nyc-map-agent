@@ -227,6 +227,18 @@ const parsed = (v: unknown): unknown => {
 const hasRawHours = (h: unknown): boolean =>
   Array.isArray(h) ? h.length > 0 : Boolean(h && typeof h === "object" && Object.keys(h).length > 0);
 
+/** Urban NYC ALDI stores and untagged grocery/bodega guesses without confirmed restroom tags. */
+function isExcludedSharedPlace(r: Row, tagged: boolean): boolean {
+  const name = r.name.trim();
+  if (/^aldi(?:\s|$)/i.test(name)) return true;
+  if (!tagged && r.restroom_confidence !== "confirmed") {
+    const category = r.category ?? "";
+    if (/\b(grocery|supermarket|bodega|convenience\s+store|mini\s*mart)\b/i.test(category)) return true;
+    if (/\b(bodega|mini\s*mart|deli\s*&?\s*grocery)\b/i.test(name)) return true;
+  }
+  return false;
+}
+
 /** One row as we keep it, or null when closed permanently, outside the city, or their scrape thinks a restroom unlikely. */
 export function storedFrom(r: Row): Stored | null {
   if (r.permanently_closed) return null;
@@ -238,6 +250,7 @@ export function storedFrom(r: Row): Stored | null {
   const tagged = Array.isArray(amenities) && amenities.some((a) => typeof a === "string" && /restroom|toilet/i.test(a));
   // "A public restroom is nearby" says nothing about this place's own (owner, 2026-11-30: Fuji Foods by the library).
   if (!tagged && /^nyc_public_restroom_nearby/i.test(r.restroom_basis ?? "")) return null;
+  if (isExcludedSharedPlace(r, tagged)) return null;
   return {
     id: `shared:${r.natural_key}`.slice(0, 160),
     name: r.name,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accessLine, listOrder, pickable, pickHeading, pickRestroom, rowHoursLine, type RestroomOption } from "./pick";
+import { accessLine, formatWalkTime, isRightHere, listOrder, pickable, pickHeading, pickRestroom, RIGHT_HERE_M, rowHoursLine, type RestroomOption } from "./pick";
 import { clockLabel, hoursLabel, stateAt, type OpenState } from "@/lib/openHours";
 
 const OPEN: OpenState = { status: "open", until: null, opensAt: null, reason: null };
@@ -99,5 +99,20 @@ describe("rowHoursLine", () => {
     expect(rowHoursLine({ open: { status: "open", until: "2026-11-29T00:00:00Z", opensAt: null, reason: null } }, now)).toMatch(/^Open now · until 7 PM$/);
     expect(rowHoursLine({ open: { status: "closed", until: null, opensAt: "2026-11-29T13:00:00Z", reason: null } }, now)).toMatch(/^Closed · opens/);
     expect(rowHoursLine({ open: { status: "unknown", until: null, opensAt: null, reason: "stale" } }, now)).toBe("Hours may have changed");
+  });
+});
+
+describe("right here prioritization", () => {
+  it("never skips a restroom you are standing on top of for a farther 1-minute spot", () => {
+    const rightHere = r("times-sq", 0, { name: "Times Square Restroom", distanceM: 8, business: true });
+    const farther = r("a-spot", 1, { name: "A Spot", distanceM: 75 });
+    const alsoHere = r("b-here", 0, { name: "B Here", distanceM: 22 });
+    expect(RIGHT_HERE_M).toBe(30);
+    expect(isRightHere(rightHere)).toBe(true);
+    expect(formatWalkTime(rightHere)).toBe("Right here");
+    expect(isRightHere(farther)).toBe(false);
+    expect(formatWalkTime(farther)).toBe("1 min");
+    expect(listOrder([farther, alsoHere, rightHere]).map((o) => o.id)).toEqual(["times-sq", "b-here", "a-spot"]);
+    expect(pickRestroom([farther, alsoHere, rightHere]).closest?.id).toBe("times-sq");
   });
 });

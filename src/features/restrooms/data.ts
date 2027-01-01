@@ -4,7 +4,7 @@ import { businessKind } from "@/lib/map/restroomIcons";
 import { loadRestrooms, metresBetween } from "./layers";
 import { stateAt, type OpenState } from "@/lib/openHours";
 import { floorProp } from "@/lib/restroomFloor";
-import { chooseShown, estimateMinutes, type RestroomOption } from "./pick";
+import { chooseShown, estimateMinutes, RIGHT_HERE_M, type RestroomOption } from "./pick";
 
 /**
  * Every restroom near the rider as pick options: the public list
@@ -65,6 +65,7 @@ function toOption(f: GeoJSON.Feature, business: boolean, here: LngLat, now: Date
   const p = (f.properties ?? {}) as Props;
   const id = s(p, "id") ?? (typeof f.id === "string" ? f.id : null);
   if (!id) return null;
+  const straightM = metresBetween([here.lon, here.lat], at);
   return {
     id,
     name: s(p, "name") ?? (business ? "Restroom" : "Public restroom"),
@@ -81,7 +82,8 @@ function toOption(f: GeoJSON.Feature, business: boolean, here: LngLat, now: Date
     website: s(p, "website"),
     googlePlaceId: business ? googleId(p.google) : null,
     likely: p.restroom === "likely",
-    minutes: estimateMinutes(metresBetween([here.lon, here.lat], at)),
+    minutes: straightM <= RIGHT_HERE_M ? 0 : estimateMinutes(straightM),
+    distanceM: Math.round(straightM),
     floor: floorProp(p.floor),
   };
 }
@@ -122,7 +124,7 @@ export async function loadOptions(here: LngLat, signal?: AbortSignal): Promise<R
   const routed = options.slice(0, ROUTED);
   const secs = await walkSeconds(here, routed, signal);
   secs.forEach((sec, i) => {
-    if (sec !== null) routed[i].minutes = Math.max(1, Math.round(sec / 60));
+    if (sec !== null) routed[i].minutes = (routed[i].distanceM ?? Infinity) <= RIGHT_HERE_M ? 0 : Math.max(1, Math.round(sec / 60));
   });
   return options;
 }

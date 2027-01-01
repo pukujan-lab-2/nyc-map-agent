@@ -82,7 +82,12 @@ export function frameRestrooms(map: MapLibreMap, pts: Array<[number, number]>): 
   const phone = window.innerWidth < 640;
   const bottom = Math.round(window.innerHeight * (phone ? 0.62 : 0.2));
   const lons = pts.map((p) => p[0]), lats = pts.map((p) => p[1]);
-  map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding: framePadding(map, { top: 110, bottom, left: phone ? 40 : Math.min(420, window.innerWidth * 0.44) + 48, right: phone ? 84 : 96 }), maxZoom: 16.5, duration: 900 });
+  const minLon = Math.min(...lons), maxLon = Math.max(...lons);
+  const minLat = Math.min(...lats), maxLat = Math.max(...lats);
+  const midLat = (minLat + maxLat) / 2;
+  const spanM = Math.hypot((maxLon - minLon) * Math.cos((midLat * Math.PI) / 180) * 111_320, (maxLat - minLat) * 110_540);
+  const maxZoom = pts.length === 1 || spanM <= 60 ? 18.5 : 16.5;
+  map.fitBounds([[minLon, minLat], [maxLon, maxLat]], { padding: framePadding(map, { top: 110, bottom, left: phone ? 40 : Math.min(420, window.innerWidth * 0.44) + 48, right: phone ? 84 : 96 }), maxZoom, duration: 900 });
 }
 
 /**

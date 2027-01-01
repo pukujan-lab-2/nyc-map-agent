@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ARRIVE_M, bearingTo, FRAME_M, framingSpot, hasArrived } from "./arrival";
+import { ARRIVE_M, bearingTo, cardinalDirection, FRAME_M, framingSpot, hasArrived, nearbyDirectionText } from "./arrival";
 import { arrivedNear, setRestroomArrived } from "@/lib/store/restroomWalk";
 import { answerLine, nearbyOptions } from "./data";
 
@@ -49,10 +49,10 @@ describe("nearbyOptions", () => {
       here,
       new Date(),
     );
-    // The park is a little further than the café, but free: it ranks first (pick.ts rankMinutes).
-    expect(list.map((o) => [o.id, o.business, o.kind])).toEqual([["nyc:Park", false, "public"], ["osm:node/1", true, "cafe"]]);
-    expect(list[1]).toMatchObject({ brandWikidata: "Q37158", open: { status: "open" } });
-    expect(list[0].open.status).toBe("unknown");
+    // The café is 24 m away (right beside the rider) while the park is 79 m away, so the café stays first.
+    expect(list.map((o) => [o.id, o.business, o.kind])).toEqual([["osm:node/1", true, "cafe"], ["nyc:Park", false, "public"]]);
+    expect(list[0]).toMatchObject({ brandWikidata: "Q37158", open: { status: "open" } });
+    expect(list[1].open.status).toBe("unknown");
   });
 });
 
@@ -70,6 +70,13 @@ describe("framingSpot", () => {
     expect(m(spot, eye)).toBeLessThan(m(spot, joju));
     // Facing the store.
     expect(Math.abs(((spot.heading - bearingTo(spot, joju) + 540) % 360) - 180)).toBeLessThan(1);
+  });
+  it("handles standing directly on top of the restroom without NaN", () => {
+    expect(bearingTo(joju, joju)).toBe(0);
+    expect(Number.isFinite(framingSpot(joju, joju).heading)).toBe(true);
+    expect(cardinalDirection(45)).toBe("northeast");
+    expect(nearbyDirectionText(joju, joju)).toBe("Right at this spot");
+    expect(nearbyDirectionText(joju, { lon: joju.lon + 0.00012, lat: joju.lat + 0.00009 })).toBe("About 15 m northeast");
   });
 });
 

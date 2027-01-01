@@ -310,7 +310,7 @@ export function rankRestroomPlaces(places: RestroomPlace[], at: LngLatTuple, ans
       const a = answers[id];
       const reported = a?.warn === true;
       const tier = openNow === false ? 3 : reported ? 2 : openNow === true ? 0 : 1;
-      const minutes = Math.max(1, Math.round(distanceM / 60));
+      const minutes = distanceM <= 30 ? 0 : Math.max(1, Math.round(distanceM / 60));
       const confirmedAt = a?.confirmedAt ? Date.parse(a.confirmedAt) : NaN;
       const fresh = Number.isFinite(confirmedAt) && now.getTime() - confirmedAt <= 30 * 86_400_000 && !reported;
       const tie = (likely ? 2 : free ? 0 : 1) * 2 + (fresh ? 0 : 1);
@@ -332,7 +332,14 @@ export function rankRestroomPlaces(places: RestroomPlace[], at: LngLatTuple, ans
       return { spot, tier, minutes, tie };
     })
     .filter((r) => r.spot.distanceM <= RESTROOM_NEAR_M)
-    .sort((x, y) => x.tier - y.tier || x.minutes - y.minutes || x.tie - y.tie || x.spot.name.localeCompare(y.spot.name));
+    .sort((x, y) =>
+      x.tier - y.tier ||
+      x.minutes - y.minutes ||
+      (x.minutes === 0 ? x.spot.distanceM - y.spot.distanceM : 0) ||
+      x.tie - y.tie ||
+      x.spot.distanceM - y.spot.distanceM ||
+      x.spot.name.localeCompare(y.spot.name),
+    );
   const usable = ranked.filter((r) => r.tier < 2);
   return (usable.length ? usable : ranked).slice(0, n).map((r) => r.spot);
 }
