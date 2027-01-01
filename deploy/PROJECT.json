@@ -3,7 +3,7 @@
   "project": "nyc-map-agent",
   "repo": "https://github.com/Pukujan-lab/nyc-map-agent",
   "owner": "Pukujan",
-  "purpose": "NYC map application on the VPS (ssh vps), with MOTIS for trips and LFM3 from the MacBook Pro for chat. Moved from gravebuster on 2026-10-31.",
+  "purpose": "NYC map application on the VPS (ssh vps), with OpenTripPlanner for trips, Valhalla for walks, and LFM3 from the MacBook Pro for chat. Moved from gravebuster on 2026-10-31.",
   "deploy_path": "/home/ubuntu/apps/nyc-map-agent",
   "compose": "deploy/docker-compose.vps.yml",
   "overlays": [],
@@ -14,12 +14,6 @@
       "18088"
     ]
   },
-  "data": [
-    {
-      "kind": "directory",
-      "name": "/home/ubuntu/apps/nyc-map-motis",
-      "backup": "MOTIS dataset; regenerable with deploy/motis/build.sh"
-    }
-  ],
+  "data": [],
   "observed": "2026-10-31"
 }
