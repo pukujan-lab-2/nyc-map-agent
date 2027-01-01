@@ -108,15 +108,12 @@ describe("which shared rows the app shows", () => {
     expect(storedFrom(bodega)).toBeNull();
     expect(storedFrom(taggedMarket)?.restroom).toBe("confirmed");
   });
-  it("hides non-walk-in and small retail categories at read time while keeping big walk-in venues", () => {
+  it("hides non-walk-in and small retail categories at read time while keeping gyms and big walk-in venues", () => {
     const droppedRows = [
-      { ...bubba, natural_key: "chelsea piers|1", name: "Chelsea Piers Fitness", category: "Fitness center" },
-      { ...bubba, natural_key: "24h|1", name: "24 Hour Fitness", category: "Gym" },
       { ...bubba, natural_key: "ind|1", name: "Industrious", category: "Coworking space" },
       { ...bubba, natural_key: "pt|1", name: "JAG Physical Therapy", category: "Physical therapy clinic" },
       { ...bubba, natural_key: "del|1", name: "Burgerland", category: "Delivery Restaurant" },
       { ...bubba, natural_key: "disc|1", name: "Bargain Land", category: "Discount store" },
-      { ...bubba, natural_key: "liq|1", name: "Freedom Wine Cellar", category: "Liquor store" },
       { ...bubba, natural_key: "can|1", name: "Awake Cannabis Club", category: "Cannabis store" },
       { ...bubba, natural_key: "shoe|1", name: "JD Sports", category: "Shoe store" },
       { ...bubba, natural_key: "apt|1", name: "Chelsea 1br w doorman lounge nr food hall NYC-1196 - One-Bedroom Apartment", category: "Market" },
@@ -124,6 +121,11 @@ describe("which shared rows the app shows", () => {
     for (const row of droppedRows) expect(storedFrom(row), row.name).toBeNull();
 
     const keptRows = [
+      { ...bubba, natural_key: "chelsea piers|1", name: "Chelsea Piers Fitness", category: "Fitness center" },
+      { ...bubba, natural_key: "24h|1", name: "24 Hour Fitness", category: "Gym" },
+      { ...bubba, natural_key: "bodyrok|1", name: "BODYROK Chelsea", category: "Pilates studio" },
+      { ...bubba, natural_key: "liq|1", name: "Freedom Wine Cellar", category: "Liquor store" },
+      { ...bubba, natural_key: "deli|1", name: "Apple Gourmet Deli LIC", category: "Deli" },
       { ...bubba, natural_key: "bloom|1", name: "Bloomingdale's", category: "Department store" },
       { ...bubba, natural_key: "mall|1", name: "Queens Center", category: "Shopping mall" },
       { ...bubba, natural_key: "amc|1", name: "AMC Empire 25", category: "Movie theater" },

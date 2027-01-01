@@ -234,17 +234,16 @@ const hasRawHours = (h: unknown): boolean =>
  */
 const EXCLUDED_SHARED_CATEGORY = new RegExp(
   "\\b(" +
-    "gym|fitness|pilates|yoga|personal\\s+trainer|martial\\s+arts|swimming\\s+school|gymnastics|boxing|rock\\s+climbing|" +
     "wellness\\s+center|health\\s+spa|spa|basketball\\s+club|bowling\\s+club|social\\s+club|adult\\s+entertainment|" +
     "coworking|corporate\\s+office|office\\s+space|real\\s+estate|apartment\\s+rental|assisted\\s+living|guest\\s+house|motel|makerspace|business\\s+park|" +
     "medical\\s+clinic|physical\\s+therapy|chiropractor|medical\\s+laboratory|" +
     "church|synagogue|mosque|wedding\\s+venue|banquet\\s+hall|conference\\s+center|caterer|mobile\\s+caterer|non-profit\\s+organization|arts\\s+organization|" +
     "university\\s+library|law\\s+library|" +
     "delivery|" +
-    "discount\\s+store|butcher|liquor\\s+store|cannabis|clothing\\s+store|vintage\\s+clothing|shoe\\s+store|sportswear\\s+store|" +
+    "discount\\s+store|butcher|cannabis|clothing\\s+store|vintage\\s+clothing|shoe\\s+store|sportswear\\s+store|" +
     "fashion\\s+accessories|boutique|gift\\s+shop|comic\\s+book\\s+store|record\\s+store|toy\\s+store|game\\s+store|" +
     "natural\\s+goods|organic\\s+food\\s+store|army\\s*&\\s*navy|art\\s+dealer|book\\s+store" +
-    ")\\b|^store$|^deli$",
+    ")\\b|^store$",
   "i",
 );
 const EXCLUDED_SHARED_NAME =

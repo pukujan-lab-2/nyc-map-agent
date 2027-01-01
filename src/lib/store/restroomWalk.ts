@@ -22,6 +22,8 @@ export interface RestroomWalkTarget {
   /** Its hours, for the card after the arrival question. */
   open?: OpenState;
   fee?: boolean | null;
+  /** Gyms and fitness studios: shown as "May be members only" on arrival. */
+  membersOnly?: boolean;
   /** Preview in Street view: the walk plays at street level; the rider is not there. */
   preview?: boolean;
 }

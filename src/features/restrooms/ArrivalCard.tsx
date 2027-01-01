@@ -153,7 +153,7 @@ export function ArrivalCard({ restroom }: { restroom: RestroomWalkTarget }) {
       ) : null}
       <div className="flex flex-wrap items-center gap-1.5 text-[12px] font-medium">
         <span className={open.status === "open" ? "rounded-full bg-[#006B3F] px-2.5 py-0.5 text-white" : open.status === "closed" ? "rounded-full bg-[#C8102E] px-2.5 py-0.5 text-white" : "rounded-full bg-[#262626] px-2.5 py-0.5 text-[#E5E5E5]"}>{hoursLabel(open, now)}</span>
-        <span className={restroom.business ? "rounded-full bg-[#F7B500] px-2.5 py-0.5 font-semibold text-[#0B0B0B]" : "rounded-full bg-[#006B3F] px-2.5 py-0.5 text-white"}>{restroom.business ? "May be customers only" : restroom.fee === true ? "Public · fee" : "Public · free"}</span>
+        <span className={restroom.business ? "rounded-full bg-[#F7B500] px-2.5 py-0.5 font-semibold text-[#0B0B0B]" : "rounded-full bg-[#006B3F] px-2.5 py-0.5 text-white"}>{restroom.membersOnly ? "May be members only" : restroom.business ? "May be customers only" : restroom.fee === true ? "Public · fee" : "Public · free"}</span>
       </div>
       <div className="flex flex-wrap items-center gap-1.5">
         {restroom.preview ? (

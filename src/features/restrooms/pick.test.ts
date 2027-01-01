@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { accessLine, formatWalkTime, isRightHere, listOrder, pickable, pickHeading, pickRestroom, RIGHT_HERE_M, rowHoursLine, type RestroomOption } from "./pick";
+import { accessLine, formatWalkTime, isMembersOnlyCategory, isRightHere, listOrder, pickable, pickHeading, pickRestroom, RIGHT_HERE_M, rowHoursLine, type RestroomOption } from "./pick";
 import { clockLabel, hoursLabel, stateAt, type OpenState } from "@/lib/openHours";
 
 const OPEN: OpenState = { status: "open", until: null, opensAt: null, reason: null };
@@ -70,6 +70,11 @@ describe("labels", () => {
     expect(accessLine(r("jollibee", 1, { business: true, likely: true }))).toBe("Likely has a restroom");
     expect(accessLine(r("park", 1))).toBe("Public · free");
     expect(accessLine(r("paid", 1, { fee: true }))).toBe("Public · fee");
+    expect(isMembersOnlyCategory("Fitness center")).toBe(true);
+    expect(isMembersOnlyCategory("Pilates studio")).toBe(true);
+    expect(isMembersOnlyCategory("Coffee shop")).toBe(false);
+    expect(accessLine(r("gym", 1, { business: true, membersOnly: true }))).toBe("Has a restroom · may be members only");
+    expect(accessLine(r("studio", 1, { business: true, likely: true, membersOnly: true }))).toBe("Likely has a restroom · may be members only");
   });
 });
 

@@ -4,7 +4,7 @@ import { businessKind } from "@/lib/map/restroomIcons";
 import { loadRestrooms, metresBetween } from "./layers";
 import { stateAt, type OpenState } from "@/lib/openHours";
 import { floorProp } from "@/lib/restroomFloor";
-import { chooseShown, estimateMinutes, RIGHT_HERE_M, type RestroomOption } from "./pick";
+import { chooseShown, estimateMinutes, isMembersOnlyCategory, RIGHT_HERE_M, type RestroomOption } from "./pick";
 
 /**
  * Every restroom near the rider as pick options: the public list
@@ -82,6 +82,7 @@ function toOption(f: GeoJSON.Feature, business: boolean, here: LngLat, now: Date
     website: s(p, "website"),
     googlePlaceId: business ? googleId(p.google) : null,
     likely: p.restroom === "likely",
+    membersOnly: business && isMembersOnlyCategory(s(p, "category")),
     minutes: straightM <= RIGHT_HERE_M ? 0 : estimateMinutes(straightM),
     distanceM: Math.round(straightM),
     floor: floorProp(p.floor),

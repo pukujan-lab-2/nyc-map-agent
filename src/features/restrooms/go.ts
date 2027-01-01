@@ -22,6 +22,7 @@ const walkTargetOf = (o: RestroomOption | RestroomWalkTarget, preview: boolean):
   googlePlaceId: o.googlePlaceId ?? null,
   open: o.open,
   fee: o.fee ?? null,
+  membersOnly: o.membersOnly ?? false,
   preview,
 });
 
@@ -64,7 +65,7 @@ export function useRestroomGo(): {
       setRoutePoint("end", { lon: o.lon, lat: o.lat });
       setFollowingRoute(true);
       // Kept in this tab, so a reload picks the walk up again (walkResume.ts).
-      saveWalk({ target: { id: o.id, name: o.name, lon: o.lon, lat: o.lat, business: o.business, floor: o.floor ?? null, address: o.address ?? null, googlePlaceId: o.googlePlaceId ?? null, open: o.open, fee: o.fee ?? null }, startedAt });
+      saveWalk({ target: { id: o.id, name: o.name, lon: o.lon, lat: o.lat, business: o.business, floor: o.floor ?? null, address: o.address ?? null, googlePlaceId: o.googlePlaceId ?? null, open: o.open, fee: o.fee ?? null, membersOnly: o.membersOnly ?? false }, startedAt });
       setChatOpen(false);
       closePanel();
       stopWalk();

@@ -32,6 +32,8 @@ export interface RestroomOption {
   googlePlaceId?: string | null;
   /** From the shared scrape, where only the kind of place suggests a restroom: nobody has confirmed one yet. */
   likely?: boolean;
+  /** Gyms and fitness studios: kept in the list, labelled "may be members only". */
+  membersOnly?: boolean;
   /** Its floor and landmark, when OpenStreetMap (or Google's located-in) says; absent or null when unknown. */
   floor?: RestroomFloor | null;
 }
@@ -145,12 +147,16 @@ export function estimateMinutes(straightMetres: number): number {
   return Math.max(1, Math.round((straightMetres * 1.3) / 1.3 / 60));
 }
 
+/** True for gym and fitness studio categories that stay listed with a "may be members only" note. */
+export const isMembersOnlyCategory = (category: string | null | undefined): boolean =>
+  Boolean(category && /\b(gym|fitness|pilates|yoga|personal\s+trainer|martial\s+arts|swimming\s+school|gymnastics|boxing|rock\s+climbing)\b/i.test(category));
+
 /**
- * "Public · free", "Public · fee", "Has a restroom · may be customers only", "Likely has a restroom". A business is
- * listed because OpenStreetMap or Google says it has a restroom, and says so; a guess from the kind of place says it
- * is one (owner, 2026-11-30: the list should say clearly whether a place has a restroom).
+ * "Public · free", "Public · fee", "Has a restroom · may be customers only", "Likely has a restroom"
+ * (and "may be members only" for gyms/fitness studios).
  */
 export function accessLine(o: RestroomOption): string {
+  if (o.membersOnly) return o.likely ? "Likely has a restroom · may be members only" : "Has a restroom · may be members only";
   if (o.likely) return "Likely has a restroom";
   if (o.business) return "Has a restroom · may be customers only";
   return o.fee === true ? "Public · fee" : "Public · free";
