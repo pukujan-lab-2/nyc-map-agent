@@ -201,7 +201,7 @@ import { StreetMiniMap } from "./StreetMiniMap";
 import { nearestCorner, type CornerSign } from "@/lib/map/corner";
 import { pickAt as pickFurniture } from "@/lib/map/streetPick";
 import { formatStreetPair, formatStreetText } from "@/lib/streetName";
-import { OPEN_GAP_M, backOff, celGroundReady, celGroundVersion, celPostsVersion, clearStep, outOfWalls, toSidewalk } from "@/lib/map/celWalls";
+import { OPEN_GAP_M, backOff, celGroundReady, celGroundVersion, celPostsVersion, clearStep, onCelGround, outOfWalls, toSidewalk } from "@/lib/map/celWalls";
 import { parseAt, streetLabel, streetPosition, type NamedLine } from "@/lib/map/streetPos";
 import { MAX_HEIGHT_M, pitchForHeight, STREET_LEVEL_M } from "@/lib/map/cameraHeight";
 import { hoverBlocked } from "@/lib/map/hover";
@@ -398,6 +398,7 @@ export function MapView({
   const reducedMotion = usePrefersReducedMotion();
   /** Held d-pad buttons. A ref, because it changes without needing a render. */
   const walkPad = useRef<WalkInput>(WALK_IDLE);
+  const walkWakeRef = useRef<(() => void) | null>(null);
 
   const viewState = useMemo(
     () => {
@@ -1159,10 +1160,12 @@ export function MapView({
           await mod.showSchoolIcons(map, schoolIcons);
           return;
         }
-        await installCity3d(map);
+        const skipMinorProps = isCompactViewport() && celCityOn;
+        await installCity3d(map, { skipMinorProps });
         if (cancelled) return;
         mod.setSchoolIconsVisible(map, schoolIcons);
         // Storefront signboards: a three.js custom layer, eye level only.
+        // Kept registered under celCity (CEL_REPLACES hides it with zero draw calls when covered) for fallback and tests.
         const signs = await import("@/lib/map/threeLayer");
         if (cancelled) return;
         signsMod.current = signs;
@@ -1577,6 +1580,7 @@ export function MapView({
       // Arrow keys would otherwise pan the map underneath the walk.
       event.preventDefault();
       held.add(event.code);
+      wake();
     };
     const onKeyUp = (event: KeyboardEvent) => {
       held.delete(event.code);
@@ -1588,7 +1592,14 @@ export function MapView({
     window.addEventListener("blur", onBlur);
 
     let frame = 0;
+    let alive = true;
     let last = performance.now();
+    const wake = () => {
+      if (!alive || frame) return;
+      last = performance.now();
+      frame = requestAnimationFrame(tick);
+    };
+    walkWakeRef.current = wake;
     // Crossing a block edge is the only thing worth a React update: the strip
     // then says which block you are standing in and what happened there.
     const startEye = eyeRef.current;
@@ -1607,6 +1618,7 @@ export function MapView({
     const onPointerDown = (event: PointerEvent) => {
       if (event.button !== 0 || dragFrom) return;
       dragFrom = { x: event.clientX, y: event.clientY, id: event.pointerId };
+      wake();
     };
     const onPointerMove = (event: PointerEvent) => {
       const eye = eyeRef.current;
@@ -1619,6 +1631,7 @@ export function MapView({
       eye.bearing = (eye.bearing - dx * LOOK_DEG_PER_PX + 360) % 360;
       eye.pitch = clampLookPitch(eye.pitch + dy * LOOK_DEG_PER_PX);
       lookDirty = true;
+      wake();
     };
     const onPointerUp = (event: PointerEvent) => {
       if (dragFrom?.id === event.pointerId) dragFrom = null;
@@ -1627,6 +1640,7 @@ export function MapView({
     window.addEventListener("pointermove", onPointerMove);
     window.addEventListener("pointerup", onPointerUp);
     window.addEventListener("pointercancel", onPointerUp);
+    map.on("moveend", wake);
     let routeDistance = 0;
     const stations = stationFinder();
     let station: NearStation | null = null;
@@ -1641,15 +1655,14 @@ export function MapView({
     let below = false;
     let lastElevation: number | null = null;
     const tick = (now: number) => {
+      frame = 0;
+      if (!alive) return;
       const dt = (now - last) / 1000;
       last = now;
       const input = resolveWalkInput(held, walkPad.current);
       const followed = followRef.current ? routeRef.current : null;
       const eye = eyeRef.current;
-      if (!eye) {
-        frame = requestAnimationFrame(tick);
-        return;
-      }
+      if (!eye) return;
       let moved = lookDirty;
       lookDirty = false;
       // Standing still beside a station when its model first loads: pick it up now, not one step too late.
@@ -1754,11 +1767,18 @@ export function MapView({
           setWalkPlace(describeAtRef.current(eye.lat, eye.lon));
         }
       }
-      frame = requestAnimationFrame(tick);
+      if (moved || Boolean(followed) || Boolean(dragFrom) || input.forward !== 0 || input.turn !== 0 || lookDirty) {
+        frame = requestAnimationFrame(tick);
+      }
     };
-    frame = requestAnimationFrame(tick);
+    const offGround = onCelGround(wake);
+    wake();
 
     return () => {
+      alive = false;
+      walkWakeRef.current = null;
+      offGround();
+      map.off("moveend", wake);
       cancelAnimationFrame(frame);
       setStationHere(null);
       setUnderground(false);
@@ -1999,6 +2019,7 @@ export function MapView({
           loading3d={streetLoading3d}
           onInput={(input) => {
             walkPad.current = input;
+            if (input.forward !== 0 || input.turn !== 0) walkWakeRef.current?.();
           }}
           onExit={() => {
             closeAsk();

@@ -813,8 +813,13 @@ export default function TransitLayer() {
       markNearbyTrains(out, now);
       targets.current = out.slice(0, MAX_VEHICLES);
     };
+    const compact = isCompactViewport();
+    const runTick = () => {
+      if (compact && walking && map.isMoving()) return;
+      tick();
+    };
     tick();
-    const id = window.setInterval(tick, 1000);
+    const id = window.setInterval(runTick, compact && walking ? 2500 : 1000);
     return () => window.clearInterval(id);
   }, [map, rail.join(","), data, buses.data, selectedKey, followedKey, history, walking, show.routes, troubleRoutes]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -910,6 +915,7 @@ export default function TransitLayer() {
       raf = requestAnimationFrame(loop);
       if (t - last < (compact && frame.current?.walking && !frame.current?.followedKey ? 250 : 66)) return;
       last = t;
+      if (!targets.current.length && !display.current.size && !busRoutesRef.current.length) return;
       const next = new Map<string, Vehicle>();
       const nowS = Date.now() / 1000;
       if (!busRoutesRef.current.length) busEst.current.retain(new Set());
@@ -937,7 +943,14 @@ export default function TransitLayer() {
   useEffect(() => {
     if (!map || !three) return;
     const hits = () => map.getSource<GeoJSONSource>("transit-vehicle-hits");
-    const id = window.setInterval(() => { void hits()?.setData({ type: "FeatureCollection", features: [...display.current.values()].map((v) => ({ type: "Feature", properties: { key: v.key, label: v.label, grade: v.grade, atStop: v.stopped ? 1 : 0 }, geometry: { type: "Point", coordinates: [v.lon, v.lat] } })) }); }, 1000);
+    let hadHits = false;
+    const id = window.setInterval(() => {
+      if (map.isMoving()) return;
+      const list = [...display.current.values()];
+      if (!list.length && !hadHits) return;
+      hadHits = list.length > 0;
+      void hits()?.setData({ type: "FeatureCollection", features: list.map((v) => ({ type: "Feature", properties: { key: v.key, label: v.label, grade: v.grade, atStop: v.stopped ? 1 : 0 }, geometry: { type: "Point", coordinates: [v.lon, v.lat] } })) });
+    }, 1000);
     return () => { window.clearInterval(id); void hits()?.setData(EMPTY); };
   }, [map, three]);
   const theme = usePalette();
@@ -1023,11 +1036,18 @@ export default function TransitLayer() {
   const [entrLabels, setEntrLabels] = useState<GeoJSON.FeatureCollection>(EMPTY);
   // Street labels may overlap only at eye level: raised overhead in street view, they stacked on each other.
   const [eyeLevel, setEyeLevel] = useState(false);
+  const lastEntrSync = useRef<{ lng: number; lat: number; walking: boolean; outKey: string; staticKey: string; eye: boolean } | null>(null);
   useEffect(() => {
     if (!map) return;
     const sync = () => {
       const sub = statics.find((s) => s.system === "subway");
       const c = map.getCenter();
+      const eye = walking && map.getPitch() >= EYE_PITCH;
+      const prev = lastEntrSync.current;
+      if (prev && prev.walking === walking && prev.outKey === outKey && prev.staticKey === staticKey && prev.eye === eye && metresBetween({ lon: c.lng, lat: c.lat }, [prev.lng, prev.lat]) < 25) {
+        return;
+      }
+      lastEntrSync.current = { lng: c.lng, lat: c.lat, walking, outKey, staticKey, eye };
       // The tiles' street lines lay each stair along its curb when OpenStreetMap has no mapped steps for it.
       const read = walking && sub ? readMap(map) : null;
       entr.current = read && sub ? entranceInstances(sub, outStations, [c.lng, c.lat], 300, read.lines) : [];
@@ -1037,7 +1057,6 @@ export default function TransitLayer() {
       // Each nearby entrance's corner and kind.
       const phone = window.matchMedia("(max-width: 639px)").matches;
       // Overhead and close in, each nearby entrance says what it is, one-way or not, and its corner, not just "Stairs" (owner, 2026-10-27).
-      const eye = walking && map.getPitch() >= EYE_PITCH;
       setEyeLevel(eye);
       const close = !eye && map.getZoom() >= ENTRANCE_LABEL_ZOOM;
       setEntrLabels(!sub ? EMPTY
@@ -1045,7 +1064,7 @@ export default function TransitLayer() {
         : close ? entranceLabels(sub, outStations, [c.lng, c.lat], readMap(map).placeAt, { max: phone ? 4 : 8, phone, radiusM: 300, overhead: true })
         : EMPTY);
       // Over the 3D storefronts and kiosks, which are added after it and would hide it.
-      if (walking && map.getLayer("transit-entrance-label")) map.moveLayer("transit-entrance-label");
+      if (walking) paintAboveVehicles(map, v3d.current?.layer.id);
     };
     sync();
     map.on("moveend", sync);

@@ -169,9 +169,12 @@ export function installLandmarkLabels(map: MapLibreMap, color: string, halo: str
     map.setPaintProperty(LANDMARK_LABELS_LAYER, "text-halo-color", halo);
   }
   // Symbols on top are placed first, so landmarks win collisions with basemap names.
-  // Only when something landed above it: each move fires a styledata event.
+  // Only when something other than transit/location overlays landed above it: each move fires styledata.
   const layers = map.getStyle()?.layers ?? [];
-  if (layers[layers.length - 1]?.id !== LANDMARK_LABELS_LAYER) map.moveLayer(LANDMARK_LABELS_LAYER);
+  const pinIdx = layers.findIndex((l) => l.id === "you-accuracy" || l.id === "you-beam" || l.id === "you-dot" || l.id.startsWith("transit-"));
+  const landmarkIdx = layers.findIndex((l) => l.id === LANDMARK_LABELS_LAYER);
+  const above = layers.slice(landmarkIdx + 1).some((l) => !l.id.startsWith("transit-") && !l.id.startsWith("you-"));
+  if (landmarkIdx >= 0 && above) map.moveLayer(LANDMARK_LABELS_LAYER, pinIdx > landmarkIdx ? layers[pinIdx].id : undefined);
 }
 
 /** The guide landmark under a tap on its badge or name, if any. */

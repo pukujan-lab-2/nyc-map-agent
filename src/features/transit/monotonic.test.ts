@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { estimateTrain, type LiveTrip, type StaticSystem } from "./model";
 import { CATCH_UP_MPS, ProgressTracker, SNAP_AHEAD_M } from "./monotonic";
 
@@ -79,5 +79,19 @@ describe("monotonic train progress", () => {
     const base = { key: "subway:t10", route: "E", forward: 1 };
     tr.update({ ...base, m: 0 }, 100);
     expect(tr.update({ ...base, m: SNAP_AHEAD_M + 100 }, 101)).toBe(SNAP_AHEAD_M + 100);
+  });
+
+  it("throttles automatic pruning during bursts of live updates while keeping explicit prune working", () => {
+    const tr = new ProgressTracker();
+    const spy = vi.spyOn(tr, "prune");
+    for (let i = 0; i < 120; i++) tr.update({ key: `t:${i}`, route: "A", forward: 1, m: i }, 1000);
+    expect(spy).toHaveBeenCalledTimes(1);
+    for (let i = 0; i < 120; i++) tr.update({ key: `t:${i}`, route: "A", forward: 1, m: i + 1 }, 1010);
+    expect(spy).toHaveBeenCalledTimes(1);
+    tr.update({ key: "t:0", route: "A", forward: 1, m: 2 }, 1031);
+    expect(spy).toHaveBeenCalledTimes(2);
+    // Explicit prune still drops stale entries immediately.
+    tr.prune(2000);
+    expect(tr.update({ key: "t:1", route: "A", forward: 1, m: 0 }, 2001)).toBe(0);
   });
 });

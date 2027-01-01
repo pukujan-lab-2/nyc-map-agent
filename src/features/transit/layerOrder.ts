@@ -13,17 +13,21 @@ export const ABOVE_VEHICLE_LAYERS = ["transit-bullet-notch", "transit-bullet", "
 
 type LayerOrderMap = Pick<MaplibreMap, "getLayer" | "getLayersOrder" | "moveLayer">;
 
-/** Keep station names and the followed bus badge painted after the 3D vehicles. */
+/** Layers that are allowed to remain above the transit overlay (e.g. the rider's location dot). */
+const TOP_PIN_LAYERS = new Set(["you-accuracy", "you-beam", "you-dot"]);
+
+/** Keep station names and the followed bus badge painted after the 3D vehicles, without fighting top pins. */
 export function paintAboveVehicles(map: LayerOrderMap, vehicleLayerId?: string) {
   const overlay = ABOVE_VEHICLE_LAYERS.filter((id) => map.getLayer(id));
   const vid = vehicleLayerId && map.getLayer(vehicleLayerId) ? vehicleLayerId : undefined;
   const tail = vid ? [vid, ...overlay] : overlay;
   if (!tail.length) return;
   const ids = map.getLayersOrder();
-  const got = ids.slice(-tail.length);
+  const nonPin = ids.filter((id) => !TOP_PIN_LAYERS.has(id));
+  const got = nonPin.slice(-tail.length);
   if (tail.every((id, i) => got[i] === id)) return;
-  if (vid) map.moveLayer(vid);
-  for (const id of overlay) map.moveLayer(id);
+  const beforePin = ids.find((id) => TOP_PIN_LAYERS.has(id));
+  for (const id of tail) map.moveLayer(id, beforePin);
 }
 
 /** Screen offset for a train bullet or its heading notch. Dwelling trains clear the station. */

@@ -107,6 +107,8 @@ let postsVersion = 0;
 export const celPostsVersion = () => postsVersion;
 
 export const celGroundReady = () => held !== null;
+/** Read-only snapshot of the current street segments and anchor for lightweight 2D phone overlays. */
+export const getCelGround = (): Readonly<CelGround> | null => held;
 
 const toLL = (h: Held, p: Pt) => ({ lon: h.at.lng + p[0] / h.kx, lat: h.at.lat + p[1] / 111_320 });
 

@@ -307,14 +307,25 @@ export function createCelCityLayer(): CustomLayerInterface {
   // The ground is seen from above only; double-sided so a polygon's winding never hides it.
   const ground = new THREE.MeshToonMaterial({ vertexColors: true, gradientMap, depthWrite: false, side: THREE.DoubleSide });
   const ink = inkMaterial();
-  const canvas = document.createElement("canvas");
-  canvas.width = canvas.height = 1024;
-  const g2d = canvas.getContext("2d")!;
-  const atlas = new THREE.CanvasTexture(canvas);
-  atlas.colorSpace = THREE.SRGBColorSpace;
-  atlas.generateMipmaps = true;
-  atlas.minFilter = THREE.LinearMipmapLinearFilter;
-  const signMat = new THREE.MeshBasicMaterial({ map: atlas, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  let canvas: HTMLCanvasElement | null = null;
+  let g2d: CanvasRenderingContext2D | null = null;
+  let atlas: THREE.CanvasTexture | null = null;
+  const signMat = new THREE.MeshBasicMaterial({ polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const ensureAtlas = () => {
+    if (atlas && g2d && canvas) return { atlas, g2d, size: canvas.width };
+    const size = compact ? 512 : 1024;
+    canvas = document.createElement("canvas");
+    canvas.width = canvas.height = size;
+    g2d = canvas.getContext("2d")!;
+    atlas = new THREE.CanvasTexture(canvas);
+    atlas.colorSpace = THREE.SRGBColorSpace;
+    atlas.generateMipmaps = !compact;
+    atlas.minFilter = compact ? THREE.LinearFilter : THREE.LinearMipmapLinearFilter;
+    atlas.anisotropy = compact ? 1 : Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    signMat.map = atlas;
+    signMat.needsUpdate = true;
+    return { atlas, g2d, size };
+  };
   signMat.onBeforeCompile = (shader) => {
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nattribute vec2 slot;")
@@ -420,7 +431,6 @@ export function createCelCityLayer(): CustomLayerInterface {
    * (if the textured city itself is on; the walls layer's own visibility before we touched it says so).
    */
   const hideOld = (on: boolean) => {
-    if (on && stats.oldHidden && Object.keys(saved).length > 0) return;
     stats.oldHidden = on;
     hideRoadNames(on);
     setCelActive(on);
@@ -430,8 +440,10 @@ export function createCelCityLayer(): CustomLayerInterface {
       if (!map.getLayer(id)) continue;
       const v = map.getLayoutProperty(id, "visibility") as string | undefined;
       if (on) {
-        if (v !== "none") saved[id] = "visible";
-        if (v !== "none") map.setLayoutProperty(id, "visibility", "none");
+        if (v !== "none") {
+          saved[id] = "visible";
+          map.setLayoutProperty(id, "visibility", "none");
+        }
       } else if (saved[id]) {
         map.setLayoutProperty(id, "visibility", "visible");
         delete saved[id];
@@ -440,31 +452,39 @@ export function createCelCityLayer(): CustomLayerInterface {
   };
 
   /**
-   * Today's street ground (the basemap's road and sidewalk lines) inside the cartoon city's circle is
-   * filtered out: a line wholly inside is not drawn at all. Lines crossing the edge still draw past it.
+   * Today's basemap ground, background, labels, and zero-opacity skyline are hidden by visibility while
+   * the cartoon city covers the camera — avoiding expensive per-segment filters and overdraw on phones.
    */
-  const groundFilters: Record<string, unknown> = {};
-  let groundAt: CelAnchor | null = null;
+  const groundSaved: Record<string, "visible"> = {};
+  let groundHidden = false;
+  const COVERED_BASEMAP_RE = /^(road|bridge|tunnel|landuse|landcover|park|water|waterway|building|poi|place|housenumber|aeroway|boundary_)/;
+  const KEEP_OVERLAY_RE = /^(transit-|you-|walk-|station-|city3d-cel|three-|notice-)/;
   const hideOldGround = (at: CelAnchor | null) => {
-    if (at && groundAt && at.lng === groundAt.lng && at.lat === groundAt.lat) return;
-    groundAt = at;
-    const ids = (map.getStyle().layers ?? []).filter((l) => /^(road|bridge|tunnel)_/.test(l.id) && l.type === "line" && "source" in l && l.source === "openmaptiles").map((l) => l.id);
+    const on = Boolean(at);
+    if (!on && !groundHidden) return;
+    groundHidden = on;
+    const ids = (map.getStyle().layers ?? [])
+      .filter((l) => {
+        if (l.id === "city3d-skyline") return true;
+        if (KEEP_OVERLAY_RE.test(l.id)) return false;
+        const src = "source" in l ? l.source : undefined;
+        if (src !== "openmaptiles" || !COVERED_BASEMAP_RE.test(l.id)) return false;
+        return l.type === "line" || l.type === "fill" || l.type === "fill-extrusion" || l.type === "symbol";
+      })
+      .map((l) => l.id);
     for (const id of ids) {
-      if (!(id in groundFilters)) groundFilters[id] = map.getFilter(id) ?? null;
-      const orig = groundFilters[id] as unknown[] | null;
-      if (!at) {
-        map.setFilter(id, orig as never);
-        continue;
+      if (!map.getLayer(id)) continue;
+      if (on) {
+        const v = map.getLayoutProperty(id, "visibility") as string | undefined;
+        if (v !== "none") {
+          groundSaved[id] = "visible";
+          map.setLayoutProperty(id, "visibility", "none");
+        }
+      } else if (groundSaved[id]) {
+        map.setLayoutProperty(id, "visibility", "visible");
+        delete groundSaved[id];
       }
-      const r = budget.zoneM - 30, kx = 111_320 * Math.cos((at.lat * Math.PI) / 180);
-      const ring = Array.from({ length: 49 }, (_, i) => {
-        const a = ((i % 48) / 48) * Math.PI * 2;
-        return [at.lng + (Math.cos(a) * r) / kx, at.lat + (Math.sin(a) * r) / 111_320];
-      });
-      const outside = ["!", ["within", { type: "Polygon", coordinates: [ring] }]];
-      map.setFilter(id, (orig ? ["all", orig, outside] : outside) as never);
     }
-    if (!at) for (const k of Object.keys(groundFilters)) delete groundFilters[k];
   };
 
   const clear = (group: THREE.Group) => {
@@ -494,6 +514,8 @@ export function createCelCityLayer(): CustomLayerInterface {
   /** One instanced draw per kit piece, straight from the worker's matrices. */
   const addPieces = (group: THREE.Group, pieces: Partial<Record<Piece, PieceArrays>>) => {
     for (const [piece, a] of Object.entries(pieces) as Array<[Piece, PieceArrays]>) {
+      // On compact phones, wallMat paints procedural windows on every wall so thousands of 3D window meshes are skipped.
+      if (compact && (piece === "window" || piece === "window_wide")) continue;
       const geo = kit?.get(piece);
       if (!geo || !a.colors.length) continue;
       const n = a.colors.length / 3;
@@ -545,7 +567,6 @@ export function createCelCityLayer(): CustomLayerInterface {
     } else {
       pendingDetail = d;
     }
-    g2d.clearRect(0, 0, 1024, 1024);
     // One painted cell per name, shared by every sign that shows it (a street's name is on many corners,
     // each blade has two faces); signs past the atlas's cells are left out, farthest first.
     const cellOf = new Map<string, number>();
@@ -557,6 +578,13 @@ export function createCelCityLayer(): CustomLayerInterface {
       return true;
     });
     if (signs.length) {
+      const target = ensureAtlas();
+      target.g2d.clearRect(0, 0, target.size, target.size);
+      const scale = target.size / 1024;
+      if (scale !== 1) {
+        target.g2d.save();
+        target.g2d.scale(scale, scale);
+      }
       const slot = new THREE.InstancedBufferAttribute(new Float32Array(signs.length * 2), 2);
       const sg = new THREE.PlaneGeometry(1, 1);
       sg.setAttribute("slot", slot);
@@ -566,7 +594,7 @@ export function createCelCityLayer(): CustomLayerInterface {
       signs.forEach((s, i) => {
         const cell = cellOf.get(`${s.cat}|${s.name}|${Math.round((s.w / s.h) * 4)}`)!;
         if (!painted.has(cell)) {
-          paintSign(g2d, cell, s.name, s.cat, s.w / s.h);
+          paintSign(target.g2d, cell, s.name, s.cat, s.w / s.h);
           painted.add(cell);
         }
         slot.setXY(i, cell % 2, Math.floor(cell / 2));
@@ -574,9 +602,10 @@ export function createCelCityLayer(): CustomLayerInterface {
         m4.makeBasis(new THREE.Vector3(s.t[0] * s.w, s.t[1] * s.w, 0), new THREE.Vector3(0, 0, s.h), new THREE.Vector3(s.n[0], s.n[1], 0)).setPosition(s.p[0], s.p[1], s.p[2]);
         sm.setMatrixAt(i, m4);
       });
+      if (scale !== 1) target.g2d.restore();
       sm.frustumCulled = false;
       sm.renderOrder = 7;
-      atlas.needsUpdate = true;
+      target.atlas.needsUpdate = true;
       detailGroup.add(sm);
     }
     addInk(detailGroup, d.ink);
@@ -678,7 +707,7 @@ export function createCelCityLayer(): CustomLayerInterface {
   };
   const metresTo = (a: { lng: number; lat: number }) => Math.hypot(...celLocal(eyeLngLat().lng, eyeLngLat().lat, a));
   /** Whether the drawn plan reaches the camera with room to spare, so the cartoon city fills the view. */
-  const covers = () => !!drawnAt && metresTo(drawnAt) < budget.zoneM - 60;
+  const covers = () => !!drawnAt && metresTo(drawnAt) < budget.zoneM - (compact ? 40 : 60);
 
   const getCityUrl = () => (map.getSource("city3d") as { url?: string } | undefined)?.url?.replace(/^pmtiles:\/\//, "");
   const getRoadUrl = () => {
@@ -769,7 +798,10 @@ export function createCelCityLayer(): CustomLayerInterface {
     if (!want || !worker) return;
     if (!kit) void start();
     hideOld(covers()); // the textured city's own visibility sync may have run since
-    const moved = !detailAt || metresTo(detailAt) > REBUILD_M || (!!askAt && metresTo(askAt) > budget.reanchorM);
+    if (drawnAt) hideOldGround(drawnAt);
+    if (map.isMoving()) return;
+    const rebuildM = compact ? 45 : REBUILD_M;
+    const moved = !detailAt || metresTo(detailAt) > rebuildM || (!!askAt && metresTo(askAt) > budget.reanchorM);
     const roadReadyNow = Boolean(!lastRoadUrl && getRoadUrl());
     // New tiles around the block go to the worker, which plans again by itself.
     if (moved || roadReadyNow || hasNewTiles("city3d", CITY_Z) || hasNewTiles("openmaptiles", ROAD_Z)) request();
@@ -782,11 +814,11 @@ export function createCelCityLayer(): CustomLayerInterface {
     onAdd(m, gl) {
       map = m;
       renderer = sharedRenderer(m, gl);
-      atlas.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
       compact = isCompactDevice();
       budget = celBudgetFor(compact);
-      if (compact) governor = frameGovernor(28, 12, 18);
-      farFade.value.set(budget.nearM - 5, budget.nearM + 15);
+      if (compact) governor = frameGovernor(20, 8, 12);
+      if (compact) farFade.value.set(0, 1);
+      else farFade.value.set(budget.nearM - 5, budget.nearM + 15);
       stats.tier = startTier(compact);
       content.visible = false;
       map.on("moveend", check);
@@ -839,12 +871,12 @@ export function createCelCityLayer(): CustomLayerInterface {
       clear(detailGroup);
       clear(ribbonGroup);
       for (const m of [toon, ground, wallMat, ink, signMat, ribbonMat, chevronMat]) m.dispose();
-      atlas.dispose();
+      atlas?.dispose();
       gradientMap.dispose();
     },
     render(gl, args) {
       const now = performance.now();
-      if (now - lastCheck > 1000) {
+      if (!map.isMoving() && now - lastCheck > 1000) {
         lastCheck = now;
         check();
       }

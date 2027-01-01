@@ -2,7 +2,11 @@ import { describe, expect, it, vi } from "vitest";
 import { ABOVE_VEHICLE_LAYERS, RAISED_LIFT_PX, STOP_LIFT_PX, alertCameraAction, paintAboveVehicles, trainIconOffset } from "./layerOrder";
 
 const fakeMap = (order: string[]) => {
-  const moveLayer = vi.fn((id: string) => { order.splice(order.indexOf(id), 1); order.push(id); });
+  const moveLayer = vi.fn((id: string, beforeId?: string) => {
+    order.splice(order.indexOf(id), 1);
+    if (beforeId && order.includes(beforeId)) order.splice(order.indexOf(beforeId), 0, id);
+    else order.push(id);
+  });
   return { order, moveLayer, getLayer: (id: string) => (order.includes(id) ? ({ id } as never) : undefined), getLayersOrder: () => [...order] } as never as Parameters<typeof paintAboveVehicles>[0] & { order: string[]; moveLayer: typeof moveLayer };
 };
 
@@ -11,6 +15,16 @@ describe("paintAboveVehicles", () => {
     const m = fakeMap(["base", "veh", ...ABOVE_VEHICLE_LAYERS]);
     paintAboveVehicles(m, "veh");
     expect(m.moveLayer).not.toHaveBeenCalled();
+  });
+  it("leaves the stack alone when only rider location pins sit above the transit overlay", () => {
+    const m = fakeMap(["base", "veh", ...ABOVE_VEHICLE_LAYERS, "you-accuracy", "you-dot"]);
+    paintAboveVehicles(m, "veh");
+    expect(m.moveLayer).not.toHaveBeenCalled();
+  });
+  it("moves the vehicle layer and overlay before rider location pins when out of order", () => {
+    const m = fakeMap(["base", ...ABOVE_VEHICLE_LAYERS, "veh", "other", "you-accuracy", "you-dot"]);
+    paintAboveVehicles(m, "veh");
+    expect(m.order).toEqual(["base", "other", "veh", ...ABOVE_VEHICLE_LAYERS, "you-accuracy", "you-dot"]);
   });
   it("moves the vehicle layer then the overlay to the top, in order", () => {
     const m = fakeMap([...ABOVE_VEHICLE_LAYERS, "veh", "other"]);

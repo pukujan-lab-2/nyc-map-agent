@@ -1,4 +1,5 @@
 import type { Map as MapLibreMap } from "maplibre-gl";
+import { celActive } from "./celActive";
 
 /**
  * Calm buildings (#174): flat 2D footprints in a tint clearly darker than the
@@ -113,7 +114,7 @@ export function applyBuildings(
       });
     }
     const o = store.get(l.id)!;
-    const off = l.id === "block-tile-fill" ? plainBlocks : flat;
+    const off = l.id === "block-tile-fill" ? plainBlocks : flat || (celActive() && l.type === "fill-extrusion" && l["source-layer"] === "building");
     if (hide) map.setLayoutProperty(l.id, "visibility", off ? "none" : ((o.vis as "visible" | "none" | undefined) ?? "visible"));
     // 3D: extrusions take crisp architectural skeleton massing while the cartoon street loads, else the theme tint.
     if (hide && l.type === "fill-extrusion" && !flat) {

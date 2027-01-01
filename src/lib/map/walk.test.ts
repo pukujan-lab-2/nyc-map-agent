@@ -203,7 +203,7 @@ describe("lookTarget", () => {
 });
 
 describe("mapPixelRatio", () => {
-  it("caps eco at 1, mobile street at 1.25, and normal view at 2", () => {
+  it("caps eco and mobile street at 1, and normal view at 2", () => {
     expect(mapPixelRatio(3, { eco: true, walking: false, compact: false })).toBe(1);
     expect(mapPixelRatio(3, { eco: false, walking: true, compact: true })).toBe(1.25);
     expect(mapPixelRatio(1, { eco: false, walking: true, compact: true })).toBe(1);
