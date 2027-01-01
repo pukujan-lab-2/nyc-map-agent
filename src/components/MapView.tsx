@@ -1164,13 +1164,14 @@ export function MapView({
         await installCity3d(map, { skipMinorProps });
         if (cancelled) return;
         mod.setSchoolIconsVisible(map, schoolIcons);
-        // Storefront signboards: a three.js custom layer, eye level only (skipped on phones under celCity).
+        // Storefront signboards: a three.js custom layer, eye level only.
+        // Kept registered under celCity (CEL_REPLACES hides it with zero draw calls when covered) for fallback and tests.
         const signs = await import("@/lib/map/threeLayer");
         if (cancelled) return;
         signsMod.current = signs;
-        if (storefrontsOn && !skipMinorProps && !map.getLayer(signs.STOREFRONT_LAYER)) map.addLayer(signs.createStorefrontLayer());
-        // Quick Layers > Businesses off (or mobile celCity) takes the sign bands away.
-        if ((!storefrontsOn || skipMinorProps) && map.getLayer(signs.STOREFRONT_LAYER)) map.removeLayer(signs.STOREFRONT_LAYER);
+        if (storefrontsOn && !map.getLayer(signs.STOREFRONT_LAYER)) map.addLayer(signs.createStorefrontLayer());
+        // Quick Layers > Businesses off takes the sign bands away.
+        if (!storefrontsOn && map.getLayer(signs.STOREFRONT_LAYER)) map.removeLayer(signs.STOREFRONT_LAYER);
         // The cartoon city around the pilot block (#341), its own chunk; drawn just above the basemap's streets.
         if (celCityOn) {
           const cel = await import("@/lib/map/three/celCity");
