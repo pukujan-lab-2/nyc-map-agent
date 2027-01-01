@@ -147,6 +147,118 @@ const ROUTE_COLORS: Record<string, string> = {
 /** Blueprint (x east, y north, z up) -> Three.js (X east, Y up, Z south). */
 export const toThree = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(x, z, -y);
 
+/** Index in `route.points` where the outdoor sidewalk walk meets the station entrance (0 if indoor-only). */
+export function streetApproachEndIndex(route: NormalizedRoute): number {
+  if (route.points.length < 2 || !route.points[0]?.label.startsWith("Walk from ")) return 0;
+  return Math.min(route.points.length - 1, Math.max(1, route.steps[0]?.end ?? 1));
+}
+
+export type TrailArrow = {
+  kind: "forward" | "turn";
+  pos: THREE.Vector3;
+  yaw: number;
+  inYaw?: number;
+  turnDir?: "left" | "right";
+};
+
+/** Split a 3D polyline at the rider's current segment into walked (behind) and ahead (remaining) runs. */
+export function splitTrailPoints(
+  pts: readonly THREE.Vector3[],
+  segment: number,
+  riderPos: THREE.Vector3,
+  progress: number,
+): { walked: THREE.Vector3[]; ahead: THREE.Vector3[] } {
+  if (pts.length < 2) return { walked: [], ahead: [] };
+  if (progress <= 0.0005) return { walked: [], ahead: [...pts] };
+  if (progress >= 0.9995) return { walked: [...pts], ahead: [] };
+
+  const seg = Math.max(0, Math.min(pts.length - 2, segment));
+  const walked: THREE.Vector3[] = pts.slice(0, seg + 1);
+  if (walked[walked.length - 1].distanceTo(riderPos) > 0.05) {
+    walked.push(riderPos.clone());
+  }
+  const ahead: THREE.Vector3[] = [riderPos.clone()];
+  for (let i = seg + 1; i < pts.length; i++) {
+    if (ahead[ahead.length - 1].distanceTo(pts[i]) > 0.05) {
+      ahead.push(pts[i]);
+    }
+  }
+  return {
+    walked: walked.length >= 2 ? walked : [],
+    ahead: ahead.length >= 2 ? ahead : [],
+  };
+}
+
+/** Place inline forward chevrons along horizontal runs and bent-turn arrows at sharp corners. */
+export function computeTrailArrows(
+  pts: readonly THREE.Vector3[],
+  opts?: { spacingM?: number; turnMinDeg?: number; minEndClearanceM?: number },
+): TrailArrow[] {
+  if (pts.length < 2) return [];
+  const spacingM = opts?.spacingM ?? 4.5;
+  const turnMinRad = ((opts?.turnMinDeg ?? 32) * Math.PI) / 180;
+  const clearanceM = opts?.minEndClearanceM ?? 1.6;
+
+  const isHorizontal = (a: THREE.Vector3, b: THREE.Vector3) => {
+    const flat = Math.hypot(b.x - a.x, b.z - a.z);
+    const dy = Math.abs(b.y - a.y);
+    return flat >= 0.25 && dy < 0.35;
+  };
+
+  const turns: TrailArrow[] = [];
+  for (let i = 1; i < pts.length - 1; i++) {
+    const prev = pts[i - 1];
+    const curr = pts[i];
+    const next = pts[i + 1];
+    if (!isHorizontal(prev, curr) || !isHorizontal(curr, next)) continue;
+    const inLen = Math.hypot(curr.x - prev.x, curr.z - prev.z);
+    const outLen = Math.hypot(next.x - curr.x, next.z - curr.z);
+    const inX = (curr.x - prev.x) / inLen;
+    const inZ = (curr.z - prev.z) / inLen;
+    const outX = (next.x - curr.x) / outLen;
+    const outZ = (next.z - curr.z) / outLen;
+    const dot = Math.max(-1, Math.min(1, inX * outX + inZ * outZ));
+    const angle = Math.acos(dot);
+    if (angle < turnMinRad) continue;
+    // In Three.js XZ (-Z north, +X east), crossY < 0 turns left and crossY > 0 turns right.
+    const crossY = inX * outZ - inZ * outX;
+    turns.push({
+      kind: "turn",
+      pos: curr.clone(),
+      yaw: Math.atan2(outX, -outZ),
+      inYaw: Math.atan2(inX, -inZ),
+      turnDir: crossY < 0 ? "left" : "right",
+    });
+  }
+
+  const out: TrailArrow[] = [...turns];
+  const nearTurn = (p: THREE.Vector3) =>
+    turns.some((t) => Math.hypot(p.x - t.pos.x, p.z - t.pos.z) < clearanceM + 0.5 && Math.abs(p.y - t.pos.y) < 0.5);
+
+  const startPt = pts[0];
+  const endPt = pts[pts.length - 1];
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i];
+    const b = pts[i + 1];
+    if (!isHorizontal(a, b)) continue;
+    const len = Math.hypot(b.x - a.x, b.z - a.z);
+    const yaw = Math.atan2(b.x - a.x, -(b.z - a.z));
+    if (len < clearanceM * 1.4) continue;
+    const steps = Math.max(1, Math.floor(len / spacingM));
+    for (let k = 0; k < steps; k++) {
+      const dist = len * ((k + 0.5) / steps);
+      if (i === 0 && dist < clearanceM) continue;
+      if (i === pts.length - 2 && len - dist < clearanceM) continue;
+      const t = dist / len;
+      const pos = new THREE.Vector3(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t);
+      if (pos.distanceTo(startPt) < clearanceM * 0.7 || pos.distanceTo(endPt) < clearanceM * 0.7) continue;
+      if (nearTurn(pos)) continue;
+      out.push({ kind: "forward", pos, yaw });
+    }
+  }
+  return out;
+}
+
 /** Shortest signed angle difference from `a` to `b` in [-PI, PI]. */
 export function angleDiff(a: number, b: number): number {
   let d = ((b - a + Math.PI) % (Math.PI * 2)) - Math.PI;
@@ -544,22 +656,130 @@ export function buildSchematicScene(s: StationSchematic): BuiltSchematicScene {
   const gateTopMat = track(new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.5 }));
   const trackBedMat = track(new THREE.MeshStandardMaterial({ color: 0x262b35, roughness: 0.95 }));
   const railMat = track(new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.7 }));
-  const pinkMat = track(
+  const aheadMat = track(
     new THREE.MeshBasicMaterial({
-      color: 0xf7b500, // NYC Map Agent brand yellow
-      side: THREE.DoubleSide,
-      depthTest: false,
-    }),
-  );
-  const pinkGlowMat = track(
-    new THREE.MeshBasicMaterial({
-      color: 0xf59e0b,
+      color: 0xf7b500, // Upcoming path: NYC Map Agent brand yellow
       side: THREE.DoubleSide,
       transparent: true,
-      opacity: 0.42,
+      opacity: 1,
       depthTest: false,
     }),
   );
+  const aheadGlowMat = track(
+    new THREE.MeshBasicMaterial({
+      color: 0xfacc15,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.34,
+      depthTest: false,
+    }),
+  );
+  const walkedMat = track(
+    new THREE.MeshBasicMaterial({
+      color: 0x64748b, // Already-walked path: muted slate gray so upcoming yellow stands out
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.62,
+      depthTest: false,
+    }),
+  );
+  const walkedGlowMat = track(
+    new THREE.MeshBasicMaterial({
+      color: 0x94a3b8,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 0.18,
+      depthTest: false,
+    }),
+  );
+  const chevronMat = track(
+    new THREE.MeshBasicMaterial({
+      color: 0x111827,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 1,
+      depthTest: false,
+    }),
+  );
+  const turnPadMat = track(
+    new THREE.MeshBasicMaterial({
+      color: 0x111827,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 1,
+      depthTest: false,
+    }),
+  );
+  const turnRingMat = track(
+    new THREE.MeshBasicMaterial({
+      color: 0xffffff,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 1,
+      depthTest: false,
+    }),
+  );
+  const turnArrowMat = track(
+    new THREE.MeshBasicMaterial({
+      color: 0xfacc15,
+      side: THREE.DoubleSide,
+      transparent: true,
+      opacity: 1,
+      depthTest: false,
+    }),
+  );
+
+  // Shared arrow geometries (tracked for disposal, never freed during dynamic redraws)
+  const makeBentTurnGeo = (sign: 1 | -1) => {
+    const sh = new THREE.Shape();
+    sh.moveTo(-0.14, -0.58);
+    sh.lineTo(0.14, -0.58);
+    sh.lineTo(0.14, -0.02);
+    sh.lineTo(sign * 0.24, -0.02);
+    if (sign > 0) {
+      sh.lineTo(0.24, -0.26);
+      sh.lineTo(0.68, 0.14);
+      sh.lineTo(0.24, 0.54);
+      sh.lineTo(0.24, 0.26);
+      sh.lineTo(-0.14, 0.26);
+    } else {
+      sh.lineTo(-0.14, 0.26);
+      sh.lineTo(-0.24, 0.26);
+      sh.lineTo(-0.24, 0.54);
+      sh.lineTo(-0.68, 0.14);
+      sh.lineTo(-0.24, -0.26);
+      sh.lineTo(-0.24, -0.02);
+      sh.lineTo(-0.14, -0.02);
+    }
+    sh.closePath();
+    const g = track(new THREE.ShapeGeometry(sh));
+    g.rotateX(-Math.PI / 2);
+    return g;
+  };
+  const forwardChevronShape = new THREE.Shape();
+  forwardChevronShape.moveTo(0, 0.44);
+  forwardChevronShape.lineTo(0.46, -0.18);
+  forwardChevronShape.lineTo(0.28, -0.34);
+  forwardChevronShape.lineTo(0, 0.08);
+  forwardChevronShape.lineTo(-0.28, -0.34);
+  forwardChevronShape.lineTo(-0.46, -0.18);
+  forwardChevronShape.closePath();
+  const forwardChevronGeo = track(new THREE.ShapeGeometry(forwardChevronShape));
+  forwardChevronGeo.rotateX(-Math.PI / 2);
+
+  const turnPadGeo = track(new THREE.CircleGeometry(0.95, 24));
+  turnPadGeo.rotateX(-Math.PI / 2);
+  const turnRingGeo = track(new THREE.RingGeometry(0.84, 1.0, 24));
+  turnRingGeo.rotateX(-Math.PI / 2);
+  const turnRightArrowGeo = makeBentTurnGeo(1);
+  const turnLeftArrowGeo = makeBentTurnGeo(-1);
+  const sharedGeos = new Set<THREE.BufferGeometry>([
+    forwardChevronGeo,
+    turnPadGeo,
+    turnRingGeo,
+    turnRightArrowGeo,
+    turnLeftArrowGeo,
+  ]);
 
   const piers: Array<{ mesh: THREE.Mesh; depth: number; slabH: number }> = [];
   const levelGroups: Array<{ group: THREE.Group; baseDepth: number }> = [];
@@ -979,6 +1199,7 @@ export function buildSchematicScene(s: StationSchematic): BuiltSchematicScene {
   root.add(riderGroup);
 
   let currentRoute: NormalizedRoute | null = null;
+  let lastPathKey = "";
   streetRouteGroup.name = "street-path";
   routeGroup.name = "path";
   connectorGroup.name = "connections";
@@ -986,13 +1207,15 @@ export function buildSchematicScene(s: StationSchematic): BuiltSchematicScene {
 
   function setRoute(route: NormalizedRoute, spread: number) {
     currentRoute = route;
-    drawPath(-1, spread);
+    lastPathKey = "";
+    drawPath(spread);
   }
 
   function clearGroupGeos(group: THREE.Group) {
     while (group.children.length) {
       const ch = group.children.pop()!;
-      if ((ch as THREE.Mesh).geometry) (ch as THREE.Mesh).geometry.dispose();
+      const geo = (ch as THREE.Mesh).geometry;
+      if (geo && !sharedGeos.has(geo)) geo.dispose();
     }
   }
 
@@ -1004,7 +1227,7 @@ export function buildSchematicScene(s: StationSchematic): BuiltSchematicScene {
     );
     glow.rotation.x = -Math.PI / 2;
     glow.position.set(pos.x, pos.y + 0.13, pos.z);
-    glow.renderOrder = 13;
+    glow.renderOrder = 15;
     target.add(glow);
 
     const outer = new THREE.Mesh(
@@ -1013,19 +1236,28 @@ export function buildSchematicScene(s: StationSchematic): BuiltSchematicScene {
     );
     outer.rotation.x = -Math.PI / 2;
     outer.position.set(pos.x, pos.y + 0.16, pos.z);
-    outer.renderOrder = 14;
+    outer.renderOrder = 16;
     target.add(outer);
   }
 
-  function addSegmentedRibbon(pts: THREE.Vector3[], ribbonW: number, target: THREE.Group) {
+  function addSegmentedRibbon(
+    pts: THREE.Vector3[],
+    ribbonW: number,
+    target: THREE.Group,
+    kind: "walked" | "ahead",
+  ) {
     if (pts.length < 2) return;
+    const coreMat = kind === "walked" ? walkedMat : aheadMat;
+    const glowMat = kind === "walked" ? walkedGlowMat : aheadGlowMat;
+    const glowOrder = kind === "walked" ? 8 : 10;
+    const coreOrder = kind === "walked" ? 9 : 11;
     let run: THREE.Vector3[] = [pts[0]];
     const flushRun = () => {
       if (run.length < 2) return;
-      const glow = new THREE.Mesh(makeRouteRibbon(run, ribbonW * 2.15), pinkGlowMat);
-      glow.renderOrder = 10;
-      const core = new THREE.Mesh(makeRouteRibbon(run, ribbonW), pinkMat);
-      core.renderOrder = 11;
+      const glow = new THREE.Mesh(makeRouteRibbon(run, ribbonW * 2.05), glowMat);
+      glow.renderOrder = glowOrder;
+      const core = new THREE.Mesh(makeRouteRibbon(run, ribbonW), coreMat);
+      core.renderOrder = coreOrder;
       target.add(glow);
       target.add(core);
     };
@@ -1039,16 +1271,16 @@ export function buildSchematicScene(s: StationSchematic): BuiltSchematicScene {
         flushRun();
         const shaftGlow = new THREE.Mesh(
           new THREE.CylinderGeometry(ribbonW * 0.72, ribbonW * 0.72, dy, 12),
-          pinkGlowMat,
+          glowMat,
         );
         shaftGlow.position.set(prev.x, (prev.y + curr.y) / 2, prev.z);
-        shaftGlow.renderOrder = 10;
+        shaftGlow.renderOrder = glowOrder;
         const shaftCore = new THREE.Mesh(
           new THREE.CylinderGeometry(ribbonW * 0.34, ribbonW * 0.34, dy, 12),
-          pinkMat,
+          coreMat,
         );
         shaftCore.position.set(prev.x, (prev.y + curr.y) / 2, prev.z);
-        shaftCore.renderOrder = 11;
+        shaftCore.renderOrder = coreOrder;
         target.add(shaftGlow);
         target.add(shaftCore);
         run = [curr];
@@ -1059,9 +1291,69 @@ export function buildSchematicScene(s: StationSchematic): BuiltSchematicScene {
     flushRun();
   }
 
-  function drawPath(_step: number, spread: number) {
-    // Always render the FULL continuous route across every floor, stair, corridor, and elevator shaft
-    // so riders never see a cut-off path segment.
+  function addDirectionalArrows(pts: THREE.Vector3[], ribbonW: number, target: THREE.Group) {
+    if (pts.length < 2) return;
+    const chevScale = Math.max(0.72, ribbonW * 1.18);
+    const turnScale = Math.max(0.95, ribbonW * 1.65);
+    for (const arrow of computeTrailArrows(pts, { spacingM: Math.max(4.5, ribbonW * 9) })) {
+      if (arrow.kind === "forward") {
+        const mesh = new THREE.Mesh(forwardChevronGeo, chevronMat);
+        mesh.position.set(arrow.pos.x, arrow.pos.y + 0.04, arrow.pos.z);
+        mesh.rotation.y = -arrow.yaw;
+        mesh.scale.setScalar(chevScale);
+        mesh.renderOrder = 12;
+        target.add(mesh);
+      } else {
+        const pad = new THREE.Mesh(turnPadGeo, turnPadMat);
+        pad.position.set(arrow.pos.x, arrow.pos.y + 0.06, arrow.pos.z);
+        pad.scale.setScalar(turnScale);
+        pad.renderOrder = 13;
+        target.add(pad);
+
+        const ring = new THREE.Mesh(turnRingGeo, turnRingMat);
+        ring.position.set(arrow.pos.x, arrow.pos.y + 0.07, arrow.pos.z);
+        ring.scale.setScalar(turnScale);
+        ring.renderOrder = 14;
+        target.add(ring);
+
+        const icon = new THREE.Mesh(
+          arrow.turnDir === "left" ? turnLeftArrowGeo : turnRightArrowGeo,
+          turnArrowMat,
+        );
+        icon.position.set(arrow.pos.x, arrow.pos.y + 0.09, arrow.pos.z);
+        icon.rotation.y = -(arrow.inYaw ?? arrow.yaw);
+        icon.scale.setScalar(turnScale);
+        icon.renderOrder = 14;
+        target.add(icon);
+      }
+    }
+  }
+
+  function drawSplitPath(
+    pts: THREE.Vector3[],
+    ribbonW: number,
+    target: THREE.Group,
+    mode: "walked" | "ahead" | { segment: number; riderPos: THREE.Vector3; progress: number },
+  ) {
+    if (pts.length < 2) return;
+    if (mode === "walked") {
+      addSegmentedRibbon(pts, ribbonW, target, "walked");
+      return;
+    }
+    if (mode === "ahead") {
+      addSegmentedRibbon(pts, ribbonW, target, "ahead");
+      addDirectionalArrows(pts, ribbonW, target);
+      return;
+    }
+    const { walked, ahead } = splitTrailPoints(pts, mode.segment, mode.riderPos, mode.progress);
+    if (walked.length >= 2) addSegmentedRibbon(walked, ribbonW, target, "walked");
+    if (ahead.length >= 2) {
+      addSegmentedRibbon(ahead, ribbonW, target, "ahead");
+      addDirectionalArrows(ahead, ribbonW, target);
+    }
+  }
+
+  function drawPath(spread: number, rider?: SampledRider, progress = 0) {
     const route = currentRoute;
     clearGroupGeos(streetRouteGroup);
     clearGroupGeos(routeGroup);
@@ -1070,18 +1362,41 @@ export function buildSchematicScene(s: StationSchematic): BuiltSchematicScene {
     const ribbonW = Math.max(0.36, Math.min(0.85, bounds.radius / 48));
     const fullPts = route.points.map((p) => toThree(p.x, p.y, p.z * spread + 0.18));
     const pinR = Math.max(0.85, Math.min(1.5, bounds.radius / 60));
-    const hasStreetApproach = route.points[0].label.startsWith("Walk from ") && fullPts.length >= 2;
+    const streetEndIdx = streetApproachEndIndex(route);
+    const riderPos = rider ? toThree(rider.x, rider.y, rider.z + 0.18) : null;
 
-    if (hasStreetApproach) {
-      addSegmentedRibbon(fullPts.slice(0, 2), ribbonW, streetRouteGroup);
+    if (streetEndIdx > 0) {
+      const streetPts = fullPts.slice(0, streetEndIdx + 1);
+      const indoorPts = fullPts.slice(streetEndIdx);
+      if (!rider || !riderPos || progress <= 0.0005) {
+        drawSplitPath(streetPts, ribbonW, streetRouteGroup, "ahead");
+        drawSplitPath(indoorPts, ribbonW, routeGroup, "ahead");
+      } else if (progress >= 0.9995) {
+        drawSplitPath(streetPts, ribbonW, streetRouteGroup, "walked");
+        drawSplitPath(indoorPts, ribbonW, routeGroup, "walked");
+      } else if (rider.segment < streetEndIdx) {
+        drawSplitPath(streetPts, ribbonW, streetRouteGroup, { segment: rider.segment, riderPos, progress });
+        drawSplitPath(indoorPts, ribbonW, routeGroup, "ahead");
+      } else {
+        drawSplitPath(streetPts, ribbonW, streetRouteGroup, "walked");
+        drawSplitPath(indoorPts, ribbonW, routeGroup, {
+          segment: rider.segment - streetEndIdx,
+          riderPos,
+          progress,
+        });
+      }
       addBeacon(fullPts[0], 0x1463cc, pinR, streetRouteGroup);
-      addBeacon(fullPts[1], 0x006b3f, pinR, streetRouteGroup);
-      if (fullPts.length > 2) {
-        addSegmentedRibbon(fullPts.slice(1), ribbonW, routeGroup);
+      addBeacon(fullPts[streetEndIdx], 0x006b3f, pinR, streetRouteGroup);
+      if (indoorPts.length >= 2) {
         addBeacon(fullPts[fullPts.length - 1], 0xf7b500, pinR, routeGroup);
       }
     } else {
-      addSegmentedRibbon(fullPts, ribbonW, routeGroup);
+      const mode = !rider || !riderPos || progress <= 0.0005
+        ? "ahead"
+        : progress >= 0.9995
+          ? "walked"
+          : { segment: rider.segment, riderPos, progress };
+      drawSplitPath(fullPts, ribbonW, routeGroup, mode);
       addBeacon(fullPts[0], 0x006b3f, pinR, routeGroup);
       addBeacon(fullPts[fullPts.length - 1], 0xf7b500, pinR, routeGroup);
     }
@@ -1097,7 +1412,8 @@ export function buildSchematicScene(s: StationSchematic): BuiltSchematicScene {
       mesh.position.y = -slabH - height / 2;
     }
     rebuildConnectors(spread);
-    if (currentRoute) drawPath(-1, spread);
+    lastPathKey = "";
+    if (currentRoute) drawPath(spread);
   }
 
   // Each floor needs its own opacity, even where the original scene shares materials.
@@ -1168,6 +1484,16 @@ export function buildSchematicScene(s: StationSchematic): BuiltSchematicScene {
     riderGroup.position.copy(toThree(rider.x, rider.y, rider.z));
     riderGroup.rotation.y = -rider.heading;
     halo.scale.setScalar(1 + 0.18 * Math.sin(performance.now() * 0.006));
+
+    if (currentRoute) {
+      const pathKey = explore
+        ? `explore|${spread.toFixed(2)}`
+        : `${spread.toFixed(2)}|${rider.segment}|${Math.round(rider.x * 2)},${Math.round(rider.y * 2)},${Math.round(rider.z * 2)}`;
+      if (pathKey !== lastPathKey) {
+        lastPathKey = pathKey;
+        drawPath(spread, explore ? undefined : rider, explore ? 0 : progress);
+      }
+    }
 
     const trainBaseZ = trackAnchor.at[2] + (trackLevel?.depth_m ?? 0) * (spread - 1);
     // Start beside the train on an exit walk. On entry it arrives while the rider descends.

@@ -246,6 +246,13 @@ for (const { name, width, height } of [
     await page.getByRole("button", { name: "Next step" }).click();
     await expect(page.getByRole("heading", { name: /Walk from/i })).toHaveCount(0);
     await expectLayout(page);
+
+    // Advance one more step inside so walked vs upcoming trail coloring updates cleanly.
+    const next = page.getByRole("button", { name: "Next step" });
+    if (await next.isEnabled().catch(() => false)) {
+      await next.click();
+      await expectLayout(page);
+    }
   });
 }
 
