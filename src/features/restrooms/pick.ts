@@ -24,17 +24,29 @@ export interface RestroomOption {
   address: string | null;
   phone: string | null;
   website: string | null;
-  /** Walking minutes from the rider (routed when the router answers, else estimated). */
+  /** Walking minutes from the rider (routed when the router answers, else estimated). Zero when right next to you. */
   minutes: number;
+  /** Straight-line metres from the rider, used to keep a spot right beside you ahead of farther 1-minute spots. */
+  distanceM?: number;
   /** Google's place id for a business the ingest matched, for its photo and its own Google Maps page. */
   googlePlaceId?: string | null;
   /** From the shared scrape, where only the kind of place suggests a restroom: nobody has confirmed one yet. */
   likely?: boolean;
+  /** Gyms and fitness studios: kept in the list, labelled "may be members only". */
+  membersOnly?: boolean;
   /** Its floor and landmark, when OpenStreetMap (or Google's located-in) says; absent or null when unknown. */
   floor?: RestroomFloor | null;
 }
 
 export const FREE_EXTRA_MIN = 5;
+/** Within this many straight-line metres the rider is right next to or on top of the restroom. */
+export const RIGHT_HERE_M = 30;
+/** True when a restroom is right next to or under the rider's feet. */
+export const isRightHere = (o: Pick<RestroomOption, "minutes" | "distanceM">) =>
+  o.minutes === 0 || (o.distanceM !== undefined && o.distanceM <= RIGHT_HERE_M);
+/** Short walk-time label for list rows and detail cards. */
+export const formatWalkTime = (o: Pick<RestroomOption, "minutes" | "distanceM">) =>
+  isRightHere(o) ? "Right here" : `${o.minutes} min`;
 
 /** Free means a public restroom that does not charge. */
 export const isFree = (o: RestroomOption) => !o.business && o.fee !== true;
@@ -67,9 +79,19 @@ const confirmed = (a?: RankAnswer) => {
 /** Minutes as the row shows them: a whole minute. Two places in the same whole minute are a tie. */
 const wholeMinutes = (o: RestroomOption) => Math.round(o.minutes);
 
-/** Nearest first; on the same whole minute, by kind, then rider-confirmed, then name. */
-const nearest = (answers: Record<string, RankAnswer>) => (a: RestroomOption, b: RestroomOption) =>
-  wholeMinutes(a) - wholeMinutes(b) || kindRank(a) - kindRank(b) || confirmed(answers[a.id]) - confirmed(answers[b.id]) || a.name.localeCompare(b.name);
+/** Nearest first; right-here spots order by exact distance before kind or name, else ties break by kind, rider-confirmed, distance, then name. */
+const nearest = (answers: Record<string, RankAnswer>) => (a: RestroomOption, b: RestroomOption) => {
+  const minDiff = wholeMinutes(a) - wholeMinutes(b);
+  if (minDiff !== 0) return minDiff;
+  const hasDist = a.distanceM !== undefined && b.distanceM !== undefined;
+  if (wholeMinutes(a) === 0 && hasDist && a.distanceM !== b.distanceM) return a.distanceM! - b.distanceM!;
+  return (
+    kindRank(a) - kindRank(b) ||
+    confirmed(answers[a.id]) - confirmed(answers[b.id]) ||
+    (hasDist ? a.distanceM! - b.distanceM! : 0) ||
+    a.name.localeCompare(b.name)
+  );
+};
 
 export function pickRestroom(options: RestroomOption[], answers: Record<string, RankAnswer> = {}): { closest: RestroomOption | null; free: RestroomOption | null } {
   const open = options.filter((o) => o.open.status === "open" && !reported(answers[o.id])).sort(nearest(answers));
@@ -125,12 +147,16 @@ export function estimateMinutes(straightMetres: number): number {
   return Math.max(1, Math.round((straightMetres * 1.3) / 1.3 / 60));
 }
 
+/** True for gym and fitness studio categories that stay listed with a "may be members only" note. */
+export const isMembersOnlyCategory = (category: string | null | undefined): boolean =>
+  Boolean(category && /\b(gym|fitness|pilates|yoga|personal\s+trainer|martial\s+arts|swimming\s+school|gymnastics|boxing|rock\s+climbing)\b/i.test(category));
+
 /**
- * "Public · free", "Public · fee", "Has a restroom · may be customers only", "Likely has a restroom". A business is
- * listed because OpenStreetMap or Google says it has a restroom, and says so; a guess from the kind of place says it
- * is one (owner, 2026-11-30: the list should say clearly whether a place has a restroom).
+ * "Public · free", "Public · fee", "Has a restroom · may be customers only", "Likely has a restroom"
+ * (and "may be members only" for gyms/fitness studios).
  */
 export function accessLine(o: RestroomOption): string {
+  if (o.membersOnly) return o.likely ? "Likely has a restroom · may be members only" : "Has a restroom · may be members only";
   if (o.likely) return "Likely has a restroom";
   if (o.business) return "Has a restroom · may be customers only";
   return o.fee === true ? "Public · fee" : "Public · free";

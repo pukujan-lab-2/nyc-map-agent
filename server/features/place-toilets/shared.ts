@@ -227,6 +227,40 @@ const parsed = (v: unknown): unknown => {
 const hasRawHours = (h: unknown): boolean =>
   Array.isArray(h) ? h.length > 0 : Boolean(h && typeof h === "object" && Object.keys(h).length > 0);
 
+/**
+ * Read-time filter for what surfaces in the restroom finder. All raw business
+ * rows stay untouched in the shared database for future store opt-in and
+ * partner discovery.
+ */
+const EXCLUDED_SHARED_CATEGORY = new RegExp(
+  "\\b(" +
+    "wellness\\s+center|health\\s+spa|spa|basketball\\s+club|bowling\\s+club|social\\s+club|adult\\s+entertainment|" +
+    "coworking|corporate\\s+office|office\\s+space|real\\s+estate|apartment\\s+rental|assisted\\s+living|guest\\s+house|motel|makerspace|business\\s+park|" +
+    "medical\\s+clinic|physical\\s+therapy|chiropractor|medical\\s+laboratory|" +
+    "church|synagogue|mosque|wedding\\s+venue|banquet\\s+hall|conference\\s+center|caterer|mobile\\s+caterer|non-profit\\s+organization|arts\\s+organization|" +
+    "university\\s+library|law\\s+library|" +
+    "delivery|" +
+    "discount\\s+store|butcher|cannabis|clothing\\s+store|vintage\\s+clothing|shoe\\s+store|sportswear\\s+store|" +
+    "fashion\\s+accessories|boutique|gift\\s+shop|comic\\s+book\\s+store|record\\s+store|toy\\s+store|game\\s+store|" +
+    "natural\\s+goods|organic\\s+food\\s+store|army\\s*&\\s*navy|art\\s+dealer|book\\s+store" +
+    ")\\b|^store$",
+  "i",
+);
+const EXCLUDED_SHARED_NAME =
+  /^aldi(?:\s|$)|\b(99\s*[¢c]|dollar\s+and\s+up|dollar\s+tree|dollar\s+general|family\s+dollar|1br|2br|3br|one-bedroom|two-bedroom|7-bed|airbnb)\b/i;
+
+function isExcludedSharedPlace(r: Row, tagged: boolean): boolean {
+  const name = r.name.trim();
+  const category = (r.category ?? "").trim();
+  if (EXCLUDED_SHARED_NAME.test(name)) return true;
+  if (category && EXCLUDED_SHARED_CATEGORY.test(category)) return true;
+  if (!tagged && r.restroom_confidence !== "confirmed") {
+    if (/\b(grocery|supermarket|bodega|convenience\s+store|mini\s*mart)\b/i.test(category)) return true;
+    if (/\b(bodega|mini\s*mart|deli\s*&?\s*grocery)\b/i.test(name)) return true;
+  }
+  return false;
+}
+
 /** One row as we keep it, or null when closed permanently, outside the city, or their scrape thinks a restroom unlikely. */
 export function storedFrom(r: Row): Stored | null {
   if (r.permanently_closed) return null;
@@ -238,6 +272,7 @@ export function storedFrom(r: Row): Stored | null {
   const tagged = Array.isArray(amenities) && amenities.some((a) => typeof a === "string" && /restroom|toilet/i.test(a));
   // "A public restroom is nearby" says nothing about this place's own (owner, 2026-11-30: Fuji Foods by the library).
   if (!tagged && /^nyc_public_restroom_nearby/i.test(r.restroom_basis ?? "")) return null;
+  if (isExcludedSharedPlace(r, tagged)) return null;
   return {
     id: `shared:${r.natural_key}`.slice(0, 160),
     name: r.name,

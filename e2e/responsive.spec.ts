@@ -103,7 +103,20 @@ async function mockStatenIslandMall(page: Page, plan = false) {
   await page.route("**/api/v1/restroom-answers**", (r) => (r.request().method() === "POST" ? r.fulfill({ status: 204 }) : r.fulfill({ json: { answers: {} } })));
 }
 
-const PLACES = { fulton: HERE, queens: QUEENS, "mall-outside": SI_OUTSIDE, "mall-inside": SI_INSIDE, "mall-plan": SI_OUTSIDE } as const;
+const RIGHT_HERE_USER = { latitude: 40.7570, longitude: -73.9875 };
+const RIGHT_HERE_SPOT = { lon: -73.98744, lat: 40.75706 };
+async function mockRightHere(page: Page) {
+  await page.route("**/api/restrooms", (r) => r.fulfill({ json: { type: "FeatureCollection", sources: [], features: [
+    restroomFeature("nyc:Alpha Farther", "Alpha Park", -73.9866, 40.7570, OPEN_UNTIL),
+  ] } }));
+  await page.route("**/api/v1/place-toilets", (r) => r.fulfill({ json: { type: "FeatureCollection", features: [
+    { type: "Feature", id: "osm:node/909", geometry: { type: "Point", coordinates: [RIGHT_HERE_SPOT.lon, RIGHT_HERE_SPOT.lat] }, properties: { id: "osm:node/909", name: "Zed Cafe", kind: "cafe", access: "customers", accessTagged: false, wheelchair: null, changingTable: null, fee: null, source: "openstreetmap", url: "https://www.openstreetmap.org/node/909", openingHours: "24/7", phone: null, website: null, address: "1501 Broadway", brandWikidata: null, checkDate: null, fetchedAt: null, open: OPEN_UNTIL } },
+  ] } }));
+  await page.route("**/api/v1/place-toilets/photo**", (r) => r.fulfill({ json: { url: null } }));
+  await page.route("**/api/v1/restroom-answers**", (r) => (r.request().method() === "POST" ? r.fulfill({ status: 204 }) : r.fulfill({ json: { answers: {} } })));
+}
+
+const PLACES = { fulton: HERE, queens: QUEENS, "mall-outside": SI_OUTSIDE, "mall-inside": SI_INSIDE, "mall-plan": SI_OUTSIDE, "right-here": RIGHT_HERE_USER } as const;
 
 /** Taps a restroom row (the first, or the one with this name) to open its card. */
 async function openRestroomCard(page: Page, name?: string) {
@@ -154,6 +167,7 @@ async function openRestroomPick(page: Page, at: keyof typeof PLACES = "fulton") 
   await page.context().setGeolocation({ ...PLACES[at], accuracy: 8 });
   await mockNetwork(page);
   if (at === "queens") await mockQueensCenter(page);
+  else if (at === "right-here") await mockRightHere(page);
   else if (at.startsWith("mall")) await mockStatenIslandMall(page, at === "mall-plan");
   else await mockRestrooms(page);
   await page.goto("/");
@@ -483,6 +497,20 @@ for (const size of SIZES) {
       // Nothing is asked at the door (owner, 2026-11-30).
       await expect(page.getByText("Did you get to use the restroom?")).toHaveCount(0);
       await expectLayout(page);
+    });
+
+    // Standing right beside a restroom keeps it first with "Right here" and opens exact-spot guidance immediately.
+    test("a restroom right next to you", async ({ page }) => {
+      await openRestroomPick(page, "right-here");
+      const pick = page.getByTestId("restroom-pick");
+      await expect(pick.getByTestId("restroom-row").first()).toContainText("Zed Cafe");
+      await expect(pick.getByTestId("restroom-row").first()).toContainText("Right here");
+      await pick.getByRole("button", { name: "Walk to Zed Cafe", exact: true }).click();
+      const arrival = page.getByTestId("restroom-arrival");
+      await expect(arrival).toBeVisible();
+      await expect(arrival.getByTestId("restroom-exact-spot")).toContainText(/About \d+ m|Right at this spot/);
+      await mapSettled(page);
+      await expectLayout(page, { focus: [RIGHT_HERE_SPOT.lon, RIGHT_HERE_SPOT.lat] });
     });
 
     test("the full restroom list", async ({ page }) => {

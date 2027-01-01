@@ -42,4 +42,17 @@ describe("the chat's restroom answer ranks what the app shows", () => {
     );
     expect((await rankedRestrooms(here, 3, night))?.[0].name).toBe("Jollibee");
   });
+  it("puts a restroom right at your feet ahead of a farther 1-minute place earlier in the alphabet", () => {
+    const rightAtFeet = place("business", "Zed Cafe", here[0] + 0.00005, here[1], { open });
+    const fartherAlpha = place("public", "Alpha Toilet", here[0] + 0.0009, here[1], { open });
+    const spots = rankRestroomPlaces([fartherAlpha, rightAtFeet], here, {}, night);
+    expect(spots.map((s) => s.name)).toEqual(["Zed Cafe", "Alpha Toilet"]);
+  });
+  it("labels gyms and fitness studios as may be members only in chat answers", () => {
+    const confirmedGym = place("shared", "Equinox", here[0] + 0.0002, here[1], { category: "Gym", restroom: "confirmed", open });
+    const likelyStudio = place("shared", "Pilates Spot", here[0] + 0.001, here[1], { category: "Pilates studio", restroom: "likely", open });
+    const spots = rankRestroomPlaces([likelyStudio, confirmedGym], here, {}, night);
+    expect(spots[0].access).toBe("Has a restroom · may be members only");
+    expect(spots[1].access).toBe("Likely has a restroom · may be members only");
+  });
 });

@@ -72,9 +72,10 @@ export function summarize(answers: StoredAnswer[], now: Date): AnswerSummary | n
     .sort((a, b) => b.answeredAt.localeCompare(a.answeredAt));
   if (!recent.length) return null;
   const yes = recent.find((a) => a.available) ?? null;
-  const noSinceYes = recent.filter(
-    (a) => !a.available && now.getTime() - new Date(a.answeredAt).getTime() <= NO_DAYS * DAY && (!yes || a.answeredAt > yes.answeredAt),
-  );
+  const noSinceYes = recent.filter((a) => {
+    const maxAgeDays = a.problem === "no_restroom" ? CONFIRM_DAYS : NO_DAYS;
+    return !a.available && now.getTime() - new Date(a.answeredAt).getTime() <= maxAgeDays * DAY && (!yes || a.answeredAt > yes.answeredAt);
+  });
   return {
     confirmedAt: yes ? new Date(yes.answeredAt).toISOString() : null,
     free: yes && yes.paid !== null ? !yes.paid : null,

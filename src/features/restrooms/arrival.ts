@@ -17,11 +17,31 @@ export function hasArrived(distanceM: number, accuracyM: number | null): boolean
   return distanceM - Math.min(Math.max(accuracyM ?? 0, 0), SLACK_M) <= ARRIVE_M;
 }
 
-/** Degrees clockwise from north, from `from` to `to`: where to face the restroom's building. */
+/** Degrees clockwise from north, from `from` to `to`: where to face the restroom's building. Returns 0 when right on top of it. */
 export function bearingTo(from: { lon: number; lat: number }, to: { lon: number; lat: number }): number {
   const k = Math.cos(((from.lat + to.lat) / 2) * (Math.PI / 180));
-  const deg = (Math.atan2((to.lon - from.lon) * k, to.lat - from.lat) * 180) / Math.PI;
+  const dx = (to.lon - from.lon) * k;
+  const dy = to.lat - from.lat;
+  if (Math.hypot(dx * 111_320, dy * 110_540) < 0.5) return 0;
+  const deg = (Math.atan2(dx, dy) * 180) / Math.PI;
   return (deg + 360) % 360;
+}
+
+const COMPASS = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"] as const;
+
+/** Eight-point compass word for a clockwise bearing from north. */
+export function cardinalDirection(deg: number): string {
+  const norm = ((deg % 360) + 360) % 360;
+  return COMPASS[Math.round(norm / 45) % 8];
+}
+
+/** Plain-language pin guidance when standing right next to or on top of a restroom. */
+export function nearbyDirectionText(from: { lon: number; lat: number }, to: { lon: number; lat: number }): string {
+  const k = Math.cos(((from.lat + to.lat) / 2) * (Math.PI / 180));
+  const metres = Math.hypot((to.lon - from.lon) * k * 111_320, (to.lat - from.lat) * 110_540);
+  if (metres < 5) return "Right at this spot";
+  const rounded = Math.max(5, Math.round(metres / 5) * 5);
+  return `About ${rounded} m ${cardinalDirection(bearingTo(from, to))}`;
 }
 
 /** Street view steps back this far from the storefront on arrival: across the street, the whole front and its sign in view. */

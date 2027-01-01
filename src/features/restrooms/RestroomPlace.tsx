@@ -11,7 +11,7 @@ import { floorLine, floorStep, levelName, shouldAskFloor } from "@/lib/restroomF
 import { answerLine, type AnswerSummary } from "./data";
 import { useRestroomGo } from "./go";
 import { loadPlan, planBounds, showPlanOnMap, type IndoorPlan } from "./indoorLayer";
-import { accessLine, type RestroomOption } from "./pick";
+import { accessLine, formatWalkTime, isRightHere, type RestroomOption } from "./pick";
 import { clearPickOnMap, showPickOnMap } from "./pickLayer";
 
 /**
@@ -87,7 +87,7 @@ export function RestroomPlace({ option: o, here, answer }: { option: RestroomOpt
           <span className={open ? "rounded-full bg-[#006B3F] px-2.5 py-0.5 text-white" : "rounded-full bg-[#C8102E] px-2.5 py-0.5 text-white"}>{hoursLabel(o.open, now)}</span>
         )}
         <span className={unknown ? "rounded-full bg-[#262626] px-2.5 py-0.5 text-[#E5E5E5]" : o.business ? "rounded-full bg-[#F7B500] px-2.5 py-0.5 font-semibold text-[#0B0B0B]" : "rounded-full bg-[#006B3F] px-2.5 py-0.5 text-white"}>{accessLine(o)}</span>
-        <span className="tabular-nums text-foreground"><b>{o.minutes}</b> min walk</span>
+        <span className="tabular-nums text-foreground">{isRightHere(o) ? <b>{formatWalkTime(o)}</b> : <><b>{o.minutes}</b> min walk</>}</span>
       </div>
       {unknown ? <p className="text-sm text-muted-foreground" data-testid="restroom-unverified-note">We don&apos;t have live hours for this spot yet. Check Google Maps before walking over.</p> : null}
       {where ? <p className="text-sm text-foreground" data-testid="restroom-floor">{where}</p> : null}
