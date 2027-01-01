@@ -15,15 +15,35 @@ jobs:
     container: { image: node:22-bookworm }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { fetch-depth: 2 }
+      - name: Check which checks this change needs
+        id: ch
+        run: |
+          echo "code=$(bash scripts/ci/changed-files.sh code)" >> "$GITHUB_OUTPUT"
+          echo "tests=$(bash scripts/ci/changed-files.sh test-files)" >> "$GITHUB_OUTPUT"
+          echo "knip=$(bash scripts/ci/changed-files.sh knip)" >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        if: steps.ch.outputs.code == 'true'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.ch.outputs.code == 'true'
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+        if: steps.ch.outputs.code == 'true'
       - run: pnpm typecheck
-      - run: pnpm test
+        if: steps.ch.outputs.code == 'true'
+      - name: Unit tests (related on PRs, full suite on main)
+        if: steps.ch.outputs.code == 'true' && steps.ch.outputs.tests != 'skip'
+        run: |
+          if [ "${{ steps.ch.outputs.tests }}" = "all" ]; then
+            pnpm test
+          else
+            pnpm vitest run --related --passWithNoTests ${{ steps.ch.outputs.tests }}
+          fi
       - name: Module boundaries, orphans, cycles (dependency-cruiser)
+        if: steps.ch.outputs.code == 'true'
         run: pnpm lint:boundaries
       - name: Dead code (knip)
+        if: steps.ch.outputs.code == 'true' && steps.ch.outputs.knip == 'true'
         run: pnpm knip
       - name: Clean workspace (persistent runner)
         if: always()
@@ -34,12 +54,21 @@ jobs:
     container: { image: node:22-bookworm }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { fetch-depth: 2 }
+      - name: Check whether bundle size can change
+        id: ch
+        run: echo "run=$(bash scripts/ci/changed-files.sh size)" >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        if: steps.ch.outputs.run == 'true'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.ch.outputs.run == 'true'
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+        if: steps.ch.outputs.run == 'true'
       - run: pnpm build:size
+        if: steps.ch.outputs.run == 'true'
       - name: Performance budget (size-limit, brotli per chunk)
+        if: steps.ch.outputs.run == 'true'
         run: pnpm size
       - name: Clean workspace (persistent runner)
         if: always()
@@ -50,12 +79,20 @@ jobs:
     container: { image: node:22-bookworm }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { fetch-depth: 2 }
+      - name: Check whether dependencies changed
+        id: ch
+        run: echo "run=$(bash scripts/ci/changed-files.sh deps)" >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        if: steps.ch.outputs.run == 'true'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.ch.outputs.run == 'true'
         with: { node-version: 22, cache: pnpm }
       - name: Lockfile in sync
+        if: steps.ch.outputs.run == 'true'
         run: pnpm install --frozen-lockfile
       - name: Audit (high+, baseline in pnpm-workspace.yaml)
+        if: steps.ch.outputs.run == 'true'
         run: pnpm audit --audit-level high
       - name: Clean workspace (persistent runner)
         if: always()
@@ -66,19 +103,34 @@ jobs:
     container: { image: node:22-bookworm }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { fetch-depth: 2 }
+      - name: Check which files need linting
+        id: ch
+        run: echo "files=$(bash scripts/ci/changed-files.sh lint-files)" >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        if: steps.ch.outputs.files != 'skip'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.ch.outputs.files != 'skip'
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+        if: steps.ch.outputs.files != 'skip'
+      # On PRs, lint only changed TS/JS files (fast, tiny memory footprint).
+      - name: ESLint, changed files
+        if: steps.ch.outputs.files != 'skip' && steps.ch.outputs.files != 'all'
+        run: pnpm exec eslint $LINT_FLAGS ${{ steps.ch.outputs.files }}
+        env: { LINT_FLAGS: "--max-warnings=0 --suppressions-location eslint-suppressions.json --pass-on-unpruned-suppressions" }
       # Type-aware ESLint over the whole repo peaked at 3.07 GB and was killed at the runners' 3 GiB cap (#33).
       # Three parts in turn each peak near 1.8 GB, and together they cover exactly what `pnpm lint` covers.
       - name: ESLint, app features (type-aware; baseline in eslint-suppressions.json)
+        if: steps.ch.outputs.files == 'all'
         run: pnpm exec eslint src/features $LINT_FLAGS
         env: { LINT_FLAGS: "--max-warnings=0 --suppressions-location eslint-suppressions.json --pass-on-unpruned-suppressions" }
       - name: ESLint, rest of the app
+        if: steps.ch.outputs.files == 'all'
         run: pnpm exec eslint src --ignore-pattern 'src/features/**' $LINT_FLAGS
         env: { LINT_FLAGS: "--max-warnings=0 --suppressions-location eslint-suppressions.json --pass-on-unpruned-suppressions" }
       - name: ESLint, server, scripts, tests and the rest
+        if: steps.ch.outputs.files == 'all'
         run: pnpm exec eslint . --ignore-pattern 'src/**' $LINT_FLAGS
         env: { LINT_FLAGS: "--max-warnings=0 --suppressions-location eslint-suppressions.json --pass-on-unpruned-suppressions" }
       - name: Clean workspace (persistent runner)
@@ -91,14 +143,21 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { fetch-depth: 0 }
+      - name: Check whether API files changed
+        id: ch
+        run: echo "run=$(bash scripts/ci/changed-files.sh api)" >> "$GITHUB_OUTPUT"
       - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+        if: steps.ch.outputs.run == 'true'
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.ch.outputs.run == 'true'
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
+        if: steps.ch.outputs.run == 'true'
       - name: openapi.json and its client types are up to date (every route has a spec)
+        if: steps.ch.outputs.run == 'true'
         run: pnpm openapi:check
       - name: Breaking changes vs main need a major bump (oasdiff)
-        if: github.event_name == 'pull_request'
+        if: steps.ch.outputs.run == 'true' && github.event_name == 'pull_request'
         env:
           BASE_REF: ${{ github.base_ref }}
         run: |
@@ -131,13 +190,19 @@ jobs:
       DBMATE_SHA256: 4a3814fdb7253348d6b3cd60a2e315fba69e1a3a794a31ec75af2ca6019c835c
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { fetch-depth: 2 }
+      - name: Check whether database migrations changed
+        id: ch
+        run: echo "run=$(bash scripts/ci/changed-files.sh migrations)" >> "$GITHUB_OUTPUT"
       - name: Install dbmate (pinned, checksum-verified)
+        if: steps.ch.outputs.run == 'true'
         run: |
           apt-get update -qq && apt-get install -y -qq curl ca-certificates >/dev/null
           curl -fsSL -o /usr/local/bin/dbmate "https://github.com/amacneil/dbmate/releases/download/v${DBMATE_VERSION}/dbmate-linux-amd64"
           echo "${DBMATE_SHA256}  /usr/local/bin/dbmate" | sha256sum -c -
           chmod +x /usr/local/bin/dbmate
       - name: Migrations up / down / up, fail on drift
+        if: steps.ch.outputs.run == 'true'
         run: OUT_DIR=$RUNNER_TEMP scripts/ci/migration-roundtrip.sh
       - name: Clean workspace (persistent runner)
         if: always()

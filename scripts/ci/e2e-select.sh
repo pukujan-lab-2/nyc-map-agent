@@ -43,10 +43,27 @@ slices=$here/e2e/slices.txt
 while IFS= read -r f; do
   [ -n "$f" ] || continue
   case "$f" in
-    *.md | docs/* | checkpoints/* | tasks/*) ;;
+    *.md | docs/* | checkpoints/* | tasks/* | .github/* | scripts/ci/*) ;;
+    # Unit tests and server/DB-only files do not alter the offline Playwright app.
+    *.test.ts | *.test.tsx | server/* | api/* | db/* | migrations/* | supabase/* | *.sql) ;;
     e2e/*.spec.ts) code=1; add "$f" ;;
     # What every new feature has to touch: its loader, its flag, its size budget, its own public files, the script that bakes its data.
     src/features/index.ts | src/lib/flags/registry.ts | .size-limit.json | public/walks/* | public/replay/* | scripts/derive-*) code=1 ;;
+    src/components/StreetMiniMap.tsx)
+      code=1; add "e2e/minimap.spec.ts"; add "e2e/responsive.spec.ts"
+      ;;
+    src/components/MapView.tsx)
+      code=1; add "e2e/minimap.spec.ts"; add "e2e/station-preview.spec.ts"; add "e2e/responsive.spec.ts"
+      ;;
+    src/lib/map/cel* | src/lib/map/three/celCity* | src/lib/map/three/core.ts | src/lib/map/city3d* | src/lib/map/buildings* | src/lib/map/places* | src/lib/map/walk* | src/lib/map/landmarkLabels*)
+      code=1; add "e2e/minimap.spec.ts"; add "e2e/street-shops.spec.ts"; add "e2e/station-preview.spec.ts"
+      ;;
+    src/lib/map/three/schematic* | src/lib/map/schematic*)
+      code=1; add "e2e/station-preview.spec.ts"
+      ;;
+    src/features/transit/TransitLayer.tsx | src/features/transit/layerOrder.ts | src/features/transit/monotonic.ts)
+      code=1; add "e2e/minimap.spec.ts"; add "e2e/station-preview.spec.ts"
+      ;;
     src/features/*/*)
       code=1
       name=${f#src/features/}
