@@ -1,0 +1,76 @@
+{
+  "generatedAt": "2027-01-01T21:49:14.970Z",
+  "visionModel": "workbuddy/gpt-6.2-sol",
+  "totalScenes": 6,
+  "passed": 0,
+  "failed": 0,
+  "unjudged": 6,
+  "results": [
+    {
+      "sceneId": "map-initial-load",
+      "promptId": "prm-vis-basemap-startup",
+      "promptTitle": "Vision: Clean map startup with zero pink-highway flash",
+      "judgedBy": "captured-only",
+      "pass": null,
+      "score": null,
+      "issues": [
+        "Vision call skipped: vision gateway HTTP 400"
+      ]
+    },
+    {
+      "sceneId": "station-jackson-heights",
+      "promptId": "prm-vis-station-occlusion",
+      "promptTitle": "Vision: Rider and path clarity inside multi-level stations",
+      "judgedBy": "captured-only",
+      "pass": null,
+      "score": null,
+      "issues": [
+        "Vision call skipped: vision gateway HTTP 400"
+      ]
+    },
+    {
+      "sceneId": "station-union-sq-stepfree",
+      "promptId": "prm-vis-mobile-chrome",
+      "promptTitle": "Vision: Phone header, depth strip, and bottom bar balance",
+      "judgedBy": "captured-only",
+      "pass": null,
+      "score": null,
+      "issues": [
+        "Vision call skipped: vision gateway HTTP 400"
+      ]
+    },
+    {
+      "sceneId": "station-atlantic-barclays",
+      "promptId": "prm-vis-mobile-chrome",
+      "promptTitle": "Vision: Phone header, depth strip, and bottom bar balance",
+      "judgedBy": "captured-only",
+      "pass": null,
+      "score": null,
+      "issues": [
+        "Vision call skipped: vision gateway HTTP 400"
+      ]
+    },
+    {
+      "sceneId": "station-grand-central-notice",
+      "promptId": "prm-vis-notice-banner",
+      "promptTitle": "Vision: Live notice amber chip and alternate platform tag",
+      "judgedBy": "captured-only",
+      "pass": null,
+      "score": null,
+      "issues": [
+        "Vision call skipped: vision gateway HTTP 400"
+      ]
+    },
+    {
+      "sceneId": "street-view-elmhurst",
+      "promptId": "prm-vis-street-view",
+      "promptTitle": "Vision: Phone Street View sharpness and 2D radar mini-map",
+      "judgedBy": "captured-only",
+      "pass": null,
+      "score": null,
+      "issues": [
+        "Vision call skipped: vision gateway HTTP 400"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "NYC Map Agent Epistemic QA Knowledge Graph",
+  "type": "object",
+  "required": ["version", "updatedAt", "areas", "nodes", "edges"],
+  "properties": {
+    "version": { "type": "string" },
+    "updatedAt": { "type": "string" },
+    "areas": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "street-view",
+          "station-3d",
+          "transfers",
+          "subway-to-bus",
+          "notices-and-outages",
+          "location-and-agent",
+          "mobile-layout",
+          "basemap"
+        ]
+      }
+    },
+    "nodes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "kind", "area", "title", "summary", "epistemicStatus", "sourceRef"],
+        "properties": {
+          "id": { "type": "string" },
+          "kind": { "type": "string", "enum": ["expectation", "failure_mode", "prompt", "check"] },
+          "area": { "type": "string" },
+          "title": { "type": "string" },
+          "summary": { "type": "string" },
+          "epistemicStatus": {
+            "type": "string",
+            "enum": ["verified_all", "verified_sample", "partially_verified", "unverified"]
+          },
+          "sourceRef": { "type": "string" },
+          "evidence": { "type": "string" },
+          "modality": { "type": "string", "enum": ["vision", "simulation", "agent"] },
+          "promptText": { "type": "string" },
+          "passCriteria": { "type": "array", "items": { "type": "string" } },
+          "failSignals": { "type": "array", "items": { "type": "string" } },
+          "captureMoments": { "type": "array", "items": { "type": "string" } }
+        }
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["from", "to", "relation"],
+        "properties": {
+          "from": { "type": "string" },
+          "to": { "type": "string" },
+          "relation": { "type": "string", "enum": ["evidenced_by", "checked_by", "catches", "depends_on"] }
+        }
+      }
+    }
+  }
+}
