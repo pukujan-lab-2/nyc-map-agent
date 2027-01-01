@@ -104,6 +104,7 @@ case "$mode" in
     out=""
     while IFS= read -r f; do
       case "$f" in
+        e2e/*) ;;
         *.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs)
           if [ -f "$f" ]; then
             out+="$f "
