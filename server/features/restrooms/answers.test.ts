@@ -47,9 +47,28 @@ describe("summarize", () => {
     );
     expect(s).toMatchObject({ warn: true, problem: null, noRestroom: true });
   });
-  it("old answers are ignored", () => {
+  it("old answers are ignored, except no_restroom reports stay active for 30 days", () => {
     expect(summarize([{ available: true, paid: false, problem: null, answeredAt: daysAgo(31) }], now)).toBeNull();
     expect(summarize([{ available: false, paid: null, problem: "closed", answeredAt: daysAgo(20) }, { available: false, paid: null, problem: "closed", answeredAt: daysAgo(16) }], now)?.warn).toBe(false);
+    expect(
+      summarize(
+        [
+          { available: false, paid: null, problem: "no_restroom", answeredAt: daysAgo(20) },
+          { available: false, paid: null, problem: "no_restroom", answeredAt: daysAgo(16) },
+        ],
+        now,
+      ),
+    ).toMatchObject({ recentNo: 2, warn: true, noRestroom: true });
+    expect(
+      summarize(
+        [
+          { available: false, paid: null, problem: "no_restroom", answeredAt: daysAgo(20) },
+          { available: false, paid: null, problem: "no_restroom", answeredAt: daysAgo(16) },
+          { available: true, paid: false, problem: null, answeredAt: daysAgo(5) },
+        ],
+        now,
+      ),
+    ).toMatchObject({ recentNo: 0, warn: false });
   });
 });
 
