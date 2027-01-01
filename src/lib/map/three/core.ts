@@ -7,6 +7,7 @@
 import * as THREE from "three";
 import { MercatorCoordinate, type Map as MaplibreMap } from "maplibre-gl";
 import { toLocal } from "../signPlacement";
+import { isCompactViewport } from "../walk";
 export { MercatorCoordinate };
 export type MapLibreMap = MaplibreMap;
 
@@ -28,7 +29,7 @@ const renderers = new WeakMap<WebGLRenderingContext | WebGL2RenderingContext, TH
 export function sharedRenderer(map: MaplibreMap, gl: WebGLRenderingContext | WebGL2RenderingContext): THREE.WebGLRenderer {
   let r = renderers.get(gl);
   if (!r) {
-    r = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: true });
+    r = new THREE.WebGLRenderer({ canvas: map.getCanvas(), context: gl, antialias: !isCompactViewport() });
     r.autoClear = false;
     r.outputColorSpace = THREE.SRGBColorSpace;
     renderers.set(gl, r);

@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { FilterSpecification, Map as MapLibreMap } from "maplibre-gl";
+import { celActive } from "./celActive";
 
 /**
  * Places: basemap place icons are hidden until the person chooses categories
@@ -126,8 +127,8 @@ export function applyPlaces(map: MapLibreMap, chosen: ReadonlySet<string>): void
   for (const l of map.getStyle()?.layers ?? []) {
     if (!POI_LAYERS.test(l.id)) continue;
     if (!store.has(l.id)) store.set(l.id, map.getFilter(l.id) ?? undefined);
-    if (!classes.length) {
-      map.setLayoutProperty(l.id, "visibility", "none");
+    if (!classes.length || celActive()) {
+      if (map.getLayoutProperty(l.id, "visibility") !== "none") map.setLayoutProperty(l.id, "visibility", "none");
       continue;
     }
     const base = store.get(l.id);

@@ -38,6 +38,7 @@ export type ProgressInput = {
 
 export class ProgressTracker {
   private s = new Map<string, State>();
+  private lastPrune = -Infinity;
 
   /** Monotonic position along the shape (m) for `now`. */
   update(inp: ProgressInput, now: number): number {
@@ -65,7 +66,11 @@ export class ProgressTracker {
       p = Math.max(p, prev.p);
     }
     this.s.set(inp.key, { route: inp.route, p, t: now, seen: now });
-    if (this.s.size > 64) this.prune(now);
+    // Throttle stale-entry cleanup so updating hundreds of live trains stays O(1) per train.
+    if (this.s.size > 64 && now - this.lastPrune >= 30) {
+      this.lastPrune = now;
+      this.prune(now);
+    }
     return f * p;
   }
 

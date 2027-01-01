@@ -72,3 +72,16 @@ test("street level mini map points to the nearest restroom and the card offers d
   await page.getByRole("button", { name: "Directions from here" }).click();
   await expect(page.getByText("Walking directions")).toBeVisible();
 });
+
+test("phone street view uses the lightweight 2D radar mini map without layout overlap", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockNetwork(page);
+  await page.goto("/app?at=-73.87922,40.74078,0");
+  await expect(page.locator("canvas.maplibregl-canvas").first()).toBeVisible();
+  await page.getByTestId("map-style-button").click();
+  await page.getByTestId("map-view-switch").getByRole("radio", { name: "Street", exact: true }).click();
+  const mini = page.getByTestId("street-minimap");
+  await expect(mini).toBeVisible({ timeout: slow(15_000) });
+  await expect(mini.locator("canvas").first()).toBeVisible();
+  await expectLayout(page, { ignore: ['[data-testid="walk-bar"]', '[aria-label="Street-level camera controls"]'] });
+});

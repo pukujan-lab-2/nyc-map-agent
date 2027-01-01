@@ -67,7 +67,7 @@
   {
     "name": "feature: transit layers (lazy)",
     "path": ".size-build/assets/layers-*.js",
-    "limit": "32.5 kB"
+    "limit": "32.8 kB"
   },
   {
     "name": "feature: line panel (lazy)",
@@ -142,7 +142,7 @@
   {
     "name": "feature: cartoon city (lazy, celCity flag; #341)",
     "path": ".size-build/assets/celCity-*.js",
-    "limit": "9.7 kB"
+    "limit": "10.0 kB"
   },
   {
     "name": "feature: cartoon city's worker (lazy: tile reading, planning and geometry off the main thread; #341)",

@@ -91,7 +91,7 @@ export function setSkylineVisible(map: MapLibreMap, on: boolean): void {
 }
 
 /** Adds the source, images and layers (hidden). Safe to call after every style load. */
-export async function installCity3d(map: MapLibreMap): Promise<void> {
+export async function installCity3d(map: MapLibreMap, opts?: { skipMinorProps?: boolean }): Promise<void> {
   await ensureSource(map);
   if (map.getLayer("city3d-bridges")) return;
   const beforeId = map.getStyle().layers?.find((l) => l.type === "symbol")?.id;
@@ -159,25 +159,27 @@ export async function installCity3d(map: MapLibreMap): Promise<void> {
     map.addLayer(createStreetSignsLayer(), beforeId);
     map.setLayoutProperty("city3d-signs", "visibility", visFor("city3d-signs"));
   }
-  // Bus stop pole signs and restroom kiosks (three.js, shared layer), street level only.
-  const { createFurnitureLayer, FURNITURE_LAYER } = await import("./threeLayer");
-  if (!map.getLayer(FURNITURE_LAYER)) {
-    map.addLayer(createFurnitureLayer(), beforeId);
-    map.setLayoutProperty(FURNITURE_LAYER, "visibility", visFor(FURNITURE_LAYER));
-  }
-  // NYC hydrant models (three.js, shared layer).
-  const { createHydrantLayer, HYDRANTS_3D_LAYER } = await import("./threeLayer");
-  if (!map.getLayer(HYDRANTS_3D_LAYER)) {
-    map.addLayer(createHydrantLayer(), beforeId);
-    map.setLayoutProperty(HYDRANTS_3D_LAYER, "visibility", visFor(HYDRANTS_3D_LAYER));
-  }
-  // Hero landmarks (glTF), whose footprints the tiles leave out, and motorway
-  // and trunk overpasses lifted off the street (the tall decks stay the tiles').
-  const { createLandmarksLayer, createOverpassLayer } = await import("./threeLayer");
-  for (const [id, make] of [["city3d-landmarks", createLandmarksLayer], ["city3d-overpasses", createOverpassLayer]] as const) {
-    if (map.getLayer(id)) continue;
-    map.addLayer(make(), beforeId);
-    map.setLayoutProperty(id, "visibility", visFor(id));
+  if (!opts?.skipMinorProps) {
+    // Bus stop pole signs and restroom kiosks (three.js, shared layer), street level only.
+    const { createFurnitureLayer, FURNITURE_LAYER } = await import("./threeLayer");
+    if (!map.getLayer(FURNITURE_LAYER)) {
+      map.addLayer(createFurnitureLayer(), beforeId);
+      map.setLayoutProperty(FURNITURE_LAYER, "visibility", visFor(FURNITURE_LAYER));
+    }
+    // NYC hydrant models (three.js, shared layer).
+    const { createHydrantLayer, HYDRANTS_3D_LAYER } = await import("./threeLayer");
+    if (!map.getLayer(HYDRANTS_3D_LAYER)) {
+      map.addLayer(createHydrantLayer(), beforeId);
+      map.setLayoutProperty(HYDRANTS_3D_LAYER, "visibility", visFor(HYDRANTS_3D_LAYER));
+    }
+    // Hero landmarks (glTF), whose footprints the tiles leave out, and motorway
+    // and trunk overpasses lifted off the street (the tall decks stay the tiles').
+    const { createLandmarksLayer, createOverpassLayer } = await import("./threeLayer");
+    for (const [id, make] of [["city3d-landmarks", createLandmarksLayer], ["city3d-overpasses", createOverpassLayer]] as const) {
+      if (map.getLayer(id)) continue;
+      map.addLayer(make(), beforeId);
+      map.setLayoutProperty(id, "visibility", visFor(id));
+    }
   }
 }
 

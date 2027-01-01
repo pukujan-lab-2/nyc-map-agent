@@ -8,7 +8,8 @@ import type { RestroomInfo } from "@/lib/map/restrooms";
 import { RestroomIcon } from "@/components/LiveLayerRows";
 import { installLandmarkLabels, LANDMARK_LABELS_LAYER } from "@/lib/map/landmarkLabels";
 import { applyInsetFilters, bearingTo, coneRotation, distanceLabel, facingLabel, miniStyle, refreshInsetSource, syncInsetOverlays, whereLabel, type InsetFilters } from "@/lib/map/miniStyle";
-import { metresBetween } from "@/lib/map/walk";
+import { metresBetween, isCompactViewport } from "@/lib/map/walk";
+import { getCelGround, onCelGround } from "@/lib/map/celWalls";
 import { pushPanel } from "@/lib/store/PanelContext";
 import { dotsNear, useLiveDots } from "@/lib/transit/liveVehicles";
 import { useRestroomWalk } from "@/lib/store/restroomWalk";
@@ -150,12 +151,18 @@ export function StreetMiniMap({ main, getEye, onExit, onMap, filters }: {
   const grab = useRef<Placement | null>(null);
   const [bearing, setBearing] = useState(0);
   const coneRef = useRef<HTMLDivElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
   const miniRef = useRef<MapLibreMap | null>(null);
+  const compact = useRef(isCompactViewport()).current;
   // The closest restroom to the eye, even when it is past the inset's edge.
   const [nearest, setNearest] = useState<NearestRestroom | null>(null);
+  const nearestRef = useRef<NearestRestroom | null>(null);
+  nearestRef.current = nearest;
   const filtersRef = useRef(filters);
   filtersRef.current = filters;
   const dots = useLiveDots();
+  const dotsRef = useRef(dots);
+  dotsRef.current = dots;
   // On a walk to a restroom the chip points to that one, not the nearest public one (Joju, 2026-11-29:
   // the walk was there while the chip said "310 m" to a park restroom).
   const walkTo = useRestroomWalk();
@@ -175,8 +182,155 @@ export function StreetMiniMap({ main, getEye, onExit, onMap, filters }: {
   const facing = facingLabel(bearing);
   const filtersKey = `${filters.placeClasses.join(",")}|${[...filters.on].join(",")}`;
 
+  // On compact phones, draw a lightweight 2D Canvas radar instead of spawning a second WebGL2 MapLibre map.
+  const restAtRef = useRef({ lng: 0, lat: 0 });
+  const drawRadarRef = useRef<(force?: boolean) => void>(() => {});
   useEffect(() => {
-    if (!box.current) return;
+    if (!compact) return;
+    let alive = true;
+    let lastC: [number, number] | null = null;
+    let lastF = "";
+    let lastB = -999;
+
+    const syncNearest = () => {
+      const e = getEye();
+      if (!e || (nearestRef.current && metresBetween([e.lon, e.lat], [restAtRef.current.lng, restAtRef.current.lat]) < 25)) return;
+      restAtRef.current = { lng: e.lon, lat: e.lat };
+      void import("@/lib/map/restrooms").then((mod) => {
+        if (!alive) return;
+        void mod.loadRestrooms().then((all) => {
+          if (!alive) return;
+          void loadBusinessRestrooms().then((biz) => {
+            if (!alive) return;
+            const here: [number, number] = [e.lon, e.lat];
+            const pick = defaultRestroom(all.features, biz, here);
+            setNearest(pick ? { pick, info: pick.business ? null : mod.restroomInfo(pick.feature), metres: pick.metres, bearing: bearingTo(here, [pick.lon, pick.lat]) } : null);
+          });
+        });
+      });
+    };
+
+    const drawRadar = (force = false) => {
+      const canvas = canvasRef.current;
+      const e = getEye();
+      const c = e ? { lng: e.lon, lat: e.lat } : main.getCenter();
+      const nextB = e?.bearing ?? main.getBearing();
+      const rot = coneRotation(nextB);
+      const cone = coneRef.current;
+      if (cone) {
+        cone.style.transform = `rotate(${rot}deg)`;
+        cone.dataset.bearing = String(Math.round(rot));
+      }
+      const f = facingLabel(nextB);
+      if (f !== lastF) {
+        lastF = f;
+        setBearing(nextB);
+      }
+      if (!force && lastC && metresBetween([c.lng, c.lat], lastC) < 2 && Math.abs(nextB - lastB) < 3) return;
+      lastC = [c.lng, c.lat];
+      lastB = nextB;
+      if (!canvas) return;
+      const size = placeRef.current.size;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (canvas.width !== Math.round(size * dpr) || canvas.height !== Math.round(size * dpr)) {
+        canvas.width = Math.round(size * dpr);
+        canvas.height = Math.round(size * dpr);
+      }
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const half = size / 2;
+      const rangeM = 180;
+      const scale = half / rangeM;
+
+      ctx.fillStyle = "#F2F1ED";
+      ctx.fillRect(0, 0, size, size);
+
+      // Subtle range rings for spatial orientation without extra tile requests.
+      ctx.strokeStyle = "rgba(15, 23, 42, 0.08)";
+      ctx.lineWidth = 1;
+      for (const r of [60, 120]) {
+        ctx.beginPath();
+        ctx.arc(half, half, r * scale, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Draw real nearby street lines directly from the active celGround plan when available.
+      const g = getCelGround();
+      if (g) {
+        const kx = 111_320 * Math.cos((g.at.lat * Math.PI) / 180);
+        const ex = (c.lng - g.at.lng) * kx;
+        const ey = (c.lat - g.at.lat) * 111_320;
+        ctx.lineCap = "round";
+        for (const seg of g.segs) {
+          const x1 = half + (seg.a[0] - ex) * scale;
+          const y1 = half - (seg.a[1] - ey) * scale;
+          const x2 = half + (seg.b[0] - ex) * scale;
+          const y2 = half - (seg.b[1] - ey) * scale;
+          if (Math.max(x1, x2) < -20 || Math.min(x1, x2) > size + 20 || Math.max(y1, y2) < -20 || Math.min(y1, y2) > size + 20) continue;
+          ctx.strokeStyle = "#CBD5E1";
+          ctx.lineWidth = Math.max(2, seg.hw * 2 * scale);
+          ctx.beginPath();
+          ctx.moveTo(x1, y1);
+          ctx.lineTo(x2, y2);
+          ctx.stroke();
+        }
+      }
+
+      // Live transit dots (buses & subway) near the walker.
+      const kxNow = 111_320 * Math.cos((c.lat * Math.PI) / 180);
+      for (const d of dotsRef.current) {
+        const dx = (d.lon - c.lng) * kxNow;
+        const dy = (d.lat - c.lat) * 111_320;
+        if (Math.hypot(dx, dy) > rangeM * 1.1) continue;
+        const px = half + dx * scale;
+        const py = half - dy * scale;
+        ctx.beginPath();
+        ctx.arc(px, py, d.bus ? 3 : 5, 0, Math.PI * 2);
+        ctx.fillStyle = d.color || "#0039a6";
+        ctx.fill();
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+
+      // Nearest restroom marker.
+      const nr = nearestRef.current;
+      if (nr) {
+        const dx = (nr.pick.lon - c.lng) * kxNow;
+        const dy = (nr.pick.lat - c.lat) * 111_320;
+        const px = Math.max(8, Math.min(size - 8, half + dx * scale));
+        const py = Math.max(8, Math.min(size - 8, half - dy * scale));
+        ctx.beginPath();
+        ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = nr.pick.open.status === "open" ? "#006B3F" : "#F59E0B";
+        ctx.fill();
+        ctx.strokeStyle = "#fff";
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    };
+
+    drawRadarRef.current = drawRadar;
+    const offGround = onCelGround(() => drawRadar(true));
+    const onMove = () => { drawRadar(false); syncNearest(); };
+    drawRadar(true);
+    syncNearest();
+    main.on("move", onMove);
+    return () => {
+      alive = false;
+      drawRadarRef.current = () => {};
+      offGround();
+      main.off("move", onMove);
+    };
+  }, [compact, main, getEye]);
+
+  useEffect(() => {
+    if (compact) drawRadarRef.current(true);
+  }, [compact, place.size, dots, nearest]);
+
+  useEffect(() => {
+    if (compact || !box.current) return;
     const eye = getEye();
     const c = main.getCenter();
     const full = main.getStyle() ?? { version: 8 as const, sources: {}, layers: [] };
@@ -259,7 +413,7 @@ export function StreetMiniMap({ main, getEye, onExit, onMap, filters }: {
       });
       mini.resize();
     });
-    let lastC: [number, number] | null = null, lastF = "", lastAt = 0;
+    let lastC: [number, number] | null = null, lastF = "";
     const sync = () => {
       const e = getEye();
       if (e && (!lastC || metresBetween([e.lon, e.lat], lastC) >= 2)) {
@@ -268,8 +422,8 @@ export function StreetMiniMap({ main, getEye, onExit, onMap, filters }: {
       }
       const nextB = e?.bearing ?? main.getBearing(), rot = coneRotation(nextB), cone = coneRef.current;
       if (cone) { cone.style.transform = `rotate(${rot}deg)`; cone.dataset.bearing = String(Math.round(rot)); }
-      const now = performance.now(), f = facingLabel(nextB);
-      if (f !== lastF || now - lastAt >= 150) { lastF = f; lastAt = now; setBearing(nextB); }
+      const f = facingLabel(nextB);
+      if (f !== lastF) { lastF = f; setBearing(nextB); }
       syncRestrooms();
     };
     sync();
@@ -280,7 +434,7 @@ export function StreetMiniMap({ main, getEye, onExit, onMap, filters }: {
       miniRef.current = null;
       mini.remove();
     };
-  }, [main, getEye]);
+  }, [compact, main, getEye]);
 
   // A new size redraws the map to fill it.
   useEffect(() => {
@@ -330,7 +484,7 @@ export function StreetMiniMap({ main, getEye, onExit, onMap, filters }: {
   const onMiniClick = (event: React.MouseEvent<HTMLButtonElement>) => {
     const mini = miniRef.current;
     const el = box.current;
-    if (!mini || !el) return;
+    if (compact || !mini || !el) { onMap(); return; }
     const rect = el.getBoundingClientRect();
     const x = event.clientX - rect.left;
     const y = event.clientY - rect.top;
@@ -415,7 +569,11 @@ export function StreetMiniMap({ main, getEye, onExit, onMap, filters }: {
           onClick={onMiniClick}
           className="relative h-full w-full overflow-hidden rounded-[18px] border-2 border-foreground bg-[#F2F1ED] p-0 text-left shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <div ref={box} className="absolute inset-0" />
+          {compact ? (
+            <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" aria-hidden />
+          ) : (
+            <div ref={box} className="absolute inset-0" />
+          )}
           <div aria-hidden className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
             <div className="relative h-16 w-16">
               <div
