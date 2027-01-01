@@ -32,7 +32,7 @@ jobs:
       - run: pnpm typecheck
         if: steps.ch.outputs.code == 'true'
       - name: Unit tests (related on PRs, full suite on main)
-        if: steps.ch.outputs.tests != 'skip'
+        if: steps.ch.outputs.code == 'true' && steps.ch.outputs.tests != 'skip'
         run: |
           if [ "${{ steps.ch.outputs.tests }}" = "all" ]; then
             pnpm test
@@ -43,7 +43,7 @@ jobs:
         if: steps.ch.outputs.code == 'true'
         run: pnpm lint:boundaries
       - name: Dead code (knip)
-        if: steps.ch.outputs.knip == 'true'
+        if: steps.ch.outputs.code == 'true' && steps.ch.outputs.knip == 'true'
         run: pnpm knip
       - name: Clean workspace (persistent runner)
         if: always()
